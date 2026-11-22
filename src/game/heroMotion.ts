@@ -86,8 +86,13 @@ export function heroPose(s: HeroState, fx: HeroFx, m = kHeroMotion): HeroPose {
 }
 
 /** Enemies drawn as one still pixel sprite (director's art, Nov 20). The Grunt keeps its animated sprite set. The art faces right. */
-export const kEnemySpriteNames = ['Archer', 'Brute', 'Shaman'] as const;
+export const kEnemySpriteNames = ['Archer', 'Brute', 'Shaman', 'Champion'] as const;
 export const enemyTextureKey = (name: string): string => `enemy_${name}`;
+/** Knocked-out sprites for the still enemies (director's sheet, Nov 22); they replace the code-only tip-over. The Grunt keeps its animated Dead clip. */
+export const kEnemyKoNames = ['Archer', 'Brute', 'Shaman', 'Champion'] as const;
+export const enemyKoTextureKey = (name: string): string => `enemy_ko_${name}`;
+/** The way each knocked-out sprite is drawn, which sets the flip so the corpse falls the way its unit was facing (a corpse keeps its side). */
+export const kEnemyKoFacesLeft: Record<string, boolean> = { Archer: true, Shaman: true, Brute: false, Champion: false };
 
 /** The heroes that have a combat sprite (all six since the Barbarian and Summoner came online, Nov 21). */
 export const kHeroSpriteClasses = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'] as const;

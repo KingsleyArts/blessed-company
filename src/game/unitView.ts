@@ -9,7 +9,7 @@ import { formatAmount } from '../core/uiText';
 import { fillFraction, floatAnimAt, jitter } from '../ui/hudLayout';
 import { barVisible, kHealOffsetPx, kHealSize, pushFloat, readability, type FloatEntry, type FloatKind } from './combatText';
 import { TextPool, classColor, lin } from './draw';
-import { enemyTextureKey, heroKoTextureKey, heroPose, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, type HeroFx } from './heroMotion';
+import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, type HeroFx } from './heroMotion';
 import type { RoomView } from './roomView';
 
 const kBodyXY = 1.7;
@@ -85,7 +85,7 @@ export class UnitView {
   /** The still texture to show now: a spirit's, a hero's knocked-out sprite when it has one and is down, else the idle sprite. */
   private stillKey(u: Unit): string {
     if (u.summon) return spiritTextureKey(u.greater);
-    if (u.enemy) return enemyTextureKey(u.name);
+    if (u.enemy) return !u.alive && (kEnemyKoNames as readonly string[]).includes(u.name) && this.scene.textures.exists(enemyKoTextureKey(u.name)) ? enemyKoTextureKey(u.name) : enemyTextureKey(u.name);
     return !u.alive && (kHeroKoClasses as readonly string[]).includes(u.name) ? heroKoTextureKey(u.name) : heroTextureKey(u.name);
   }
 
@@ -323,13 +323,13 @@ export class UnitView {
     // A hero with a knocked-out sprite swaps to it instead of tipping over.
     const key = this.stillKey(u);
     if (img.texture.key !== key) img.setTexture(key);
-    const koSprite = !u.alive && key !== heroTextureKey(u.name) && !u.summon && !u.enemy;
+    const koSprite = !u.alive && !u.summon && (u.enemy ? key === enemyKoTextureKey(u.name) : key !== heroTextureKey(u.name));
     if (koSprite) pose.angle = 0;
     const down = Math.abs(pose.angle) > 1;
     img.setOrigin(0.5, down ? 0.5 : 1);
     img.setPosition(lifted.x, down ? lifted.y - img.width * sc * 0.5 * Math.abs(Math.sin((pose.angle * Math.PI) / 180)) - (img.height * sc * 0.5) * Math.abs(Math.cos((pose.angle * Math.PI) / 180)) : lifted.y);
     img.setScale(sc, sc * pose.scaleY).setAngle(pose.angle).setAlpha(pose.alpha).setDepth(depth);
-    img.setFlipX(kSpriteFacesLeft === v.faceRight);
+    img.setFlipX((koSprite && u.enemy ? kEnemyKoFacesLeft[u.name] === true : kSpriteFacesLeft) === v.faceRight);
     if (pose.flash) img.setTintFill(0xffffff);
     else img.setTint(pose.tint);
   }
