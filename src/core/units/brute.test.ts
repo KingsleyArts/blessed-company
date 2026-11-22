@@ -1,6 +1,7 @@
 // Port of tests/units/brute/tests.cpp: the Brute (slow, high HP, melee tank enemy) and its party taunt.
 import { describe, it } from 'vitest';
-import { Behavior, CombatSim, FightState, runFightHeadless } from '../combatSim';
+import { Behavior, CastKind, CombatSim, FightState, defaultCombatConfig, runFightHeadless } from '../combatSim';
+import { installShippedCastTimes } from '../castTimes';
 import { DamageTag, kNoUnit } from '../eventBus';
 import { StatId } from '../statResolver';
 import { CHECK, Cls, Enemy, Freeze, NEAR, Place, StepSeconds, StepTicks, data, dist } from '../combatTestKit';
@@ -415,5 +416,75 @@ describe('units: Brute enemy taunt', () => {
     CHECK(casts === 1);
     StepSeconds(s, cd);
     CHECK(casts === 2);
+  });
+});
+
+describe('units: Brute Crushing Blow (director Nov 22)', () => {
+  const setup = (brutes: number, floor = 1) => {
+    const cfg = defaultCombatConfig();
+    installShippedCastTimes(cfg);
+    cfg.swingAbilities = ['CrushingBlow'];
+    const s = new CombatSim(data, 1, cfg);
+    const w = s.addPartyUnit('Warrior');
+    Freeze(s, w);
+    Place(s, w, 0, 0);
+    const ids: number[] = [];
+    for (let i = 0; i < brutes; i++) { const b = s.addEnemy('Brute', floor); Freeze(s, b); Place(s, b, 60, (i - 1) * 25); ids.push(b); }
+    s.startFight();
+    const blows: { t: number; amount: number; src: number }[] = [];
+    s.getBus().subscribe('DamageDealt', (e) => { if (e.ability === 'CrushingBlow') blows.push({ t: s.getTime(), amount: e.amount, src: e.source }); });
+    return { s, w, ids, blows };
+  };
+  it('is data: a 12 s ability at 8x damage on the current target, listed on the Brute only', () => {
+    CHECK(Enemy('Brute').ExtraAbilityIds.join('|') === 'CrushingBlow');
+    CHECK(Enemy('Grunt').ExtraAbilityIds.length === 0);
+    CHECK(data.findAbility('CrushingBlow')!.Cooldown === 12);
+    const e = data.findEffect('CrushingBlow_1')!;
+    CHECK(e.Value === 8 && e.TargetSelector === 'CurrentTarget');
+  });
+  it('opens about 5 s in, telegraphs 1.5 s, then hits for 8x the Brute damage through defense', () => {
+    const { s, w, blows } = setup(1);
+    const hp0 = s.getUnit(w)!.hp;
+    let castStart = -1;
+    while (s.getTime() < 9 && s.getState() === FightState.Running) {
+      s.step();
+      const b = s.getUnits().find((u) => u.enemy)!;
+      if (castStart < 0 && b.castKind === CastKind.Ability) castStart = s.getTime();
+    }
+    CHECK(blows.length === 1);
+    CHECK(castStart >= 4.9 && castStart <= 6.0, `cast began at ${castStart}`);
+    CHECK(blows[0].t - castStart >= 1.45 && blows[0].t - castStart <= 1.6);
+    const raw = 8 * Enemy('Brute').BaseStats.Damage, def = s.getUnit(w)!.stats.get(StatId.DefensePercent);
+    NEAR(blows[0].amount, raw * (1 - def / 100), 1e-6);
+    CHECK(s.getUnit(w)!.hp < hp0);
+  });
+  it('Divine Shield on the target during the telegraph negates it', () => {
+    const { s, w, blows } = setup(1);
+    while (s.getTime() < 5.6) s.step();
+    s.mutableUnit(w)!.shieldLeft = 5;
+    StepSeconds(s, 3);
+    CHECK(blows.length === 0);
+  });
+  it('a pack does not swing together: three Brutes open 2 s apart (5, 7, 9 s in)', () => {
+    const { s, ids } = setup(3);
+    const opens = ids.map((id) => 12 - s.getUnit(id)!.extraAbilities[0].timer);   // seconds until the ability is ready
+    CHECK(opens.every((o, i) => Math.abs(o - (5 + 2 * i)) < 1e-9), opens.join(','));
+  });
+  it('a target that dies during the telegraph fizzles the blow', () => {
+    const { s, w, blows } = setup(1);
+    while (s.getTime() < 5.6) s.step();
+    s.debugKill(w);
+    StepSeconds(s, 2);
+    CHECK(blows.length === 0);
+  });
+  it('is off without the config flag (the Unreal parity data): Brutes just swing', () => {
+    const s = new CombatSim(data, 1);
+    const w = s.addPartyUnit('Warrior'); const b = s.addEnemy('Brute', 1);
+    Freeze(s, w); Freeze(s, b); Place(s, w, 0, 0); Place(s, b, 100, 0);
+    s.startFight();
+    let n = 0;
+    s.getBus().subscribe('DamageDealt', (e) => { if (e.ability === 'CrushingBlow') n++; });
+    StepSeconds(s, 20);
+    CHECK(n === 0);
   });
 });

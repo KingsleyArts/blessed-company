@@ -22,6 +22,7 @@ export function installShippedCastTimes(cfg: CombatConfig): void {
   // and GroupHeal fires in the gap between a caster's auto casts (an ability never starts during another cast).
   cfg.abilityCastTimes = new Map([
     ['Fireball', 1.2], ['Execute', 0.4], ['GreaterSpirit', 2.0],   // Cleave has none: it takes a swing (CombatConfig swingAbilities)
+    ['CrushingBlow', 1.5],   // the Brute's telegraph (director Nov 22): long enough to answer with Divine Shield
   ]);
 }
 

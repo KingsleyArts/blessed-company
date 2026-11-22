@@ -113,6 +113,9 @@ export interface CombatConfig {
   lastHealerAttacks: boolean;
   /** Abilities that ride the swing timer: when ready they replace the next melee auto (windup is the auto's, no cast time) instead of casting on their own. */
   swingAbilities: string[];
+  /** Enemy swing abilities (Brute Crushing Blow): the first use is this many seconds into the fight, plus the stagger for each same-name enemy already on the field. */
+  enemyOpenerSeconds: number;
+  enemyOpenerStagger: number;
   readyAtStartAbilities: string[];
   logCapacity: number;
 }
@@ -195,6 +198,8 @@ export function defaultCombatConfig(): CombatConfig {
     healerSmitesWhenIdle: false,
     lastHealerAttacks: false,
     swingAbilities: [],
+    enemyOpenerSeconds: 5.0,
+    enemyOpenerStagger: 2.0,
     readyAtStartAbilities: ['Taunt'],
     logCapacity: 4096,
   };
@@ -510,6 +515,12 @@ export class CombatSim {
     u.retreat = row.RetreatDistance;
     u.taunts = row.Taunts;
     u.abilityId = row.AbilityId;
+    // Swing abilities of an enemy (Crushing Blow) open a few seconds in, staggered by how many of its kind are already out so a pack does not swing together.
+    const sameKind = this.units.filter((x) => x.enemy && x.name === enemyName).length;
+    for (const x of row.ExtraAbilityIds) {
+      if (!this.cfg.swingAbilities.includes(x)) continue;
+      u.extraAbilities.push({ id: x, timer: Math.max(0.0, this.cooldownOf(x) - this.cfg.enemyOpenerSeconds - this.cfg.enemyOpenerStagger * sameKind) });
+    }
     u.smiteThreshold = this.cfg.smiteThreshold;
     u.healFloorMult = scale;
     for (const fx of this.data.effects) {
@@ -1585,7 +1596,7 @@ export class CombatSim {
       // A ready swing ability (Warrior Cleave) takes this swing: same timer and windup as a normal attack, then its own cooldown starts.
       for (let i = 0; i < u.extraAbilities.length; i++) {
         if (!this.cfg.swingAbilities.includes(u.extraAbilities[i].id)) continue;
-        if (this.castAbility(u, u.extraAbilities[i].id, i, false, true)) { u.attackTimer -= interval; return; }
+        if (this.castAbility(u, u.extraAbilities[i].id, i, false, true, tgt.id)) { u.attackTimer -= interval; return; }
       }
     }
     if (!bound) u.attackTimer -= interval;
@@ -1845,6 +1856,11 @@ export class CombatSim {
       const radius = eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius;
       return foes.filter((f) => dist(u, f) <= radius);
     }
+    if (sel === 'CurrentTarget') {
+      // The unit the swing was aimed at when it began (castTarget); it must still be alive and within a little more than reach when the bar fills.
+      const t = this.getUnit(u.castTarget);
+      return t && t.alive && !t.removed && dist(u, t) <= range * 1.5 ? [t] : [];
+    }
     if (sel === 'RushTarget') {
       const t = this.bloodrushTarget(u);
       return t ? [t] : [];
@@ -1888,6 +1904,7 @@ export class CombatSim {
     this.castAbility(u, u.abilityId, -1, false);
     for (let i = 0; i < u.extraAbilities.length && u.alive; i++) {
       if (this.cfg.swingAbilities.includes(u.extraAbilities[i].id)) continue;   // it waits for the swing (tryAuto)
+      if (u.enemy) continue;   // an enemy's extra abilities are swing abilities only
       this.castAbility(u, u.extraAbilities[i].id, i, false);
     }
   }
@@ -1908,7 +1925,7 @@ export class CombatSim {
     return effects.sort((a, b) => a.Order - b.Order); // Array.prototype.sort is stable, like std::stable_sort
   }
 
-  private castAbility(u: Unit, abilityId: string, slot: number, force: boolean, asSwing = false): boolean {
+  private castAbility(u: Unit, abilityId: string, slot: number, force: boolean, asSwing = false, lock: UnitId = kNoUnit): boolean {
     if (abilityId === '' || u.summon) return false;
     if (!force && u.castKind !== CastKind.None) return false; // already casting
     const ab = this.data.findAbility(abilityId);
@@ -1921,13 +1938,16 @@ export class CombatSim {
     const effects = this.sortedEffects(abilityId);
     if (effects.length === 0) return false;
     this.forcingCast = force;
+    if (lock !== kNoUnit) u.castTarget = lock;   // CurrentTarget effects read it: the swing's target, locked now
     if (this.effectTargets(u, effects[0]).length === 0) { this.forcingCast = false; return false; } // nothing to hit: keep it ready
     this.setTimer(u, slot, 0.0);
-    const w = force ? 0.0 : asSwing ? this.autoWindup(u) : this.abilityCastTime(u, ab.Name);   // a swing ability uses the weapon's windup
+    // A party swing ability (Cleave) uses the weapon's windup; an enemy's (Crushing Blow) is a telegraph with its own cast time from the table.
+    const own = this.abilityCastTime(u, ab.Name);
+    const w = force ? 0.0 : asSwing ? (u.enemy && own > 0.0 ? own : this.autoWindup(u)) : own;
     if (w > 0.0) {
       // A cast time: the cooldown starts now, the effects land when the bar fills (resolveAbilityCast).
       this.forcingCast = false;
-      this.startCast(u, CastKind.Ability, w, kNoUnit, 0, 0.0);
+      this.startCast(u, CastKind.Ability, w, lock, 0, 0.0);
       u.castAbility = abilityId;
       u.castSlot = slot >= 0 && slot < u.extraAbilities.length ? slot : -1;
       return true;

@@ -391,6 +391,25 @@ export class UnitView {
           g.fillStyle(u.enemy ? lin(1, 0.45, 0.2) : lin(1, 0.8, 0.2), 1).fillRect(left, top, cw * done, chh);
         }
       }
+      // Telegraph (a Brute's Crushing Blow): a red ring on the hero it is aimed at that tightens as the bar fills, and a line to the Brute.
+      if (u.enemy && u.castKind === CastKind.Ability && u.castAbility === 'CrushingBlow' && u.castTotal > 0) {
+        const t = sim.getUnit(u.castTarget);
+        if (t && t.alive) {
+          const tp = this.worldPos(t);
+          const done = Math.min(1, Math.max(0, 1 - u.castLeft / u.castTotal));
+          const r = 90 * (1.5 - 0.5 * done);
+          const pts: Phaser.Geom.Point[] = [];
+          for (let k = 0; k <= 32; ++k) {
+            const a = (2 * Math.PI * k) / 32;
+            const q = this.room.project(tp.x + r * Math.cos(a), tp.y + r * Math.sin(a), 0);
+            pts.push(new Phaser.Geom.Point(q.x, q.y));
+          }
+          const pulse = 0.55 + 0.35 * Math.sin(this.clock * 14);
+          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.15, 0.1), pulse).strokePoints(pts, false);
+          const foot = this.room.project(tp.x, tp.y, 0);
+          g.lineStyle(Math.max(1, 2 * scale), lin(1, 0.2, 0.1), 0.45).lineBetween(s.x, s.y, foot.x, foot.y);
+        }
+      }
       // Divine Shield: a blue frame and the seconds left.
       if (!u.enemy && u.shieldLeft > 0) {
         const side = 1.6 * kBarLiftPx * scale;

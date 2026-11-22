@@ -95,6 +95,7 @@ export function parseEnemyDataCsv(text: string): EnemyDataRow[] {
       PreferredDistMin: num(t, cells, 'PreferredDistMin', 0, ok),
       PreferredDistMax: num(t, cells, 'PreferredDistMax', 0, ok),
       RetreatDistance: num(t, cells, 'RetreatDistance', 0, ok),
+      ExtraAbilityIds: splitList(str(t, cells, 'ExtraAbilityIds')),
     };
     if (ok.v && e.Name !== '') out.push(e);
   }
