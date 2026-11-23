@@ -185,7 +185,7 @@ export function computeRoomControls(L: Layout): RoomControls {
   const stripRight = L.reservedRight;
   const gap = 0.5 * s;
   const avail = x0 - gap - (stripRight + gap);
-  const tw = Math.max(0, Math.min(avail, 0.3 * band.w));
+  const tw = Math.max(0, Math.min(avail, 0.22 * band.w));
   const th = 0.8 * s;
   const teleport = new Rect(x0 - gap - tw, band.y + (band.h - th) * 0.5, tw, th);
   return { up, left, right, down, teleport };
