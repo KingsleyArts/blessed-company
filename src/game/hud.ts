@@ -16,7 +16,7 @@ import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight,
 import { HudGraphics, type IconName, blueGem, goldGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
-import { heroLabel } from '../core/heroSheet';
+import { heroLabel, skillOf } from '../core/heroSheet';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
 import { heroFaceKey, spriteSizes } from './heroMotion';
@@ -134,6 +134,8 @@ export class Hud {
   private flashAge = 9;
   private flashRefused = false;
   private armed: MiracleKind | undefined;
+  /** The portrait the player last tapped (director Nov 23): a second tap on it casts that hero's active abilities; the hero selected at the start does not count. */
+  private tappedHero = -1;
   private tuneTab = 0;
   /** The unit shown on the Heroes and Enemies tabs (an index into kTuneUnits). */
   private tuneUnit = [0, 0];
@@ -529,6 +531,21 @@ export class Hud {
     this.armed = kind;
   }
 
+  private castHeroActives(unitId: number): void {
+    const { cast, queued } = this.rm.castActives(unitId);
+    if (queued) {
+      this.units.addLabel(unitId, 'Queued', lin(1, 0.9, 0.4), 0.8);
+      return;
+    }
+    if (cast.length === 0) {
+      const sim = this.sim();
+      const recharging = sim !== undefined && [0, 1].some((k) => { const c = sim.abilityCooldown(unitId, k); return c.valid && c.remaining > 0.05; });
+      this.units.addLabel(unitId, recharging ? 'Recharging' : 'No target in reach', lin(0.75, 0.75, 0.8), 1.0);
+      return;
+    }
+    this.units.addLabel(unitId, cast.map((x) => skillOf(x, 'ability').name).join(' + '), lin(1, 0.9, 0.4), 1.5);
+  }
+
   private castOnHero(unitId: number): void {
     if (this.armed === undefined) return;
     const kind = this.armed;
@@ -870,7 +887,9 @@ export class Hud {
       else if (u.mercyShield > 0) outline(this.gTop, whole, lin(0.95, 0.9, 0.6), 2, 0.8);   // Priest Mercy shield
       const id = u.id;
       this.hit(whole, 1, () => {
-        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) this.castOnHero(id);
+        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) { this.castOnHero(id); this.tappedHero = -1; }
+        else if (this.ui.selected === i && this.tappedHero === i) this.castHeroActives(id);   // the second tap: the hero's actives
+        else this.tappedHero = i;
         this.ui.select(i, party.length);
         this.sideDirty = true;
       });

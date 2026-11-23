@@ -160,4 +160,77 @@ describe('units: Warrior', () => {
     CHECK(on.arcs === Math.floor(on.strikes / 3));
     CHECK(on.firstArc > 0 && on.firstArc <= 105);   // the third swing, about 3 s in
   });
+
+  it('ActivesDoNotAutoCastUnlessAutoIsOn; castActives casts them by hand, off cooldown only (director Nov 23)', () => {
+    const run = (auto: boolean): { s: CombatSim; w: number; casts: () => number } => {
+      const cfg = defaultCombatConfig();
+      cfg.autoActives = auto;
+      const s = new CombatSim(cloneData(), 1, cfg);
+      const w = s.addPartyUnit('Warrior');
+      Freeze(s, w);
+      Place(s, w, 0, 0);
+      const g = s.addEnemy('Grunt', 1);
+      Freeze(s, g);
+      Place(s, g, 100, 0);
+      s.mutableUnit(g)!.hp = 1e6;
+      let n = 0;
+      s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'Taunt') n++; });
+      s.startFight();
+      return { s, w, casts: () => n };
+    };
+    const auto = run(true);
+    StepSeconds(auto.s, 2);
+    CHECK(auto.casts() >= 1);   // Auto on: the shipped behaviour
+    const hand = run(false);
+    StepSeconds(hand.s, 20);
+    CHECK(hand.casts() === 0);   // Auto off: never, however long the fight
+    CHECK(hand.s.castActives(hand.w).cast.join('|') === 'Taunt');
+    CHECK(hand.casts() === 1);
+    CHECK(hand.s.castActives(hand.w).cast.length === 0);   // on cooldown now
+    StepSeconds(hand.s, data.findAbility('Taunt')!.Cooldown + 0.5);
+    CHECK(hand.casts() === 1);   // still nothing by itself
+    CHECK(hand.s.castActives(hand.w).cast.join('|') === 'Taunt');
+    CHECK(hand.casts() === 2);
+  });
+  it('a hand cast ignores the Auto trigger mode but still needs an enemy in reach', () => {
+    const cfg = defaultCombatConfig();
+    cfg.autoActives = false;
+    const s = new CombatSim(cloneData(), 1, cfg);
+    const w = s.addPartyUnit('Warrior');
+    Freeze(s, w);
+    s.setTriggerMode(w, 'SaveForBossOrElite');   // would never fire against a lone Grunt on its own
+    const g = s.addEnemy('Grunt', 1);
+    Freeze(s, g);
+    Place(s, w, 0, 0);
+    Place(s, g, 3000, 0);
+    s.startFight();
+    CHECK(s.castActives(w).cast.length === 0);   // nothing in the Warrior's reach
+    Place(s, g, 100, 0);
+    CHECK(s.castActives(w).cast.join('|') === 'Taunt');
+  });
+  it('a tap during the swing windup is queued and the active goes the moment the Warrior is free', () => {
+    const cfg = defaultCombatConfig();
+    installShippedCastTimes(cfg);
+    cfg.autoActives = false;
+    const s = new CombatSim(cloneData(), 1, cfg);
+    const w = s.addPartyUnit('Warrior');
+    Freeze(s, w);
+    Place(s, w, 0, 0);
+    const g = s.addEnemy('Grunt', 1);
+    Freeze(s, g);
+    Place(s, g, 100, 0);
+    s.mutableUnit(g)!.hp = 1e6;
+    let n = 0;
+    s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'Taunt') n++; });
+    s.startFight();
+    let guard = 0;
+    while (s.getUnit(w)!.castKind === 0 && guard++ < 300) s.step();   // run until the first swing windup begins
+    CHECK(s.getUnit(w)!.castKind !== 0);
+    const r = s.castActives(w);
+    CHECK(r.queued && r.cast.length === 0 && n === 0);
+    StepSeconds(s, 0.6);
+    CHECK(n === 1);   // cast as soon as the windup ended
+    const again = s.castActives(w);
+    CHECK(!again.queued && again.cast.length === 0);   // on cooldown: nothing to queue
+  });
 });

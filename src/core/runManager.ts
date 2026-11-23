@@ -417,6 +417,7 @@ export class RunManager {
     cfg.randomEnemySpawn = true;
     cfg.swingAbilities = ['CrushingBlow'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
+    cfg.autoActives = this.auto;   // director Nov 23: heroes cast their actives by themselves only while Auto is on; otherwise the player taps them (castActives)
     cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };   // director Nov 23, Priest passive Mercy: overheal becomes a shield (DRAFT)
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
@@ -740,6 +741,7 @@ export class RunManager {
   setAutoMode(m: AutoMode): void { this.autoMode = m; }
 
   setAuto(on: boolean): void {
+    if (this.sim) this.sim.mutableConfig().autoActives = on && this.flow.active();
     if (on) {
       if (!this.flow.active() || this.auto) return;
       this.auto = true;
@@ -1117,6 +1119,11 @@ export class RunManager {
       if (u) this.heldShields.add(u.name);
     }
     return { result, on: on.id };
+  }
+
+  /** The player's second tap on a hero: casts that hero's ready active abilities (sim castActives); the ids cast now and whether a tap was queued behind a swing or cast. */
+  castActives(unitId: UnitId): { cast: string[]; queued: boolean } {
+    return this.sim ? this.sim.castActives(unitId) : { cast: [], queued: false };
   }
 
   castSmiteAt(x: number, y: number): { result: MiracleResult; hit: UnitId[] } {

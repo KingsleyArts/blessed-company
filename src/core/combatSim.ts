@@ -14,6 +14,8 @@ import { CombatRng, u64 } from './rng';
 import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './statResolver';
 
 /** DESIGN-DECISIONS 3: the Priest's heal is 8 per cast; also the unit of Group Heal and the Shaman heal. DRAFT, no CSV home yet. */
+/** How long a tapped active waits for the hero to finish its current swing or cast. */
+export const kManualQueueSeconds = 1.5;
 export const kHealBase = 8.0;
 
 const DBL_MAX = Number.MAX_VALUE;
@@ -115,6 +117,8 @@ export interface CombatConfig {
   swingAbilities: string[];
   /** Passive swing procs (Warrior Steel Arc): ability id -> every Nth own swing also applies the ability's effects. Empty keeps the C++ parity behaviour. */
   passiveSwingEvery: Map<string, number>;
+  /** False: party heroes never cast their active abilities on their own (the player taps them, castActives); RunManager turns it off while Auto is off. True keeps the C++ parity behaviour. */
+  autoActives: boolean;
   /** Priest Mercy: healing beyond what an ally is missing becomes a damage-absorbing shield. fraction of the overheal, capped at capFraction of the ally's max HP, lasting seconds. Undefined = off. */
   mercy?: { fraction: number; capFraction: number; seconds: number };
   /** Enemy swing abilities (Brute Crushing Blow): the first use is this many seconds into the fight, plus the stagger for each same-name enemy already on the field. */
@@ -238,6 +242,7 @@ export function defaultCombatConfig(): CombatConfig {
     lastHealerAttacks: false,
     swingAbilities: [],
     passiveSwingEvery: new Map(),
+    autoActives: true,
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
     abilityRecovery: new Map(),
@@ -368,6 +373,8 @@ export class Unit {
   objective = false;
   extraAbilities: ExtraAbility[] = [];
   /** The class passive (ClassData PassiveId) and the swings this unit has made, for a passive that procs every Nth swing. */
+  /** Seconds a hand-cast request waits for the hero to finish its swing or cast (castActives); 0 = none. */
+  manualQueue = 0;
   passiveId = '';
   swingCount = 0;
   /** Priest Mercy shield: damage it absorbs before health, and the seconds it has left. */
@@ -452,6 +459,8 @@ export class CombatSim {
   private nextProjectileId = 1;
   private pendingLifesteal: PendingLifesteal[] = [];
   private forcingCast = false;
+  /** True while castActives runs: the trigger mode (the Auto rules) does not gate a hand cast, the cooldown still does. */
+  private manualCast = false;
   private partyCount = 0;
   private enemySpawnCount = 0;
   private fightIndex = 1;
@@ -772,6 +781,7 @@ export class CombatSim {
     u.dmgReduction = u.dmgReductionLeft = 0.0;
     u.shieldLeft = 0.0;
     u.mercyShield = u.mercyLeft = 0.0;
+    u.manualQueue = 0.0;
     u.swingCount = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
     u.rageThreatMult = 1.0;
@@ -1342,6 +1352,7 @@ export class CombatSim {
     const dt = this.cfg.dt;
     u.stats.tick(dt);
     if (u.shieldLeft > 0.0) u.shieldLeft = Math.max(0.0, u.shieldLeft - dt);
+    if (u.manualQueue > 0.0) u.manualQueue = Math.max(0.0, u.manualQueue - dt);
     if (u.mercyLeft > 0.0) {
       u.mercyLeft -= dt;
       if (u.mercyLeft <= 0.0) u.mercyShield = u.mercyLeft = 0.0;
@@ -1933,6 +1944,7 @@ export class CombatSim {
 
   // ------------------------------------------------------------------ abilities (effects as data)
   private triggerAllows(u: Unit): boolean {
+    if (this.manualCast) return true;
     switch (u.trigger) {
       case 'OnCooldown': return true;
       case 'SaveForBossOrElite':
@@ -1969,7 +1981,7 @@ export class CombatSim {
     if (sel === 'Self') return [u];
     if (sel === 'SelfIfEnemyInRange') {
       // In OnCooldown mode only cast with an enemy inside the caster's Range; other trigger modes and forced casts skip it.
-      if (this.forcingCast || u.trigger !== 'OnCooldown') return [u];
+      if (this.forcingCast || (u.trigger !== 'OnCooldown' && !this.manualCast)) return [u];
       for (const f of this.foes(u)) if (dist(u, f) <= range) return [u];
       return [];
     }
@@ -2025,7 +2037,42 @@ export class CombatSim {
     }
   }
 
+  /** The player taps a hero (director Nov 23): casts every active ability of that party hero that is off cooldown and has something to act on; the Auto trigger
+   *  modes do not apply. A hero in the middle of a swing or cast cannot start one yet, so a ready ability is queued for kManualQueueSeconds and goes the
+   *  moment the hero is free (`queued`). `cast` lists the ids cast now; both empty: on cooldown, or nothing in reach. */
+  castActives(id: UnitId): { cast: string[]; queued: boolean } {
+    const u = this.getUnit(id);
+    const out = { cast: [] as string[], queued: false };
+    if (!u || !u.alive || u.enemy || u.summon || this.state !== FightState.Running) return out;
+    if (u.castKind === CastKind.None) { out.cast = this.manualCastAll(u); return out; }
+    const ready = (abilityId: string, slot: number): boolean => abilityId !== '' && this.getTimer(u, slot) >= this.cooldownOf(abilityId) - 1e-9;
+    if (ready(u.abilityId, -1) || u.extraAbilities.some((x, i) => !this.cfg.swingAbilities.includes(x.id) && ready(x.id, i))) {
+      u.manualQueue = kManualQueueSeconds;
+      out.queued = true;
+    }
+    return out;
+  }
+
+  private manualCastAll(u: Unit): string[] {
+    const cast: string[] = [];
+    this.manualCast = true;
+    try {
+      if (this.castAbility(u, u.abilityId, -1, false)) cast.push(u.abilityId);
+      for (let i = 0; i < u.extraAbilities.length && u.alive; i++) {
+        const x = u.extraAbilities[i].id;
+        if (this.cfg.swingAbilities.includes(x)) continue;
+        if (this.castAbility(u, x, i, false)) cast.push(x);
+      }
+    } finally { this.manualCast = false; }
+    return cast;
+  }
+
   private tryAbility(u: Unit): void {
+    if (u.manualQueue > 0.0 && !u.enemy) {   // a tap that had to wait for the swing or cast to end
+      u.manualQueue = 0.0;
+      if (this.manualCastAll(u).length > 0) return;
+    }
+    if (!u.enemy && !this.cfg.autoActives) return;   // the player casts these by hand
     this.castAbility(u, u.abilityId, -1, false);
     for (let i = 0; i < u.extraAbilities.length && u.alive; i++) {
       if (this.cfg.swingAbilities.includes(u.extraAbilities[i].id)) continue;   // it waits for the swing (tryAuto)
