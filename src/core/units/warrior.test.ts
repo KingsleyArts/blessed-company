@@ -208,7 +208,7 @@ describe('units: Warrior', () => {
     Place(s, g, 100, 0);
     CHECK(s.castActives(w).cast.join('|') === 'Taunt');
   });
-  it('a tap during the swing windup is queued and the active goes the moment the Warrior is free', () => {
+  it('a tap during the swing windup interrupts it and the active goes at once', () => {
     const cfg = defaultCombatConfig();
     installShippedCastTimes(cfg);
     cfg.autoActives = false;
@@ -227,10 +227,30 @@ describe('units: Warrior', () => {
     while (s.getUnit(w)!.castKind === 0 && guard++ < 300) s.step();   // run until the first swing windup begins
     CHECK(s.getUnit(w)!.castKind !== 0);
     const r = s.castActives(w);
-    CHECK(r.queued && r.cast.length === 0 && n === 0);
-    StepSeconds(s, 0.6);
-    CHECK(n === 1);   // cast as soon as the windup ended
+    CHECK(!r.queued && r.cast.join('|') === 'Taunt' && n === 1);   // cast in the same tick, the windup is cancelled
+    CHECK(s.getUnit(w)!.castKind !== 1 /* CastKind.Auto */ || s.getUnit(w)!.castLeft > 0);
     const again = s.castActives(w);
     CHECK(!again.queued && again.cast.length === 0);   // on cooldown: nothing to queue
+  });
+  it('a tap with nothing ready leaves the swing windup alone', () => {
+    const cfg = defaultCombatConfig();
+    installShippedCastTimes(cfg);
+    cfg.autoActives = false;
+    const s = new CombatSim(cloneData(), 1, cfg);
+    const w = s.addPartyUnit('Warrior');
+    Freeze(s, w);
+    Place(s, w, 0, 0);
+    const g = s.addEnemy('Grunt', 1);
+    Freeze(s, g);
+    Place(s, g, 100, 0);
+    s.mutableUnit(g)!.hp = 1e6;
+    s.startFight();
+    CHECK(s.castActives(w).cast.join('|') === 'Taunt');   // spends the cooldown
+    let guard = 0;
+    while (s.getUnit(w)!.castKind === 0 && guard++ < 300) s.step();
+    const before = { k: s.getUnit(w)!.castKind, left: s.getUnit(w)!.castLeft };
+    const r = s.castActives(w);
+    CHECK(r.cast.length === 0 && !r.queued);
+    CHECK(s.getUnit(w)!.castKind === before.k && s.getUnit(w)!.castLeft === before.left);
   });
 });

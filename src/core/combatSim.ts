@@ -2038,13 +2038,28 @@ export class CombatSim {
   }
 
   /** The player taps a hero (director Nov 23): casts every active ability of that party hero that is off cooldown and has something to act on; the Auto trigger
-   *  modes do not apply. A hero in the middle of a swing or cast cannot start one yet, so a ready ability is queued for kManualQueueSeconds and goes the
+   *  modes do not apply. A basic swing or heal wind-up is interrupted; a hero in the middle of an ability cast cannot start another yet, so a ready ability is queued for kManualQueueSeconds and goes the
    *  moment the hero is free (`queued`). `cast` lists the ids cast now; both empty: on cooldown, or nothing in reach. */
   castActives(id: UnitId): { cast: string[]; queued: boolean } {
     const u = this.getUnit(id);
     const out = { cast: [] as string[], queued: false };
     if (!u || !u.alive || u.enemy || u.summon || this.state !== FightState.Running) return out;
     if (u.castKind === CastKind.None) { out.cast = this.manualCastAll(u); return out; }
+    if (u.castKind === CastKind.Auto || u.castKind === CastKind.AutoHeal) {
+      // Director Nov 23: a tap interrupts a basic swing or heal wind-up and casts at once. The swing is refunded (as a fizzled one is); if nothing can cast, it carries on.
+      const keep = { kind: u.castKind, left: u.castLeft, total: u.castTotal, target: u.castTarget, tags: u.castTags, heal: u.castHeal, scale: u.castScale };
+      u.castKind = CastKind.None;
+      u.castLeft = 0.0;
+      out.cast = this.manualCastAll(u);
+      if (out.cast.length > 0) {
+        const interval = 1.0 / this.speedOf(u);
+        u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt);
+        return out;
+      }
+      if (u.alive && u.castKind === CastKind.None) {
+        u.castKind = keep.kind; u.castLeft = keep.left; u.castTotal = keep.total; u.castTarget = keep.target; u.castTags = keep.tags; u.castHeal = keep.heal; u.castScale = keep.scale;
+      }
+    }
     const ready = (abilityId: string, slot: number): boolean => abilityId !== '' && this.getTimer(u, slot) >= this.cooldownOf(abilityId) - 1e-9;
     if (ready(u.abilityId, -1) || u.extraAbilities.some((x, i) => !this.cfg.swingAbilities.includes(x.id) && ready(x.id, i))) {
       u.manualQueue = kManualQueueSeconds;
