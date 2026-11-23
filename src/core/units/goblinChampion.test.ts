@@ -137,7 +137,7 @@ describe('Goblin Champion abilities', () => {
 
 describe('Goblin Champion reinforcements', () => {
   const hurt = (s: CombatSim, b: number, frac: number): void => { s.mutableUnit(b)!.hp = s.maxHp(s.getUnit(b)!) * frac; };
-  const called = (s: CombatSim, b: number) => s.getUnits().filter((u) => u.enemy && u.alive && u.callerId === b);
+  const called = (s: CombatSim, b: number) => s.getUnits().filter((u) => u.enemy && u.alive && u.callerId === b && !u.objective);
   it('calls its goblins at each health threshold, once, with a visible cast', () => {
     const { s, b } = setup();
     hurt(s, b, 0.69);
@@ -180,6 +180,73 @@ describe('Goblin Champion reinforcements', () => {
     hurt(s, b, 0.1);
     StepSeconds(s, 5);
     CHECK(s.getUnit(b)!.callCount === 0);
+  });
+});
+
+describe('Goblin Champion phases', () => {
+  const hurtTo = (s: CombatSim, b: number, frac: number): void => { s.mutableUnit(b)!.hp = s.maxHp(s.getUnit(b)!) * frac; };
+  it('moves to phase 2 at 70% and phase 3 at 40%, once each', () => {
+    const { s, b } = setup();
+    CHECK(s.getUnit(b)!.phase === 1);
+    hurtTo(s, b, 0.69); s.step();
+    CHECK(s.getUnit(b)!.phase === 2);
+    hurtTo(s, b, 0.39); s.step();
+    CHECK(s.getUnit(b)!.phase === 3);
+    hurtTo(s, b, 0.1); StepSeconds(s, 1);
+    CHECK(s.getUnit(b)!.phase === 3);
+  });
+  it('phase 2 shortens the special cooldowns so they overlap', () => {
+    const { s, b } = setup();
+    const cd = (): number => (s as unknown as { cooldownOf(n: string): number }).cooldownOf('CrushingStrike');
+    const before = cd();
+    hurtTo(s, b, 0.69); s.step();
+    NEAR(cd(), before * 0.7, 1e-9);
+  });
+  it('phase 2 Crushing Strike marks the hero in reach with the least max health, not the threat target', () => {
+    const { s, w, m, b } = setup((c) => { c.enemyOpenerSeconds = 0; c.enemyOpenerStagger = 0; });
+    Place(s, m, 150, 120);   // the Mage in the Champion's reach too (its threat is lower than the Warrior's)
+    s.mutableUnit(b)!.extraAbilities.sort((a) => (a.id === 'CrushingStrike' ? -1 : 1));
+    s.dealDamage(w, b, 2.0, DamageTag.Auto);   // the Warrior is the threat target
+    hurtTo(s, b, 0.69);
+    stepUntil(s, () => s.getUnit(b)!.castAbility === 'CrushingStrike' && s.getUnit(b)!.castKind === CastKind.Ability);
+    CHECK(s.getUnit(b)!.castTarget === m, `marked ${s.getUnit(b)!.castTarget}`);
+    CHECK(s.maxHp(s.getUnit(m)!) < s.maxHp(s.getUnit(w)!));
+  });
+  it('phase 3 raises a banner the Champion is shielded behind; breaking it ends the shield', () => {
+    const { s, w, b } = setup();
+    hurtTo(s, b, 0.39); StepSeconds(s, 0.5);
+    const banner = s.getUnits().find((u) => u.objective && u.alive)!;
+    CHECK(!!banner && banner.callerId === b && banner.moveSpeed === 0);
+    CHECK(s.getUnit(b)!.dmgReduction >= 0.6 - 1e-9, 'reduced damage while the banner stands');
+    const before = s.getUnit(b)!.hp;
+    s.dealDamage(w, b, 10.0, DamageTag.Auto);
+    const shielded = before - s.getUnit(b)!.hp;
+    s.debugKill(banner.id);
+    StepSeconds(s, 0.5);
+    CHECK(s.getUnit(b)!.dmgReduction === 0);
+    const before2 = s.getUnit(b)!.hp;
+    s.dealDamage(w, b, 10.0, DamageTag.Auto);
+    CHECK(before2 - s.getUnit(b)!.hp > shielded * 2, 'the same blow hurts far more once the banner is down');
+  });
+  it('the whole party goes for the banner first, and the banner does not count toward the reinforcement cap', () => {
+    const { s, w, m, b } = setup();
+    hurtTo(s, b, 0.39); StepSeconds(s, 3);
+    const banner = s.getUnits().find((u) => u.objective && u.alive)!;
+    CHECK(s.getUnit(w)!.target === banner.id && s.getUnit(m)!.target === banner.id);
+    CHECK(s.getUnits().filter((u) => u.enemy && u.alive && u.callerId === b && !u.objective).length <= 4);
+  });
+  it('phase 3 raises the Champion damage on a timer', () => {
+    const { s, b } = setup();
+    hurtTo(s, b, 0.39); s.step();
+    const d0 = s.getUnit(b)!.stats.get(StatId.Damage);
+    for (const u of s.getUnits()) if (!u.enemy) s.mutableUnit(u.id)!.hp = 1e9;
+    StepSeconds(s, 17);
+    CHECK(s.getUnit(b)!.stats.get(StatId.Damage) > d0 * 1.15, `${d0} -> ${s.getUnit(b)!.stats.get(StatId.Damage)} alive ${s.getUnit(b)!.alive} phase ${s.getUnit(b)!.phase} state ${s.getState()}`);
+  });
+  it('no phase config (parity or tests): one phase, no banner', () => {
+    const { s, b } = setup((c) => { c.bossPhases = undefined; });
+    hurtTo(s, b, 0.1); StepSeconds(s, 2);
+    CHECK(s.getUnit(b)!.phase === 1 && !s.getUnits().some((u) => u.objective));
   });
 });
 

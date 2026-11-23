@@ -420,7 +420,7 @@ export class Hud {
     const w = R.w * 0.46, h = Math.max(12, 0.02 * R.h * (S + 0.5));
     const x = R.x + (R.w - w) / 2;
     const y = R.bottom() - 0.2 * R.h;   // low in the room, clear of the buttons and the boss's own sprite
-    const name = boss.name === 'Champion' ? 'Goblin Champion' : boss.name;
+    const name = (boss.name === 'Champion' ? 'Goblin Champion' : boss.name) + (boss.phase > 1 ? `  -  Phase ${boss.phase}` : '');
     const frac = Math.max(0, Math.min(1, boss.hp / Math.max(1, sim.maxHp(boss))));
     this.texts.centered('boss.name', name, new Rect(x, y - h * 1.7, w, h * 1.6), kBaseFontPx * 1.5 * S, lin(1, 0.86, 0.5));
     box(g, new Rect(x - 2, y - 2, w + 4, h + 4), lin(0.02, 0.02, 0.03), 0.9);
@@ -439,6 +439,9 @@ export class Hud {
       this.texts.centered('boss.cast', labels[boss.castAbility], new Rect(x, y + h + 3 + h * 0.6, w, h * 1.3), kBaseFontPx * 1.2 * S, call ? lin(1, 0.9, 0.5) : lin(1, 0.6, 0.4));
     } else if (boss.alive && boss.callCount > 0 && sim.getTime() - boss.lastCallAt < 2.5) {
       this.texts.centered('boss.cast', 'Reinforcements!', line, kBaseFontPx * 1.4 * S, lin(1, 0.9, 0.5));
+    }
+    else if (boss.alive && boss.phase >= 3 && boss.dmgReductionLeft > 0) {
+      this.texts.centered('boss.cast', 'Shielded by the War Banner - break it!', line, kBaseFontPx * 1.3 * S, lin(0.6, 0.85, 1));
     }
   }
 

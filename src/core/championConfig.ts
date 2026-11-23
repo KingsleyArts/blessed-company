@@ -2,7 +2,7 @@
 // the two special attacks are data/AbilityData.csv + AbilityEffectData.csv (CrushingStrike, SweepingCleave) with cast times and recovery in castTimes.ts.
 // Call Reinforcements has no ability row: it is this block, read by CombatSim (bossReinforce). Only RunManager turns any of it on, so the
 // Unreal parity fixtures and soaks are untouched.
-import type { BossReinforceConfig, CombatConfig } from './combatSim';
+import type { BossPhaseConfig, BossReinforceConfig, CombatConfig } from './combatSim';
 
 export const kChampionName = 'Champion';
 export const kChampionSwingAbilities = ['CrushingStrike', 'SweepingCleave'];
@@ -16,8 +16,16 @@ export const shippedReinforcements = (): BossReinforceConfig => ({
   floorsBelow: 4,   // built like floor-6 goblins on floor 10: a called group should pressure the party, not out-scale the boss
 });
 
+/** Phases (director Nov 23: the first version was a flat stat check). Phase 2 at 70%: cooldowns x0.7 so Crushing Strike and Sweeping Cleave overlap, and the Strike marks the
+ *  hero in reach with the least max health. Phase 3 at 40%: a War Banner (enemy row WarBanner) the Champion takes 60% less damage behind, which the party attacks first and Divine
+ *  Smite can break, and the Champion's damage climbs 10% every 8 s. DRAFT numbers. */
+export const shippedPhases = (): BossPhaseConfig => ({
+  phase2At: 0.7, phase3At: 0.4, cooldownMult: 0.7, markedStrike: true, bannerEnemy: 'WarBanner', bannerDamageReduction: 0.6, enrageEverySeconds: 8, enrageStep: 0.1,
+});
+
 /** Turns the Champion's rules on in a CombatConfig (the swing abilities ride the swing timer; the boss calls reinforcements). */
 export function installChampion(cfg: CombatConfig): void {
   for (const a of kChampionSwingAbilities) if (!cfg.swingAbilities.includes(a)) cfg.swingAbilities.push(a);
   cfg.bossReinforce = shippedReinforcements();
+  cfg.bossPhases = shippedPhases();
 }

@@ -123,6 +123,8 @@ export interface CombatConfig {
   bossDamageMult: number;
   /** A boss that calls reinforcements (the Goblin Champion); undefined = none. */
   bossReinforce: BossReinforceConfig | undefined;
+  /** A phased boss (the Goblin Champion); undefined = a single phase. */
+  bossPhases: BossPhaseConfig | undefined;
   readyAtStartAbilities: string[];
   logCapacity: number;
 }
@@ -137,6 +139,20 @@ export interface BossReinforceConfig {
   castSeconds: number;
   /** The called goblins are built as an ordinary enemy this many floors shallower than the boss's floor (0 = the boss's own floor scaling). */
   floorsBelow: number;
+}
+
+/** Boss phases (the Goblin Champion): phase 2 below phase2At of its health, phase 3 below phase3At. Phase 2: its special abilities come round faster (cooldowns x cooldownMult) so
+ *  they overlap, and Crushing Strike marks the hero in reach with the least max health. Phase 3: it raises a banner enemy it takes reduced damage behind until the banner falls,
+ *  and its damage climbs every enrageEverySeconds. */
+export interface BossPhaseConfig {
+  phase2At: number;
+  phase3At: number;
+  cooldownMult: number;
+  markedStrike: boolean;
+  bannerEnemy: string;
+  bannerDamageReduction: number;
+  enrageEverySeconds: number;
+  enrageStep: number;
 }
 
 export function defaultCombatConfig(): CombatConfig {
@@ -223,6 +239,7 @@ export function defaultCombatConfig(): CombatConfig {
     bossHealthMult: 1.0,
     bossDamageMult: 1.0,
     bossReinforce: undefined,
+    bossPhases: undefined,
     readyAtStartAbilities: ['Taunt'],
     logCapacity: 4096,
   };
@@ -240,6 +257,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     swingAbilities: [...c.swingAbilities],
     abilityRecovery: new Map(c.abilityRecovery),
     bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
+    bossPhases: c.bossPhases ? { ...c.bossPhases } : undefined,
     autoPowerMult: new Map(c.autoPowerMult),
     autoSpeedMult: new Map(c.autoSpeedMult),
     abilityPowerMult: new Map(c.abilityPowerMult),
@@ -335,6 +353,12 @@ export class Unit {
   spawnFloor = 1;
   /** Sim time this unit appeared (reinforcement visuals). */
   spawnTime = 0;
+  /** Boss phase (1 to 3), the sim time the current one began, and the next damage climb in phase 3. */
+  phase = 1;
+  phaseAt = 0;
+  nextEnrageAt = 0;
+  /** An enemy the party must break (the War Banner): every party unit goes for it first. */
+  objective = false;
   extraAbilities: ExtraAbility[] = [];
   trigger: TriggerMode = 'OnCooldown';
   targetTypes: TargetType[] = ['Closest'];
@@ -668,6 +692,7 @@ export class CombatSim {
       const u = this.units[i];
       if (!u.alive) continue;
       if (u.weapon) this.syncWeaponSpirit(u);
+      if (u.boss) this.updatePhase(u);
       this.updateTarget(u);
       // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: threat cannot retarget or walk it away.
       const fixated = this.fixatedOn(u);
@@ -1392,6 +1417,10 @@ export class CombatSim {
         return;
       }
     }
+    if (!u.summon) {   // an objective (the War Banner) comes first for everyone
+      const goals = foes.filter((f) => f.objective);
+      if (goals.length) { u.target = this.closestOf(u, goals)!.id; return; }
+    }
     if (u.behavior === Behavior.Frontline) {
       // Tank rule: the enemy this unit has the LOWEST threat on; ties go to the closest. Melee foes first (tankMeleeFirstRange).
       let best: Unit | undefined;
@@ -1645,7 +1674,8 @@ export class CombatSim {
       // A ready swing ability (Warrior Cleave) takes this swing: same timer and windup as a normal attack, then its own cooldown starts.
       for (let i = 0; i < u.extraAbilities.length; i++) {
         if (!this.cfg.swingAbilities.includes(u.extraAbilities[i].id)) continue;
-        if (this.castAbility(u, u.extraAbilities[i].id, i, false, true, tgt.id)) { u.attackTimer -= interval; return; }
+        const lock = this.swingLock(u, u.extraAbilities[i].id, tgt);
+        if (this.castAbility(u, u.extraAbilities[i].id, i, false, true, lock)) { u.attackTimer -= interval; return; }
       }
     }
     if (!bound) u.attackTimer -= interval;
@@ -2028,10 +2058,60 @@ export class CombatSim {
     return e && e.Duration > 0 ? e.Duration : this.cfg.areaRadius;
   }
 
+  // ------------------------------------------------------------------ boss phases (Goblin Champion)
+  /** Who a swing ability locks onto: the swing's target, except a phase 2+ Crushing Strike marks the hero in reach with the least max health. */
+  private swingLock(u: Unit, abilityId: string, tgt: Unit): UnitId {
+    const pc = this.cfg.bossPhases;
+    if (!pc || !pc.markedStrike || !u.boss || u.phase < 2 || abilityId !== 'CrushingStrike') return tgt.id;
+    const reach = u.stats.get(StatId.Range) * 1.5;
+    let best: Unit | undefined;
+    for (const f of this.foes(u)) {
+      if (f.summon || dist(u, f) > reach) continue;
+      if (!best || this.maxHp(f) < this.maxHp(best) - 1e-9) best = f;
+    }
+    return best ? best.id : tgt.id;
+  }
+  private bannerAlive(boss: Unit): boolean {
+    return this.units.some((o) => o.enemy && o.alive && o.objective && o.callerId === boss.id);
+  }
+  private updatePhase(u: Unit): void {
+    const pc = this.cfg.bossPhases;
+    if (!pc || !u.alive) return;
+    const frac = u.hp / this.maxHp(u);
+    if (u.phase < 2 && frac <= pc.phase2At + 1e-9) {
+      u.phase = 2;
+      u.phaseAt = this.time;
+      for (const x of u.extraAbilities) this.cfg.abilityCooldownMult.set(x.id, (this.cfg.abilityCooldownMult.get(x.id) ?? 1.0) * pc.cooldownMult);
+      this.note(`${this.label(u)} enters phase 2`);
+    }
+    if (u.phase < 3 && frac <= pc.phase3At + 1e-9) {
+      u.phase = 3;
+      u.phaseAt = this.time;
+      u.nextEnrageAt = this.time + pc.enrageEverySeconds;
+      const id = this.addEnemy(pc.bannerEnemy, Math.max(1, u.spawnFloor - Math.max(0, this.cfg.bossReinforce?.floorsBelow ?? 0)), true);
+      const b = this.getUnit(id);
+      if (b) {
+        b.callerId = u.id;
+        b.objective = true;
+        b.x = u.x;
+        b.y = u.y + 160.0;   // toward the party, so it is in view and in reach
+        this.clampToArena(b);
+      }
+      this.note(`${this.label(u)} enters phase 3 and raises a banner`);
+    }
+    if (u.phase >= 3) {
+      if (this.bannerAlive(u)) { u.dmgReduction = pc.bannerDamageReduction; u.dmgReductionLeft = 0.2; }   // protected while the banner stands
+      if (pc.enrageEverySeconds > 0.0 && this.time + 1e-9 >= u.nextEnrageAt) {
+        u.nextEnrageAt += pc.enrageEverySeconds;
+        u.stats.addModifier(StatId.Damage, ModKind.Percent, pc.enrageStep, ModSource.Enrage);
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ boss reinforcements (Goblin Champion)
   private activeCallers(boss: Unit): number {
     let n = 0;
-    for (const o of this.units) if (o.enemy && o.alive && o.callerId === boss.id) ++n;
+    for (const o of this.units) if (o.enemy && o.alive && !o.objective && o.callerId === boss.id) ++n;
     return n;
   }
   /** A boss starts Call Reinforcements when a health threshold is crossed (each only once) or its interval is up, with room under the cap. */
