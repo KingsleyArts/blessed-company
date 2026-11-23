@@ -184,12 +184,12 @@ describe('units: Warrior', () => {
     const hand = run(false);
     StepSeconds(hand.s, 20);
     CHECK(hand.casts() === 0);   // Auto off: never, however long the fight
-    CHECK(hand.s.castActives(hand.w).cast.join('|') === 'Taunt');
+    CHECK(hand.s.castActives(hand.w).join('|') === 'Taunt');
     CHECK(hand.casts() === 1);
-    CHECK(hand.s.castActives(hand.w).cast.length === 0);   // on cooldown now
+    CHECK(hand.s.castActives(hand.w).length === 0);   // on cooldown now
     StepSeconds(hand.s, data.findAbility('Taunt')!.Cooldown + 0.5);
     CHECK(hand.casts() === 1);   // still nothing by itself
-    CHECK(hand.s.castActives(hand.w).cast.join('|') === 'Taunt');
+    CHECK(hand.s.castActives(hand.w).join('|') === 'Taunt');
     CHECK(hand.casts() === 2);
   });
   it('a hand cast ignores the Auto trigger mode but still needs an enemy in reach', () => {
@@ -204,9 +204,9 @@ describe('units: Warrior', () => {
     Place(s, w, 0, 0);
     Place(s, g, 3000, 0);
     s.startFight();
-    CHECK(s.castActives(w).cast.length === 0);   // nothing in the Warrior's reach
+    CHECK(s.castActives(w).length === 0);   // nothing in the Warrior's reach
     Place(s, g, 100, 0);
-    CHECK(s.castActives(w).cast.join('|') === 'Taunt');
+    CHECK(s.castActives(w).join('|') === 'Taunt');
   });
   it('a tap during the swing windup interrupts it and the active goes at once', () => {
     const cfg = defaultCombatConfig();
@@ -227,10 +227,10 @@ describe('units: Warrior', () => {
     while (s.getUnit(w)!.castKind === 0 && guard++ < 300) s.step();   // run until the first swing windup begins
     CHECK(s.getUnit(w)!.castKind !== 0);
     const r = s.castActives(w);
-    CHECK(!r.queued && r.cast.join('|') === 'Taunt' && n === 1);   // cast in the same tick, the windup is cancelled
+    CHECK(r.join('|') === 'Taunt' && n === 1);   // cast in the same tick, the windup is cancelled
     CHECK(s.getUnit(w)!.castKind !== 1 /* CastKind.Auto */ || s.getUnit(w)!.castLeft > 0);
     const again = s.castActives(w);
-    CHECK(!again.queued && again.cast.length === 0);   // on cooldown: nothing to queue
+    CHECK(again.length === 0);   // on cooldown
   });
   it('a tap with nothing ready leaves the swing windup alone', () => {
     const cfg = defaultCombatConfig();
@@ -245,12 +245,12 @@ describe('units: Warrior', () => {
     Place(s, g, 100, 0);
     s.mutableUnit(g)!.hp = 1e6;
     s.startFight();
-    CHECK(s.castActives(w).cast.join('|') === 'Taunt');   // spends the cooldown
+    CHECK(s.castActives(w).join('|') === 'Taunt');   // spends the cooldown
     let guard = 0;
     while (s.getUnit(w)!.castKind === 0 && guard++ < 300) s.step();
     const before = { k: s.getUnit(w)!.castKind, left: s.getUnit(w)!.castLeft };
     const r = s.castActives(w);
-    CHECK(r.cast.length === 0 && !r.queued);
+    CHECK(r.length === 0);
     CHECK(s.getUnit(w)!.castKind === before.k && s.getUnit(w)!.castLeft === before.left);
   });
 });

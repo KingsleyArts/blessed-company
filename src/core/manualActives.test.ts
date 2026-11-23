@@ -32,8 +32,8 @@ describe('manual actives in the run', () => {
     let fired = false;
     for (let i = 0; i < 60 && !fired; i++) {
       const r = rm.castActives(warrior.id);
-      fired = r.cast.includes('Taunt');
-      if (!fired) sim.step();   // queued behind a swing: it goes within a few ticks
+      fired = r.includes('Taunt');
+      if (!fired) sim.step();
     }
     for (let i = 0; i < 30; i++) sim.step();
     expect(casts.filter((c) => c === 'Taunt').length).toBe(1);

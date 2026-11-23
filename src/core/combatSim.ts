@@ -15,7 +15,6 @@ import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './sta
 
 /** DESIGN-DECISIONS 3: the Priest's heal is 8 per cast; also the unit of Group Heal and the Shaman heal. DRAFT, no CSV home yet. */
 /** How long a tapped active waits for the hero to finish its current swing or cast. */
-export const kManualQueueSeconds = 1.5;
 export const kHealBase = 8.0;
 
 const DBL_MAX = Number.MAX_VALUE;
@@ -373,8 +372,6 @@ export class Unit {
   objective = false;
   extraAbilities: ExtraAbility[] = [];
   /** The class passive (ClassData PassiveId) and the swings this unit has made, for a passive that procs every Nth swing. */
-  /** Seconds a hand-cast request waits for the hero to finish its swing or cast (castActives); 0 = none. */
-  manualQueue = 0;
   passiveId = '';
   swingCount = 0;
   /** Priest Mercy shield: damage it absorbs before health, and the seconds it has left. */
@@ -781,7 +778,6 @@ export class CombatSim {
     u.dmgReduction = u.dmgReductionLeft = 0.0;
     u.shieldLeft = 0.0;
     u.mercyShield = u.mercyLeft = 0.0;
-    u.manualQueue = 0.0;
     u.swingCount = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
     u.rageThreatMult = 1.0;
@@ -1352,7 +1348,6 @@ export class CombatSim {
     const dt = this.cfg.dt;
     u.stats.tick(dt);
     if (u.shieldLeft > 0.0) u.shieldLeft = Math.max(0.0, u.shieldLeft - dt);
-    if (u.manualQueue > 0.0) u.manualQueue = Math.max(0.0, u.manualQueue - dt);
     if (u.mercyLeft > 0.0) {
       u.mercyLeft -= dt;
       if (u.mercyLeft <= 0.0) u.mercyShield = u.mercyLeft = 0.0;
@@ -2037,35 +2032,25 @@ export class CombatSim {
     }
   }
 
-  /** The player taps a hero (director Nov 23): casts every active ability of that party hero that is off cooldown and has something to act on; the Auto trigger
-   *  modes do not apply. A basic swing or heal wind-up is interrupted; a hero in the middle of an ability cast cannot start another yet, so a ready ability is queued for kManualQueueSeconds and goes the
-   *  moment the hero is free (`queued`). `cast` lists the ids cast now; both empty: on cooldown, or nothing in reach. */
-  castActives(id: UnitId): { cast: string[]; queued: boolean } {
+  /** The player taps a hero's ability button (director Nov 23): casts every active ability of that party hero that is off cooldown and has something to act on;
+   *  the Auto trigger modes do not apply. It interrupts a basic swing or heal wind-up (refunded, as a fizzled one is; if nothing can cast, the swing carries on)
+   *  but never an ability already being cast. Returns the ids cast; empty: on cooldown, nothing in reach, or mid-ability. */
+  castActives(id: UnitId): string[] {
     const u = this.getUnit(id);
-    const out = { cast: [] as string[], queued: false };
-    if (!u || !u.alive || u.enemy || u.summon || this.state !== FightState.Running) return out;
-    if (u.castKind === CastKind.None) { out.cast = this.manualCastAll(u); return out; }
-    if (u.castKind === CastKind.Auto || u.castKind === CastKind.AutoHeal) {
-      // Director Nov 23: a tap interrupts a basic swing or heal wind-up and casts at once. The swing is refunded (as a fizzled one is); if nothing can cast, it carries on.
-      const keep = { kind: u.castKind, left: u.castLeft, total: u.castTotal, target: u.castTarget, tags: u.castTags, heal: u.castHeal, scale: u.castScale };
-      u.castKind = CastKind.None;
-      u.castLeft = 0.0;
-      out.cast = this.manualCastAll(u);
-      if (out.cast.length > 0) {
-        const interval = 1.0 / this.speedOf(u);
-        u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt);
-        return out;
-      }
-      if (u.alive && u.castKind === CastKind.None) {
-        u.castKind = keep.kind; u.castLeft = keep.left; u.castTotal = keep.total; u.castTarget = keep.target; u.castTags = keep.tags; u.castHeal = keep.heal; u.castScale = keep.scale;
-      }
+    if (!u || !u.alive || u.enemy || u.summon || this.state !== FightState.Running) return [];
+    if (u.castKind === CastKind.None) return this.manualCastAll(u);
+    if (u.castKind !== CastKind.Auto && u.castKind !== CastKind.AutoHeal) return [];
+    const keep = { kind: u.castKind, left: u.castLeft, total: u.castTotal, target: u.castTarget, tags: u.castTags, heal: u.castHeal, scale: u.castScale };
+    u.castKind = CastKind.None;
+    u.castLeft = 0.0;
+    const cast = this.manualCastAll(u);
+    if (cast.length > 0) {
+      const interval = 1.0 / this.speedOf(u);
+      u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt);
+    } else if (u.alive && u.castKind === CastKind.None) {
+      u.castKind = keep.kind; u.castLeft = keep.left; u.castTotal = keep.total; u.castTarget = keep.target; u.castTags = keep.tags; u.castHeal = keep.heal; u.castScale = keep.scale;
     }
-    const ready = (abilityId: string, slot: number): boolean => abilityId !== '' && this.getTimer(u, slot) >= this.cooldownOf(abilityId) - 1e-9;
-    if (ready(u.abilityId, -1) || u.extraAbilities.some((x, i) => !this.cfg.swingAbilities.includes(x.id) && ready(x.id, i))) {
-      u.manualQueue = kManualQueueSeconds;
-      out.queued = true;
-    }
-    return out;
+    return cast;
   }
 
   private manualCastAll(u: Unit): string[] {
@@ -2083,10 +2068,6 @@ export class CombatSim {
   }
 
   private tryAbility(u: Unit): void {
-    if (u.manualQueue > 0.0 && !u.enemy) {   // a tap that had to wait for the swing or cast to end
-      u.manualQueue = 0.0;
-      if (this.manualCastAll(u).length > 0) return;
-    }
     if (!u.enemy && !this.cfg.autoActives) return;   // the player casts these by hand
     this.castAbility(u, u.abilityId, -1, false);
     for (let i = 0; i < u.extraAbilities.length && u.alive; i++) {

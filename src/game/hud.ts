@@ -530,11 +530,7 @@ export class Hud {
   }
 
   private castHeroActives(unitId: number): void {
-    const { cast, queued } = this.rm.castActives(unitId);
-    if (queued) {
-      this.units.addLabel(unitId, 'Queued', lin(1, 0.9, 0.4), 0.8);
-      return;
-    }
+    const cast = this.rm.castActives(unitId);
     if (cast.length === 0) {
       const sim = this.sim();
       const recharging = sim !== undefined && [0, 1].some((k) => { const c = sim.abilityCooldown(unitId, k); return c.valid && c.remaining > 0.05; });

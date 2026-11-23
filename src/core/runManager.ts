@@ -1121,9 +1121,9 @@ export class RunManager {
     return { result, on: on.id };
   }
 
-  /** The player's second tap on a hero: casts that hero's ready active abilities (sim castActives); the ids cast now and whether a tap was queued behind a swing or cast. */
-  castActives(unitId: UnitId): { cast: string[]; queued: boolean } {
-    return this.sim ? this.sim.castActives(unitId) : { cast: [], queued: false };
+  /** The player's second tap on a hero: casts that hero's ready active abilities (sim castActives); the ids cast. */
+  castActives(unitId: UnitId): string[] {
+    return this.sim ? this.sim.castActives(unitId) : [];
   }
 
   castSmiteAt(x: number, y: number): { result: MiracleResult; hit: UnitId[] } {
