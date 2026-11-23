@@ -134,8 +134,6 @@ export class Hud {
   private flashAge = 9;
   private flashRefused = false;
   private armed: MiracleKind | undefined;
-  /** The portrait the player last tapped (director Nov 23): a second tap on it casts that hero's active abilities; the hero selected at the start does not count. */
-  private tappedHero = -1;
   private tuneTab = 0;
   /** The unit shown on the Heroes and Enemies tabs (an index into kTuneUnits). */
   private tuneUnit = [0, 0];
@@ -887,40 +885,49 @@ export class Hud {
       else if (u.mercyShield > 0) outline(this.gTop, whole, lin(0.95, 0.9, 0.6), 2, 0.8);   // Priest Mercy shield
       const id = u.id;
       this.hit(whole, 1, () => {
-        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) { this.castOnHero(id); this.tappedHero = -1; }
-        else if (this.ui.selected === i && this.tappedHero === i) this.castHeroActives(id);   // the second tap: the hero's actives
-        else this.tappedHero = i;
+        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) this.castOnHero(id);
         this.ui.select(i, party.length);
         this.sideDirty = true;
+      });
+      // The ability button (director Nov 23): tapping it casts the hero's active once its bar is full; the portrait itself only opens the Essence menu.
+      this.hit(s.ability, 2, () => {
+        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) { this.castOnHero(id); return; }
+        if (!dead) this.castHeroActives(id);
       });
     }
   }
 
-  /** The two ability tiles beside a portrait (director, Nov 21): the primary above, the second below. A tile shows the ability's icon with a
-   *  dark sweep and the seconds left while it recharges; a hero with no second ability yet shows a placeholder tile. */
+  /** The ability button beside a portrait (director Nov 23): the hero's active ability as an icon over a progress bar that fills while it recharges.
+   *  A full bar with a lit frame means a tap casts it. The primary ability is shown; a hero with none shows its first extra ability. */
   private drawAbilityTiles(sim: CombatSim, u: Unit, s: Layout['slots'][number], i: number, S: number, dead: boolean): void {
-    for (let k = 0; k < 2; ++k) {
-      const r = s.abilities[k];
-      const id = k === 0 ? u.abilityId : u.extraAbilities[0]?.id ?? '';
-      const cd = sim.abilityCooldown(u.id, k);
-      const casting = !dead && u.castKind === CastKind.Ability && id !== '' && u.castAbility === id;
-      const f = cd.valid ? cooldownFraction(cd.remaining, cd.total) : 1;
-      const ready = id !== '' && !dead && f >= 1;
-      plate(this.g, r, S, id === '' ? lin(0.05, 0.05, 0.07) : kHud.ink, { edge: casting ? lin(1, 0.8, 0.2) : ready ? kHud.gold : kHud.bronze, radius: 5 * S, sheen: 0 });
-      if (id === '') {
-        // Placeholder until the hero gets a second ability.
-        this.texts.centered(`pt.ab${i}_${k}`, '?', r, r.h * 0.62, lin(0.4, 0.38, 0.45), 1, true);
-        continue;
-      }
-      const [name, color] = kAbilityIcons[id] ?? ['sun', 0xf1ece4];
-      icon(this.g, name, r.x + r.w / 2, r.y + r.h / 2, r.h * 0.3, dead ? 0x6a6a72 : color);
-      if (!dead && f < 1) {
-        const inset = Math.max(1, S);
-        this.g.fillStyle(0x000000, 0.6).fillRoundedRect(r.x + inset, r.y + inset, r.w - 2 * inset, (r.h - 2 * inset) * (1 - f), 4 * S);
-        this.texts.centered(`pt.ab${i}_${k}`, cd.remaining >= 10 ? `${Math.ceil(cd.remaining)}` : cd.remaining.toFixed(1), r, r.h * 0.46, 0xffffff, 1, true);
-      }
-      if (casting) this.gTop.lineStyle(Math.max(2, 2 * S), lin(1, 0.8, 0.2), 1).strokeRoundedRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 5 * S);
+    const r = s.ability;
+    const k = u.abilityId !== '' ? 0 : 1;
+    const id = k === 0 ? u.abilityId : u.extraAbilities[0]?.id ?? '';
+    const cd = sim.abilityCooldown(u.id, k);
+    const casting = !dead && u.castKind === CastKind.Ability && id !== '' && u.castAbility === id;
+    const f = cd.valid ? cooldownFraction(cd.remaining, cd.total) : 1;
+    const ready = id !== '' && !dead && f >= 1;
+    const hover = ready && r.contains(this.mouse.x, this.mouse.y);
+    if (ready) this.g.fillStyle(kHud.goldLit, 0.28).fillRoundedRect(r.x - 3 * S, r.y - 3 * S, r.w + 6 * S, r.h + 6 * S, 8 * S);
+    plate(this.g, r, S, id === '' ? lin(0.05, 0.05, 0.07) : kHud.ink, { edge: casting ? lin(1, 0.8, 0.2) : hover ? 0xffffff : ready ? kHud.goldLit : kHud.bronze, radius: 6 * S, sheen: 0 });
+    if (id === '') {
+      this.texts.centered(`pt.ab${i}`, '?', r, r.h * 0.5, lin(0.4, 0.38, 0.45), 1, true);
+      return;
     }
+    const pad = Math.max(2, 4 * S);
+    const barH = Math.max(6, r.h * 0.17);
+    const bar = new Rect(r.x + pad, r.bottom() - pad - barH, r.w - 2 * pad, barH);
+    const [name, color] = kAbilityIcons[id] ?? ['sun', 0xf1ece4];
+    const iconArea = new Rect(r.x, r.y, r.w, bar.y - r.y);
+    icon(this.g, name, iconArea.x + iconArea.w / 2, iconArea.y + iconArea.h / 2, Math.min(iconArea.w, iconArea.h) * 0.36, dead ? 0x6a6a72 : ready ? color : lin(0.5, 0.5, 0.55));
+    plate(this.g, bar, S, kHud.ink, { edge: kHud.bronze, radius: barH / 2, sheen: 0 });
+    const hi = Math.max(1, 1.5 * S), bw = (bar.w - 2 * hi) * (dead ? 0 : f), bh = bar.h - 2 * hi;
+    if (bw > 0) {
+      const w = Math.max(bw, bh);
+      this.g.fillStyle(ready ? 0x2f6ee0 : 0x1f3f8a, 1).fillRoundedRect(bar.x + hi, bar.y + hi, w, bh, bh / 2);
+      this.g.fillStyle(ready ? 0x7fb2ff : 0x4a78d0, 1).fillRoundedRect(bar.x + hi, bar.y + hi, w, bh * 0.55, bh * 0.3);
+    }
+    if (casting) this.gTop.lineStyle(Math.max(2, 2 * S), lin(1, 0.8, 0.2), 1).strokeRoundedRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6 * S);
   }
 
   /** Found gear waits for the player to pick the hero it goes to (director, Nov 21): a banner over the room with one button per hero. */
