@@ -2,7 +2,7 @@
 // buttons and the Miracle Gauge, the mini-map with fog, the arrow pad and Teleport, the Essence menu, the portrait strip, the gear toast
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
 import Phaser from 'phaser';
-import { CastKind, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
+import { CastKind, FightState, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType } from '../core/floorGenerator';
 import { kAutoModes } from '../core/runAuto';
 import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
@@ -210,6 +210,7 @@ export class Hud {
     }
     this.drawTopBar(L, S);
     this.drawButtons(L, S);
+    this.drawBossBar(L, S);
     this.drawMinimap(L, S);
     this.drawEssence(L, S);
     this.drawRoomControls(L, S);
@@ -407,6 +408,38 @@ export class Hud {
     let edge = B.w - pad;
     edge = pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false) - 10 * S;
     pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
+  }
+
+  /** The boss's name and health along the top of the room, its next special's cast bar under it, and the reinforcement call-out. */
+  private drawBossBar(L: Layout, S: number): void {
+    const sim = this.sim();
+    const boss = sim?.getUnits().find((u) => u.enemy && u.boss && !u.removed && (u.alive || sim.getState() === FightState.Running));
+    if (!sim || !boss || !this.snap.runActive) return;
+    const g = this.g;
+    const R = L.roomArea;
+    const w = R.w * 0.46, h = Math.max(12, 0.02 * R.h * (S + 0.5));
+    const x = R.x + (R.w - w) / 2;
+    const y = R.bottom() - 0.2 * R.h;   // low in the room, clear of the buttons and the boss's own sprite
+    const name = boss.name === 'Champion' ? 'Goblin Champion' : boss.name;
+    const frac = Math.max(0, Math.min(1, boss.hp / Math.max(1, sim.maxHp(boss))));
+    this.texts.centered('boss.name', name, new Rect(x, y - h * 1.7, w, h * 1.6), kBaseFontPx * 1.5 * S, lin(1, 0.86, 0.5));
+    box(g, new Rect(x - 2, y - 2, w + 4, h + 4), lin(0.02, 0.02, 0.03), 0.9);
+    box(g, new Rect(x, y, w, h), lin(0.22, 0.05, 0.05), 1);
+    if (frac > 0) box(g, new Rect(x, y, w * frac, h), lin(0.85, 0.12, 0.1), 1);
+    for (const t of sim.config().bossReinforce?.hpThresholds ?? []) g.lineStyle(Math.max(1, S), lin(1, 0.9, 0.5), 0.9).lineBetween(x + w * t, y - 2, x + w * t, y + h + 2);   // where it calls its goblins
+    outline(g, new Rect(x - 2, y - 2, w + 4, h + 4), lin(1, 0.82, 0.35), Math.max(1.5, 2 * S));
+    // What it is doing: the special attack's name and a cast bar while one is winding up.
+    const labels: Record<string, string> = { CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave', CallReinforcements: 'Calling reinforcements' };
+    const line = new Rect(x, y + h + 3, w, h * 1.4);
+    if (boss.alive && boss.castKind === CastKind.Ability && labels[boss.castAbility] && boss.castTotal > 0) {
+      const done = Math.min(1, Math.max(0, 1 - boss.castLeft / boss.castTotal));
+      const call = boss.castAbility === 'CallReinforcements';
+      box(g, new Rect(x, y + h + 3, w, h * 0.55), lin(0.04, 0.03, 0.03), 0.9);
+      box(g, new Rect(x, y + h + 3, w * done, h * 0.55), call ? lin(1, 0.85, 0.25) : lin(1, 0.45, 0.2), 1);
+      this.texts.centered('boss.cast', labels[boss.castAbility], new Rect(x, y + h + 3 + h * 0.6, w, h * 1.3), kBaseFontPx * 1.2 * S, call ? lin(1, 0.9, 0.5) : lin(1, 0.6, 0.4));
+    } else if (boss.alive && boss.callCount > 0 && sim.getTime() - boss.lastCallAt < 2.5) {
+      this.texts.centered('boss.cast', 'Reinforcements!', line, kBaseFontPx * 1.4 * S, lin(1, 0.9, 0.5));
+    }
   }
 
   private drawButtons(L: Layout, S: number): void {
@@ -1039,6 +1072,12 @@ ${text}`);
       if (this.ui.paused) this.ui.togglePause();
       this.armed = undefined;
       this.rm.resetAllProgress();
+    } else if (which === 'Floor10') {
+      // Debug: a run that starts on floor 10 at the Goblin Champion with a representative loadout (debugLoadout.ts); it pays nothing into the save.
+      if (this.ui.paused) this.ui.togglePause();
+      this.armed = undefined;
+      this.rm.armFloor10();
+      this.rm.startNewRun();
     } else if (which === 'Reset') {
       this.tuneValue = this.tuneDefaults();
       this.tuneTouched = true;
@@ -1072,7 +1111,7 @@ ${text}`);
     const w = cols > 1 ? area.w * 0.96 : Math.min(area.w * 0.9, Math.max(area.w * 0.6, 420));
     const rowH = Math.max(18, area.h * 0.075);
     const pad = rowH * 0.5;
-    const h = pad + rowH * 1.2 + rowH * 1.1 + (units ? rowH * 2.1 : 0) + perCol * rowH * 1.15 + rowH * 1.4 + rowH * 1.4 + rowH + pad;
+    const h = pad + rowH * 1.2 + rowH * 1.1 + (units ? rowH * 2.1 : 0) + perCol * rowH * 1.15 + rowH * 1.4 + rowH * 1.4 + rowH * 1.2 + rowH + pad;
     const panel = new Rect(area.x + (area.w - w) / 2, area.y + Math.max(0, (area.h - h) / 2), w, Math.min(h, area.h));
     box(this.g, panel, lin(0.03, 0.03, 0.05), 0.93);
     outline(this.g, panel, lin(1, 0.82, 0.35), 2);
@@ -1141,7 +1180,11 @@ ${text}`);
     this.texts.centered('tu.reset', armedR ? 'Click again to ERASE all saved progress and restart' : 'Reset ALL progress (Faith, Gold, unlocks, Temple) - debug',
       reset, kBaseFontPx * 1.1 * S, lin(1, 0.8, 0.8));
     this.hit(reset, 3, () => this.tuneClick('ResetAll'));
-    const hint = new Rect(panel.x + pad, reset.bottom() + pad * 0.3, panel.w - 2 * pad, rowH * 0.9);
+    const f10 = new Rect(panel.x + pad, reset.bottom() + pad * 0.4, panel.w - 2 * pad, rowH * 1.1);
+    this.frame(f10, lin(0.2, 0.08, 0.04), 0.97, f10.contains(this.mouse.x, this.mouse.y), false);
+    this.texts.centered('tu.f10', 'Start a run on floor 10 vs the Goblin Champion (debug loadout, no rewards or save)', f10, kBaseFontPx * 1.1 * S, lin(1, 0.85, 0.6));
+    this.hit(f10, 3, () => this.tuneClick('Floor10'));
+    const hint = new Rect(panel.x + pad, f10.bottom() + pad * 0.3, panel.w - 2 * pad, rowH * 0.9);
     this.texts.fit('tu.hint', this.tuneTab === 0 ? 'Hero numbers are base values (no gear, essence or blessings, before defense). Saved until Reset tuning.' : 'Changes are saved on this device until Reset tuning, which restores the shipped numbers.', hint, kBaseFontPx * S, kTextDim);
   }
 }

@@ -1,9 +1,14 @@
-// Query-string options for testing (the Unreal tol.* console variables): ?seed=N&floor=N&priest=1&mult=1.3&cast=0&test=1&reset=1&fps=30&dpr=1.5.
+// Query-string options for testing (the Unreal tol.* console variables): ?seed=N&floor=N&priest=1&boss=1&bossHp=1&bossDmg=1&mult=1.3&cast=0&test=1&reset=1&fps=30&dpr=1.5.
 export interface Params {
   seed: number;
   /** tol.NextRun start floor (1 = normal). */
   floor: number;
   priest: boolean;
+  /** Testing build: start the run on floor 10 at the Goblin Champion with the debug loadout (src/core/debugLoadout.ts). */
+  boss: boolean;
+  /** Boss health and damage multipliers for that debug start. */
+  bossHp: number;
+  bossDmg: number;
   enemyMult: number;
   castTimes: boolean;
   /** Testing build: 10x speed step and the tuning menu while paused. On by default in the dev server. */
@@ -27,6 +32,9 @@ export function readParams(search: string, dev = import.meta.env.DEV): Params {
     seed: Math.max(0, Math.trunc(num('seed', 0))),
     floor: Math.max(1, Math.trunc(num('floor', 1))),
     priest: flag('priest', false),
+    boss: flag('boss', false),
+    bossHp: Math.max(0.01, num('bossHp', 1)),
+    bossDmg: Math.max(0, num('bossDmg', 1)),
     enemyMult: Math.max(0.1, num('mult', 1.3)),
     castTimes: flag('cast', true),
     testing: flag('test', dev),

@@ -23,6 +23,8 @@ export const kHeroMotion = {
  *  one per unit name. 1 everywhere = the shipped sizes. Saved with the other tuning values until the director locks them in. */
 export const spriteSizes = { party: 1, enemy: 1, unit: {} as Record<string, number> };
 export const unitSpriteSize = (name: string): number => spriteSizes.unit[name] ?? 1;
+/** A boss stands this much larger than its sprite's normal size (the Goblin Champion). */
+export const kBossSpriteScale = 1.5;
 
 /** What happened to one hero recently, as clocks counting up since each event (99 = long ago). */
 export interface HeroFx {

@@ -3,13 +3,14 @@
 // shrinks a little with its HP, a dead one is a flat marker. Bars, cast bars, shield frames and floating numbers are drawn over them.
 import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
+import { kNoUnit } from '../core/eventBus';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
 import { formatAmount } from '../core/uiText';
 import { fillFraction, floatAnimAt, jitter } from '../ui/hudLayout';
 import { barVisible, kHealOffsetPx, kHealSize, pushFloat, readability, type FloatEntry, type FloatKind } from './combatText';
 import { TextPool, classColor, lin } from './draw';
-import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, type HeroFx } from './heroMotion';
+import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, kBossSpriteScale, type HeroFx } from './heroMotion';
 import type { RoomView } from './roomView';
 
 const kBodyXY = 1.7;
@@ -257,7 +258,7 @@ export class UnitView {
         v.anim = full;
         v.sprite.play(`gob_${full}`);
       }
-      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * pxPerUu).setDepth(depth);
+      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
       return;
     }
     if (v.hero) {
@@ -313,7 +314,7 @@ export class UnitView {
     }, fx);
     const foot = this.room.project(p.x + pose.dx, p.y, 0);
     const lifted = this.room.project(p.x + pose.dx, p.y, pose.lift);
-    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * pxPerUu;
+    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
     // Shadow stays on the floor and shrinks a little as the hero rises.
     const g = v.gfx;
     const rx = 50 * kBodyXY * pxPerUu * (1 - Math.min(0.4, pose.lift / 120));
@@ -391,23 +392,53 @@ export class UnitView {
           g.fillStyle(u.enemy ? lin(1, 0.45, 0.2) : lin(1, 0.8, 0.2), 1).fillRect(left, top, cw * done, chh);
         }
       }
-      // Telegraph (a Brute's Crushing Blow): a red ring on the hero it is aimed at that tightens as the bar fills, and a line to the Brute.
-      if (u.enemy && u.castKind === CastKind.Ability && u.castAbility === 'CrushingBlow' && u.castTotal > 0) {
-        const t = sim.getUnit(u.castTarget);
-        if (t && t.alive) {
-          const tp = this.worldPos(t);
-          const done = Math.min(1, Math.max(0, 1 - u.castLeft / u.castTotal));
-          const r = 90 * (1.5 - 0.5 * done);
+      // Telegraphs. A single-target blow (a Brute's Crushing Blow, the Champion's Crushing Strike): a red ring on the hero it is aimed at that
+      // tightens as the bar fills, and a line to the attacker. Sweeping Cleave: the whole danger circle around the Champion, filling in as the
+      // windup runs. Call Reinforcements: a gold ring that closes in on the Champion.
+      if (u.enemy && u.castKind === CastKind.Ability && u.castTotal > 0) {
+        const done = Math.min(1, Math.max(0, 1 - u.castLeft / u.castTotal));
+        const pulse = 0.55 + 0.35 * Math.sin(this.clock * 14);
+        const circle = (cx: number, cy: number, r: number): Phaser.Geom.Point[] => {
           const pts: Phaser.Geom.Point[] = [];
-          for (let k = 0; k <= 32; ++k) {
-            const a = (2 * Math.PI * k) / 32;
-            const q = this.room.project(tp.x + r * Math.cos(a), tp.y + r * Math.sin(a), 0);
+          for (let k = 0; k <= 40; ++k) {
+            const a = (2 * Math.PI * k) / 40;
+            const q = this.room.project(cx + r * Math.cos(a), cy + r * Math.sin(a), 0);
             pts.push(new Phaser.Geom.Point(q.x, q.y));
           }
-          const pulse = 0.55 + 0.35 * Math.sin(this.clock * 14);
-          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.15, 0.1), pulse).strokePoints(pts, false);
-          const foot = this.room.project(tp.x, tp.y, 0);
-          g.lineStyle(Math.max(1, 2 * scale), lin(1, 0.2, 0.1), 0.45).lineBetween(s.x, s.y, foot.x, foot.y);
+          return pts;
+        };
+        if (u.castAbility === 'CrushingBlow' || u.castAbility === 'CrushingStrike') {
+          const t = sim.getUnit(u.castTarget);
+          if (t && t.alive) {
+            const tp = this.worldPos(t);
+            const r = (u.boss ? 120 : 90) * (1.5 - 0.5 * done);
+            g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.15, 0.1), pulse).strokePoints(circle(tp.x, tp.y, r), false);
+            const foot = this.room.project(tp.x, tp.y, 0);
+            g.lineStyle(Math.max(1, 2 * scale), lin(1, 0.2, 0.1), 0.45).lineBetween(s.x, s.y, foot.x, foot.y);
+          }
+        } else if (u.castAbility === 'SweepingCleave') {
+          const cp = this.worldPos(u);
+          const R = sim.areaRadiusOf('SweepingCleave');
+          g.fillStyle(lin(1, 0.2, 0.1), 0.1 + 0.22 * done).fillPoints(circle(cp.x, cp.y, R * Math.max(0.15, done)), true);
+          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.2, 0.1), pulse).strokePoints(circle(cp.x, cp.y, R), false);
+        } else if (u.castAbility === 'CallReinforcements') {
+          const cp = this.worldPos(u);
+          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.85, 0.25), pulse).strokePoints(circle(cp.x, cp.y, 420 * (1 - 0.7 * done)), false);
+        }
+      }
+      // Reinforcements that just arrived: an expanding gold ring on each, so the call is easy to spot.
+      if (u.enemy && u.callerId !== kNoUnit) {
+        const age = sim.getTime() - u.spawnTime;
+        if (age >= 0 && age < 1.2) {
+          const cp = this.worldPos(u);
+          const k = age / 1.2;
+          const pts: Phaser.Geom.Point[] = [];
+          for (let j = 0; j <= 24; ++j) {
+            const a = (2 * Math.PI * j) / 24;
+            const q = this.room.project(cp.x + 160 * k * Math.cos(a), cp.y + 160 * k * Math.sin(a), 0);
+            pts.push(new Phaser.Geom.Point(q.x, q.y));
+          }
+          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.85, 0.25), 1 - k).strokePoints(pts, false);
         }
       }
       // Divine Shield: a blue frame and the seconds left.

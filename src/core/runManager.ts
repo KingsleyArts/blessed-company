@@ -28,6 +28,8 @@ import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeNa
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
 import { heroLabel, heroSkills, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet } from './heroSheet';
+import { installChampion } from './championConfig';
+import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, partyHpFraction } from './runSim';
 import { ModKind, ModSource } from './statResolver';
 import {
@@ -196,7 +198,7 @@ interface Timer { at: number; fn: () => void }
 
 export class RunManager {
   // ---- run layer ----
-  private flow = new RunFlow();
+  private flow = this.newFlow();
   private stats = new RunStats();
   private floorSize: FloorSize | undefined;
   private meta: MetaSave = makeMeta();
@@ -210,6 +212,11 @@ export class RunManager {
   private hook: TransitionHook | undefined;
   private playSpeed = 1;   // Params.Speed: walk pace and Auto step delay (the combat speed is the HUD's)
   private nextRun: NextRunSetup = { startFloor: 1, priest: false };
+  /** Testing builds: the Floor 10 debug start armed for the next run (one shot), the loadout of the debug run in progress (or just ended), and the boss multipliers. */
+  private armedDebug: Floor10Loadout | undefined;
+  private debugRun: Floor10Loadout | undefined;
+  private debugArrival = false;
+  private bossMults = { health: 1, damage: 1 };
   private listeners: ((c: RunChange) => void)[] = [];
   private clock = 0;   // unscaled seconds (world time for the timers)
   private stepTimer: Timer | undefined;
@@ -262,6 +269,18 @@ export class RunManager {
   setPaused(p: boolean): void { this.paused = p; }
   setCombatSpeed(s: number): void { this.combatSpeed = Math.min(64, Math.max(0, s)); }
   getPlaySpeed(): number { return this.playSpeed; }
+  /** Testing builds: the next run starts on floor 10 at the Goblin Champion with a representative loadout (debugLoadout.ts; `over` changes any of it). */
+  armFloor10(over: Partial<Floor10Loadout> = {}): void {
+    this.armedDebug = mergeFloor10Loadout(over);
+    this.nextRun = { startFloor: 10, priest: false };
+  }
+  /** The loadout of the Floor 10 debug run in progress (or the last one until the next run starts); undefined for a normal run. Such a run earns no rewards and is never saved. */
+  getDebugRun(): Floor10Loadout | undefined { return this.debugRun; }
+  private newFlow(): RunFlow {
+    const f = new RunFlow();
+    f.config().championBoss = true;   // floor 10's boss room holds the Goblin Champion
+    return f;
+  }
   armNextRun(startFloor: number, priest: boolean): void { this.nextRun = { startFloor: Math.max(1, startFloor), priest }; }
 
   // ------------------------------------------------------------------------------------------ meta
@@ -300,17 +319,18 @@ export class RunManager {
   private syncMeta(): void {
     let changed = false;
     const gold = this.flow.consumeGoldDelta();
-    if (gold !== 0) {
+    if (this.debugRun) this.flow.consumePriestUnlock();   // a debug run pays nothing into the save: no Faith, no Priestess, no best floor, no permanent gear
+    else if (gold !== 0) {
       this.meta.gold = Math.min(kMetaMaxGold, this.meta.gold + gold);
       changed = true;
     }
-    if (this.flow.consumePriestUnlock() && !this.meta.priestUnlocked) {
+    if (!this.debugRun && this.flow.consumePriestUnlock() && !this.meta.priestUnlocked) {
       this.meta.priestUnlocked = true;
       if (activeParty(this.meta).length < kActiveSlots) toggleActiveHero(this.meta, rosterPriestClass());
       changed = true;
     }
     const floor = this.flow.getRun().floorNumber;
-    if (floor > this.meta.bestFloor) {
+    if (!this.debugRun && floor > this.meta.bestFloor) {
       this.meta.bestFloor = floor;
       changed = true;
     }
@@ -360,7 +380,12 @@ export class RunManager {
   }
 
   private flowStart(seed: number, testSetup: boolean): void {
-    this.flow = new RunFlow();
+    this.flow = this.newFlow();
+    const debug = testSetup ? this.armedDebug : undefined;
+    this.armedDebug = undefined;
+    this.debugRun = debug;
+    this.debugArrival = !!debug;
+    this.bossMults = debug ? { health: debug.bossHealthMult, damage: debug.bossDamageMult } : { health: 1, damage: 1 };
     this.stats.reset();
     this.flow.setGearChoice(this.opts.gearChoice);
     if (this.floorSize) this.flow.setFloorSize(this.floorSize);
@@ -373,7 +398,9 @@ export class RunManager {
     const priest = testSetup && this.nextRun.priest;
     const startFloor = testSetup ? this.nextRun.startFloor : 1;
     if (testSetup) this.nextRun = { startFloor: 1, priest: false };
+    if (debug) this.flow.setPermanentGear(undefined);   // levels found in a debug run live in the run only, never in the save
     this.flow.start(seed, priest, startFloor);
+    if (debug) applyFloor10Loadout(this.flow, debug);
   }
 
   private pushEssenceToSim(): void {
@@ -389,6 +416,9 @@ export class RunManager {
     if (this.opts.castTimes) installShippedCastTimes(cfg);
     cfg.randomEnemySpawn = true;
     cfg.swingAbilities = ['Cleave', 'CrushingBlow'];   // Warrior Cleave and the Brute's Crushing Blow replace a swing instead of casting on their own
+    installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
+    cfg.bossHealthMult = this.bossMults.health;
+    cfg.bossDamageMult = this.bossMults.damage;
     cfg.lastHealerAttacks = true;   // a lone Shaman attacks instead of healing itself
     cfg.healerSmitesWhenIdle = true;   // a Priest with nobody to heal closes in and casts Searing Light
     cfg.greaterSpiritPersists = true;   // a Greater Spirit waits out the gap between fights
@@ -594,7 +624,7 @@ export class RunManager {
 
   /** Saves the run as it stands. Only called at safe moments: run or floor start, a room entered without a fight, a fight won. */
   private takeRunSave(withUnits: boolean): void {
-    if (!this.flow.active()) return;
+    if (!this.flow.active() || this.debugRun) return;   // a debug run is never saved
     const units = [];
     if (withUnits && this.sim) {
       for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) units.push({ name: u.name, hp: u.hp, alive: u.alive });
@@ -613,7 +643,9 @@ export class RunManager {
     this.cancelTransition();
     this.ensureMetaLoaded();
     this.playSpeed = Math.max(1, this.meta.defaultSpeed);
-    const flow = new RunFlow();
+    this.debugRun = undefined;   // a saved run is always a normal one
+    this.bossMults = { health: 1, damage: 1 };
+    const flow = this.newFlow();
     flow.setGearChoice(this.opts.gearChoice);
     if (this.floorSize) flow.setFloorSize(this.floorSize);
     this.flow = flow;
@@ -621,7 +653,7 @@ export class RunManager {
     this.applyMetaToFlow();
     flow.setPriestOwned(this.meta.priestUnlocked);
     if (!flow.restore(cp.flow)) {
-      this.flow = new RunFlow();
+      this.flow = this.newFlow();
       return false;
     }
     this.bot = new RunBot(Number(cp.flow.seed % 2n ** 52n) || 1);
@@ -851,8 +883,23 @@ export class RunManager {
       }
     }
     this.pushEssenceToSim();   // ranks apply at the start of every fight (a character that just joined has zero ranks)
+    this.applyDebugArrival();
     this.notify(RunChange.FightStarted);
     return true;
+  }
+
+  /** Floor 10 debug start: heroes arrive at the loadout's health fraction and the miracle gauge at its fraction (once, after Essence and gear are on them). */
+  private applyDebugArrival(): void {
+    const lo = this.debugRun;
+    const sim = this.sim;
+    if (!lo || !sim || !this.debugArrival) return;
+    this.debugArrival = false;
+    for (const u of sim.getUnits()) {
+      if (u.enemy || u.summon || u.removed || !u.alive) continue;
+      u.hp = Math.max(1, sim.maxHp(u) * Math.min(1, Math.max(0, lo.startHpFraction)));
+    }
+    const g = sim.getGauge();
+    g.restore(g.capacity() * Math.min(1, Math.max(0, lo.startGaugeFraction)));
   }
 
   private handleEntry(entry: RoomEntry): void {
@@ -940,10 +987,12 @@ export class RunManager {
 
   private finishRun(): void {
     const r = this.flow.getResults();
-    if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
-    this.saveMeta();
-    this.runSaveText = undefined;   // an ended run has nothing to continue
-    this.notify(RunChange.RunSaved);
+    if (!this.debugRun) {
+      if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
+      this.saveMeta();
+      this.runSaveText = undefined;   // an ended run has nothing to continue
+      this.notify(RunChange.RunSaved);
+    }
     this.notify(RunChange.RunEnded);
     if (this.auto) {
       this.auto = false;
@@ -1199,7 +1248,7 @@ export class RunManager {
    *  party unit in a throwaway sim, through the same EssenceApply and GearApply calls a fight uses. */
   getHeroes(): HeroSheet[] {
     this.ensureMetaLoaded();
-    const flow = new RunFlow();
+    const flow = this.newFlow();
     this.applyMetaToFlow(flow);
     const side = flow.getSidebar();
     const out: HeroSheet[] = [];

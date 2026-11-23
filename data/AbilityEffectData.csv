@@ -17,3 +17,5 @@ BruteTaunt_1,BruteTaunt,0,ApplyModifier,Self,Taunt,1,3,PLACEHOLDER draft: whole 
 ShamanHeal_1,ShamanHeal,0,Heal,Self,,0.25,0,PLACEHOLDER draft: value = heal scale x base heal 8 (2 HP per heal; was 8 hard-coded; retuned Nov 12 toward the ~20 s fight); scaled by 1.08^(floor-1) like other enemy stats; adds no threat
 Bloodrush_1,Bloodrush,0,Rush,RushTarget,,1.8,0,director Nov 21: rush an enemy and hit for Value x Damage (180%); Duration unused; the 3x threat is AbilityData ThreatMultiplier; rush speed, range and time limit are CombatConfig bloodrush*
 CrushingBlow_1,CrushingBlow,0,Damage,CurrentTarget,,8,0,director Nov 22 PLACEHOLDER draft: Value = damage scale x the Brute's Damage (8x: about 29 on a floor 1 Warrior); CurrentTarget = the target locked when the cast began
+CrushingStrike_1,CrushingStrike,0,Damage,CurrentTarget,,7,0,PLACEHOLDER draft: Value = damage scale x the Champion Damage (7x); CurrentTarget = the target locked when the cast began
+SweepingCleave_1,SweepingCleave,0,Damage,AreaAroundSelf,,2.5,380,PLACEHOLDER draft: Value = damage scale x the Champion Damage (2.5x to EVERY hero in range); Duration column = area RADIUS around the Champion

@@ -20,6 +20,8 @@ export interface RunConfig {
   waveMinSeconds: number;
   waveMaxSeconds: number;
   endRunAfterBossFloor: boolean;
+  /** The boss room holds the Goblin Champion alone (it calls its own reinforcements) instead of an ordinary pack. Off keeps the Unreal parity behaviour. */
+  championBoss: boolean;
   essence: EssenceConfig;
   floor: Config;
 }
@@ -42,6 +44,7 @@ export function defaultRunConfig(): RunConfig {
     waveMinSeconds: 6,
     waveMaxSeconds: 12,
     endRunAfterBossFloor: true,
+    championBoss: false,
     essence: shippedEssenceConfig(),
     floor: defaultConfig(),
   };

@@ -284,7 +284,8 @@ export class RunScene extends Phaser.Scene {
 
   newRun(): void {
     this.overlay.hide();
-    if (this.params.floor > 1 || this.params.priest) this.rm.armNextRun(this.params.floor, this.params.priest);
+    if (this.params.boss && this.params.testing) this.rm.armFloor10({ bossHealthMult: this.params.bossHp, bossDamageMult: this.params.bossDmg });   // the Floor 10 debug start (testing builds only)
+    else if (this.params.floor > 1 || this.params.priest) this.rm.armNextRun(this.params.floor, this.params.priest);
     this.rm.startRunWithFights(this.params.seed);
   }
 

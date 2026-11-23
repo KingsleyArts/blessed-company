@@ -116,8 +116,27 @@ export interface CombatConfig {
   /** Enemy swing abilities (Brute Crushing Blow): the first use is this many seconds into the fight, plus the stagger for each same-name enemy already on the field. */
   enemyOpenerSeconds: number;
   enemyOpenerStagger: number;
+  /** Seconds a unit cannot start its next swing after one of these swing abilities lands (the Champion's recovery window). */
+  abilityRecovery: Map<string, number>;
+  /** Boss health and damage multipliers on top of floor scaling (debug and tuning; 1 = as drafted). */
+  bossHealthMult: number;
+  bossDamageMult: number;
+  /** A boss that calls reinforcements (the Goblin Champion); undefined = none. */
+  bossReinforce: BossReinforceConfig | undefined;
   readyAtStartAbilities: string[];
   logCapacity: number;
+}
+
+/** Call Reinforcements: a boss casts it when its health first falls to each threshold (fraction of max, descending), and/or every intervalSeconds (0 = off).
+ *  Never more than maxActive of its callers alive at once; a call that would exceed it waits until there is room. */
+export interface BossReinforceConfig {
+  hpThresholds: number[];
+  intervalSeconds: number;
+  enemies: string[];
+  maxActive: number;
+  castSeconds: number;
+  /** The called goblins are built as an ordinary enemy this many floors shallower than the boss's floor (0 = the boss's own floor scaling). */
+  floorsBelow: number;
 }
 
 export function defaultCombatConfig(): CombatConfig {
@@ -200,6 +219,10 @@ export function defaultCombatConfig(): CombatConfig {
     swingAbilities: [],
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
+    abilityRecovery: new Map(),
+    bossHealthMult: 1.0,
+    bossDamageMult: 1.0,
+    bossReinforce: undefined,
     readyAtStartAbilities: ['Taunt'],
     logCapacity: 4096,
   };
@@ -215,6 +238,8 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     autoCastTimes: new Map(c.autoCastTimes),
     projectileUnits: [...c.projectileUnits],
     swingAbilities: [...c.swingAbilities],
+    abilityRecovery: new Map(c.abilityRecovery),
+    bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
     autoPowerMult: new Map(c.autoPowerMult),
     autoSpeedMult: new Map(c.autoSpeedMult),
     abilityPowerMult: new Map(c.abilityPowerMult),
@@ -300,6 +325,16 @@ export class Unit {
   castScale = 1;
   castAbility = '';
   castSlot = -1;
+  /** The boss that called this enemy (Call Reinforcements); kNoUnit for ordinary enemies. */
+  callerId: UnitId = kNoUnit;
+  /** Boss: how many reinforcement calls it has made, the sim time of the last one (for the HUD flash), the next interval call, the floor it spawned on. */
+  callCount = 0;
+  lastCallAt = -1;
+  nextCallAt = 0;
+  reinforceStage = 0;
+  spawnFloor = 1;
+  /** Sim time this unit appeared (reinforcement visuals). */
+  spawnTime = 0;
   extraAbilities: ExtraAbility[] = [];
   trigger: TriggerMode = 'OnCooldown';
   targetTypes: TargetType[] = ['Closest'];
@@ -503,9 +538,9 @@ export class CombatSim {
     const floors = Math.max(0, floorNumber - 1);
     const hpGrowth = this.cfg.floorHealthScaling >= 0.0 ? this.cfg.floorHealthScaling : this.cfg.floorScaling;
     const dmgGrowth = this.cfg.floorDamageScaling >= 0.0 ? this.cfg.floorDamageScaling : this.cfg.floorScaling;
-    const hpScale = this.cfg.enemyStatMult * Math.pow(hpGrowth, floors);
-    const scale = this.cfg.enemyStatMult * Math.pow(dmgGrowth, floors); // damage (and enemy heal) scale
-    if (floorNumber > 1 || this.cfg.enemyStatMult !== 1.0) {
+    const hpScale = this.cfg.enemyStatMult * Math.pow(hpGrowth, floors) * (row.IsBoss ? this.cfg.bossHealthMult : 1.0);
+    const scale = this.cfg.enemyStatMult * Math.pow(dmgGrowth, floors) * (row.IsBoss ? this.cfg.bossDamageMult : 1.0); // damage (and enemy heal) scale
+    if (floorNumber > 1 || this.cfg.enemyStatMult !== 1.0 || (row.IsBoss && (this.cfg.bossHealthMult !== 1.0 || this.cfg.bossDamageMult !== 1.0))) {
       u.stats.addModifier(StatId.Health, ModKind.Multiplier, hpScale, ModSource.FloorScaling);
       u.stats.addModifier(StatId.Damage, ModKind.Multiplier, scale, ModSource.FloorScaling);
     }
@@ -531,6 +566,9 @@ export class CombatSim {
     }
     u.elite = row.IsElite;
     u.boss = row.IsBoss;
+    u.spawnFloor = floorNumber;
+    u.spawnTime = this.time;
+    if (u.boss && this.cfg.bossReinforce && this.cfg.bossReinforce.intervalSeconds > 0.0) u.nextCallAt = this.time + this.cfg.bossReinforce.intervalSeconds;
     u.healer = row.RoleTag === 'Healer';
     u.archer = row.RoleTag === 'Ranged';
     switch (row.RoleTag) {
@@ -636,7 +674,7 @@ export class CombatSim {
       if (fixated) u.target = fixated.id;
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
-      else if (!fixated) this.updateMovement(u);
+      else if (!fixated && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
       if (u.castKind !== CastKind.None) {
         this.advanceCast(u);
         // A cast-bound caster has no swing timer to wait on: the next cast (or a ready ability, which gets the gap first) starts on the
@@ -646,7 +684,8 @@ export class CombatSim {
           if (u.alive && (u.castKind as CastKind) === CastKind.None) this.tryAuto(u);
         }
       } else {
-        this.tryAbility(u);
+        if (u.boss) this.tryReinforce(u);
+        if (u.castKind === CastKind.None) this.tryAbility(u);
         if (u.alive && u.castKind === CastKind.None) this.tryAuto(u);
       }
     }
@@ -1158,6 +1197,7 @@ export class CombatSim {
     victim.tauntLeft = 0.0;
     victim.tauntEnemiesLeft = 0.0;
     if (!victim.enemy) this.retireSpiritsOf(victim.id, 'vanishes (its Summoner died)');
+    if (victim.boss) for (const o of this.units) if (o.enemy && o.alive && o.callerId === victim.id) this.kill(o, kNoUnit);   // the called goblins break with their Champion
     const k = this.getUnit(killer);
     if (k) ++k.kills;
     if (victim.enemy) ++this.enemiesKilled;
@@ -1969,6 +2009,7 @@ export class CombatSim {
 
   /** The cast bar filled: apply the effects to whoever is valid now; with nothing to hit it fizzles and the cooldown is refunded. */
   private resolveAbilityCast(u: Unit): void {
+    if (u.castAbility === 'CallReinforcements') { this.spawnReinforcements(u); return; }
     const ab = this.data.findAbility(u.castAbility);
     const effects = this.sortedEffects(u.castAbility);
     if (effects.length === 0 || !ab) return;
@@ -1977,6 +2018,65 @@ export class CombatSim {
     if (this.effectTargets(u, effects[0]).length === 0) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility)); return; }
     this.bus.raise('AbilityCast', { caster: u.id, abilityId: ab.Name });
     for (const eff of effects) this.applyEffect(u, eff);
+    const rec = u.enemy ? this.cfg.abilityRecovery.get(u.castAbility) ?? 0.0 : 0.0;
+    if (rec > 0.0) u.attackTimer -= rec;   // recovery: no swing for this long after the blow
+  }
+
+  /** The radius an area ability covers around its caster (the first effect's Duration column, else the shared area radius): the HUD draws it as a telegraph. */
+  areaRadiusOf(abilityId: string): number {
+    const e = this.sortedEffects(abilityId)[0];
+    return e && e.Duration > 0 ? e.Duration : this.cfg.areaRadius;
+  }
+
+  // ------------------------------------------------------------------ boss reinforcements (Goblin Champion)
+  private activeCallers(boss: Unit): number {
+    let n = 0;
+    for (const o of this.units) if (o.enemy && o.alive && o.callerId === boss.id) ++n;
+    return n;
+  }
+  /** A boss starts Call Reinforcements when a health threshold is crossed (each only once) or its interval is up, with room under the cap. */
+  private tryReinforce(u: Unit): void {
+    const rc = this.cfg.bossReinforce;
+    if (!rc || !u.boss || !u.alive || u.castKind !== CastKind.None || rc.enemies.length === 0) return;
+    if (this.activeCallers(u) + rc.enemies.length > rc.maxActive) return;   // wait for room
+    const frac = u.hp / this.maxHp(u);
+    let due = false;
+    while (u.reinforceStage < rc.hpThresholds.length && frac <= rc.hpThresholds[u.reinforceStage] + 1e-9) { ++u.reinforceStage; due = true; }   // a threshold fires once, however hard the hit that crossed it
+    if (!due && rc.intervalSeconds > 0.0 && this.time + 1e-9 >= u.nextCallAt) due = true;
+    if (!due) return;
+    if (rc.intervalSeconds > 0.0) u.nextCallAt = this.time + rc.intervalSeconds;
+    const w = Math.max(0.0, this.cfg.castTimeScale) * rc.castSeconds;
+    u.castTarget = kNoUnit;
+    if (w > 0.0) {
+      this.startCast(u, CastKind.Ability, w, kNoUnit, 0, 0.0);
+      u.castAbility = 'CallReinforcements';
+      u.castSlot = -1;
+    } else {
+      this.spawnReinforcements(u);
+    }
+  }
+  private spawnReinforcements(u: Unit): void {
+    const rc = this.cfg.bossReinforce;
+    if (!rc || !u.alive) return;
+    let room = rc.maxActive - this.activeCallers(u);
+    let n = 0;
+    for (const name of rc.enemies) {
+      if (room <= 0) break;
+      const id = this.addEnemy(name, Math.max(1, u.spawnFloor - Math.max(0, rc.floorsBelow)), true);
+      const e = this.getUnit(id);
+      if (!e) continue;
+      e.callerId = u.id;
+      // They arrive around the boss, on the party's side of it.
+      const a = (n * 2.0 * Math.PI) / Math.max(1, rc.enemies.length) + 0.6;
+      e.x = u.x + Math.cos(a) * 220.0;
+      e.y = u.y + Math.sin(a) * 220.0;
+      this.clampToArena(e);
+      ++n;
+      --room;
+    }
+    ++u.callCount;
+    u.lastCallAt = this.time;
+    this.note(`${this.label(u)} calls reinforcements (${n})`);
   }
 
   private applyEffect(u: Unit, eff: AbilityEffectRow): void {
