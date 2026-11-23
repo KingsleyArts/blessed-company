@@ -30,6 +30,8 @@ export interface Layout {
   roomArea: Rect;
   controlBand: Rect;
   portraitStrip: Rect;
+  /** Right edge of the strip with the reserved fourth slot filled: the Teleport button keeps clear of it so a new hero never overlaps it. */
+  reservedRight: number;
   slots: PortraitSlot[];
   slotCount: number;
 }
@@ -58,7 +60,7 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const textH = 0.02 * h;
   const margin = 0.012 * h;
   const chrome = barGap + hpH + barGap + textH + margin;
-  let p = 0.105 * h;
+  let p = 0.095 * h;
   const n = Math.max(kReservedPortraits, slotCount);
   p = Math.min(p, (0.5 * w) / (n * 2.13));
   const iGap = 0.06 * p;
@@ -77,6 +79,7 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
     const hpText = new Rect(x, hp.bottom() + barGap, sw, textH);
     slots.push({ portrait, ability, whole: new Rect(x, stripTop, sw, hp.bottom() - stripTop), hp, hpText });
   }
+  const reservedRight = x0 + Math.max(kReservedPortraits, slotCount) * (sw + sgap) - sgap;
   const portraitStrip = new Rect(x0, stripTop, slotCount > 0 ? slotCount * (sw + sgap) - sgap : 0, h - margin - stripTop);
   const roomTop = by + bh + 0.01 * h;
   const roomBottom = h - (chrome + 0.105 * h);
@@ -94,7 +97,7 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const gw = bh * 0.34;
   const gauge = new Rect(mx + mw + bgap * 2.2, stackTop + bh * 0.3, gw, stackH - bh * 0.3);
   const gaugeCount = new Rect(gauge.x - bh * 0.3, gauge.bottom() + bgap * 0.4, gw + bh * 0.6, countH);
-  return { topBar, pause, speed, autoBtn, autoOpts, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, minimap, essence, roomArea, controlBand, portraitStrip, slots, slotCount };
+  return { topBar, pause, speed, autoBtn, autoOpts, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, minimap, essence, roomArea, controlBand, portraitStrip, reservedRight, slots, slotCount };
 }
 
 export function portraitAt(L: Layout, px: number, py: number): number {
@@ -179,7 +182,7 @@ export function computeRoomControls(L: Layout): RoomControls {
   const left = new Rect(x0, y0 + s + g, s, s);
   const down = new Rect(x0 + s + g, y0 + s + g, s, s);
   const right = new Rect(x0 + 2 * (s + g), y0 + s + g, s, s);
-  const stripRight = L.slotCount > 0 ? L.portraitStrip.right() : band.x;
+  const stripRight = L.reservedRight;
   const gap = 0.5 * s;
   const avail = x0 - gap - (stripRight + gap);
   const tw = Math.max(0, Math.min(avail, 0.3 * band.w));
