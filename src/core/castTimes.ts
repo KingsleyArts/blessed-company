@@ -38,6 +38,6 @@ export function installLegacyCastTimes(cfg: CombatConfig): void {
     ['Grunt', 0.3], ['Brute', 0.5], ['Archer', 0.5], ['Shaman', 0.6],
   ]);
   cfg.abilityCastTimes = new Map([
-    ['GroupHeal', 1.5], ['Fireball', 1.2], ['Execute', 0.4], ['GreaterSpirit', 2.0], ['Cleave', 0.4],
+    ['GroupHeal', 1.5], ['Fireball', 1.2], ['Execute', 0.4], ['GreaterSpirit', 2.0],
   ]);
 }

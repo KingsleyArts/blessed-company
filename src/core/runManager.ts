@@ -415,7 +415,9 @@ export class RunManager {
     cfg.enemyStatMult = Math.fround(this.opts.enemyMult);
     if (this.opts.castTimes) installShippedCastTimes(cfg);
     cfg.randomEnemySpawn = true;
-    cfg.swingAbilities = ['Cleave', 'CrushingBlow'];   // Warrior Cleave and the Brute's Crushing Blow replace a swing instead of casting on their own
+    cfg.swingAbilities = ['CrushingBlow'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
+    cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
+    cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };   // director Nov 23, Priest passive Mercy: overheal becomes a shield (DRAFT)
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;

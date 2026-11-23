@@ -446,6 +446,11 @@ export class UnitView {
         const side = 1.6 * kBarLiftPx * scale;
         g.lineStyle(3, lin(0.45, 0.8, 1), 0.95).strokeRect(s.x - side / 2, s.y - side * 0.6, side, side);
         this.texts.at(`shield${u.id}`, `${u.shieldLeft.toFixed(1)}s`, s.x, s.y + side * 0.4 + 2, 1.1 * 16 * scale, lin(0.6, 0.9, 1), 0.5, 0);
+      } else if (!u.enemy && u.mercyShield > 0) {
+        // Priest Mercy: a thin pale frame and the damage the shield still soaks.
+        const side = 1.6 * kBarLiftPx * scale;
+        g.lineStyle(2, lin(0.95, 0.9, 0.6), 0.8).strokeRect(s.x - side / 2, s.y - side * 0.6, side, side);
+        this.texts.at(`mercy${u.id}`, `${Math.ceil(u.mercyShield)}`, s.x, s.y + side * 0.4 + 2, 1.0 * 16 * scale, lin(0.95, 0.9, 0.6), 0.5, 0);
       }
     }
     // Smite: the aiming ring and the flash.

@@ -113,6 +113,10 @@ export interface CombatConfig {
   lastHealerAttacks: boolean;
   /** Abilities that ride the swing timer: when ready they replace the next melee auto (windup is the auto's, no cast time) instead of casting on their own. */
   swingAbilities: string[];
+  /** Passive swing procs (Warrior Steel Arc): ability id -> every Nth own swing also applies the ability's effects. Empty keeps the C++ parity behaviour. */
+  passiveSwingEvery: Map<string, number>;
+  /** Priest Mercy: healing beyond what an ally is missing becomes a damage-absorbing shield. fraction of the overheal, capped at capFraction of the ally's max HP, lasting seconds. Undefined = off. */
+  mercy?: { fraction: number; capFraction: number; seconds: number };
   /** Enemy swing abilities (Brute Crushing Blow): the first use is this many seconds into the fight, plus the stagger for each same-name enemy already on the field. */
   enemyOpenerSeconds: number;
   enemyOpenerStagger: number;
@@ -233,6 +237,7 @@ export function defaultCombatConfig(): CombatConfig {
     healerSmitesWhenIdle: false,
     lastHealerAttacks: false,
     swingAbilities: [],
+    passiveSwingEvery: new Map(),
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
     abilityRecovery: new Map(),
@@ -255,6 +260,8 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     autoCastTimes: new Map(c.autoCastTimes),
     projectileUnits: [...c.projectileUnits],
     swingAbilities: [...c.swingAbilities],
+    passiveSwingEvery: new Map(c.passiveSwingEvery),
+    mercy: c.mercy ? { ...c.mercy } : undefined,
     abilityRecovery: new Map(c.abilityRecovery),
     bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
     bossPhases: c.bossPhases ? { ...c.bossPhases } : undefined,
@@ -360,6 +367,12 @@ export class Unit {
   /** An enemy the party must break (the War Banner): every party unit goes for it first. */
   objective = false;
   extraAbilities: ExtraAbility[] = [];
+  /** The class passive (ClassData PassiveId) and the swings this unit has made, for a passive that procs every Nth swing. */
+  passiveId = '';
+  swingCount = 0;
+  /** Priest Mercy shield: damage it absorbs before health, and the seconds it has left. */
+  mercyShield = 0;
+  mercyLeft = 0;
   trigger: TriggerMode = 'OnCooldown';
   targetTypes: TargetType[] = ['Closest'];
 
@@ -502,6 +515,7 @@ export class CombatSim {
     u.retreat = row.RetreatDistance;
     u.healer = row.RoleTag === 'Healer';
     u.abilityId = row.AbilityId;
+    u.passiveId = row.PassiveId;
     for (const x of row.ExtraAbilityIds) u.extraAbilities.push({ id: x, timer: 0 });
     this.initAbilityTimers(u);
     u.hasWeaponSpirit = this.abilitySummons(u.abilityId);
@@ -757,6 +771,8 @@ export class CombatSim {
     u.tauntEnemiesLeft = 0.0;
     u.dmgReduction = u.dmgReductionLeft = 0.0;
     u.shieldLeft = 0.0;
+    u.mercyShield = u.mercyLeft = 0.0;
+    u.swingCount = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
     u.rageThreatMult = 1.0;
     u.rageThreatLeft = 0.0;
@@ -986,6 +1002,11 @@ export class CombatSim {
     dmg *= 1.0 - def / 100.0;
     if (tgt.dmgReduction > 0.0) dmg *= 1.0 - Math.min(this.cfg.damageReductionCap, tgt.dmgReduction);
     if (tgt.fortitude > 0.0) dmg = Math.max(1.0, dmg - tgt.fortitude);
+    if (tgt.mercyShield > 0.0) {   // Priest Mercy: the shield soaks damage before health
+      const soak = Math.min(dmg, tgt.mercyShield);
+      tgt.mercyShield -= soak;
+      dmg -= soak;
+    }
     const applied = Math.min(dmg, tgt.hp);
     if (applied <= 0.0) return 0.0;
     tgt.hp -= applied;
@@ -1004,6 +1025,12 @@ export class CombatSim {
     if (!src.enemy) amount *= this.cfg.partyHealMult;
     const missing = this.maxHp(tgt) - tgt.hp;
     const effective = Math.min(amount, missing);
+    const m = this.cfg.mercy;
+    if (m && src.passiveId === 'Mercy' && !tgt.enemy && amount > effective) {   // Mercy: the overheal becomes a shield
+      const cap = m.capFraction * this.maxHp(tgt);
+      tgt.mercyShield = Math.min(cap, tgt.mercyShield + (amount - Math.max(0.0, effective)) * m.fraction);
+      tgt.mercyLeft = m.seconds;
+    }
     if (effective <= 0.0) return 0.0;
     tgt.hp += effective;
     this.bus.raise('HealApplied', { source: sourceId, target: targetId, effectiveAmount: effective });
@@ -1315,6 +1342,10 @@ export class CombatSim {
     const dt = this.cfg.dt;
     u.stats.tick(dt);
     if (u.shieldLeft > 0.0) u.shieldLeft = Math.max(0.0, u.shieldLeft - dt);
+    if (u.mercyLeft > 0.0) {
+      u.mercyLeft -= dt;
+      if (u.mercyLeft <= 0.0) u.mercyShield = u.mercyLeft = 0.0;
+    }
     if (u.dmgReductionLeft > 0.0) {
       u.dmgReductionLeft -= dt;
       if (u.dmgReductionLeft <= 0.0) u.dmgReduction = 0.0;
@@ -1820,7 +1851,22 @@ export class CombatSim {
     return this.autoCastBase(u) * Math.max(1e-6, u.stats.getBase(StatId.AttackSpeed));
   }
   /** An auto hit: a projectile when the unit is a projectile caster and flight time is on, else damage right now. */
+  /** A passive that procs every Nth swing (Steel Arc): on the Nth swing the passive's effects land with it (nothing close by, nothing happens). */
+  private passiveSwing(u: Unit): void {
+    const n = this.cfg.passiveSwingEvery.get(u.passiveId) ?? 0;
+    if (n <= 0 || u.summon) return;
+    if (++u.swingCount % n !== 0) return;
+    const effects = this.sortedEffects(u.passiveId);
+    if (effects.length === 0 || this.effectTargets(u, effects[0]).length === 0) return;
+    this.bus.raise('AbilityCast', { caster: u.id, abilityId: u.passiveId });
+    const was = this.forcingCast;
+    this.forcingCast = true;
+    for (const eff of effects) this.applyEffect(u, eff);
+    this.forcingCast = was;
+  }
+
   private launchAuto(u: Unit, targetId: UnitId, scale: number, tags: number): void {
+    if (u.passiveId !== '') this.passiveSwing(u);
     if (this.cfg.projectileSpeed > 0.0 && this.cfg.projectileUnits.includes(u.name)) {
       this.projectiles.push({ id: this.nextProjectileId++, source: u.id, target: targetId, x: u.x, y: u.y, scale, tags });
       return;

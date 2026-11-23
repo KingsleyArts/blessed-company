@@ -47,8 +47,8 @@ const kTuneHeroes: [string, string][] = [['Warrior', 'Sword Strike'], ['Mage', '
 const kCastBound = ['Mage', 'Priest', 'Summoner'];
 /** [AbilityData id, shown name, owner hero, has a cast time, what its strength row measures] for every hero ability. */
 const kTuneAbilities: [string, string, string, boolean, string][] = [['SpiritHeal', 'Spirit healing', 'Summoner', false, 'healing per pulse (HP)'], ['Taunt', 'Taunt', 'Warrior', false, 'threat bonus above the top threat'],
-  ['Cleave', 'Cleave', 'Warrior', true, 'damage per enemy'], ['Fireball', 'Fireball', 'Mage', true, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
-  ['GroupHeal', 'Prayer of Mending', 'Priest', false, 'heal per ally (HP)'], ['Rage', 'Rage', 'Barbarian', false, 'attack speed bonus (0.30 = +30%; lifesteal and threat scale with it)'],
+  ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['Fireball', 'Fireball', 'Mage', true, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
+  ['GroupHeal', 'Healing Chorus', 'Priest', false, 'heal per ally (HP)'], ['Rage', 'Rage', 'Barbarian', false, 'attack speed bonus (0.30 = +30%; lifesteal and threat scale with it)'],
   ['Bloodrush', 'Bloodrush', 'Barbarian', false, 'damage'], ['GreaterSpirit', 'Greater Spirit', 'Summoner', true, 'healing per pulse (HP)']];
 // The first ten rows are read by position in tunePush (and keep their order); every row is saved by id.
 const kTune: TuneDef[] = [
@@ -867,6 +867,7 @@ export class Hud {
       const whole = s.whole;
       if (this.armed !== undefined && !miracleTargetsEnemy(this.armed) && !dead) outline(this.gTop, whole, lin(1, 0.85, 0.3), 3, 0.95);
       else if (u.shieldLeft > 0) outline(this.gTop, whole, lin(0.45, 0.8, 1), 3, 0.95);
+      else if (u.mercyShield > 0) outline(this.gTop, whole, lin(0.95, 0.9, 0.6), 2, 0.8);   // Priest Mercy shield
       const id = u.id;
       this.hit(whole, 1, () => {
         if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) this.castOnHero(id);

@@ -28,6 +28,8 @@ export interface ClassDataRow {
   RetreatDistance: number;
   SmiteThreshold: number;
   ExtraAbilityIds: string[];
+  /** The class's passive (director Nov 23): an ability id that is never cast; the sim reads it from CombatConfig (Warrior Steel Arc = Cleave, Priest Mercy). */
+  PassiveId: string;
 }
 
 export interface EnemyDataRow {
@@ -119,6 +121,7 @@ export const classDataFromRecord = (r: Rec): ClassDataRow => ({
   RetreatDistance: flt(r, 'RetreatDistance', 0),
   SmiteThreshold: flt(r, 'SmiteThreshold', -1),
   ExtraAbilityIds: list(r, 'ExtraAbilityIds'),
+  PassiveId: str(r, 'PassiveId'),
 });
 
 export const enemyDataFromRecord = (r: Rec): EnemyDataRow => ({

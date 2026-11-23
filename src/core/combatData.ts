@@ -58,6 +58,7 @@ export function parseClassRowsFull(csvText: string): ClassDataRow[] {
       r.AutoActionId = str(t, cells, 'AutoActionId');
       r.AbilityId = str(t, cells, 'AbilityId');
       r.ExtraAbilityIds = splitList(str(t, cells, 'ExtraAbilityIds'));
+      r.PassiveId = str(t, cells, 'PassiveId');
       const ok = { v: true };
       r.SmiteThreshold = num(t, cells, 'SmiteThreshold', r.SmiteThreshold, ok);
       if (!ok.v) r.SmiteThreshold = Math.fround(-1);
