@@ -477,6 +477,18 @@ describe('units: Brute Crushing Blow (director Nov 22)', () => {
     StepSeconds(s, 2);
     CHECK(blows.length === 0);
   });
+  it('fixates its target for the whole cast: a threat swap mid-telegraph neither retargets nor cancels it', () => {
+    const { s, w, ids, blows } = setup(1);
+    const m = s.addPartyUnit('Mage'); Freeze(s, m); Place(s, m, 60, 300);
+    const b = ids[0];
+    while (!(s.getUnit(b)!.castKind === CastKind.Ability && s.getUnit(b)!.castAbility === "CrushingBlow")) s.step();
+    s.dealDamage(m, b, 2.0, DamageTag.Auto);   // the Mage now outranks the Warrior on threat
+    StepSeconds(s, 0.5);
+    CHECK(s.getUnit(b)!.castKind === CastKind.Ability, `kind ${s.getUnit(b)!.castKind}`); CHECK(s.getUnit(b)!.target === w, `target ${s.getUnit(b)!.target} w${w} m${m}`);
+    StepSeconds(s, 1.5);
+    CHECK(blows.length === 1);
+    CHECK(s.getUnit(b)!.target === m, 'after the blow it moves to the higher threat');
+  });
   it('is off without the config flag (the Unreal parity data): Brutes just swing', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior'); const b = s.addEnemy('Brute', 1);

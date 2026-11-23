@@ -631,9 +631,12 @@ export class CombatSim {
       if (!u.alive) continue;
       if (u.weapon) this.syncWeaponSpirit(u);
       this.updateTarget(u);
+      // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: threat cannot retarget or walk it away.
+      const fixated = this.fixatedOn(u);
+      if (fixated) u.target = fixated.id;
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
-      else this.updateMovement(u);
+      else if (!fixated) this.updateMovement(u);
       if (u.castKind !== CastKind.None) {
         this.advanceCast(u);
         // A cast-bound caster has no swing timer to wait on: the next cast (or a ready ability, which gets the gap first) starts on the
@@ -1318,6 +1321,12 @@ export class CombatSim {
   }
 
   // ------------------------------------------------------------------ targeting
+  /** The locked target of an enemy's swing-ability cast in progress (config swingAbilities), else undefined. */
+  private fixatedOn(u: Unit): Unit | undefined {
+    if (!u.enemy || u.castKind !== CastKind.Ability || !this.cfg.swingAbilities.includes(u.castAbility)) return undefined;
+    const t = this.getUnit(u.castTarget);
+    return t && t.alive && !t.removed ? t : undefined;
+  }
   private updateTarget(u: Unit): void {
     const foes = this.foes(u);
     if (foes.length === 0) { u.target = kNoUnit; return; }
