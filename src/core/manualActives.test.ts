@@ -38,4 +38,18 @@ describe('manual actives in the run', () => {
     for (let i = 0; i < 30; i++) sim.step();
     expect(casts.filter((c) => c === 'Taunt').length).toBe(1);
   });
+  it('cooldown timers hold between rooms; the Warrior Taunt is ready at the start of every room', () => {
+    const rm = newRm();
+    rm.startRunWithFights(3);
+    const sim = rm.getSim()!;
+    expect(sim.config().holdCooldowns).toBe(true);
+    const mage = sim.getUnits().find((u) => !u.enemy && u.name === 'Mage')!;
+    const warrior = sim.getUnits().find((u) => !u.enemy && u.name === 'Warrior')!;
+    mage.abilityTimer = 4.0; warrior.abilityTimer = 0.0;
+    sim.prepareNextFight();
+    const m2 = sim.getUnits().find((u) => !u.enemy && u.name === 'Mage')!;
+    const w2 = sim.getUnits().find((u) => !u.enemy && u.name === 'Warrior')!;
+    expect(m2.abilityTimer).toBe(4.0);
+    expect(w2.abilityTimer).toBe((data.findAbility('Taunt')?.Cooldown ?? 0));
+  });
 });

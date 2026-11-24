@@ -120,6 +120,8 @@ export interface CombatConfig {
   lowHealthPassives: Map<string, number>;
   /** Assassin Flanker: extra damage fraction against an enemy that is attacking a different hero. 0 = off. */
   flankerBonus: number;
+  /** True: a living hero's ability cooldown timers carry into the next room (only readyAtStartAbilities refill); false = every room restarts them (C++ parity). */
+  holdCooldowns: boolean;
   /** Mage Arcane Momentum: each auto bolt on the same target as the last adds perStack damage, up to max stacks; a new target resets it. Undefined = off. */
   momentum?: { perStack: number; max: number };
   /** False: party heroes never cast their active abilities on their own (the player taps them, castActives); RunManager turns it off while Auto is off. True keeps the C++ parity behaviour. */
@@ -249,6 +251,7 @@ export function defaultCombatConfig(): CombatConfig {
     passiveSwingEvery: new Map(),
     lowHealthPassives: new Map(),
     flankerBonus: 0,
+    holdCooldowns: false,
     autoActives: true,
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
@@ -851,8 +854,14 @@ export class CombatSim {
       newId.set(u.id, kept.length);
       u.id = kept.length;
       const gs = won && u.alive ? this.greaterSpiritTimer(u) : undefined;
+      const held = this.cfg.holdCooldowns && u.alive ? [u.abilityTimer, ...u.extraAbilities.map((x) => x.timer)] : undefined;
       this.resetTransientState(u);
       if (gs !== undefined) this.setGreaterSpiritTimer(u, gs);
+      if (held) {   // cooldowns wait between rooms; the ready-at-start ability (Taunt) is full again
+        const ready = (id: string): boolean => this.cfg.readyAtStartAbilities.includes(id);
+        if (!(u.abilityId !== '' && ready(u.abilityId))) u.abilityTimer = held[0];
+        u.extraAbilities.forEach((x, i) => { if (!ready(x.id)) x.timer = held[i + 1]; });
+      }
       const p = this.partySlotPosition(kept.length);
       u.x = p.x;
       u.y = p.y;
