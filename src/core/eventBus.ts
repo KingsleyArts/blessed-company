@@ -20,7 +20,8 @@ export interface AttackStarted { attacker: UnitId; target: UnitId }
 export interface DamageDealt { source: UnitId; target: UnitId; amount: number; crit: boolean; tags: number; ability?: string }
 export interface DamageTaken { target: UnitId; source: UnitId; amount: number; crit: boolean; tags: number }
 export interface HealApplied { source: UnitId; target: UnitId; effectiveAmount: number }
-export interface AbilityCast { caster: UnitId; abilityId: string }
+/** x, y and radius are set when the ability strikes a point on the ground (Arcane Bloom), for the view's effect. */
+export interface AbilityCast { caster: UnitId; abilityId: string; x?: number; y?: number; radius?: number }
 export interface UnitDied { unit: UnitId; killer: UnitId; wasEnemy: boolean }
 export interface EnemyKilled { enemy: UnitId; killer: UnitId }
 export interface EnrageTick { step: number; damageBonus: number }

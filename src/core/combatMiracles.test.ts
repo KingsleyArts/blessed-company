@@ -4,7 +4,7 @@ import { installShippedCastTimes } from './castTimes';
 import { CastKind, CombatSim, FightState, defaultCombatConfig, kHealBase } from './combatSim';
 import { DamageTag, kNoUnit, type UnitId } from './eventBus';
 import { MiracleGauge, MiracleKind, MiracleResult, defaultMiracleConfig } from './miracleGauge';
-import { CHECK, EffectValue, Freeze, NEAR, Place, data } from './combatTestKit';
+import { CHECK, EffectValue, Freeze, NEAR, Place, data, oldAbilityData } from './combatTestKit';
 
 const H = (x: number, y: number): number => Math.sqrt(x * x + y * y);
 
@@ -278,7 +278,7 @@ describe('combat: cast times and windups', () => {
   it('AbilityCastFizzlesWithNoTargetAndRefundsTheCooldown', () => {
     const cfg = defaultCombatConfig();
     cfg.abilityCastTimes.set('Fireball', 1.0);
-    const s = new CombatSim(data, 24, cfg);
+    const s = new CombatSim(oldAbilityData, 24, cfg);
     const m = s.addPartyUnit('Mage');
     const w = s.addPartyUnit('Warrior');
     const g = s.addEnemy('Grunt', 1);

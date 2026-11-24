@@ -2,7 +2,7 @@
 import { describe, it } from 'vitest';
 import { CombatSim, defaultCombatConfig } from './combatSim';
 import { installShippedCastTimes } from './castTimes';
-import { CHECK, Dummy, Freeze, Place, StepSeconds, data } from './combatTestKit';
+import { CHECK, Dummy, Freeze, Place, StepSeconds, data, oldAbilityData } from './combatTestKit';
 
 describe('tuning multipliers', () => {
   it('healMult scales only the Priest heal', () => {
@@ -31,7 +31,7 @@ describe('tuning multipliers', () => {
       const cfg = defaultCombatConfig();
       installShippedCastTimes(cfg);
       cfg.abilityCastMult.set('Fireball', mult);
-      const s = new CombatSim(data, 3, cfg);
+      const s = new CombatSim(oldAbilityData, 3, cfg);
       const m = s.addPartyUnit('Mage');
       Freeze(s, m);
       Place(s, m, 0, 0);

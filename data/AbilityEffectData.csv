@@ -8,6 +8,9 @@ Rage_1,Rage,0,ApplyModifier,SelfIfEnemyInRange,AttackSpeed,0.3,8,director Nov 21
 Rage_2,Rage,1,ApplyModifier,SelfIfEnemyInRange,Lifesteal,0.2,8,director Nov 21: 20% lifesteal for 8 s
 Rage_3,Rage,2,ApplyModifier,Self,ThreatMult,2,8,director Nov 21: 2x damage-based threat while Rage lasts (Value = the multiplier; stacks multiplicatively with ThreatMultiplier and the ability's own)
 Rage_4,Rage,3,ThreatBurst,AreaAroundSelf,,1,300,director Nov 21: on activation every enemy in the radius (Duration column = radius) gets Value x the Barbarian's Damage x Threat stat as threat; no damage and no lifesteal
+PrimalFury_1,PrimalFury,0,ApplyModifier,Self,AttackSpeed,0.3,0.5,director Nov 23: +30% attack speed while below half health (refreshed every half second; Duration is the refresh window)
+PrimalFury_2,PrimalFury,1,ApplyModifier,Self,Lifesteal,0.2,0.5,director Nov 23: 20% lifesteal while below half health
+ArcaneBloom_1,ArcaneBloom,0,Damage,AreaAtPoint,,3,300,DRAFT: Value = damage scale x Mage Damage (3x like Fireball had); Duration column = area RADIUS in units around the aimed point (Divine Smite is 300 too)
 SummonSpirit_1,SummonSpirit,0,SpawnSummon,Self,,1,10,UNUSED since the Nov 12 weapon spirit decision (the standard spirit is always present with no duration and is not cast); old draft: lasted 10 s
 Fireball_1,Fireball,0,Damage,AreaAroundTarget,,3,0,PLACEHOLDER draft: value = damage scale; area radius TBD
 GreaterSpirit_1,GreaterSpirit,0,SpawnSummon,Self,Greater,1,20,DRAFT: greater spirit base duration 20 s; Spirit Duration stat adds to it (greater only); stats of the greater spirit are CombatConfig greaterSpirit* DRAFT

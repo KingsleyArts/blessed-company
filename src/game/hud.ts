@@ -47,8 +47,8 @@ const kTuneHeroes: [string, string][] = [['Warrior', 'Sword Strike'], ['Mage', '
 const kCastBound = ['Mage', 'Priest', 'Summoner'];
 /** [AbilityData id, shown name, owner hero, has a cast time, what its strength row measures] for every hero ability. */
 const kTuneAbilities: [string, string, string, boolean, string][] = [['SpiritHeal', 'Spirit healing', 'Summoner', false, 'healing per pulse (HP)'], ['Taunt', 'Taunt', 'Warrior', false, 'threat bonus above the top threat'],
-  ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['Fireball', 'Fireball', 'Mage', true, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
-  ['GroupHeal', 'Healing Chorus', 'Priest', false, 'heal per ally (HP)'], ['Rage', 'Rage', 'Barbarian', false, 'attack speed bonus (0.30 = +30%; lifesteal and threat scale with it)'],
+  ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['ArcaneBloom', 'Arcane Bloom', 'Mage', false, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
+  ['GroupHeal', 'Healing Chorus', 'Priest', false, 'heal per ally (HP)'], ['PrimalFury', 'Primal Fury', 'Barbarian', false, 'attack speed bonus below half health (0.30 = +30%; lifesteal scales with it)'],
   ['Bloodrush', 'Bloodrush', 'Barbarian', false, 'damage'], ['GreaterSpirit', 'Greater Spirit', 'Summoner', true, 'healing per pulse (HP)']];
 // The first ten rows are read by position in tunePush (and keep their order); every row is saved by id.
 const kTune: TuneDef[] = [
@@ -87,7 +87,7 @@ const kTune: TuneDef[] = [
     ] : []),
   ]),
   ...kTuneAbilities.flatMap(([id, name, owner, cast, what]) => [
-    { id: `abVal:${id}`, name: `${name} ${what}`, step: id === 'Rage' ? 0.05 : 0.5, min: 0, max: 1000, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.power ?? 1, dec: id === 'Rage' ? 2 : 1 } },
+    { id: `abVal:${id}`, name: `${name} ${what}`, step: id === 'PrimalFury' ? 0.05 : 0.5, min: 0, max: 1000, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.power ?? 1, dec: id === 'PrimalFury' ? 2 : 1 } },
     ...(id === 'SpiritHeal' ? [] : [{ id: `abCd:${id}`, name: `${name} cooldown (s)`, step: 0.5, min: 0.5, max: 120, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.cooldown ?? 1, dec: 1 } }]), // the standard spirit has no cooldown
     ...(cast ? [{ id: `abCastS:${id}`, name: `${name} cast time (s, 0 = instant)`, step: 0.05, min: 0, max: 20, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.cast ?? 1, dec: 2 } }] : []),
   ]),
@@ -109,7 +109,7 @@ const tuneRow = (id: string): number => kTune.findIndex((d) => d.id === id);
 /** The icon and colour of each ability's tile (placeholder glyphs from the HUD's icon set until there is art). */
 const kAbilityIcons: Record<string, [IconName, number]> = {
   Taunt: ['shield', 0x9fc4ff], Cleave: ['swords', 0xffb070], GroupHeal: ['cross', 0xf1ece4], Execute: ['sword', 0xff7a7a],
-  Rage: ['crit', 0xff8040], Fireball: ['sun', 0xffa040], GreaterSpirit: ['heart', 0x9cf0c0],
+  Rage: ['crit', 0xff8040], Bloodrush: ['crit', 0xff8040], Fireball: ['sun', 0xffa040], ArcaneBloom: ['sun', 0xc690ff], GreaterSpirit: ['heart', 0x9cf0c0],
 };
 
 type Hit = { rect: Rect; action: () => void; prio: number };
@@ -134,6 +134,8 @@ export class Hud {
   private flashAge = 9;
   private flashRefused = false;
   private armed: MiracleKind | undefined;
+  /** The hero whose ground-aimed ability (Arcane Bloom) is armed: the next click in the room aims it (director Nov 23). */
+  private armedGround: number | undefined;
   private tuneTab = 0;
   /** The unit shown on the Heroes and Enemies tabs (an index into kTuneUnits). */
   private tuneUnit = [0, 0];
@@ -184,14 +186,21 @@ export class Hud {
     this.flashAge += dt;
     this.refreshSidebar(dt);
     if (this.armed !== undefined && !this.rm.miracleReady(this.armed)) this.armed = undefined;
+    if (this.armedGround !== undefined && !this.rm.groundAbilityReady(this.armedGround)) this.armedGround = undefined;
     // The HUD owns the combat speed (0 while paused) and holds the Auto bot while paused.
     this.rm.setCombatSpeed(this.ui.effectiveSpeed());
     this.rm.setPaused(this.ui.paused);
     this.tunePush();
     // Smite aim ring follows the pointer over the room.
     this.units.smiteAim = undefined;
+    this.units.groundAim = undefined;
     if (this.armed !== undefined && miracleTargetsEnemy(this.armed) && this.layout.roomArea.contains(this.mouse.x, this.mouse.y)) {
       this.units.smiteAim = this.room.groundAt(this.mouse.x, this.mouse.y, 100);
+    }
+    if (this.armedGround !== undefined && this.layout.roomArea.contains(this.mouse.x, this.mouse.y)) {
+      const gp = this.room.groundAt(this.mouse.x, this.mouse.y, 100);
+      const ab = this.rm.groundAbilityOf(this.armedGround);
+      if (gp && ab) this.units.groundAim = { x: gp.x, y: gp.y, radius: this.rm.areaRadiusOf(ab) };
     }
   }
 
@@ -282,6 +291,16 @@ export class Hud {
     if (!this.overlayOpen && this.armed !== undefined && miracleTargetsEnemy(this.armed) && this.layout.roomArea.contains(x, y)) {
       const gp = this.room.groundAt(x, y, 100);
       if (gp) this.castSmite(gp.x, gp.y);
+      return true;
+    }
+    // A hero's armed ground ability (Arcane Bloom): a click anywhere in the room aims it there.
+    if (!this.overlayOpen && this.armedGround !== undefined && this.layout.roomArea.contains(x, y)) {
+      const gp = this.room.groundAt(x, y, 100);
+      const id = this.armedGround;
+      if (gp) {
+        if (this.rm.castGround(id, gp.x, gp.y)) this.armedGround = undefined;
+        else this.units.addLabel(id, 'No enemy there', lin(0.75, 0.75, 0.8), 1.0);
+      }
       return true;
     }
     return false;
@@ -500,6 +519,11 @@ export class Hud {
       this.texts.centered('b.banner', `${miracleName(this.armed)}: click ${foe ? 'the ground to strike the area' : 'a hero portrait'} (press the button again to cancel)`,
         banner, kBaseFontPx * 1.4 * S, lin(1, 0.95, 0.5));
     }
+    if (this.armedGround !== undefined) {
+      const ab = this.rm.groundAbilityOf(this.armedGround);
+      const banner = new Rect(L.roomArea.x, L.roomArea.y, L.roomArea.w, L.roomArea.h * 0.06);
+      this.texts.centered('b.banner', `${ab ? skillOf(ab, 'ability').name : 'Ability'}: click the ground to aim it (press the button again to cancel)`, banner, kBaseFontPx * 1.4 * S, lin(0.8, 0.65, 1));
+    }
     // The vertical gauge beside the miracle column: winged top, fills from the bottom; under it, the current gauge value.
     const G = L.gauge;
     const wingS = G.w * 0.9;
@@ -527,9 +551,16 @@ export class Hud {
       return;
     }
     this.armed = kind;
+    this.armedGround = undefined;
   }
 
   private castHeroActives(unitId: number): void {
+    if (this.rm.groundAbilityOf(unitId) !== undefined) {   // Arcane Bloom: the button arms it, the next click in the room aims it
+      if (this.armedGround === unitId) this.armedGround = undefined;   // pressing it again cancels
+      else if (this.rm.groundAbilityReady(unitId)) { this.armedGround = unitId; this.armed = undefined; }
+      else this.units.addLabel(unitId, 'Recharging', lin(0.75, 0.75, 0.8), 1.0);
+      return;
+    }
     const cast = this.rm.castActives(unitId);
     if (cast.length === 0) {
       const sim = this.sim();

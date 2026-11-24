@@ -5,8 +5,7 @@ import { DamageTag, kNoUnit } from './eventBus';
 import { hypot } from './fmath';
 import { ModSource, StatId } from './statResolver';
 import {
-  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, Tough, cloneData, data,
-} from './combatTestKit';
+  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, Tough, cloneData, data, oldAbilityData } from './combatTestKit';
 
 const lround = (v: number): number => (v < 0 ? -Math.round(-v) : Math.round(v));
 /** Data with the Nov 12 Taunt (forced attack only, no threat raise), for tests of the forced-attack mechanism by itself. */
@@ -39,7 +38,7 @@ describe('combat: shared-core pass', () => {
     }
   });
   it('RageOnCooldownNeedsAnEnemyInRange', () => {
-    const s = new CombatSim(data, 1);
+    const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
     const g = s.addEnemy('Grunt', 1);
     Freeze(s, b);
@@ -49,14 +48,14 @@ describe('combat: shared-core pass', () => {
     let casts = 0;
     s.getBus().subscribe('AbilityCast', (a) => { if (a.caster === b && a.abilityId === 'Rage') ++casts; });   // Bloodrush has its own, longer reach
     s.startFight();
-    StepTicks(s, Math.trunc((data.findAbility('Rage')!.Cooldown + 3) / s.config().dt));
+    StepTicks(s, Math.trunc((oldAbilityData.findAbility('Rage')!.Cooldown + 3) / s.config().dt));
     CHECK(casts === 0);
     Place(s, g, -1000 + 100, 0);
     StepTicks(s, 2);
     CHECK(casts === 1);
   });
   it('BuffRecastRefreshesInsteadOfStacking', () => {
-    const s = new CombatSim(data, 1);
+    const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
     s.addEnemy('Grunt', 1);
     s.startFight();
@@ -71,7 +70,7 @@ describe('combat: shared-core pass', () => {
     NEAR(s.getUnit(b)!.stats.get(StatId.AttackSpeed), base * (1 + EffectValue('Rage_1')), 1e-9);
   });
   it('RageLifestealIsSeparateFromTheLifestealStatField', () => {
-    const s = new CombatSim(data, 1);
+    const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
     s.addEnemy('Grunt', 1);
     s.startFight();

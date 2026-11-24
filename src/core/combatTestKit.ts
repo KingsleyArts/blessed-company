@@ -32,6 +32,18 @@ export function StubRow(name: string, hp: number, dmg: number): EnemyDataRow {
 }
 
 /** `CombatData d = g_data;` — a deep copy a test may edit. */
+/** The shipped data before the Nov 23 passive/active change: the Barbarian's active is Rage (Bloodrush its second) and the Mage's is Fireball, with no passives.
+ *  The tests of those two abilities use it; the shipped data has Bloodrush and Arcane Bloom. */
+export const oldAbilityData: CombatData = (() => {
+  const d = cloneData();
+  const b = d.findClassRow('Barbarian')!;
+  b.AbilityId = 'Rage'; b.ExtraAbilityIds = ['Bloodrush']; b.PassiveId = '';
+  const m = d.findClassRow('Mage')!;
+  m.AbilityId = 'Fireball'; m.PassiveId = '';
+  d.findClassRow('Assassin')!.PassiveId = '';
+  return d;
+})();
+
 export function cloneData(src: CombatData = data): CombatData {
   const d = new CombatData();
   d.classes = structuredClone(src.classes);
@@ -53,6 +65,12 @@ export const legacyHeroData: CombatData = (() => {
   barb.BaseThreat = 1.0;
   barb.ThreatMultiplier = Math.fround(1.2); // as the CSV reader stores it
   barb.ExtraAbilityIds = [];
+  barb.AbilityId = 'Rage';   // Bloodrush became the active and Rage the passive Primal Fury on Nov 23
+  barb.PassiveId = '';
+  d.findClassRow('Assassin')!.PassiveId = '';
+  d.findClassRow('Mage')!.AbilityId = 'Fireball';   // Arcane Bloom replaced it on Nov 23
+  d.findClassRow('Mage')!.PassiveId = '';
+  d.findClassRow('Summoner')!.PassiveId = '';
   d.findClassRow('Warrior')!.PassiveId = '';   // Steel Arc (Cleave) came in Nov 22; the C++ Warrior had one ability
   d.findClassRow('Priest')!.PassiveId = '';   // Mercy came in Nov 23
   const rage = d.findAbility('Rage')!;

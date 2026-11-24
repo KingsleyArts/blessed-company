@@ -74,10 +74,15 @@ const kSkillText: Record<string, [string, string]> = {
   Mercy: ['Mercy', 'Healing that goes beyond what an ally is missing becomes a shield that soaks damage for a few seconds.'],
   GroupHeal: ['Healing Chorus', 'Heals the whole party.'],
   Execute: ['Execute', 'A heavy strike on the weakest enemy.'],
-  Rage: ['Rage', 'Roars to draw the attention of nearby enemies, then attacks faster, heals from the damage dealt and draws even more attention for a few seconds.'],
+  Rage: ['Rage', 'No longer cast (see Primal Fury). Roars to draw the attention of nearby enemies, then attacks faster, heals from the damage dealt and draws even more attention for a few seconds.'],
   Bloodrush: ['Bloodrush', 'Rushes an enemy, preferring one attacking a vulnerable ally, and lands a powerful blow that draws great attention.'],
   GreaterSpirit: ['Greater Spirit', 'Calls a powerful healing spirit for a while, beside the spirit that always heals alongside.'],
-  Fireball: ['Fireball', 'Burns the target and the enemies around it.'],
+  Fireball: ['Fireball', 'No longer used (see Arcane Bloom). Burns the target and the enemies around it.'],
+  PrimalFury: ['Primal Fury', 'Below half health the Barbarian attacks faster and heals from the damage he deals.'],
+  Flanker: ['Flanker', 'Deals extra damage to an enemy that is attacking a different hero.'],
+  StandingSpirit: ['Standing Spirit', 'A small spirit is always at her side, healing the most hurt ally.'],
+  ArcaneMomentum: ['Arcane Momentum', 'Each Arcane Shot at the same target as the last deals more damage, up to a limit; a new target starts over.'],
+  ArcaneBloom: ['Arcane Bloom', 'Aim at the ground: a bloom of arcane force strikes every enemy in the area.'],
 };
 
 export function skillOf(id: string, kind: HeroSkill['kind']): HeroSkill {

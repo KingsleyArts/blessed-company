@@ -52,6 +52,8 @@ interface Visual {
 }
 
 
+const kBloomSeconds = 0.8;
+
 export class UnitView {
   private visuals = new Map<string, Visual>();
   private entries: FloatEntry[] = [];
@@ -67,6 +69,10 @@ export class UnitView {
   smiteFlash: { x: number; y: number; age: number } = { x: 0, y: 0, age: 99 };
   /** Set by the HUD while Smite is armed and the pointer is over the room: the ground point to ring. */
   smiteAim: { x: number; y: number } | undefined;
+  /** Set by the HUD while a hero's ground ability (Arcane Bloom) is armed and the pointer is over the room: the point and radius to ring. */
+  groundAim: { x: number; y: number; radius: number } | undefined;
+  /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
+  private blooms: { x: number; y: number; radius: number; age: number }[] = [];
 
   constructor(private readonly scene: Phaser.Scene, private readonly rm: RunManager, private readonly room: RoomView,
     private readonly texts: TextPool, private readonly hasGoblin: boolean) {
@@ -134,7 +140,11 @@ export class UnitView {
       }
     });
     sim.getBus().subscribe('HealApplied', (ev) => { const f = heroFx(ev.source); if (f) f.cast = 0; });
-    sim.getBus().subscribe('AbilityCast', (ev) => { const f = heroFx(ev.caster); if (f) f.cast = 0; });
+    sim.getBus().subscribe('AbilityCast', (ev) => {
+      const f = heroFx(ev.caster);
+      if (f) f.cast = 0;
+      if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
+    });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
     sim.getBus().subscribe('DamageDealt', (ev) => {
       if (ev.amount > 0) this.lastHit.set(ev.target, this.clock);
@@ -197,6 +207,9 @@ export class UnitView {
     this.entries = this.entries.filter((e) => e.age < kLifeSeconds);
     if (!sim) this.lastHit.clear();
     this.smiteFlash.age += dt;
+    for (const b of this.blooms) b.age += dt;
+    this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
+    if (!sim) this.blooms = [];
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
   }
 
@@ -468,6 +481,39 @@ export class UnitView {
     if (this.smiteFlash.age < 0.6) {
       const fade = 1 - this.smiteFlash.age / 0.6;
       ring(this.smiteFlash.x, this.smiteFlash.y, lin(1, 0.95, 0.5), fade, 6 * fade + 1);
+    }
+    // Arcane Bloom: the aiming ring (violet) and the bloom itself, petals unfolding outward over the struck area.
+    const circle = (cx: number, cy: number, r: number, color: number, alpha: number, thick: number): void => {
+      const pts: Phaser.Geom.Point[] = [];
+      for (let k = 0; k <= 40; ++k) {
+        const a = (2 * Math.PI * k) / 40;
+        const q = this.room.project(cx + r * Math.cos(a), cy + r * Math.sin(a), 100);
+        pts.push(new Phaser.Geom.Point(q.x, q.y));
+      }
+      g.lineStyle(thick, color, alpha).strokePoints(pts, false);
+    };
+    if (this.groundAim && sim.getState() === FightState.Running) circle(this.groundAim.x, this.groundAim.y, this.groundAim.radius, lin(0.78, 0.6, 1), 0.95, 3);
+    for (const b of this.blooms) {
+      const p = Math.min(1, b.age / kBloomSeconds);
+      const open = 1 - (1 - p) * (1 - p);
+      const fade = 1 - p;
+      const petals = 8;
+      for (let k = 0; k < petals; ++k) {
+        const a0 = (2 * Math.PI * k) / petals + 0.9 * p;
+        const pts: Phaser.Geom.Point[] = [];
+        for (let side = 0; side < 2; ++side) {
+          for (let j = 0; j <= 12; ++j) {
+            const t = side === 0 ? j / 12 : 1 - j / 12;
+            const wob = (side === 0 ? 1 : -1) * 0.3 * Math.sin(Math.PI * t);
+            const r = b.radius * 0.95 * open * t;
+            const q = this.room.project(b.x + r * Math.cos(a0 + wob), b.y + r * Math.sin(a0 + wob), 100);
+            pts.push(new Phaser.Geom.Point(q.x, q.y));
+          }
+        }
+        g.lineStyle(3 * fade + 1, k % 2 === 0 ? lin(0.8, 0.55, 1) : lin(0.55, 0.85, 1), fade).strokePoints(pts, true);
+      }
+      circle(b.x, b.y, b.radius * open, lin(0.9, 0.8, 1), fade * 0.8, 4 * fade + 1);
+      circle(b.x, b.y, b.radius * 0.25 * (1 - fade * 0.4), lin(1, 0.95, 1), fade, 5 * fade + 1);
     }
     // Floating combat text.
     this.entries.forEach((e, i) => {

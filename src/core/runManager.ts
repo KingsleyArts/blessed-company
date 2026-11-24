@@ -47,8 +47,8 @@ export enum RunChange {
 
 /** Where the saved meta lives (FTolMetaStore). */
 /** [AbilityData id, owner hero] of every hero ability the testing menu tunes. */
-export const kTuneAbilityOwners: [string, string][] = [['SpiritHeal', 'Summoner'], ['Taunt', 'Warrior'], ['Cleave', 'Warrior'], ['Fireball', 'Mage'], ['Execute', 'Assassin'],
-  ['GroupHeal', 'Priest'], ['Rage', 'Barbarian'], ['Bloodrush', 'Barbarian'], ['GreaterSpirit', 'Summoner']];
+export const kTuneAbilityOwners: [string, string][] = [['SpiritHeal', 'Summoner'], ['Taunt', 'Warrior'], ['Cleave', 'Warrior'], ['ArcaneBloom', 'Mage'], ['Execute', 'Assassin'],
+  ['GroupHeal', 'Priest'], ['PrimalFury', 'Barbarian'], ['Bloodrush', 'Barbarian'], ['GreaterSpirit', 'Summoner']];
 /** See RunManager.tuneBases. */
 export interface TuneBases {
   heroes: Record<string, { rawDamage: number; damage: number; swing: number; cast: number; heal: number }>;
@@ -418,6 +418,9 @@ export class RunManager {
     cfg.swingAbilities = ['CrushingBlow'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
     cfg.autoActives = this.auto;   // director Nov 23: heroes cast their actives by themselves only while Auto is on; otherwise the player taps them (castActives)
+    cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);   // director Nov 23, Barbarian passive Primal Fury: +30% attack speed and 20% lifesteal below half health (effect rows PrimalFury_1/2)
+    cfg.flankerBonus = 0.3;   // director Nov 23, Assassin passive Flanker: +30% damage to an enemy attacking a different hero (DRAFT)
+    cfg.momentum = { perStack: 0.05, max: 5 };   // director Nov 23, Mage passive Arcane Momentum: each bolt on the same target adds 5%, up to 5 stacks (DRAFT)
     cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };   // director Nov 23, Priest passive Mercy: overheal becomes a shield (DRAFT)
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
@@ -1122,6 +1125,12 @@ export class RunManager {
   }
 
   /** The player's second tap on a hero: casts that hero's ready active abilities (sim castActives); the ids cast. */
+  /** The ground-aimed ability (Arcane Bloom) a party hero has, whether it is off cooldown, the aimed cast, and the radius it covers (for the HUD's aim ring). */
+  groundAbilityOf(unitId: UnitId): string | undefined { return this.sim?.groundAbilityOf(unitId); }
+  groundAbilityReady(unitId: UnitId): boolean { return this.sim?.groundAbilityReady(unitId) ?? false; }
+  castGround(unitId: UnitId, x: number, y: number): boolean { return this.sim?.castGround(unitId, x, y) ?? false; }
+  areaRadiusOf(abilityId: string): number { return this.sim?.areaRadiusOf(abilityId) ?? 0; }
+
   castActives(unitId: UnitId): string[] {
     return this.sim ? this.sim.castActives(unitId) : [];
   }
