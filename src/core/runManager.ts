@@ -49,10 +49,15 @@ export enum RunChange {
 /** [AbilityData id, owner hero] of every hero ability the testing menu tunes. */
 export const kTuneAbilityOwners: [string, string][] = [['SpiritHeal', 'Summoner'], ['Taunt', 'Warrior'], ['Cleave', 'Warrior'], ['ArcaneBloom', 'Mage'], ['Execute', 'Assassin'],
   ['GroupHeal', 'Priest'], ['PrimalFury', 'Barbarian'], ['Bloodrush', 'Barbarian'], ['GreaterSpirit', 'Summoner']];
+/** [AbilityData id, owner enemy] for the enemy abilities the testing menu can time. */
+export const kTuneEnemyAbilities: [string, string][] = [['BruteTaunt', 'Brute'], ['CrushingBlow', 'Brute'], ['CrushingStrike', 'Champion'], ['SweepingCleave', 'Champion']];
 /** See RunManager.tuneBases. */
 export interface TuneBases {
   heroes: Record<string, { rawDamage: number; damage: number; swing: number; cast: number; heal: number }>;
-  abilities: Record<string, { cooldown: number; cast: number; power: number }>;
+  /** Enemy name -> its swing seconds (1 / BaseAttackPerSec). */
+  enemies: Record<string, { swing: number }>;
+  /** opener: seconds into a fight of an enemy swing ability's first use; recovery: seconds it cannot swing again after it lands (0 = none). */
+  abilities: Record<string, { cooldown: number; cast: number; power: number; opener: number; recovery: number }>;
 }
 
 export interface MetaStore {
@@ -462,9 +467,20 @@ export class RunManager {
       else if (taunt) power = taunt.Value;
       else if (id === 'SpiritHeal') power = cfg.spiritHealScale * kHealBase;
       else if (id === 'GreaterSpirit') power = cfg.greaterSpiritHealScale * kHealBase;
-      abilities[id] = { cooldown: this.data.findAbility(id)?.Cooldown ?? 0, cast: cfg.abilityCastTimes.get(id) ?? 0, power };
+      abilities[id] = { cooldown: this.data.findAbility(id)?.Cooldown ?? 0, cast: cfg.abilityCastTimes.get(id) ?? 0, power, opener: 0, recovery: 0 };
     }
-    return { heroes, abilities };
+    // Enemies: swing time, and per enemy ability its cooldown, windup as shown (elites and bosses stretch it), first use and recovery.
+    const enemies: TuneBases['enemies'] = {};
+    for (const e of this.data.enemies) enemies[e.Name] = { swing: 1 / Math.max(1e-6, e.BaseStats.AttackPerSec) };
+    for (const [id, owner] of kTuneEnemyAbilities) {
+      const boss = this.data.enemies.find((e) => e.Name === owner)?.IsBoss ?? false;
+      const swing = cfg.swingAbilities.includes(id);
+      abilities[id] = {
+        cooldown: this.data.findAbility(id)?.Cooldown ?? 0, cast: (cfg.abilityCastTimes.get(id) ?? 0) * (boss ? cfg.eliteWindupFactor : 1), power: 0,
+        opener: swing ? cfg.abilityOpener.get(id) ?? cfg.enemyOpenerSeconds : 0, recovery: cfg.abilityRecovery.get(id) ?? 0,
+      };
+    }
+    return { heroes, enemies, abilities };
   }
 
   private setPartyEntry(door: number): void {

@@ -6,7 +6,8 @@ import { CastKind, FightState, defaultCombatConfig, type CombatSim, type Unit } 
 import { RoomType } from '../core/floorGenerator';
 import { kAutoModes } from '../core/runAuto';
 import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
-import type { FloorSnapshot, RunManager, SidebarSnapshot, TuneBases } from '../core/runManager';
+import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
+import { shippedPhases, shippedReinforcements } from '../core/championConfig';
 import { amountLabel, amountValue, formatBonusChange, formatBuyButton, formatCount, formatValueChange, roomLabel, statDisplayName } from '../core/uiText';
 import {
   type EssenceLayout, MapGeometry, kVisibleEssenceRows, Rect, UiState, arrowRect, computeEssenceLayout, computeLayout, computeMinimapRegions, computeRoomControls, cooldownFraction,
@@ -36,16 +37,19 @@ interface TuneDef {
 /** The shipped numbers of the absolute rows, read from a scratch sim when the menu first opens. */
 let tuneBase: TuneBases | undefined;
 const heroBase = (cls: string): TuneBases['heroes'][string] | undefined => tuneBase?.heroes[cls];
+const enemyBase = (name: string): TuneBases['enemies'][string] | undefined => tuneBase?.enemies[name];
 const abilityBase = (id: string): TuneBases['abilities'][string] | undefined => tuneBase?.abilities[id];
 /** Tabs: heroes and enemies show one unit's block at a time (pick the unit under the tabs); the rest hold the shared rows. */
 const kTuneTabs = ['Heroes', 'Enemies', 'Party and miracles', 'Room and readability'];
-const kTuneUnits: string[][] = [['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'], ['All enemies', 'Grunt', 'Archer', 'Brute', 'Shaman']];
+const kTuneUnits: string[][] = [['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'], ['All enemies', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion']];
 const kAllEnemies = 'All enemies';
 /** [class, basic attack name] for every hero (heroSheet kHeroOrder); the unit names the sim keys its multipliers by. */
 const kTuneHeroes: [string, string][] = [['Warrior', 'Sword Strike'], ['Mage', 'Arcane Shot'], ['Assassin', 'Twin Blades'], ['Priest', 'Searing Light'],
   ['Barbarian', 'Axe Swing'], ['Summoner', 'Spirit Bolt']];
 const kCastBound = ['Mage', 'Priest', 'Summoner'];
 /** [AbilityData id, shown name, owner hero, has a cast time, what its strength row measures] for every hero ability. */
+const kTuneEnemyNames = ['Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'];
+const kEnemyAbilityNames: Record<string, string> = { BruteTaunt: 'Brute Taunt', CrushingBlow: 'Crushing Blow', CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave' };
 const kTuneAbilities: [string, string, string, boolean, string][] = [['SpiritHeal', 'Spirit healing', 'Summoner', false, 'healing per pulse (HP)'], ['Taunt', 'Taunt', 'Warrior', false, 'threat bonus above the top threat'],
   ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['ArcaneBloom', 'Arcane Bloom', 'Mage', false, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
   ['GroupHeal', 'Healing Chorus', 'Priest', false, 'heal per ally (HP)'], ['PrimalFury', 'Primal Fury', 'Barbarian', false, 'attack speed bonus below half health (0.30 = +30%; lifesteal scales with it)'],
@@ -62,7 +66,7 @@ const kTune: TuneDef[] = [
   { id: 'hurtCooldown', name: 'Hurt sprite cooldown (s between flinches)', step: 0.25, min: 0, max: 5, tab: 1, unit: kAllEnemies },
   { id: 'enemySprites', name: 'All enemy sprites x', step: 0.05, min: 0.5, max: 2, tab: 1, unit: kAllEnemies },
   { id: 'partySprites', name: 'All party sprites x', step: 0.05, min: 0.5, max: 2, tab: 2 },
-  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Grunt', 'Archer', 'Brute', 'Shaman'].map((n) => ({
+  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
     id: `size:${n}`, name: 'Size x', step: 0.05, min: 0.3, max: 3, tab: kTuneUnits[0].includes(n) ? 0 : 1, unit: n,
   })),
   { id: 'hazeDepth', name: 'Room haze depth (share of view)', step: 0.02, min: 0, max: 0.5, tab: 3 },
@@ -91,6 +95,24 @@ const kTune: TuneDef[] = [
     ...(id === 'SpiritHeal' ? [] : [{ id: `abCd:${id}`, name: `${name} cooldown (s)`, step: 0.5, min: 0.5, max: 120, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.cooldown ?? 1, dec: 1 } }]), // the standard spirit has no cooldown
     ...(cast ? [{ id: `abCastS:${id}`, name: `${name} cast time (s, 0 = instant)`, step: 0.05, min: 0, max: 20, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.cast ?? 1, dec: 2 } }] : []),
   ]),
+  // Enemy timing (director Nov 24): every enemy's swing time, and its abilities' cooldown, windup, first use and recovery. Absolute seconds like the hero rows.
+  ...kTuneEnemyNames.map((n) => ({
+    id: `atkSwing:${n}`, name: n === 'Shaman' ? 'Attack and heal time (s)' : 'Swing time (s)', step: 0.05, min: 0.05, max: 20, tab: 1, unit: n, abs: { base: () => enemyBase(n)?.swing ?? 1, inverse: true, dec: 2 },
+  } as TuneDef)),
+  ...kTuneEnemyAbilities.flatMap(([id, owner]) => {
+    const name = kEnemyAbilityNames[id] ?? id;
+    const hasCast = ['CrushingBlow', 'CrushingStrike', 'SweepingCleave'].includes(id);
+    const hasRecovery = id === 'CrushingStrike' || id === 'SweepingCleave';
+    return [
+      { id: `abCd:${id}`, name: `${name} cooldown (s)`, step: 0.5, min: 0.5, max: 120, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.cooldown ?? 1, dec: 1 } },
+      ...(hasCast ? [{ id: `abCastS:${id}`, name: `${name} windup (s, 0 = instant)`, step: 0.05, min: 0, max: 20, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.cast ?? 1, dec: 2 } }] : []),
+      ...(hasCast ? [{ id: `abOpen:${id}`, name: `${name} first use (s into fight)`, step: 0.5, min: 0, max: 60, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.opener ?? 0, dec: 1 } }] : []),
+      ...(hasRecovery ? [{ id: `abRec:${id}`, name: `${name} recovery (s)`, step: 0.1, min: 0, max: 10, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.recovery ?? 0, dec: 1 } }] : []),
+    ] as TuneDef[];
+  }),
+  { id: 'rcCast', name: 'Call Reinforcements cast time (s)', step: 0.1, min: 0, max: 10, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().castSeconds, dec: 1 } },
+  { id: 'rcEvery', name: 'Reinforcements also every (s, 0 = health marks only)', step: 1, min: 0, max: 120, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().intervalSeconds, dec: 0 } },
+  { id: 'enrageEvery', name: 'Phase 3 enrage step every (s)', step: 0.5, min: 1, max: 60, tab: 1, unit: 'Champion', abs: { base: () => shippedPhases().enrageEverySeconds, dec: 1 } },
 ];
 /** Where a row sits in its unit's block: attack, then abilities in list order, then size. */
 const tuneOrder = (d: TuneDef): number => {
@@ -100,7 +122,14 @@ const tuneOrder = (d: TuneDef): number => {
   if (kind === 'healCast') return 3;
   if (kind === 'atkSwing') return 1;
   if (d.id === 'smiteThreshold') return 4;
-  if (kind === 'abVal' || kind === 'abCd' || kind === 'abCastS') return 10 + kTuneAbilities.findIndex((a) => a[0] === key) * 3 + (kind === 'abVal' ? 0 : kind === 'abCd' ? 1 : 2);
+  if (d.id === 'rcCast') return 160;
+  if (d.id === 'rcEvery') return 161;
+  if (d.id === 'enrageEvery') return 162;
+  if (kind === 'abVal' || kind === 'abCd' || kind === 'abCastS' || kind === 'abOpen' || kind === 'abRec') {
+    const at = kTuneAbilities.findIndex((a) => a[0] === key);
+    const slot = ['abVal', 'abCd', 'abCastS', 'abOpen', 'abRec'].indexOf(kind);
+    return 10 + (at >= 0 ? at : kTuneAbilities.length + kTuneEnemyAbilities.findIndex((a) => a[0] === key)) * 5 + slot;
+  }
   if (kind === 'size') return 99;
   return 5;
 };
@@ -1050,6 +1079,11 @@ export class Hud {
       else if (kind === 'abVal') c.abilityPowerMult.set(key, v);
       else if (kind === 'abCd') c.abilityCooldownMult.set(key, v);
       else if (kind === 'abCastS') c.abilityCastMult.set(key, v);
+      else if (kind === 'abOpen') c.abilityOpener.set(key, this.tuneValue[i]);
+      else if (kind === 'abRec') c.abilityRecovery.set(key, this.tuneValue[i]);
+      else if (d.id === 'rcCast' && c.bossReinforce) c.bossReinforce.castSeconds = this.tuneValue[i];
+      else if (d.id === 'rcEvery' && c.bossReinforce) c.bossReinforce.intervalSeconds = this.tuneValue[i];
+      else if (d.id === 'enrageEvery' && c.bossPhases) c.bossPhases.enrageEverySeconds = this.tuneValue[i];
       else if (kind === 'healAmt') c.autoHealMult.set(key, v);
       else if (kind === 'healCast') c.autoHealSpeedMult.set(key, v);
     });

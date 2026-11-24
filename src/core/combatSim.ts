@@ -133,6 +133,8 @@ export interface CombatConfig {
   enemyOpenerStagger: number;
   /** Seconds a unit cannot start its next swing after one of these swing abilities lands (the Champion's recovery window). */
   abilityRecovery: Map<string, number>;
+  /** Per swing ability: seconds into the fight of its first use (replaces enemyOpenerSeconds for that ability; the same-kind stagger still adds). */
+  abilityOpener: Map<string, number>;
   /** Boss health and damage multipliers on top of floor scaling (debug and tuning; 1 = as drafted). */
   bossHealthMult: number;
   bossDamageMult: number;
@@ -256,6 +258,7 @@ export function defaultCombatConfig(): CombatConfig {
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
     abilityRecovery: new Map(),
+    abilityOpener: new Map(),
     bossHealthMult: 1.0,
     bossDamageMult: 1.0,
     bossReinforce: undefined,
@@ -279,6 +282,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     lowHealthPassives: new Map(c.lowHealthPassives),
     mercy: c.mercy ? { ...c.mercy } : undefined,
     abilityRecovery: new Map(c.abilityRecovery),
+    abilityOpener: new Map(c.abilityOpener),
     bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
     bossPhases: c.bossPhases ? { ...c.bossPhases } : undefined,
     autoPowerMult: new Map(c.autoPowerMult),
@@ -617,7 +621,7 @@ export class CombatSim {
     const sameKind = this.units.filter((x) => x.enemy && x.name === enemyName).length;
     for (const x of row.ExtraAbilityIds) {
       if (!this.cfg.swingAbilities.includes(x)) continue;
-      u.extraAbilities.push({ id: x, timer: Math.max(0.0, this.cooldownOf(x) - this.cfg.enemyOpenerSeconds - this.cfg.enemyOpenerStagger * sameKind) });
+      u.extraAbilities.push({ id: x, timer: Math.max(0.0, this.cooldownOf(x) - (this.cfg.abilityOpener.get(x) ?? this.cfg.enemyOpenerSeconds) - this.cfg.enemyOpenerStagger * sameKind) });
     }
     u.smiteThreshold = this.cfg.smiteThreshold;
     u.healFloorMult = scale;
@@ -1870,7 +1874,9 @@ export class CombatSim {
   private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(u.name) ?? 1.0; }
   private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(u.name) ?? 1.0); }
   private abilityPower(name: string): number { return this.cfg.abilityPowerMult.get(name) ?? 1.0; }
-  private cooldownOf(name: string): number { return (this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0); }
+  /** Boss phase 2's cooldown speed-up per ability (separate from the testing menu's abilityCooldownMult, which the HUD rewrites every frame). */
+  private phaseCooldown = new Map<string, number>();
+  private cooldownOf(name: string): number { return (this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0) * (this.phaseCooldown.get(name) ?? 1.0); }
 
   /** The unit's base auto cast time when it is cast-bound right now (listed in autoCastTimes and the time scale is on), else 0. */
   private autoCastBase(u: Unit): number {
@@ -2284,7 +2290,7 @@ export class CombatSim {
     if (u.phase < 2 && frac <= pc.phase2At + 1e-9) {
       u.phase = 2;
       u.phaseAt = this.time;
-      for (const x of u.extraAbilities) this.cfg.abilityCooldownMult.set(x.id, (this.cfg.abilityCooldownMult.get(x.id) ?? 1.0) * pc.cooldownMult);
+      for (const x of u.extraAbilities) this.phaseCooldown.set(x.id, (this.phaseCooldown.get(x.id) ?? 1.0) * pc.cooldownMult);   // kept apart from the tuning multipliers
       this.note(`${this.label(u)} enters phase 2`);
     }
     if (u.phase < 3 && frac <= pc.phase3At + 1e-9) {
