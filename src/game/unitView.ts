@@ -60,6 +60,9 @@ export class UnitView {
   private jitterCounter = 0;
   private subscribedSim: CombatSim | undefined;
   private overlay: Phaser.GameObjects.Graphics;
+  /** The treasure chest of the current room (closed, then open once the party has opened it). */
+  private chestImg: Phaser.GameObjects.Image | undefined;
+  private chestShadow: Phaser.GameObjects.Graphics | undefined;
   /** Recent hits, lunges and casts per sprite unit id (reset with each new fight's sim). */
   private fx = new Map<number, HeroFx>();
   /** The clock time each unit was last damaged (fewer health bars). */
@@ -211,6 +214,30 @@ export class UnitView {
     this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
     if (!sim) this.blooms = [];
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
+    this.drawChest(scale);
+  }
+
+  /** The Treasure room's chest (director, Nov 28), standing in the room like an enemy would: in the next room while the party walks over. */
+  private drawChest(scale: number): void {
+    const info = this.rm.chestInfo();
+    this.chestShadow?.clear();
+    const key = info ? (info.open ? 'chest_open' : 'chest_closed') : '';
+    if (!info || !this.scene.textures.exists(key)) { this.chestImg?.setVisible(false); return; }
+    const o = this.room.isTransitioning() ? this.room.stagedOffset() : { x: 0, y: 0 };
+    const x = info.x + o.x, y = info.y + o.y;
+    const foot = this.room.project(x, y, 0);
+    if (foot.depth <= 0) { this.chestImg?.setVisible(false); return; }
+    const side = this.room.project(x + 100, y, 0);
+    const pxPerUu = Math.abs(side.x - foot.x) / 100;
+    if (!this.chestImg) this.chestImg = this.scene.add.image(0, 0, key).setOrigin(0.5, 1);
+    const img = this.chestImg;
+    if (img.texture.key !== key) img.setTexture(key);
+    img.setVisible(true).setPosition(foot.x, foot.y).setScale((230 * pxPerUu) / 160).setDepth(100 + (y + 5000) / 100 - 0.5);
+    if (!this.chestShadow) this.chestShadow = this.scene.add.graphics();
+    const depth = 100 + (y + 5000) / 100;
+    this.chestShadow.setDepth(depth - 0.6).fillStyle(0x000000, 0.3).fillEllipse(foot.x, foot.y, 230 * pxPerUu, 70 * pxPerUu);
+    if (info.phase === 'talk') this.texts.at('chest.say', '. . .', foot.x, foot.y - 200 * pxPerUu, 1.8 * 16 * scale, lin(1, 0.92, 0.6), 0.5, 1);
+    else if (info.phase === 'open') this.texts.at('chest.say', '*click*', foot.x, foot.y - 230 * pxPerUu, 1.5 * 16 * scale, lin(1, 0.85, 0.3), 0.5, 1);
   }
 
   private drawUnit(sim: CombatSim, u: Unit, dt: number): void {

@@ -5,7 +5,7 @@
 import { lround } from './cstd';
 import { EssenceSidebar, BuyRefusal, type BuyResult } from './essenceSidebar';
 import {
-  EnemyType, RoomType, findPath, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, withFloorSize,
+  EnemyType, RoomType, findPath, rollPack, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, withFloorSize,
   type Config, type Dir, type EnemyPack, type FloorSize, type Floor, type Node,
 } from './floorGenerator';
 import { kChampionName } from './championConfig';
@@ -161,6 +161,7 @@ export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: num
 export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean }
 
 const FIGHT_SEED_MUL = 0xa24baed4963ee407n;
+const CHEST_SEED_MUL = 0x9fb21c651e98df25n;
 const GEAR_SEED_XOR = 0x6ea2d40f5eedc0den;
 
 export class RunFlow {
@@ -186,6 +187,12 @@ export class RunFlow {
   private dungeonGear = new Map<string, number>();
   private drops: GearDrop[] = [];
   private gearChoice = false;
+  /** Live game: a Treasure room holds a chest the party walks to and opens (sometimes guarded); off = the room pays on entry (Unreal parity). */
+  private chestMode = false;
+  /** The Treasure room whose chest is closed and waiting for the party (-1 none); the room only counts as cleared once it is opened. */
+  private chestNode = -1;
+  /** Treasure rooms of this floor whose guards are already beaten. */
+  private guardsDown = new Set<number>();
   /** Permanent gear mode (live game): upgrades are permanent levels kept in this map (the MetaSave's), rolled against upgradeChance. */
   private permGear: Map<string, number> | undefined;
   private pendingGear: PendingGear[] = [];
@@ -397,6 +404,28 @@ export class RunFlow {
   /** Choice mode (the live game): found gear waits for the player to pick a hero instead of going to a random one. Off keeps the
    *  random hero, which the soaks and the Unreal parity rely on. The rolls are drawn either way, so the random stream never changes. */
   setGearChoice(on: boolean): void { this.gearChoice = on; }
+  /** Director Nov 28: treasure rooms hold a chest to walk to and open, and half of them hold guards that must fall first. */
+  setChestMode(on: boolean): void { this.chestMode = on; }
+  chestEnabled(): boolean { return this.chestMode; }
+  /** The party stands in a Treasure room whose chest is closed and unguarded (any guards are down). */
+  chestWaiting(): boolean { return this.chestMode && this.chestNode >= 0 && this.chestNode === this.run.currentNode && !this.pendingFight; }
+  /** The party opens the chest it stands at: the room is cleared and its gold and gear arrive. False when there is no chest to open. */
+  openChest(): boolean {
+    if (!this.chestWaiting()) return false;
+    const node = this.chestNode;
+    this.chestNode = -1;
+    this.markCleared(node);
+    this.pay(RunFlow.scaled(this.cfg.goldTreasure, this.luck.goldPerRoom));
+    this.dropGear();
+    return true;
+  }
+  /** The guards a Treasure room holds: none in half the rooms (decided by the floor seed and room, so a revisit agrees). */
+  private chestGuards(node: Node): EnemyPack | undefined {
+    const rng = new Rng(floorSeed(this.run.seed, this.run.floor.number) ^ u64(CHEST_SEED_MUL * BigInt(node.id + 1)));
+    if (rng.nextInt(0, 1) === 0) return undefined;
+    const tutorial = this.run.floor.number === this.cfg.floor.tutorialFloor;
+    return rollPack(rng, this.cfg.floor.enemyWeights, tutorial ? rng.nextInt(1, 2) : rng.nextInt(2, 3));
+  }
   /** Permanent gear mode: pass the meta's gear level map (mutated on a successful upgrade) or undefined for the old temporary dungeon levels. */
   setPermanentGear(levels: Map<string, number> | undefined): void { this.permGear = levels; }
   permanentGear(): boolean { return this.permGear !== undefined; }
@@ -462,7 +491,7 @@ export class RunFlow {
       r.last = this.travel(next);
       if (r.last.kind === EntryKind.Rejected) break;
       r.walked.push(next);
-      if (r.last.kind === EntryKind.Fight) break;
+      if (r.last.kind === EntryKind.Fight || this.chestNode === next) break;   // a chest has to be opened before the walk goes on
     }
     r.arrived = r.walked.length > 0 && r.walked[r.walked.length - 1] === r.path[r.path.length - 1];
     return r;
@@ -486,7 +515,12 @@ export class RunFlow {
       this.finish(RunOutcome.Wiped);
       return;
     }
-    this.markCleared(this.pending.nodeId);
+    if (this.chestMode && this.pending.room === RoomType.Treasure) {
+      this.guardsDown.add(this.pending.nodeId);   // the guards are down; the chest still has to be opened
+      this.chestNode = this.pending.nodeId;
+    } else {
+      this.markCleared(this.pending.nodeId);
+    }
     ++this.roomsCleared;
     const perRoom = RunFlow.scaled(this.cfg.essencePerRoom, this.luck.essencePerRoom);
     this.run.essence += perRoom;
@@ -533,6 +567,8 @@ export class RunFlow {
     this.crystalFound = false;
     this.bossKilled = false;
     this.floorKills = 0;
+    this.chestNode = -1;
+    this.guardsDown.clear();
   }
   private markCleared(node: number): void {
     if (node >= 0 && node < this.cleared.length) this.cleared[node] = 1;
@@ -610,6 +646,18 @@ export class RunFlow {
         e.kind = EntryKind.Fight;
         return e;
       case RoomType.Treasure:
+        if (this.chestMode) {
+          const guards = this.guardsDown.has(node.id) ? undefined : this.chestGuards(node);
+          if (guards) {
+            this.chestNode = -1;
+            this.buildFight(node, guards);
+            e.kind = EntryKind.Fight;
+          } else {
+            this.chestNode = node.id;   // nothing to fight: the chest waits for the party
+            e.kind = EntryKind.Treasure;
+          }
+          return e;
+        }
         this.markCleared(node.id);
         e.gold = RunFlow.scaled(this.cfg.goldTreasure, this.luck.goldPerRoom);
         this.pay(e.gold);
@@ -627,13 +675,13 @@ export class RunFlow {
     }
     return e;
   }
-  private buildFight(node: Node): void {
+  private buildFight(node: Node, guards?: EnemyPack): void {
     const s = makeFightSpec();
     s.nodeId = node.id;
     s.floor = this.run.floor.number;
     s.room = node.type;
     if (node.type === RoomType.Boss && this.run.floor.isBoss && this.cfg.championBoss) s.enemies.push(kChampionName);   // the floor 10 boss: the Goblin Champion alone
-    else RunFlow.appendPack(s.enemies, node.pack);
+    else RunFlow.appendPack(s.enemies, guards ?? node.pack);
     if (node.isRescueRoom && !this.partyHasPriest()) {
       s.isRescue = true;
       s.joinClass = this.cfg.rescueClass;
