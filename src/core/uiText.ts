@@ -150,13 +150,11 @@ export function formatAmount(amount: number, heal: boolean, crit: boolean): stri
 }
 
 /** Room label for the top bar (ETolRoomType order). */
-export function roomLabel(type: number, rescueRoom: boolean, bossFloor: boolean): string {
-  if (rescueRoom) return 'Priest rescue';
+export function roomLabel(type: number, bossFloor: boolean): string {
   switch (type) {
     case 0: return bossFloor ? 'Boss floor' : 'Combat room';
     case 1: return 'Elite room';
     case 2: return 'Treasure room';
-    case 3: return 'Rest room';
     case 4: return 'Boss';
     case 5: return 'Exit';
     default: return 'Room';

@@ -27,7 +27,7 @@ export interface HeroSheet {
   role: string;
   owned: boolean;
   active: boolean;
-  /** Why it cannot be picked ("Rescue her on floor 2"), empty when owned. */
+  /** Why it cannot be picked ("Not owned yet"), empty when owned. */
   note: string;
   stats: HeroStatLine[];
   skills: HeroSkill[];

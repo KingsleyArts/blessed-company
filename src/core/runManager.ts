@@ -1169,7 +1169,7 @@ export class RunManager {
       const owned = rosterOwns(m, hero);
       s.roster.push({
         className: hero, label: hero === 'Priest' ? 'Priestess' : hero, owned, active: owned && rosterIsActive(m, hero),
-        note: owned ? '' : 'Rescue her on floor 2',
+        note: owned ? '' : 'Not owned yet',
       });
     }
     const cfg = defaultTempleConfig();
@@ -1301,7 +1301,7 @@ export class RunManager {
       const owned = rosterOwns(this.meta, cls);
       out.push({
         className: cls, label: heroLabel(cls), role: roleLabel(row.RoleTag), owned, active: owned && rosterIsActive(this.meta, cls),
-        note: owned ? '' : cls === rosterPriestClass() ? 'Rescue her on floor 2' : roster ? 'Not owned yet' : 'Cannot be recruited yet', // every hero is owned since Nov 21
+        note: owned ? '' : roster ? 'Not owned yet' : 'Cannot be recruited yet', // every hero is owned since Nov 21
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
       });

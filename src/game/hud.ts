@@ -423,7 +423,7 @@ export class Hud {
     let roomText = '-';
     const cur = this.currentRoom();
     if (this.snap.runActive && cur) {
-      roomText = roomLabel(cur.type, cur.rescue, this.snap.boss);
+      roomText = roomLabel(cur.type, this.snap.boss);
       if (this.inCrystalRoom()) roomText += ' - crystal';
     }
     const tw = 0.37 * B.w - tx;
@@ -621,15 +621,12 @@ export class Hud {
   }
 
   // ------------------------------------------------------------------------------------------ mini-map
-  private drawRoomIcon(type: RoomType, rescue: boolean, crystal: boolean, R: Rect, a: number, S: number, key: string): void {
+  private drawRoomIcon(type: RoomType, crystal: boolean, R: Rect, a: number, S: number, key: string): void {
     const g = this.g;
     const cx = R.x + R.w / 2, cy = R.y + R.h / 2;
     const H = 0.3 * R.h;
     const th = Math.max(1, 0.12 * R.h);
-    if (rescue) {
-      this.diamond(cx, cy, 1.25 * H, 1.45 * H, lin(1, 0.88, 0.15), a);
-      if (R.h >= 14 * S) this.texts.centered(key + 'i', '!', new Rect(cx - H, cy - H, 2 * H, 2 * H), kBaseFontPx * 0.9 * S, lin(0.15, 0.1, 0), a, true);
-    } else {
+    {
       switch (type) {
         case RoomType.Combat:
           g.lineStyle(th, lin(0.92, 0.92, 0.97), a).lineBetween(cx - H, cy - H, cx + H, cy + H).lineBetween(cx - H, cy + H, cx + H, cy - H);
@@ -642,9 +639,6 @@ export class Hud {
           g.fillStyle(lin(0.95, 0.72, 0.18), a).fillRect(cx - H, cy - 0.6 * H, 2 * H, 1.3 * H);
           g.fillStyle(lin(0.45, 0.25, 0.05), a).fillRect(cx - H, cy - 0.15 * H, 2 * H, 0.28 * H);
           g.fillStyle(lin(1, 0.95, 0.6), a).fillRect(cx - 0.18 * H, cy - 0.2 * H, 0.36 * H, 0.38 * H);
-          break;
-        case RoomType.Rest:
-          g.fillStyle(lin(0.3, 0.92, 0.4), a).fillRect(cx - H, cy - 0.3 * H, 2 * H, 0.6 * H).fillRect(cx - 0.3 * H, cy - H, 0.6 * H, 2 * H);
           break;
         case RoomType.Boss:
           this.diamond(cx, cy, 1.6 * H, 1.5 * H, lin(0.8, 0.1, 0.35), a);
@@ -703,7 +697,7 @@ export class Hud {
       }
       box(this.g, Q, fill, fillA);
       outline(this.g, Q, edge, current ? 2 * th : th);
-      this.drawRoomIcon(r.type, r.rescue, r.crystalIcon, Q, iconA, S, `mm${r.id}`);
+      this.drawRoomIcon(r.type, r.crystalIcon, Q, iconA, S, `mm${r.id}`);
       if (current) {
         const hh = Math.max(3 * S, 0.14 * G.pitch);
         this.triangle(Q.x + Q.w / 2, Q.y - 0.12 * G.pitch - hh / 2, hh, 2, lin(1, 0.95, 0.6));
