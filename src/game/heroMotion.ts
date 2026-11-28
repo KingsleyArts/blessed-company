@@ -23,6 +23,8 @@ export const kHeroMotion = {
  *  one per unit name. 1 everywhere = the shipped sizes. Saved with the other tuning values until the director locks them in. */
 export const spriteSizes = { party: 1, enemy: 1, unit: {} as Record<string, number> };
 export const unitSpriteSize = (name: string): number => spriteSizes.unit[name] ?? 1;
+/** A boss stands this much larger than its sprite's normal size (the Goblin Champion). */
+export const kBossSpriteScale = 1.5;
 
 /** What happened to one hero recently, as clocks counting up since each event (99 = long ago). */
 export interface HeroFx {
@@ -86,8 +88,13 @@ export function heroPose(s: HeroState, fx: HeroFx, m = kHeroMotion): HeroPose {
 }
 
 /** Enemies drawn as one still pixel sprite (director's art, Nov 20). The Grunt keeps its animated sprite set. The art faces right. */
-export const kEnemySpriteNames = ['Archer', 'Brute', 'Shaman'] as const;
+export const kEnemySpriteNames = ['Archer', 'Brute', 'Shaman', 'Champion'] as const;
 export const enemyTextureKey = (name: string): string => `enemy_${name}`;
+/** Knocked-out sprites for the still enemies (director's sheet, Nov 22); they replace the code-only tip-over. The Grunt keeps its animated Dead clip. */
+export const kEnemyKoNames = ['Archer', 'Brute', 'Shaman', 'Champion'] as const;
+export const enemyKoTextureKey = (name: string): string => `enemy_ko_${name}`;
+/** The way each knocked-out sprite is drawn, which sets the flip so the corpse falls the way its unit was facing (a corpse keeps its side). */
+export const kEnemyKoFacesLeft: Record<string, boolean> = { Archer: true, Shaman: true, Brute: false, Champion: false };
 
 /** The heroes that have a combat sprite (all six since the Barbarian and Summoner came online, Nov 21). */
 export const kHeroSpriteClasses = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'] as const;

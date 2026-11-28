@@ -11,7 +11,7 @@ export function defaultClassRow(): ClassDataRow {
     Name: '', RoleTag: 'Tank', BaseStats: { HP: 0, Damage: 0, AttackPerSec: 0, DefensePct: 0 }, BaseThreat: 1,
     AutoActionId: '', AbilityId: '', AllowedStats: [], AllowedTargetTypes: [], AllowedTriggerModes: [],
     ThreatMultiplier: 1, MoveSpeed: 0, AttackRange: 0, PreferredDistMin: 0, PreferredDistMax: 0, RetreatDistance: 0,
-    SmiteThreshold: -1, ExtraAbilityIds: [],
+    SmiteThreshold: -1, ExtraAbilityIds: [], PassiveId: '',
   };
 }
 

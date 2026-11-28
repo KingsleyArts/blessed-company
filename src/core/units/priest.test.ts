@@ -782,3 +782,69 @@ describe('debugKill', () => {
     CHECK(s.getState() === FightState.Won);
   });
 });
+
+describe('Priest passive Mercy (director Nov 23): overheal becomes a shield', () => {
+  const mercyCfg = () => { const c = defaultCombatConfig(); c.mercy = { fraction: 0.5, capFraction: 0.15, seconds: 4 }; return c; };
+  const scene = (cfg = mercyCfg(), healerName = 'Priest') => {
+    const s = new CombatSim(data, 1, cfg);
+    const p = s.addPartyUnit(healerName);
+    const w = s.addPartyUnit('Warrior');
+    Freeze(s, p); Freeze(s, w);
+    return { s, p, w };
+  };
+  it('the Priest row carries Mercy as its passive', () => {
+    CHECK(Cls('Priest').PassiveId === 'Mercy');
+    CHECK(Cls('Priest').AbilityId === 'GroupHeal');
+  });
+  it('a heal on a full-health ally becomes a shield of the overheal times the fraction', () => {
+    const { s, p, w } = scene();
+    const amount = 10 * (1 + Math.max(0, U(s, p).stats.get(StatId.HealPower))) * s.config().partyHealMult;
+    CHECK(s.applyHeal(p, w, 10) === 0);   // nothing healed
+    NEAR(U(s, w).mercyShield, amount * 0.5, 1e-9);
+    NEAR(U(s, w).mercyLeft, 4, 1e-9);
+  });
+  it('only the overheal counts: a hurt ally is healed first, the rest shields', () => {
+    const { s, p, w } = scene();
+    U(s, w).hp = s.maxHp(U(s, w)) - 3;
+    const amount = 10 * (1 + Math.max(0, U(s, p).stats.get(StatId.HealPower))) * s.config().partyHealMult;
+    NEAR(s.applyHeal(p, w, 10), 3, 1e-9);
+    NEAR(U(s, w).mercyShield, (amount - 3) * 0.5, 1e-9);
+  });
+  it('the shield is capped at a fraction of the max health of the ally', () => {
+    const { s, p, w } = scene();
+    s.applyHeal(p, w, 1e6);
+    NEAR(U(s, w).mercyShield, 0.15 * s.maxHp(U(s, w)), 1e-9);
+  });
+  it('damage takes the shield before health, and the shield expires', () => {
+    const { s, p, w } = scene();
+    const g = s.addEnemy('Grunt', 1);
+    Freeze(s, g); Place(s, w, 0, 0); Place(s, g, 100, 0);
+    s.applyHeal(p, w, 1e6);
+    const shield = U(s, w).mercyShield;
+    const hp = U(s, w).hp;
+    const dealt = s.dealDamage(g, w, 1.0, DamageTag.Auto);
+    CHECK(dealt === 0 && U(s, w).hp === hp);   // the whole hit was soaked
+    CHECK(U(s, w).mercyShield < shield);
+    s.startFight();
+    StepSeconds(s, 4.5);
+    CHECK(U(s, w).mercyShield === 0 && U(s, w).mercyLeft === 0);
+  });
+  it('a hit bigger than the shield spills over into health', () => {
+    const { s, p, w } = scene();
+    const g = s.addEnemy('Grunt', 1);
+    Freeze(s, g);
+    s.applyHeal(p, w, 1e6);
+    U(s, w).mercyShield = 0.01;
+    const hp = U(s, w).hp;
+    const dealt = s.dealDamage(g, w, 1.0, DamageTag.Auto);
+    CHECK(dealt > 0 && U(s, w).hp < hp && U(s, w).mercyShield === 0);
+  });
+  it('is off without the config, and only for the Priest', () => {
+    const off = scene(defaultCombatConfig());
+    off.s.applyHeal(off.p, off.w, 1e6);
+    CHECK(U(off.s, off.w).mercyShield === 0);
+    const other = scene(mercyCfg(), 'Summoner');
+    other.s.applyHeal(other.p, other.w, 1e6);
+    CHECK(U(other.s, other.w).mercyShield === 0);
+  });
+});

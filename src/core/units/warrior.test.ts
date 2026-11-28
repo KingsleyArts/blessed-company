@@ -26,7 +26,7 @@ describe('units: Warrior', () => {
     const t = data.findAbility('Taunt');
     CHECK(t && t.EffectIds.join('|') === 'Taunt_3|Taunt_1|Taunt_2');   // director Nov 20: threat to highest +1, then the forced attack
     NEAR(EffectValue('Taunt_1'), 1, 1e-9);
-    CHECK(w.ExtraAbilityIds.join('|') === 'Cleave');   // Nov 22: the second ability slot
+    CHECK(w.ExtraAbilityIds.length === 0 && w.PassiveId === 'Cleave');   // Nov 23: Cleave is the passive Steel Arc, not a second ability slot
     const forced = data.findEffect('Taunt_3');
     CHECK(forced && forced.Type === 'ApplyModifier' && forced.Stat === 'Taunt' && forced.Duration > 0);
     CHECK(t && forced && t.Cooldown > forced.Duration);
@@ -134,15 +134,12 @@ describe('units: Warrior', () => {
       CHECK(a.logText === b.logText);
     }
   });
-  it('CleaveTakesASwingLikeAnAttack (swingAbilities): same timer and windup, no cast time, damage only', () => {
-    const run = (on: boolean): { cleaves: number; strikes: number; firstCleave: number } => {
-      const d = cloneData();
-      if (!on) d.findClassRow('Warrior')!.ExtraAbilityIds = [];   // the baseline: no Cleave at all
+  it('SteelArcRidesTheSwingAndAddsDamage (passiveSwingEvery): every 3rd swing, no swing is replaced and no cooldown is used', () => {
+    const run = (on: boolean): { arcs: number; strikes: number; firstArc: number } => {
       const cfg = defaultCombatConfig();
       installShippedCastTimes(cfg);
-      cfg.abilityCastTimes.set('Cleave', 5.0);   // a leftover cast time must not matter: a swing ability uses the weapon's windup
-      if (on) cfg.swingAbilities = ['Cleave'];
-      const s = new CombatSim(d, 1, cfg);
+      if (on) cfg.passiveSwingEvery = new Map([['Cleave', 3]]);
+      const s = new CombatSim(cloneData(), 1, cfg);
       const w = s.addPartyUnit('Warrior');
       Freeze(s, w);
       Place(s, w, 0, 0);
@@ -151,17 +148,109 @@ describe('units: Warrior', () => {
       Place(s, g, 100, 0);
       s.mutableUnit(g)!.hp = 1e6;
       s.startFight();
-      let cleaves = 0, strikes = 0, firstCleave = -1;
-      s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'Cleave') { cleaves++; if (firstCleave < 0) firstCleave = s.tickCount(); } });
+      let arcs = 0, strikes = 0, firstArc = -1;
+      s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'Cleave') { arcs++; if (firstArc < 0) firstArc = s.tickCount(); } });
       s.getBus().subscribe('DamageDealt', (e) => { if (e.source === w && (e.tags & DamageTag.Auto) !== 0) strikes++; });
       StepSeconds(s, 12);
-      return { cleaves, strikes, firstCleave };
+      return { arcs, strikes, firstArc };
     };
     const off = run(false), on = run(true);
-    CHECK(on.cleaves >= 3 && on.cleaves <= 5);   // 3 s cooldown over 12 s
-    CHECK(on.firstCleave > 0 && on.firstCleave <= 105);   // ready after its 3 s cooldown (plus the swing windup), not the 5 s leftover cast time
-    CHECK(on.strikes + on.cleaves >= off.strikes - 2 && on.strikes + on.cleaves <= off.strikes + 1);   // each Cleave replaced a normal swing
-    CHECK(on.strikes < off.strikes);
-    CHECK(off.cleaves === 0);
+    CHECK(off.arcs === 0);
+    CHECK(on.strikes === off.strikes);   // the arc rides the swing: the normal strikes are untouched
+    CHECK(on.arcs === Math.floor(on.strikes / 3));
+    CHECK(on.firstArc > 0 && on.firstArc <= 105);   // the third swing, about 3 s in
+  });
+
+  it('ActivesDoNotAutoCastUnlessAutoIsOn; castActives casts them by hand, off cooldown only (director Nov 23)', () => {
+    const run = (auto: boolean): { s: CombatSim; w: number; casts: () => number } => {
+      const cfg = defaultCombatConfig();
+      cfg.autoActives = auto;
+      const s = new CombatSim(cloneData(), 1, cfg);
+      const w = s.addPartyUnit('Warrior');
+      Freeze(s, w);
+      Place(s, w, 0, 0);
+      const g = s.addEnemy('Grunt', 1);
+      Freeze(s, g);
+      Place(s, g, 100, 0);
+      s.mutableUnit(g)!.hp = 1e6;
+      let n = 0;
+      s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'Taunt') n++; });
+      s.startFight();
+      return { s, w, casts: () => n };
+    };
+    const auto = run(true);
+    StepSeconds(auto.s, 2);
+    CHECK(auto.casts() >= 1);   // Auto on: the shipped behaviour
+    const hand = run(false);
+    StepSeconds(hand.s, 20);
+    CHECK(hand.casts() === 0);   // Auto off: never, however long the fight
+    CHECK(hand.s.castActives(hand.w).join('|') === 'Taunt');
+    CHECK(hand.casts() === 1);
+    CHECK(hand.s.castActives(hand.w).length === 0);   // on cooldown now
+    StepSeconds(hand.s, data.findAbility('Taunt')!.Cooldown + 0.5);
+    CHECK(hand.casts() === 1);   // still nothing by itself
+    CHECK(hand.s.castActives(hand.w).join('|') === 'Taunt');
+    CHECK(hand.casts() === 2);
+  });
+  it('a hand cast ignores the Auto trigger mode but still needs an enemy in reach', () => {
+    const cfg = defaultCombatConfig();
+    cfg.autoActives = false;
+    const s = new CombatSim(cloneData(), 1, cfg);
+    const w = s.addPartyUnit('Warrior');
+    Freeze(s, w);
+    s.setTriggerMode(w, 'SaveForBossOrElite');   // would never fire against a lone Grunt on its own
+    const g = s.addEnemy('Grunt', 1);
+    Freeze(s, g);
+    Place(s, w, 0, 0);
+    Place(s, g, 3000, 0);
+    s.startFight();
+    CHECK(s.castActives(w).length === 0);   // nothing in the Warrior's reach
+    Place(s, g, 100, 0);
+    CHECK(s.castActives(w).join('|') === 'Taunt');
+  });
+  it('a tap during the swing windup interrupts it and the active goes at once', () => {
+    const cfg = defaultCombatConfig();
+    installShippedCastTimes(cfg);
+    cfg.autoActives = false;
+    const s = new CombatSim(cloneData(), 1, cfg);
+    const w = s.addPartyUnit('Warrior');
+    Freeze(s, w);
+    Place(s, w, 0, 0);
+    const g = s.addEnemy('Grunt', 1);
+    Freeze(s, g);
+    Place(s, g, 100, 0);
+    s.mutableUnit(g)!.hp = 1e6;
+    let n = 0;
+    s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'Taunt') n++; });
+    s.startFight();
+    let guard = 0;
+    while (s.getUnit(w)!.castKind === 0 && guard++ < 300) s.step();   // run until the first swing windup begins
+    CHECK(s.getUnit(w)!.castKind !== 0);
+    const r = s.castActives(w);
+    CHECK(r.join('|') === 'Taunt' && n === 1);   // cast in the same tick, the windup is cancelled
+    CHECK(s.getUnit(w)!.castKind !== 1 /* CastKind.Auto */ || s.getUnit(w)!.castLeft > 0);
+    const again = s.castActives(w);
+    CHECK(again.length === 0);   // on cooldown
+  });
+  it('a tap with nothing ready leaves the swing windup alone', () => {
+    const cfg = defaultCombatConfig();
+    installShippedCastTimes(cfg);
+    cfg.autoActives = false;
+    const s = new CombatSim(cloneData(), 1, cfg);
+    const w = s.addPartyUnit('Warrior');
+    Freeze(s, w);
+    Place(s, w, 0, 0);
+    const g = s.addEnemy('Grunt', 1);
+    Freeze(s, g);
+    Place(s, g, 100, 0);
+    s.mutableUnit(g)!.hp = 1e6;
+    s.startFight();
+    CHECK(s.castActives(w).join('|') === 'Taunt');   // spends the cooldown
+    let guard = 0;
+    while (s.getUnit(w)!.castKind === 0 && guard++ < 300) s.step();
+    const before = { k: s.getUnit(w)!.castKind, left: s.getUnit(w)!.castLeft };
+    const r = s.castActives(w);
+    CHECK(r.length === 0);
+    CHECK(s.getUnit(w)!.castKind === before.k && s.getUnit(w)!.castLeft === before.left);
   });
 });

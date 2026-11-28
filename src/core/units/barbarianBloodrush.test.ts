@@ -3,7 +3,7 @@ import { describe, it } from 'vitest';
 import { CombatSim } from '../combatSim';
 import { DamageTag, kNoUnit } from '../eventBus';
 import { StatId } from '../statResolver';
-import { CHECK, Freeze, NEAR, Place, StepTicks, data } from '../combatTestKit';
+import { CHECK, Freeze, NEAR, Place, StepTicks, data, oldAbilityData } from '../combatTestKit';
 
 const tough = (s: CombatSim, id: number, hp = 1e7): void => {
   s.mutableUnit(id)!.stats.setBase(StatId.Health, hp);
@@ -12,17 +12,17 @@ const tough = (s: CombatSim, id: number, hp = 1e7): void => {
 
 describe('units: Barbarian Bloodrush and Rage', () => {
   it('DataValuesMatchTheSpec', () => {
-    const rage = data.findAbility('Rage')!;
-    const br = data.findAbility('Bloodrush')!;
+    const rage = oldAbilityData.findAbility('Rage')!;
+    const br = oldAbilityData.findAbility('Bloodrush')!;
     NEAR(rage.Cooldown, 16, 1e-9);
     NEAR(br.Cooldown, 8, 1e-9);
     NEAR(br.ThreatMultiplier, 3, 1e-9);
-    NEAR(data.findEffect('Bloodrush_1')!.Value, 1.8, 1e-6);
-    NEAR(data.findEffect('Rage_1')!.Value, 0.3, 1e-6);
-    NEAR(data.findEffect('Rage_2')!.Value, 0.2, 1e-6);
-    NEAR(data.findEffect('Rage_3')!.Value, 2, 1e-6);
+    NEAR(oldAbilityData.findEffect('Bloodrush_1')!.Value, 1.8, 1e-6);
+    NEAR(oldAbilityData.findEffect('Rage_1')!.Value, 0.3, 1e-6);
+    NEAR(oldAbilityData.findEffect('Rage_2')!.Value, 0.2, 1e-6);
+    NEAR(oldAbilityData.findEffect('Rage_3')!.Value, 2, 1e-6);
     NEAR(data.findClassRow('Barbarian')!.ThreatMultiplier, 1.5, 1e-6);
-    CHECK(data.findClassRow('Barbarian')!.ExtraAbilityIds.includes('Bloodrush'));
+    CHECK(data.findClassRow('Barbarian')!.AbilityId === 'Bloodrush' && data.findClassRow('Barbarian')!.PassiveId === 'PrimalFury');   // Nov 23: Bloodrush is the active, Rage became the passive
   });
   it('BloodrushPrefersTheEnemyAttackingAVulnerableAlly', () => {
     const s = new CombatSim(data, 1);
@@ -46,7 +46,7 @@ describe('units: Barbarian Bloodrush and Rage', () => {
     CHECK(chosen === far);
   });
   it('RageBurstGivesThreatWithoutDamageAndSetsTheThreatMultiplier', () => {
-    const s = new CombatSim(data, 1);
+    const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
     const e1 = s.addEnemy('Grunt', 1);
     const e2 = s.addEnemy('Grunt', 1);
@@ -76,7 +76,7 @@ describe('units: Barbarian Bloodrush and Rage', () => {
 
 describe('units: Barbarian threat table', () => {
   it('ThreatPerDamageIs1_5_3_4_5_And9', () => {
-    const s = new CombatSim(data, 3);
+    const s = new CombatSim(oldAbilityData, 3);
     const b = s.addPartyUnit('Barbarian');
     const e = s.addEnemy('Grunt', 1);
     for (const id of [b, e]) { Freeze(s, id); tough(s, id); }

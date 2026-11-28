@@ -6,8 +6,7 @@ import { CombatSim, FightState, defaultCombatConfig, kHealBase, runFightHeadless
 import { DamageTag, kNoUnit } from './eventBus';
 import { ModKind, ModSource, StatId } from './statResolver';
 import {
-  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, cloneData, data, dist,
-} from './combatTestKit';
+  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, cloneData, data, dist, oldAbilityData } from './combatTestKit';
 
 const FightLog = (seed: number): string => runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']).logText;
 
@@ -422,7 +421,7 @@ describe('combat: abilities as data', () => {
     NEAR(s.getUnit(m)!.hp, 1 + amount, 1e-9);
   });
   it('ApplyModifierRageBuffsAttackSpeedThenExpires', () => {
-    const s = new CombatSim(data, 1);
+    const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
     const g = s.addEnemy('Grunt', 1);
     Freeze(s, b);
@@ -607,7 +606,7 @@ describe('combat: review fixes (G2 round 2)', () => {
     NEAR(EffectDuration('SummonSpirit_1'), 10, 1e-9);
   });
   it('UnconfiguredEffectDoesNothingAndIsLoggedOnce', () => {
-    const d = cloneData();
+    const d = cloneData(oldAbilityData);
     for (const e of d.effects) if (e.Name === 'Fireball_1') e.Value = -1;
     const s = new CombatSim(d, 1);
     const m = s.addPartyUnit('Mage');

@@ -28,6 +28,8 @@ export interface ClassDataRow {
   RetreatDistance: number;
   SmiteThreshold: number;
   ExtraAbilityIds: string[];
+  /** The class's passive (director Nov 23): an ability id that is never cast; the sim reads it from CombatConfig (Warrior Steel Arc = Cleave, Priest Mercy). */
+  PassiveId: string;
 }
 
 export interface EnemyDataRow {
@@ -44,6 +46,8 @@ export interface EnemyDataRow {
   PreferredDistMin: number;
   PreferredDistMax: number;
   RetreatDistance: number;
+  /** Further abilities that replace a swing (Brute Crushing Blow), used only when CombatConfig.swingAbilities lists them. */
+  ExtraAbilityIds: string[];
 }
 
 export interface StatDefRow {
@@ -117,6 +121,7 @@ export const classDataFromRecord = (r: Rec): ClassDataRow => ({
   RetreatDistance: flt(r, 'RetreatDistance', 0),
   SmiteThreshold: flt(r, 'SmiteThreshold', -1),
   ExtraAbilityIds: list(r, 'ExtraAbilityIds'),
+  PassiveId: str(r, 'PassiveId'),
 });
 
 export const enemyDataFromRecord = (r: Rec): EnemyDataRow => ({
@@ -133,6 +138,7 @@ export const enemyDataFromRecord = (r: Rec): EnemyDataRow => ({
   PreferredDistMin: flt(r, 'PreferredDistMin', 0),
   PreferredDistMax: flt(r, 'PreferredDistMax', 0),
   RetreatDistance: flt(r, 'RetreatDistance', 0),
+  ExtraAbilityIds: list(r, 'ExtraAbilityIds'),
 });
 
 export const statDefFromRecord = (r: Rec): StatDefRow => ({

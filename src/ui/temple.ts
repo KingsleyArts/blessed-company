@@ -482,7 +482,7 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
   for (const sk of h.skills) {
     const row = el('div', 'hr-skill');
     const top = el('div');
-    top.append(el('b', '', sk.name), el('span', 'k', sk.kind === 'attack' ? 'Attack' : 'Ability'));
+    top.append(el('b', '', sk.name), el('span', 'k', sk.kind === 'attack' ? 'Attack' : sk.kind === 'passive' ? 'Passive' : 'Ability'));
     row.append(top, el('div', '', sk.text));
     card.appendChild(row);
   }

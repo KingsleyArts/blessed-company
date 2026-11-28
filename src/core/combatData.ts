@@ -58,6 +58,7 @@ export function parseClassRowsFull(csvText: string): ClassDataRow[] {
       r.AutoActionId = str(t, cells, 'AutoActionId');
       r.AbilityId = str(t, cells, 'AbilityId');
       r.ExtraAbilityIds = splitList(str(t, cells, 'ExtraAbilityIds'));
+      r.PassiveId = str(t, cells, 'PassiveId');
       const ok = { v: true };
       r.SmiteThreshold = num(t, cells, 'SmiteThreshold', r.SmiteThreshold, ok);
       if (!ok.v) r.SmiteThreshold = Math.fround(-1);
@@ -95,6 +96,7 @@ export function parseEnemyDataCsv(text: string): EnemyDataRow[] {
       PreferredDistMin: num(t, cells, 'PreferredDistMin', 0, ok),
       PreferredDistMax: num(t, cells, 'PreferredDistMax', 0, ok),
       RetreatDistance: num(t, cells, 'RetreatDistance', 0, ok),
+      ExtraAbilityIds: splitList(str(t, cells, 'ExtraAbilityIds')),
     };
     if (ok.v && e.Name !== '') out.push(e);
   }

@@ -6,7 +6,7 @@ export function installShippedCastTimes(cfg: CombatConfig): void {
   // Auto actions of the melee classes and enemies, by unit name: a short windup inside the attack-speed interval.
   cfg.autoWindups = new Map([
     ['Warrior', 0.3], ['Barbarian', 0.3], ['Assassin', 0.15],
-    ['Grunt', 0.3], ['Brute', 0.5], ['Archer', 0.5], ['Shaman', 0.6],
+    ['Grunt', 0.3], ['Brute', 0.5], ['Archer', 0.5], ['Shaman', 0.6], ['Champion', 0.4],
   ]);
   // Casters (director, Nov 21): Arcane Shot (Mage) and Searing Light (Priestess) have NO attack timer. They cast back to back and
   // the cast time is the only limit; AttackSpeed shortens it. DRAFT cast times in seconds at the class's base AttackSpeed; each
@@ -22,7 +22,12 @@ export function installShippedCastTimes(cfg: CombatConfig): void {
   // and GroupHeal fires in the gap between a caster's auto casts (an ability never starts during another cast).
   cfg.abilityCastTimes = new Map([
     ['Fireball', 1.2], ['Execute', 0.4], ['GreaterSpirit', 2.0],   // Cleave has none: it takes a swing (CombatConfig swingAbilities)
+    ['CrushingBlow', 1.5],   // the Brute's telegraph (director Nov 22): long enough to answer with Divine Shield
+    // Goblin Champion (boss: eliteWindupFactor 1.5 stretches these, so Crushing Strike shows 1.8 s and Sweeping Cleave 1.5 s). DRAFT.
+    ['CrushingStrike', 1.2], ['SweepingCleave', 1.0],
   ]);
+  // Recovery after a Champion swing ability lands: it cannot start its next swing for this long (seconds). DRAFT.
+  cfg.abilityRecovery = new Map([['CrushingStrike', 1.0], ['SweepingCleave', 0.8]]);
 }
 
 /** The Nov 18 table exactly as the C++ build ships it: the golden combat fixtures (spec-tests/combat, built from CombatSim.h) were recorded
@@ -33,6 +38,6 @@ export function installLegacyCastTimes(cfg: CombatConfig): void {
     ['Grunt', 0.3], ['Brute', 0.5], ['Archer', 0.5], ['Shaman', 0.6],
   ]);
   cfg.abilityCastTimes = new Map([
-    ['GroupHeal', 1.5], ['Fireball', 1.2], ['Execute', 0.4], ['GreaterSpirit', 2.0], ['Cleave', 0.4],
+    ['GroupHeal', 1.5], ['Fireball', 1.2], ['Execute', 0.4], ['GreaterSpirit', 2.0],
   ]);
 }

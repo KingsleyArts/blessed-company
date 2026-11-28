@@ -5,8 +5,7 @@ import { DamageTag, kNoUnit } from './eventBus';
 import { hypot } from './fmath';
 import { ModSource, StatId } from './statResolver';
 import {
-  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, Tough, cloneData, data, legacyHeroData,
-} from './combatTestKit';
+  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, Tough, cloneData, data, oldAbilityData } from './combatTestKit';
 
 const lround = (v: number): number => (v < 0 ? -Math.round(-v) : Math.round(v));
 /** Data with the Nov 12 Taunt (forced attack only, no threat raise), for tests of the forced-attack mechanism by itself. */
@@ -15,7 +14,6 @@ const forcedOnlyTaunt = () => {
   d.findAbility('Taunt')!.EffectIds = ['Taunt_3', 'Taunt_2'];
   return d;
 };
-const grantCleave = (s: CombatSim, w: number): void => { const u = s.mutableUnit(w)!; if (!u.extraAbilities.some((x) => x.id === 'Cleave')) u.extraAbilities.push({ id: 'Cleave', timer: 0 }); };   // the Warrior has it from the data since Nov 22
 
 describe('combat: shared-core pass', () => {
   it('AttackRateEqualsAttackPerSecWithoutDroppingTheRemainder', () => {
@@ -40,7 +38,7 @@ describe('combat: shared-core pass', () => {
     }
   });
   it('RageOnCooldownNeedsAnEnemyInRange', () => {
-    const s = new CombatSim(data, 1);
+    const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
     const g = s.addEnemy('Grunt', 1);
     Freeze(s, b);
@@ -50,14 +48,14 @@ describe('combat: shared-core pass', () => {
     let casts = 0;
     s.getBus().subscribe('AbilityCast', (a) => { if (a.caster === b && a.abilityId === 'Rage') ++casts; });   // Bloodrush has its own, longer reach
     s.startFight();
-    StepTicks(s, Math.trunc((data.findAbility('Rage')!.Cooldown + 3) / s.config().dt));
+    StepTicks(s, Math.trunc((oldAbilityData.findAbility('Rage')!.Cooldown + 3) / s.config().dt));
     CHECK(casts === 0);
     Place(s, g, -1000 + 100, 0);
     StepTicks(s, 2);
     CHECK(casts === 1);
   });
   it('BuffRecastRefreshesInsteadOfStacking', () => {
-    const s = new CombatSim(data, 1);
+    const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
     s.addEnemy('Grunt', 1);
     s.startFight();
@@ -72,7 +70,7 @@ describe('combat: shared-core pass', () => {
     NEAR(s.getUnit(b)!.stats.get(StatId.AttackSpeed), base * (1 + EffectValue('Rage_1')), 1e-9);
   });
   it('RageLifestealIsSeparateFromTheLifestealStatField', () => {
-    const s = new CombatSim(data, 1);
+    const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
     s.addEnemy('Grunt', 1);
     s.startFight();
@@ -132,7 +130,7 @@ describe('combat: shared-core pass', () => {
     const c = new CombatSim(d2, 1);
     NEAR(c.getUnit(c.addPartyUnit('Priest'))!.smiteThreshold, defaultCombatConfig().smiteThreshold, 1e-12);
     CHECK(Cls('Summoner').AbilityId === 'GreaterSpirit' && Cls('Summoner').ExtraAbilityIds.length === 0);
-    CHECK(Cls('Warrior').ExtraAbilityIds.join('|') === 'Cleave');
+    CHECK(Cls('Warrior').ExtraAbilityIds.length === 0 && Cls('Warrior').PassiveId === 'Cleave');
   });
   it('RangedUnitsKeepRetreatingUntilPreferredDistMin', () => {
     for (const cls of ['Mage', 'Priest', 'Summoner']) {
@@ -169,20 +167,22 @@ describe('combat: shared-core pass', () => {
   });
 });
 
-describe('combat: Warrior Cleave (second ability slot)', () => {
-  it('CleaveIsTheWarriorsSecondAbilityAndItsRowsAreInData', () => {
-    CHECK(Cls('Warrior').ExtraAbilityIds.join('|') === 'Cleave');
+describe('combat: Warrior Steel Arc (passive, the Cleave rows)', () => {
+  /** A config where the Warrior's passive procs every `every` swings (the shipped RunManager value is 3). */
+  const arcConfig = (every: number) => { const c = defaultCombatConfig(); c.passiveSwingEvery = new Map([['Cleave', every]]); return c; };
+  it('SteelArcIsTheWarriorsPassiveAndItsRowsAreInData', () => {
+    CHECK(Cls('Warrior').PassiveId === 'Cleave');
+    CHECK(Cls('Warrior').ExtraAbilityIds.length === 0);   // director Nov 23: a passive, not a second cooldown ability
     CHECK(Cls('Warrior').AbilityId === 'Taunt');
     const c = data.findAbility('Cleave');
-    CHECK(c && c.Cooldown > 0 && c.EffectIds.length);
+    CHECK(c && c.EffectIds.length);
     const e = data.findEffect('Cleave_1');
     CHECK(e && e.Type === 'Damage' && e.TargetSelector === 'AreaAroundSelf' && e.Value > 0 && e.Duration > 0);
     CHECK(Cls('Warrior').AllowedStats.includes('Threat'));
   });
-  it('CleaveHitsEveryEnemyInAreaAroundWarriorAndNoneOutside', () => {
-    const s = new CombatSim(data, 1);
+  it('SteelArcHitsEveryEnemyInAreaAroundWarriorAndNoneOutside', () => {
+    const s = new CombatSim(data, 1, arcConfig(1));
     const w = s.addPartyUnit('Warrior');
-    grantCleave(s, w);
     const g1 = s.addEnemy('Grunt', 1);
     const g2 = s.addEnemy('Grunt', 1);
     const g3 = s.addEnemy('Grunt', 1);
@@ -191,95 +191,51 @@ describe('combat: Warrior Cleave (second ability slot)', () => {
     Place(s, g1, 100, 0);
     Place(s, g2, 0, radius - 10);
     Place(s, g3, radius + 50, 0);
+    for (const g of [g1, g2, g3]) Freeze(s, g);
+    Freeze(s, w);
+    let struck = false;
+    s.getBus().subscribe('DamageDealt', (e) => { if (e.source === w && e.target === g1 && (e.tags & DamageTag.Auto) !== 0) struck = true; });
     s.startFight();
-    CHECK(s.forceCastAbility(w, 'Cleave'));
+    while (!struck && s.tickCount() < 300) s.step();
+    CHECK(struck);
     const dmg = EffectValue('Cleave_1') * Cls('Warrior').BaseStats.Damage * (1 - Enemy('Grunt').BaseStats.DefensePct / 100);
     CHECK(dmg > 0);
-    NEAR(s.maxHp(s.getUnit(g1)!) - s.getUnit(g1)!.hp, dmg, 1e-9);
-    NEAR(s.maxHp(s.getUnit(g2)!) - s.getUnit(g2)!.hp, dmg, 1e-9);
+    NEAR(s.maxHp(s.getUnit(g2)!) - s.getUnit(g2)!.hp, dmg, 1e-9);   // only the arc reaches the second Grunt
     NEAR(s.maxHp(s.getUnit(g3)!) - s.getUnit(g3)!.hp, 0, 1e-9);
-    NEAR(s.threatOn(g3, w), 0, 1e-9);
+    CHECK(s.threatOn(g2, w) > s.threatOn(g3, w));   // the arc builds threat on what it hits (the opening Taunt gave every Grunt the same 1)
   });
-  it('CleaveThreatFollowsDamageRuleThenFlatBonusOnEachHitEnemy', () => {
-    const withFlat = cloneData();   // the shipped Cleave is damage only since Nov 22; the flat-threat effect row is kept and proven here
-    withFlat.findAbility('Cleave')!.EffectIds = ['Cleave_1', 'Cleave_2'];
-    const s = new CombatSim(withFlat, 1);
-    const w = s.addPartyUnit('Warrior');
-    grantCleave(s, w);
-    const m = s.addPartyUnit('Mage');
-    const g1 = s.addEnemy('Grunt', 1);
-    const g2 = s.addEnemy('Grunt', 1);
-    Place(s, w, 0, 0);
-    Place(s, g1, 100, 0);
-    Place(s, g2, -100, 100);
-    s.startFight();
-    s.dealDamage(m, g1, 2.0, DamageTag.Auto);
-    const mageOnG1 = s.threatOn(g1, m);
-    CHECK(s.forceCastAbility(w, 'Cleave'));
-    const dmg = EffectValue('Cleave_1') * Cls('Warrior').BaseStats.Damage * (1 - Enemy('Grunt').BaseStats.DefensePct / 100);
-    const fromDamage = dmg * Cls('Warrior').BaseThreat * Cls('Warrior').ThreatMultiplier;
-    const flat = EffectValue('Cleave_2');
-    NEAR(s.threatOn(g2, w), fromDamage + flat, 1e-9);
-    NEAR(s.threatOn(g1, w), Math.max(mageOnG1, fromDamage) + flat, 1e-9);
-    CHECK(s.threatOn(g1, w) > s.threatOn(g1, m));
-    NEAR(s.threatOn(g1, m), mageOnG1, 1e-9);
+  it('SteelArcProcsOnEveryNthSwingAndNeverOnItsOwn', () => {
+    const run = (every: number): { arcs: number; strikes: number } => {
+      const s = new CombatSim(data, 1, arcConfig(every));
+      const w = s.addPartyUnit('Warrior');
+      const g = s.addEnemy('Grunt', 1);
+      Freeze(s, w); Freeze(s, g);
+      Place(s, w, 0, 0); Place(s, g, 100, 0);
+      s.mutableUnit(g)!.hp = 1e6;
+      let arcs = 0, strikes = 0;
+      s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'Cleave') ++arcs; });
+      s.getBus().subscribe('DamageDealt', (e) => { if (e.source === w && (e.tags & DamageTag.Auto) !== 0) ++strikes; });
+      s.startFight();
+      StepTicks(s, Math.trunc(12 / s.config().dt));
+      return { arcs, strikes };
+    };
+    const three = run(3);
+    CHECK(three.strikes >= 10);
+    CHECK(three.arcs === Math.floor(three.strikes / 3));
+    const two = run(2);
+    CHECK(two.arcs === Math.floor(two.strikes / 2));
+    CHECK(run(0).arcs === 0);   // the shipped default config (no passive procs) keeps the C++ parity behaviour
   });
-  it('CleaveCooldownComesFromDataAndEachCastWaitsForIt', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    grantCleave(s, w);
-    const g = s.addEnemy('Grunt', 1);
-    Freeze(s, w);
-    Freeze(s, g);
-    Place(s, w, 0, 0);
-    Place(s, g, 200, 0);
-    const ticks: number[] = [];
-    s.getBus().subscribe('AbilityCast', (a) => { if (a.abilityId === 'Cleave') ticks.push(s.tickCount()); });
-    s.startFight();
-    const cd = data.findAbility('Cleave')!.Cooldown;
-    StepTicks(s, Math.trunc((cd - 0.2) / s.config().dt));
-    CHECK(ticks.length === 0);
-    while (ticks.length === 0 && s.tickCount() < 1000) s.step();
-    CHECK(ticks.length === 1);
-    CHECK(ticks[0] * s.config().dt >= cd - 0.05);
-    StepTicks(s, Math.trunc((cd - 0.3) / s.config().dt));
-    CHECK(ticks.length === 1);
-    while (ticks.length === 1 && s.tickCount() < 2000) s.step();
-    CHECK(ticks.length === 2);
-    CHECK((ticks[1] - ticks[0]) * s.config().dt >= cd - 0.05);
-  });
-  it('CleaveOnlyCastsWithAnEnemyInItsArea', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    grantCleave(s, w);
-    const g = s.addEnemy('Grunt', 1);
-    Freeze(s, w);
-    Freeze(s, g);
-    Place(s, w, -1000, 0);
-    Place(s, g, 1000, 0);
-    let casts = 0;
-    s.getBus().subscribe('AbilityCast', (a) => { if (a.abilityId === 'Cleave') ++casts; });
-    s.startFight();
-    const cd = data.findAbility('Cleave')!.Cooldown;
-    StepTicks(s, Math.trunc((cd * 2 + 1) / s.config().dt));
-    CHECK(casts === 0);
-    CHECK(!s.forceCastAbility(w, 'Cleave'));
-    NEAR(s.getUnit(g)!.hp, s.maxHp(s.getUnit(g)!), 1e-9);
-    Place(s, g, -1000 + EffectDuration('Cleave_1') - 10, 0);
-    StepTicks(s, 2);
-    CHECK(casts === 1);
-  });
-  it('CleaveFightsAreDeterministicAndStillWin', () => {
-    const d = cloneData();
-    for (const r of d.classes) if (r.Name === 'Warrior') r.ExtraAbilityIds = ['Cleave'];
+  it('SteelArcFightsAreDeterministicAndStillWin', () => {
+    const cfg = arcConfig(3);
     for (const seed of [1, 9, 42]) {
-      const a = runFightHeadless(d, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']);
-      const b = runFightHeadless(d, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']);
+      const a = runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt'], 1, [], cfg);
+      const b = runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt'], 1, [], cfg);
       CHECK(a.logText === b.logText);
       CHECK(a.state === FightState.Won);
       CHECK(a.logText.includes('casts Cleave'));
     }
-    CHECK(!runFightHeadless(legacyHeroData, 1, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']).logText.includes('casts Cleave'));
+    CHECK(!runFightHeadless(data, 1, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']).logText.includes('casts Cleave'));
   });
 });
 

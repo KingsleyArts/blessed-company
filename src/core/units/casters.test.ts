@@ -180,7 +180,7 @@ describe('Searing Light and Group Heal', () => {
     NEAR(power[0].amount, base[0].amount * 2, 1e-6, 'power x2');
     const fast = run((c) => c.autoSpeedMult.set('Mage', 2));
     CHECK(fast.length >= base.length * 2 - 2, `speed x2: ${fast.length} vs ${base.length}`);
-    // Ability power and cooldown: Fireball (Mage) hits twice as hard at x2 and recasts sooner at cooldown x0.5.
+    // Ability power and cooldown: Arcane Bloom (Mage) hits twice as hard at x2 and recasts sooner at cooldown x0.5.
     const fire = (tweak: (c: ReturnType<typeof shipped>) => void) => {
       const cfg = shipped();
       cfg.projectileSpeed = 0;
@@ -198,9 +198,9 @@ describe('Searing Light and Group Heal', () => {
       return hits;
     };
     const f1 = fire(() => undefined);
-    const f2 = fire((c) => c.abilityPowerMult.set('Fireball', 2));
+    const f2 = fire((c) => c.abilityPowerMult.set('ArcaneBloom', 2));
     NEAR(f2[0], f1[0] * 2, 1e-6, 'ability power x2');
-    const f3 = fire((c) => c.abilityCooldownMult.set('Fireball', 0.5));
+    const f3 = fire((c) => c.abilityCooldownMult.set('ArcaneBloom', 0.5));
     CHECK(f3.length > f1.length, `cooldown x0.5: ${f3.length} vs ${f1.length}`);
   });
 });

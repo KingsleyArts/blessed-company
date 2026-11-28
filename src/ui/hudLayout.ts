@@ -11,8 +11,11 @@ export class Rect {
 
 export const kMaxPortraits = 6;
 
-/** One party slot: the face, two ability tiles stacked to its right (primary above, second below), then the health bar and text under both. */
-export interface PortraitSlot { portrait: Rect; abilities: [Rect, Rect]; whole: Rect; hp: Rect; hpText: Rect }
+/** The strip is sized for at least this many heroes so a fourth joining later does not shrink or move the others. */
+export const kReservedPortraits = 4;
+
+/** One party slot (director Nov 23): the face, one ability button to its right (its progress bar is the cooldown and the tap casts), then the health bar and text under both. */
+export interface PortraitSlot { portrait: Rect; ability: Rect; whole: Rect; hp: Rect; hpText: Rect }
 
 export interface Layout {
   topBar: Rect;
@@ -27,6 +30,8 @@ export interface Layout {
   roomArea: Rect;
   controlBand: Rect;
   portraitStrip: Rect;
+  /** Right edge of the strip with the reserved fourth slot filled: the Teleport button keeps clear of it so a new hero never overlaps it. */
+  reservedRight: number;
   slots: PortraitSlot[];
   slotCount: number;
 }
@@ -55,13 +60,13 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const textH = 0.02 * h;
   const margin = 0.012 * h;
   const chrome = barGap + hpH + barGap + textH + margin;
-  let p = 0.105 * h;
-  const n = Math.max(1, slotCount);
-  p = Math.min(p, (0.68 * w) / (n * 1.67));
+  let p = 0.095 * h;
+  const n = Math.max(kReservedPortraits, slotCount);
+  p = Math.min(p, (0.5 * w) / (n * 2.13));
   const iGap = 0.06 * p;
-  const iw = (p - iGap) / 2;   // two square ability tiles fill the face's height
+  const iw = 0.95 * p;   // the ability button is as tall as the face
   const sw = p + iGap + iw;
-  const sgap = 0.15 * p;
+  const sgap = 0.12 * p;
   const stripTop = h - chrome - p;
   const x0 = 0.012 * w;
   const slots: PortraitSlot[] = [];
@@ -69,11 +74,12 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
     const x = x0 + i * (sw + sgap);
     const portrait = new Rect(x, stripTop, p, p);
     const ax = portrait.right() + iGap;
-    const abilities: [Rect, Rect] = [new Rect(ax, stripTop, iw, iw), new Rect(ax, stripTop + iw + iGap, iw, iw)];
+    const ability = new Rect(ax, stripTop, iw, p);
     const hp = new Rect(x, portrait.bottom() + barGap, sw, hpH);
     const hpText = new Rect(x, hp.bottom() + barGap, sw, textH);
-    slots.push({ portrait, abilities, whole: new Rect(x, stripTop, sw, hp.bottom() - stripTop), hp, hpText });
+    slots.push({ portrait, ability, whole: new Rect(x, stripTop, sw, hp.bottom() - stripTop), hp, hpText });
   }
+  const reservedRight = x0 + Math.max(kReservedPortraits, slotCount) * (sw + sgap) - sgap;
   const portraitStrip = new Rect(x0, stripTop, slotCount > 0 ? slotCount * (sw + sgap) - sgap : 0, h - margin - stripTop);
   const roomTop = by + bh + 0.01 * h;
   const roomBottom = h - (chrome + 0.105 * h);
@@ -91,7 +97,7 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const gw = bh * 0.34;
   const gauge = new Rect(mx + mw + bgap * 2.2, stackTop + bh * 0.3, gw, stackH - bh * 0.3);
   const gaugeCount = new Rect(gauge.x - bh * 0.3, gauge.bottom() + bgap * 0.4, gw + bh * 0.6, countH);
-  return { topBar, pause, speed, autoBtn, autoOpts, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, minimap, essence, roomArea, controlBand, portraitStrip, slots, slotCount };
+  return { topBar, pause, speed, autoBtn, autoOpts, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, minimap, essence, roomArea, controlBand, portraitStrip, reservedRight, slots, slotCount };
 }
 
 export function portraitAt(L: Layout, px: number, py: number): number {
@@ -176,10 +182,10 @@ export function computeRoomControls(L: Layout): RoomControls {
   const left = new Rect(x0, y0 + s + g, s, s);
   const down = new Rect(x0 + s + g, y0 + s + g, s, s);
   const right = new Rect(x0 + 2 * (s + g), y0 + s + g, s, s);
-  const stripRight = L.slotCount > 0 ? L.portraitStrip.right() : band.x;
+  const stripRight = L.reservedRight;
   const gap = 0.5 * s;
   const avail = x0 - gap - (stripRight + gap);
-  const tw = Math.max(0, Math.min(avail, 0.3 * band.w));
+  const tw = Math.max(0, Math.min(avail, 0.22 * band.w));
   const th = 0.8 * s;
   const teleport = new Rect(x0 - gap - tw, band.y + (band.h - th) * 0.5, tw, th);
   return { up, left, right, down, teleport };

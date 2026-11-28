@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heroPose, kHeroMotion, newHeroFx, type HeroState } from './heroMotion';
+import { heroPose, kEnemyKoFacesLeft, kEnemyKoNames, kHeroMotion, newHeroFx, type HeroState } from './heroMotion';
 
 const base: HeroState = { time: 0, alive: true, moving: false, casting: false, hpFraction: 1, won: false, faceRight: true };
 
@@ -44,5 +44,12 @@ describe('hero motion', () => {
   it('hops higher when the fight is won than when walking', () => {
     const peakWin = Math.max(...[0.05, 0.15, 0.3].map((t) => heroPose({ ...base, won: true, time: t }, newHeroFx()).lift));
     expect(peakWin).toBeGreaterThan(kHeroMotion.hopUu);
+  });
+});
+
+describe('enemy KO sprites', () => {
+  it('every knocked-out enemy sprite has a drawn direction (Archer and Shaman left, Brute and Champion right)', () => {
+    for (const n of kEnemyKoNames) expect(typeof kEnemyKoFacesLeft[n]).toBe('boolean');
+    expect([kEnemyKoFacesLeft.Archer, kEnemyKoFacesLeft.Shaman, kEnemyKoFacesLeft.Brute, kEnemyKoFacesLeft.Champion]).toEqual([true, true, false, false]);
   });
 });

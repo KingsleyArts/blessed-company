@@ -3,13 +3,14 @@
 // shrinks a little with its HP, a dead one is a flat marker. Bars, cast bars, shield frames and floating numbers are drawn over them.
 import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
+import { kNoUnit } from '../core/eventBus';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
 import { formatAmount } from '../core/uiText';
 import { fillFraction, floatAnimAt, jitter } from '../ui/hudLayout';
 import { barVisible, kHealOffsetPx, kHealSize, pushFloat, readability, type FloatEntry, type FloatKind } from './combatText';
 import { TextPool, classColor, lin } from './draw';
-import { enemyTextureKey, heroKoTextureKey, heroPose, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, type HeroFx } from './heroMotion';
+import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, kBossSpriteScale, type HeroFx } from './heroMotion';
 import type { RoomView } from './roomView';
 
 const kBodyXY = 1.7;
@@ -51,6 +52,8 @@ interface Visual {
 }
 
 
+const kBloomSeconds = 0.8;
+
 export class UnitView {
   private visuals = new Map<string, Visual>();
   private entries: FloatEntry[] = [];
@@ -66,6 +69,10 @@ export class UnitView {
   smiteFlash: { x: number; y: number; age: number } = { x: 0, y: 0, age: 99 };
   /** Set by the HUD while Smite is armed and the pointer is over the room: the ground point to ring. */
   smiteAim: { x: number; y: number } | undefined;
+  /** Set by the HUD while a hero's ground ability (Arcane Bloom) is armed and the pointer is over the room: the point and radius to ring. */
+  groundAim: { x: number; y: number; radius: number } | undefined;
+  /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
+  private blooms: { x: number; y: number; radius: number; age: number }[] = [];
 
   constructor(private readonly scene: Phaser.Scene, private readonly rm: RunManager, private readonly room: RoomView,
     private readonly texts: TextPool, private readonly hasGoblin: boolean) {
@@ -85,7 +92,7 @@ export class UnitView {
   /** The still texture to show now: a spirit's, a hero's knocked-out sprite when it has one and is down, else the idle sprite. */
   private stillKey(u: Unit): string {
     if (u.summon) return spiritTextureKey(u.greater);
-    if (u.enemy) return enemyTextureKey(u.name);
+    if (u.enemy) return !u.alive && (kEnemyKoNames as readonly string[]).includes(u.name) && this.scene.textures.exists(enemyKoTextureKey(u.name)) ? enemyKoTextureKey(u.name) : enemyTextureKey(u.name);
     return !u.alive && (kHeroKoClasses as readonly string[]).includes(u.name) ? heroKoTextureKey(u.name) : heroTextureKey(u.name);
   }
 
@@ -133,7 +140,11 @@ export class UnitView {
       }
     });
     sim.getBus().subscribe('HealApplied', (ev) => { const f = heroFx(ev.source); if (f) f.cast = 0; });
-    sim.getBus().subscribe('AbilityCast', (ev) => { const f = heroFx(ev.caster); if (f) f.cast = 0; });
+    sim.getBus().subscribe('AbilityCast', (ev) => {
+      const f = heroFx(ev.caster);
+      if (f) f.cast = 0;
+      if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
+    });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
     sim.getBus().subscribe('DamageDealt', (ev) => {
       if (ev.amount > 0) this.lastHit.set(ev.target, this.clock);
@@ -196,6 +207,9 @@ export class UnitView {
     this.entries = this.entries.filter((e) => e.age < kLifeSeconds);
     if (!sim) this.lastHit.clear();
     this.smiteFlash.age += dt;
+    for (const b of this.blooms) b.age += dt;
+    this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
+    if (!sim) this.blooms = [];
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
   }
 
@@ -257,7 +271,7 @@ export class UnitView {
         v.anim = full;
         v.sprite.play(`gob_${full}`);
       }
-      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * pxPerUu).setDepth(depth);
+      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
       return;
     }
     if (v.hero) {
@@ -313,7 +327,7 @@ export class UnitView {
     }, fx);
     const foot = this.room.project(p.x + pose.dx, p.y, 0);
     const lifted = this.room.project(p.x + pose.dx, p.y, pose.lift);
-    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * pxPerUu;
+    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
     // Shadow stays on the floor and shrinks a little as the hero rises.
     const g = v.gfx;
     const rx = 50 * kBodyXY * pxPerUu * (1 - Math.min(0.4, pose.lift / 120));
@@ -323,13 +337,13 @@ export class UnitView {
     // A hero with a knocked-out sprite swaps to it instead of tipping over.
     const key = this.stillKey(u);
     if (img.texture.key !== key) img.setTexture(key);
-    const koSprite = !u.alive && key !== heroTextureKey(u.name) && !u.summon && !u.enemy;
+    const koSprite = !u.alive && !u.summon && (u.enemy ? key === enemyKoTextureKey(u.name) : key !== heroTextureKey(u.name));
     if (koSprite) pose.angle = 0;
     const down = Math.abs(pose.angle) > 1;
     img.setOrigin(0.5, down ? 0.5 : 1);
     img.setPosition(lifted.x, down ? lifted.y - img.width * sc * 0.5 * Math.abs(Math.sin((pose.angle * Math.PI) / 180)) - (img.height * sc * 0.5) * Math.abs(Math.cos((pose.angle * Math.PI) / 180)) : lifted.y);
     img.setScale(sc, sc * pose.scaleY).setAngle(pose.angle).setAlpha(pose.alpha).setDepth(depth);
-    img.setFlipX(kSpriteFacesLeft === v.faceRight);
+    img.setFlipX((koSprite && u.enemy ? kEnemyKoFacesLeft[u.name] === true : kSpriteFacesLeft) === v.faceRight);
     if (pose.flash) img.setTintFill(0xffffff);
     else img.setTint(pose.tint);
   }
@@ -391,11 +405,65 @@ export class UnitView {
           g.fillStyle(u.enemy ? lin(1, 0.45, 0.2) : lin(1, 0.8, 0.2), 1).fillRect(left, top, cw * done, chh);
         }
       }
+      // Telegraphs. A single-target blow (a Brute's Crushing Blow, the Champion's Crushing Strike): a red ring on the hero it is aimed at that
+      // tightens as the bar fills, and a line to the attacker. Sweeping Cleave: the whole danger circle around the Champion, filling in as the
+      // windup runs. Call Reinforcements: a gold ring that closes in on the Champion.
+      if (u.enemy && u.castKind === CastKind.Ability && u.castTotal > 0) {
+        const done = Math.min(1, Math.max(0, 1 - u.castLeft / u.castTotal));
+        const pulse = 0.55 + 0.35 * Math.sin(this.clock * 14);
+        const circle = (cx: number, cy: number, r: number): Phaser.Geom.Point[] => {
+          const pts: Phaser.Geom.Point[] = [];
+          for (let k = 0; k <= 40; ++k) {
+            const a = (2 * Math.PI * k) / 40;
+            const q = this.room.project(cx + r * Math.cos(a), cy + r * Math.sin(a), 0);
+            pts.push(new Phaser.Geom.Point(q.x, q.y));
+          }
+          return pts;
+        };
+        if (u.castAbility === 'CrushingBlow' || u.castAbility === 'CrushingStrike') {
+          const t = sim.getUnit(u.castTarget);
+          if (t && t.alive) {
+            const tp = this.worldPos(t);
+            const r = (u.boss ? 120 : 90) * (1.5 - 0.5 * done);
+            g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.15, 0.1), pulse).strokePoints(circle(tp.x, tp.y, r), false);
+            const foot = this.room.project(tp.x, tp.y, 0);
+            g.lineStyle(Math.max(1, 2 * scale), lin(1, 0.2, 0.1), 0.45).lineBetween(s.x, s.y, foot.x, foot.y);
+          }
+        } else if (u.castAbility === 'SweepingCleave') {
+          const cp = this.worldPos(u);
+          const R = sim.areaRadiusOf('SweepingCleave');
+          g.fillStyle(lin(1, 0.2, 0.1), 0.1 + 0.22 * done).fillPoints(circle(cp.x, cp.y, R * Math.max(0.15, done)), true);
+          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.2, 0.1), pulse).strokePoints(circle(cp.x, cp.y, R), false);
+        } else if (u.castAbility === 'CallReinforcements') {
+          const cp = this.worldPos(u);
+          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.85, 0.25), pulse).strokePoints(circle(cp.x, cp.y, 420 * (1 - 0.7 * done)), false);
+        }
+      }
+      // Reinforcements that just arrived: an expanding gold ring on each, so the call is easy to spot.
+      if (u.enemy && u.callerId !== kNoUnit) {
+        const age = sim.getTime() - u.spawnTime;
+        if (age >= 0 && age < 1.2) {
+          const cp = this.worldPos(u);
+          const k = age / 1.2;
+          const pts: Phaser.Geom.Point[] = [];
+          for (let j = 0; j <= 24; ++j) {
+            const a = (2 * Math.PI * j) / 24;
+            const q = this.room.project(cp.x + 160 * k * Math.cos(a), cp.y + 160 * k * Math.sin(a), 0);
+            pts.push(new Phaser.Geom.Point(q.x, q.y));
+          }
+          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.85, 0.25), 1 - k).strokePoints(pts, false);
+        }
+      }
       // Divine Shield: a blue frame and the seconds left.
       if (!u.enemy && u.shieldLeft > 0) {
         const side = 1.6 * kBarLiftPx * scale;
         g.lineStyle(3, lin(0.45, 0.8, 1), 0.95).strokeRect(s.x - side / 2, s.y - side * 0.6, side, side);
         this.texts.at(`shield${u.id}`, `${u.shieldLeft.toFixed(1)}s`, s.x, s.y + side * 0.4 + 2, 1.1 * 16 * scale, lin(0.6, 0.9, 1), 0.5, 0);
+      } else if (!u.enemy && u.mercyShield > 0) {
+        // Priest Mercy: a thin pale frame and the damage the shield still soaks.
+        const side = 1.6 * kBarLiftPx * scale;
+        g.lineStyle(2, lin(0.95, 0.9, 0.6), 0.8).strokeRect(s.x - side / 2, s.y - side * 0.6, side, side);
+        this.texts.at(`mercy${u.id}`, `${Math.ceil(u.mercyShield)}`, s.x, s.y + side * 0.4 + 2, 1.0 * 16 * scale, lin(0.95, 0.9, 0.6), 0.5, 0);
       }
     }
     // Smite: the aiming ring and the flash.
@@ -413,6 +481,39 @@ export class UnitView {
     if (this.smiteFlash.age < 0.6) {
       const fade = 1 - this.smiteFlash.age / 0.6;
       ring(this.smiteFlash.x, this.smiteFlash.y, lin(1, 0.95, 0.5), fade, 6 * fade + 1);
+    }
+    // Arcane Bloom: the aiming ring (violet) and the bloom itself, petals unfolding outward over the struck area.
+    const circle = (cx: number, cy: number, r: number, color: number, alpha: number, thick: number): void => {
+      const pts: Phaser.Geom.Point[] = [];
+      for (let k = 0; k <= 40; ++k) {
+        const a = (2 * Math.PI * k) / 40;
+        const q = this.room.project(cx + r * Math.cos(a), cy + r * Math.sin(a), 100);
+        pts.push(new Phaser.Geom.Point(q.x, q.y));
+      }
+      g.lineStyle(thick, color, alpha).strokePoints(pts, false);
+    };
+    if (this.groundAim && sim.getState() === FightState.Running) circle(this.groundAim.x, this.groundAim.y, this.groundAim.radius, lin(0.78, 0.6, 1), 0.95, 3);
+    for (const b of this.blooms) {
+      const p = Math.min(1, b.age / kBloomSeconds);
+      const open = 1 - (1 - p) * (1 - p);
+      const fade = 1 - p;
+      const petals = 8;
+      for (let k = 0; k < petals; ++k) {
+        const a0 = (2 * Math.PI * k) / petals + 0.9 * p;
+        const pts: Phaser.Geom.Point[] = [];
+        for (let side = 0; side < 2; ++side) {
+          for (let j = 0; j <= 12; ++j) {
+            const t = side === 0 ? j / 12 : 1 - j / 12;
+            const wob = (side === 0 ? 1 : -1) * 0.3 * Math.sin(Math.PI * t);
+            const r = b.radius * 0.95 * open * t;
+            const q = this.room.project(b.x + r * Math.cos(a0 + wob), b.y + r * Math.sin(a0 + wob), 100);
+            pts.push(new Phaser.Geom.Point(q.x, q.y));
+          }
+        }
+        g.lineStyle(3 * fade + 1, k % 2 === 0 ? lin(0.8, 0.55, 1) : lin(0.55, 0.85, 1), fade).strokePoints(pts, true);
+      }
+      circle(b.x, b.y, b.radius * open, lin(0.9, 0.8, 1), fade * 0.8, 4 * fade + 1);
+      circle(b.x, b.y, b.radius * 0.25 * (1 - fade * 0.4), lin(1, 0.95, 1), fade, 5 * fade + 1);
     }
     // Floating combat text.
     this.entries.forEach((e, i) => {

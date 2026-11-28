@@ -8,6 +8,7 @@ import {
   EnemyType, RoomType, findPath, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, withFloorSize,
   type Config, type Dir, type EnemyPack, type FloorSize, type Floor, type Node,
 } from './floorGenerator';
+import { kChampionName } from './championConfig';
 import { padL } from './printf';
 import { Rng, u64 } from './rng';
 import { cloneRunConfig, defaultRunConfig, type RunConfig } from './runConfig';
@@ -337,6 +338,12 @@ export class RunFlow {
       this.essenceEarned += amount;
     }
   }
+  /** Debug floor 10 start: the run's dungeon gear level for a slot, and Essence left over (the tallies restart so the report shows only what is earned from here). */
+  debugSetGear(className: string, slot: GearSlot, level: number): void { this.dungeonGear.set(gearKey(className, slot), Math.max(0, Math.trunc(level))); }
+  debugSetEssence(amount: number): void {
+    this.run.essence = Math.max(0, Math.trunc(amount));
+    this.essenceEarned = this.essenceSpent = 0;
+  }
   getEssenceSpent(): number { return this.essenceSpent; }
   getEssenceEarned(): number { return this.essenceEarned; }
 
@@ -594,7 +601,7 @@ export class RunFlow {
       case RoomType.Combat:
       case RoomType.Elite:
       case RoomType.Boss:
-        if (node.pack.size === 0 && !(node.hasReinforcements && node.reinforcements.size > 0)) {
+        if (node.pack.size === 0 && !(node.type === RoomType.Boss && this.cfg.championBoss) && !(node.hasReinforcements && node.reinforcements.size > 0)) {
           this.markCleared(node.id);
           e.kind = EntryKind.Passed;
           return e;
@@ -625,7 +632,8 @@ export class RunFlow {
     s.nodeId = node.id;
     s.floor = this.run.floor.number;
     s.room = node.type;
-    RunFlow.appendPack(s.enemies, node.pack);
+    if (node.type === RoomType.Boss && this.run.floor.isBoss && this.cfg.championBoss) s.enemies.push(kChampionName);   // the floor 10 boss: the Goblin Champion alone
+    else RunFlow.appendPack(s.enemies, node.pack);
     if (node.isRescueRoom && !this.partyHasPriest()) {
       s.isRescue = true;
       s.joinClass = this.cfg.rescueClass;

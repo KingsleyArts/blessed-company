@@ -2,11 +2,12 @@
 // buttons and the Miracle Gauge, the mini-map with fog, the arrow pad and Teleport, the Essence menu, the portrait strip, the gear toast
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
 import Phaser from 'phaser';
-import { CastKind, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
+import { CastKind, FightState, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType } from '../core/floorGenerator';
 import { kAutoModes } from '../core/runAuto';
 import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
-import type { FloorSnapshot, RunManager, SidebarSnapshot, TuneBases } from '../core/runManager';
+import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
+import { shippedPhases, shippedReinforcements } from '../core/championConfig';
 import { amountLabel, amountValue, formatBonusChange, formatBuyButton, formatCount, formatValueChange, roomLabel, statDisplayName } from '../core/uiText';
 import {
   type EssenceLayout, MapGeometry, kVisibleEssenceRows, Rect, UiState, arrowRect, computeEssenceLayout, computeLayout, computeMinimapRegions, computeRoomControls, cooldownFraction,
@@ -16,7 +17,7 @@ import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight,
 import { HudGraphics, type IconName, blueGem, goldGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
-import { heroLabel } from '../core/heroSheet';
+import { heroLabel, skillOf } from '../core/heroSheet';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
 import { heroFaceKey, spriteSizes } from './heroMotion';
@@ -36,19 +37,22 @@ interface TuneDef {
 /** The shipped numbers of the absolute rows, read from a scratch sim when the menu first opens. */
 let tuneBase: TuneBases | undefined;
 const heroBase = (cls: string): TuneBases['heroes'][string] | undefined => tuneBase?.heroes[cls];
+const enemyBase = (name: string): TuneBases['enemies'][string] | undefined => tuneBase?.enemies[name];
 const abilityBase = (id: string): TuneBases['abilities'][string] | undefined => tuneBase?.abilities[id];
 /** Tabs: heroes and enemies show one unit's block at a time (pick the unit under the tabs); the rest hold the shared rows. */
 const kTuneTabs = ['Heroes', 'Enemies', 'Party and miracles', 'Room and readability'];
-const kTuneUnits: string[][] = [['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'], ['All enemies', 'Grunt', 'Archer', 'Brute', 'Shaman']];
+const kTuneUnits: string[][] = [['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'], ['All enemies', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion']];
 const kAllEnemies = 'All enemies';
 /** [class, basic attack name] for every hero (heroSheet kHeroOrder); the unit names the sim keys its multipliers by. */
 const kTuneHeroes: [string, string][] = [['Warrior', 'Sword Strike'], ['Mage', 'Arcane Shot'], ['Assassin', 'Twin Blades'], ['Priest', 'Searing Light'],
   ['Barbarian', 'Axe Swing'], ['Summoner', 'Spirit Bolt']];
 const kCastBound = ['Mage', 'Priest', 'Summoner'];
 /** [AbilityData id, shown name, owner hero, has a cast time, what its strength row measures] for every hero ability. */
+const kTuneEnemyNames = ['Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'];
+const kEnemyAbilityNames: Record<string, string> = { BruteTaunt: 'Brute Taunt', CrushingBlow: 'Crushing Blow', CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave' };
 const kTuneAbilities: [string, string, string, boolean, string][] = [['SpiritHeal', 'Spirit healing', 'Summoner', false, 'healing per pulse (HP)'], ['Taunt', 'Taunt', 'Warrior', false, 'threat bonus above the top threat'],
-  ['Cleave', 'Cleave', 'Warrior', true, 'damage per enemy'], ['Fireball', 'Fireball', 'Mage', true, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
-  ['GroupHeal', 'Prayer of Mending', 'Priest', false, 'heal per ally (HP)'], ['Rage', 'Rage', 'Barbarian', false, 'attack speed bonus (0.30 = +30%; lifesteal and threat scale with it)'],
+  ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['ArcaneBloom', 'Arcane Bloom', 'Mage', false, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
+  ['GroupHeal', 'Healing Chorus', 'Priest', false, 'heal per ally (HP)'], ['PrimalFury', 'Primal Fury', 'Barbarian', false, 'attack speed bonus below half health (0.30 = +30%; lifesteal scales with it)'],
   ['Bloodrush', 'Bloodrush', 'Barbarian', false, 'damage'], ['GreaterSpirit', 'Greater Spirit', 'Summoner', true, 'healing per pulse (HP)']];
 // The first ten rows are read by position in tunePush (and keep their order); every row is saved by id.
 const kTune: TuneDef[] = [
@@ -62,7 +66,7 @@ const kTune: TuneDef[] = [
   { id: 'hurtCooldown', name: 'Hurt sprite cooldown (s between flinches)', step: 0.25, min: 0, max: 5, tab: 1, unit: kAllEnemies },
   { id: 'enemySprites', name: 'All enemy sprites x', step: 0.05, min: 0.5, max: 2, tab: 1, unit: kAllEnemies },
   { id: 'partySprites', name: 'All party sprites x', step: 0.05, min: 0.5, max: 2, tab: 2 },
-  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Grunt', 'Archer', 'Brute', 'Shaman'].map((n) => ({
+  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
     id: `size:${n}`, name: 'Size x', step: 0.05, min: 0.3, max: 3, tab: kTuneUnits[0].includes(n) ? 0 : 1, unit: n,
   })),
   { id: 'hazeDepth', name: 'Room haze depth (share of view)', step: 0.02, min: 0, max: 0.5, tab: 3 },
@@ -87,10 +91,28 @@ const kTune: TuneDef[] = [
     ] : []),
   ]),
   ...kTuneAbilities.flatMap(([id, name, owner, cast, what]) => [
-    { id: `abVal:${id}`, name: `${name} ${what}`, step: id === 'Rage' ? 0.05 : 0.5, min: 0, max: 1000, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.power ?? 1, dec: id === 'Rage' ? 2 : 1 } },
+    { id: `abVal:${id}`, name: `${name} ${what}`, step: id === 'PrimalFury' ? 0.05 : 0.5, min: 0, max: 1000, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.power ?? 1, dec: id === 'PrimalFury' ? 2 : 1 } },
     ...(id === 'SpiritHeal' ? [] : [{ id: `abCd:${id}`, name: `${name} cooldown (s)`, step: 0.5, min: 0.5, max: 120, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.cooldown ?? 1, dec: 1 } }]), // the standard spirit has no cooldown
     ...(cast ? [{ id: `abCastS:${id}`, name: `${name} cast time (s, 0 = instant)`, step: 0.05, min: 0, max: 20, tab: 0, unit: owner, abs: { base: () => abilityBase(id)?.cast ?? 1, dec: 2 } }] : []),
   ]),
+  // Enemy timing (director Nov 24): every enemy's swing time, and its abilities' cooldown, windup, first use and recovery. Absolute seconds like the hero rows.
+  ...kTuneEnemyNames.map((n) => ({
+    id: `atkSwing:${n}`, name: n === 'Shaman' ? 'Attack and heal time (s)' : 'Swing time (s)', step: 0.05, min: 0.05, max: 20, tab: 1, unit: n, abs: { base: () => enemyBase(n)?.swing ?? 1, inverse: true, dec: 2 },
+  } as TuneDef)),
+  ...kTuneEnemyAbilities.flatMap(([id, owner]) => {
+    const name = kEnemyAbilityNames[id] ?? id;
+    const hasCast = ['CrushingBlow', 'CrushingStrike', 'SweepingCleave'].includes(id);
+    const hasRecovery = id === 'CrushingStrike' || id === 'SweepingCleave';
+    return [
+      { id: `abCd:${id}`, name: `${name} cooldown (s)`, step: 0.5, min: 0.5, max: 120, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.cooldown ?? 1, dec: 1 } },
+      ...(hasCast ? [{ id: `abCastS:${id}`, name: `${name} windup (s, 0 = instant)`, step: 0.05, min: 0, max: 20, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.cast ?? 1, dec: 2 } }] : []),
+      ...(hasCast ? [{ id: `abOpen:${id}`, name: `${name} first use (s into fight)`, step: 0.5, min: 0, max: 60, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.opener ?? 0, dec: 1 } }] : []),
+      ...(hasRecovery ? [{ id: `abRec:${id}`, name: `${name} recovery (s)`, step: 0.1, min: 0, max: 10, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.recovery ?? 0, dec: 1 } }] : []),
+    ] as TuneDef[];
+  }),
+  { id: 'rcCast', name: 'Call Reinforcements cast time (s)', step: 0.1, min: 0, max: 10, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().castSeconds, dec: 1 } },
+  { id: 'rcEvery', name: 'Reinforcements also every (s, 0 = health marks only)', step: 1, min: 0, max: 120, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().intervalSeconds, dec: 0 } },
+  { id: 'enrageEvery', name: 'Phase 3 enrage step every (s)', step: 0.5, min: 1, max: 60, tab: 1, unit: 'Champion', abs: { base: () => shippedPhases().enrageEverySeconds, dec: 1 } },
 ];
 /** Where a row sits in its unit's block: attack, then abilities in list order, then size. */
 const tuneOrder = (d: TuneDef): number => {
@@ -100,7 +122,14 @@ const tuneOrder = (d: TuneDef): number => {
   if (kind === 'healCast') return 3;
   if (kind === 'atkSwing') return 1;
   if (d.id === 'smiteThreshold') return 4;
-  if (kind === 'abVal' || kind === 'abCd' || kind === 'abCastS') return 10 + kTuneAbilities.findIndex((a) => a[0] === key) * 3 + (kind === 'abVal' ? 0 : kind === 'abCd' ? 1 : 2);
+  if (d.id === 'rcCast') return 160;
+  if (d.id === 'rcEvery') return 161;
+  if (d.id === 'enrageEvery') return 162;
+  if (kind === 'abVal' || kind === 'abCd' || kind === 'abCastS' || kind === 'abOpen' || kind === 'abRec') {
+    const at = kTuneAbilities.findIndex((a) => a[0] === key);
+    const slot = ['abVal', 'abCd', 'abCastS', 'abOpen', 'abRec'].indexOf(kind);
+    return 10 + (at >= 0 ? at : kTuneAbilities.length + kTuneEnemyAbilities.findIndex((a) => a[0] === key)) * 5 + slot;
+  }
   if (kind === 'size') return 99;
   return 5;
 };
@@ -109,7 +138,7 @@ const tuneRow = (id: string): number => kTune.findIndex((d) => d.id === id);
 /** The icon and colour of each ability's tile (placeholder glyphs from the HUD's icon set until there is art). */
 const kAbilityIcons: Record<string, [IconName, number]> = {
   Taunt: ['shield', 0x9fc4ff], Cleave: ['swords', 0xffb070], GroupHeal: ['cross', 0xf1ece4], Execute: ['sword', 0xff7a7a],
-  Rage: ['crit', 0xff8040], Fireball: ['sun', 0xffa040], GreaterSpirit: ['heart', 0x9cf0c0],
+  Rage: ['crit', 0xff8040], Bloodrush: ['crit', 0xff8040], Fireball: ['sun', 0xffa040], ArcaneBloom: ['sun', 0xc690ff], GreaterSpirit: ['heart', 0x9cf0c0],
 };
 
 type Hit = { rect: Rect; action: () => void; prio: number };
@@ -134,6 +163,8 @@ export class Hud {
   private flashAge = 9;
   private flashRefused = false;
   private armed: MiracleKind | undefined;
+  /** The hero whose ground-aimed ability (Arcane Bloom) is armed: the next click in the room aims it (director Nov 23). */
+  private armedGround: number | undefined;
   private tuneTab = 0;
   /** The unit shown on the Heroes and Enemies tabs (an index into kTuneUnits). */
   private tuneUnit = [0, 0];
@@ -184,14 +215,21 @@ export class Hud {
     this.flashAge += dt;
     this.refreshSidebar(dt);
     if (this.armed !== undefined && !this.rm.miracleReady(this.armed)) this.armed = undefined;
+    if (this.armedGround !== undefined && !this.rm.groundAbilityReady(this.armedGround)) this.armedGround = undefined;
     // The HUD owns the combat speed (0 while paused) and holds the Auto bot while paused.
     this.rm.setCombatSpeed(this.ui.effectiveSpeed());
     this.rm.setPaused(this.ui.paused);
     this.tunePush();
     // Smite aim ring follows the pointer over the room.
     this.units.smiteAim = undefined;
+    this.units.groundAim = undefined;
     if (this.armed !== undefined && miracleTargetsEnemy(this.armed) && this.layout.roomArea.contains(this.mouse.x, this.mouse.y)) {
       this.units.smiteAim = this.room.groundAt(this.mouse.x, this.mouse.y, 100);
+    }
+    if (this.armedGround !== undefined && this.layout.roomArea.contains(this.mouse.x, this.mouse.y)) {
+      const gp = this.room.groundAt(this.mouse.x, this.mouse.y, 100);
+      const ab = this.rm.groundAbilityOf(this.armedGround);
+      if (gp && ab) this.units.groundAim = { x: gp.x, y: gp.y, radius: this.rm.areaRadiusOf(ab) };
     }
   }
 
@@ -210,6 +248,7 @@ export class Hud {
     }
     this.drawTopBar(L, S);
     this.drawButtons(L, S);
+    this.drawBossBar(L, S);
     this.drawMinimap(L, S);
     this.drawEssence(L, S);
     this.drawRoomControls(L, S);
@@ -281,6 +320,16 @@ export class Hud {
     if (!this.overlayOpen && this.armed !== undefined && miracleTargetsEnemy(this.armed) && this.layout.roomArea.contains(x, y)) {
       const gp = this.room.groundAt(x, y, 100);
       if (gp) this.castSmite(gp.x, gp.y);
+      return true;
+    }
+    // A hero's armed ground ability (Arcane Bloom): a click anywhere in the room aims it there.
+    if (!this.overlayOpen && this.armedGround !== undefined && this.layout.roomArea.contains(x, y)) {
+      const gp = this.room.groundAt(x, y, 100);
+      const id = this.armedGround;
+      if (gp) {
+        if (this.rm.castGround(id, gp.x, gp.y)) this.armedGround = undefined;
+        else this.units.addLabel(id, 'No enemy there', lin(0.75, 0.75, 0.8), 1.0);
+      }
       return true;
     }
     return false;
@@ -409,6 +458,41 @@ export class Hud {
     pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
   }
 
+  /** The boss's name and health along the top of the room, its next special's cast bar under it, and the reinforcement call-out. */
+  private drawBossBar(L: Layout, S: number): void {
+    const sim = this.sim();
+    const boss = sim?.getUnits().find((u) => u.enemy && u.boss && !u.removed && (u.alive || sim.getState() === FightState.Running));
+    if (!sim || !boss || !this.snap.runActive) return;
+    const g = this.g;
+    const R = L.roomArea;
+    const w = R.w * 0.46, h = Math.max(12, 0.02 * R.h * (S + 0.5));
+    const x = R.x + (R.w - w) / 2;
+    const y = R.bottom() - 0.2 * R.h;   // low in the room, clear of the buttons and the boss's own sprite
+    const name = (boss.name === 'Champion' ? 'Goblin Champion' : boss.name) + (boss.phase > 1 ? `  -  Phase ${boss.phase}` : '');
+    const frac = Math.max(0, Math.min(1, boss.hp / Math.max(1, sim.maxHp(boss))));
+    this.texts.centered('boss.name', name, new Rect(x, y - h * 1.7, w, h * 1.6), kBaseFontPx * 1.5 * S, lin(1, 0.86, 0.5));
+    box(g, new Rect(x - 2, y - 2, w + 4, h + 4), lin(0.02, 0.02, 0.03), 0.9);
+    box(g, new Rect(x, y, w, h), lin(0.22, 0.05, 0.05), 1);
+    if (frac > 0) box(g, new Rect(x, y, w * frac, h), lin(0.85, 0.12, 0.1), 1);
+    for (const t of sim.config().bossReinforce?.hpThresholds ?? []) g.lineStyle(Math.max(1, S), lin(1, 0.9, 0.5), 0.9).lineBetween(x + w * t, y - 2, x + w * t, y + h + 2);   // where it calls its goblins
+    outline(g, new Rect(x - 2, y - 2, w + 4, h + 4), lin(1, 0.82, 0.35), Math.max(1.5, 2 * S));
+    // What it is doing: the special attack's name and a cast bar while one is winding up.
+    const labels: Record<string, string> = { CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave', CallReinforcements: 'Calling reinforcements' };
+    const line = new Rect(x, y + h + 3, w, h * 1.4);
+    if (boss.alive && boss.castKind === CastKind.Ability && labels[boss.castAbility] && boss.castTotal > 0) {
+      const done = Math.min(1, Math.max(0, 1 - boss.castLeft / boss.castTotal));
+      const call = boss.castAbility === 'CallReinforcements';
+      box(g, new Rect(x, y + h + 3, w, h * 0.55), lin(0.04, 0.03, 0.03), 0.9);
+      box(g, new Rect(x, y + h + 3, w * done, h * 0.55), call ? lin(1, 0.85, 0.25) : lin(1, 0.45, 0.2), 1);
+      this.texts.centered('boss.cast', labels[boss.castAbility], new Rect(x, y + h + 3 + h * 0.6, w, h * 1.3), kBaseFontPx * 1.2 * S, call ? lin(1, 0.9, 0.5) : lin(1, 0.6, 0.4));
+    } else if (boss.alive && boss.callCount > 0 && sim.getTime() - boss.lastCallAt < 2.5) {
+      this.texts.centered('boss.cast', 'Reinforcements!', line, kBaseFontPx * 1.4 * S, lin(1, 0.9, 0.5));
+    }
+    else if (boss.alive && boss.phase >= 3 && boss.dmgReductionLeft > 0) {
+      this.texts.centered('boss.cast', 'Shielded by the War Banner - break it!', line, kBaseFontPx * 1.3 * S, lin(0.6, 0.85, 1));
+    }
+  }
+
   private drawButtons(L: Layout, S: number): void {
     const g = this.g;
     const btn = kHud.plum;
@@ -464,6 +548,11 @@ export class Hud {
       this.texts.centered('b.banner', `${miracleName(this.armed)}: click ${foe ? 'the ground to strike the area' : 'a hero portrait'} (press the button again to cancel)`,
         banner, kBaseFontPx * 1.4 * S, lin(1, 0.95, 0.5));
     }
+    if (this.armedGround !== undefined) {
+      const ab = this.rm.groundAbilityOf(this.armedGround);
+      const banner = new Rect(L.roomArea.x, L.roomArea.y, L.roomArea.w, L.roomArea.h * 0.06);
+      this.texts.centered('b.banner', `${ab ? skillOf(ab, 'ability').name : 'Ability'}: click the ground to aim it (press the button again to cancel)`, banner, kBaseFontPx * 1.4 * S, lin(0.8, 0.65, 1));
+    }
     // The vertical gauge beside the miracle column: winged top, fills from the bottom; under it, the current gauge value.
     const G = L.gauge;
     const wingS = G.w * 0.9;
@@ -491,6 +580,24 @@ export class Hud {
       return;
     }
     this.armed = kind;
+    this.armedGround = undefined;
+  }
+
+  private castHeroActives(unitId: number): void {
+    if (this.rm.groundAbilityOf(unitId) !== undefined) {   // Arcane Bloom: the button arms it, the next click in the room aims it
+      if (this.armedGround === unitId) this.armedGround = undefined;   // pressing it again cancels
+      else if (this.rm.groundAbilityReady(unitId)) { this.armedGround = unitId; this.armed = undefined; }
+      else this.units.addLabel(unitId, 'Recharging', lin(0.75, 0.75, 0.8), 1.0);
+      return;
+    }
+    const cast = this.rm.castActives(unitId);
+    if (cast.length === 0) {
+      const sim = this.sim();
+      const recharging = sim !== undefined && [0, 1].some((k) => { const c = sim.abilityCooldown(unitId, k); return c.valid && c.remaining > 0.05; });
+      this.units.addLabel(unitId, recharging ? 'Recharging' : 'No target in reach', lin(0.75, 0.75, 0.8), 1.0);
+      return;
+    }
+    this.units.addLabel(unitId, cast.map((x) => skillOf(x, 'ability').name).join(' + '), lin(1, 0.9, 0.4), 1.5);
   }
 
   private castOnHero(unitId: number): void {
@@ -831,40 +938,52 @@ export class Hud {
       const whole = s.whole;
       if (this.armed !== undefined && !miracleTargetsEnemy(this.armed) && !dead) outline(this.gTop, whole, lin(1, 0.85, 0.3), 3, 0.95);
       else if (u.shieldLeft > 0) outline(this.gTop, whole, lin(0.45, 0.8, 1), 3, 0.95);
+      else if (u.mercyShield > 0) outline(this.gTop, whole, lin(0.95, 0.9, 0.6), 2, 0.8);   // Priest Mercy shield
       const id = u.id;
       this.hit(whole, 1, () => {
         if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) this.castOnHero(id);
         this.ui.select(i, party.length);
         this.sideDirty = true;
       });
+      // The ability button (director Nov 23): tapping it casts the hero's active once its bar is full; the portrait itself only opens the Essence menu.
+      this.hit(s.ability, 2, () => {
+        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) { this.castOnHero(id); return; }
+        if (!dead) this.castHeroActives(id);
+      });
     }
   }
 
-  /** The two ability tiles beside a portrait (director, Nov 21): the primary above, the second below. A tile shows the ability's icon with a
-   *  dark sweep and the seconds left while it recharges; a hero with no second ability yet shows a placeholder tile. */
+  /** The ability button beside a portrait (director Nov 23): the hero's active ability as an icon over a progress bar that fills while it recharges.
+   *  A full bar with a lit frame means a tap casts it. The primary ability is shown; a hero with none shows its first extra ability. */
   private drawAbilityTiles(sim: CombatSim, u: Unit, s: Layout['slots'][number], i: number, S: number, dead: boolean): void {
-    for (let k = 0; k < 2; ++k) {
-      const r = s.abilities[k];
-      const id = k === 0 ? u.abilityId : u.extraAbilities[0]?.id ?? '';
-      const cd = sim.abilityCooldown(u.id, k);
-      const casting = !dead && u.castKind === CastKind.Ability && id !== '' && u.castAbility === id;
-      const f = cd.valid ? cooldownFraction(cd.remaining, cd.total) : 1;
-      const ready = id !== '' && !dead && f >= 1;
-      plate(this.g, r, S, id === '' ? lin(0.05, 0.05, 0.07) : kHud.ink, { edge: casting ? lin(1, 0.8, 0.2) : ready ? kHud.gold : kHud.bronze, radius: 5 * S, sheen: 0 });
-      if (id === '') {
-        // Placeholder until the hero gets a second ability.
-        this.texts.centered(`pt.ab${i}_${k}`, '?', r, r.h * 0.62, lin(0.4, 0.38, 0.45), 1, true);
-        continue;
-      }
-      const [name, color] = kAbilityIcons[id] ?? ['sun', 0xf1ece4];
-      icon(this.g, name, r.x + r.w / 2, r.y + r.h / 2, r.h * 0.3, dead ? 0x6a6a72 : color);
-      if (!dead && f < 1) {
-        const inset = Math.max(1, S);
-        this.g.fillStyle(0x000000, 0.6).fillRoundedRect(r.x + inset, r.y + inset, r.w - 2 * inset, (r.h - 2 * inset) * (1 - f), 4 * S);
-        this.texts.centered(`pt.ab${i}_${k}`, cd.remaining >= 10 ? `${Math.ceil(cd.remaining)}` : cd.remaining.toFixed(1), r, r.h * 0.46, 0xffffff, 1, true);
-      }
-      if (casting) this.gTop.lineStyle(Math.max(2, 2 * S), lin(1, 0.8, 0.2), 1).strokeRoundedRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 5 * S);
+    const r = s.ability;
+    const k = u.abilityId !== '' ? 0 : 1;
+    const id = k === 0 ? u.abilityId : u.extraAbilities[0]?.id ?? '';
+    const cd = sim.abilityCooldown(u.id, k);
+    const casting = !dead && u.castKind === CastKind.Ability && id !== '' && u.castAbility === id;
+    const f = cd.valid ? cooldownFraction(cd.remaining, cd.total) : 1;
+    const ready = id !== '' && !dead && f >= 1;
+    const hover = ready && r.contains(this.mouse.x, this.mouse.y);
+    if (ready) this.g.fillStyle(kHud.goldLit, 0.28).fillRoundedRect(r.x - 3 * S, r.y - 3 * S, r.w + 6 * S, r.h + 6 * S, 8 * S);
+    plate(this.g, r, S, id === '' ? lin(0.05, 0.05, 0.07) : kHud.ink, { edge: casting ? lin(1, 0.8, 0.2) : hover ? 0xffffff : ready ? kHud.goldLit : kHud.bronze, radius: 6 * S, sheen: 0 });
+    if (id === '') {
+      this.texts.centered(`pt.ab${i}`, '?', r, r.h * 0.5, lin(0.4, 0.38, 0.45), 1, true);
+      return;
     }
+    const pad = Math.max(2, 4 * S);
+    const barH = Math.max(6, r.h * 0.17);
+    const bar = new Rect(r.x + pad, r.bottom() - pad - barH, r.w - 2 * pad, barH);
+    const [name, color] = kAbilityIcons[id] ?? ['sun', 0xf1ece4];
+    const iconArea = new Rect(r.x, r.y, r.w, bar.y - r.y);
+    icon(this.g, name, iconArea.x + iconArea.w / 2, iconArea.y + iconArea.h / 2, Math.min(iconArea.w, iconArea.h) * 0.36, dead ? 0x6a6a72 : ready ? color : lin(0.5, 0.5, 0.55));
+    plate(this.g, bar, S, kHud.ink, { edge: kHud.bronze, radius: barH / 2, sheen: 0 });
+    const hi = Math.max(1, 1.5 * S), bw = (bar.w - 2 * hi) * (dead ? 0 : f), bh = bar.h - 2 * hi;
+    if (bw > 0) {
+      const w = Math.max(bw, bh);
+      this.g.fillStyle(ready ? 0x2f6ee0 : 0x1f3f8a, 1).fillRoundedRect(bar.x + hi, bar.y + hi, w, bh, bh / 2);
+      this.g.fillStyle(ready ? 0x7fb2ff : 0x4a78d0, 1).fillRoundedRect(bar.x + hi, bar.y + hi, w, bh * 0.55, bh * 0.3);
+    }
+    if (casting) this.gTop.lineStyle(Math.max(2, 2 * S), lin(1, 0.8, 0.2), 1).strokeRoundedRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6 * S);
   }
 
   /** Found gear waits for the player to pick the hero it goes to (director, Nov 21): a banner over the room with one button per hero. */
@@ -960,6 +1079,11 @@ export class Hud {
       else if (kind === 'abVal') c.abilityPowerMult.set(key, v);
       else if (kind === 'abCd') c.abilityCooldownMult.set(key, v);
       else if (kind === 'abCastS') c.abilityCastMult.set(key, v);
+      else if (kind === 'abOpen') c.abilityOpener.set(key, this.tuneValue[i]);
+      else if (kind === 'abRec') c.abilityRecovery.set(key, this.tuneValue[i]);
+      else if (d.id === 'rcCast' && c.bossReinforce) c.bossReinforce.castSeconds = this.tuneValue[i];
+      else if (d.id === 'rcEvery' && c.bossReinforce) c.bossReinforce.intervalSeconds = this.tuneValue[i];
+      else if (d.id === 'enrageEvery' && c.bossPhases) c.bossPhases.enrageEverySeconds = this.tuneValue[i];
       else if (kind === 'healAmt') c.autoHealMult.set(key, v);
       else if (kind === 'healCast') c.autoHealSpeedMult.set(key, v);
     });
@@ -1039,6 +1163,12 @@ ${text}`);
       if (this.ui.paused) this.ui.togglePause();
       this.armed = undefined;
       this.rm.resetAllProgress();
+    } else if (which === 'Floor10') {
+      // Debug: a run that starts on floor 10 at the Goblin Champion with a representative loadout (debugLoadout.ts); it pays nothing into the save.
+      if (this.ui.paused) this.ui.togglePause();
+      this.armed = undefined;
+      this.rm.armFloor10();
+      this.rm.startNewRun();
     } else if (which === 'Reset') {
       this.tuneValue = this.tuneDefaults();
       this.tuneTouched = true;
@@ -1072,7 +1202,7 @@ ${text}`);
     const w = cols > 1 ? area.w * 0.96 : Math.min(area.w * 0.9, Math.max(area.w * 0.6, 420));
     const rowH = Math.max(18, area.h * 0.075);
     const pad = rowH * 0.5;
-    const h = pad + rowH * 1.2 + rowH * 1.1 + (units ? rowH * 2.1 : 0) + perCol * rowH * 1.15 + rowH * 1.4 + rowH * 1.4 + rowH + pad;
+    const h = pad + rowH * 1.2 + rowH * 1.1 + (units ? rowH * 2.1 : 0) + perCol * rowH * 1.15 + rowH * 1.4 + rowH * 1.4 + rowH * 1.2 + rowH + pad;
     const panel = new Rect(area.x + (area.w - w) / 2, area.y + Math.max(0, (area.h - h) / 2), w, Math.min(h, area.h));
     box(this.g, panel, lin(0.03, 0.03, 0.05), 0.93);
     outline(this.g, panel, lin(1, 0.82, 0.35), 2);
@@ -1141,7 +1271,11 @@ ${text}`);
     this.texts.centered('tu.reset', armedR ? 'Click again to ERASE all saved progress and restart' : 'Reset ALL progress (Faith, Gold, unlocks, Temple) - debug',
       reset, kBaseFontPx * 1.1 * S, lin(1, 0.8, 0.8));
     this.hit(reset, 3, () => this.tuneClick('ResetAll'));
-    const hint = new Rect(panel.x + pad, reset.bottom() + pad * 0.3, panel.w - 2 * pad, rowH * 0.9);
+    const f10 = new Rect(panel.x + pad, reset.bottom() + pad * 0.4, panel.w - 2 * pad, rowH * 1.1);
+    this.frame(f10, lin(0.2, 0.08, 0.04), 0.97, f10.contains(this.mouse.x, this.mouse.y), false);
+    this.texts.centered('tu.f10', 'Start a run on floor 10 vs the Goblin Champion (debug loadout, no rewards or save)', f10, kBaseFontPx * 1.1 * S, lin(1, 0.85, 0.6));
+    this.hit(f10, 3, () => this.tuneClick('Floor10'));
+    const hint = new Rect(panel.x + pad, f10.bottom() + pad * 0.3, panel.w - 2 * pad, rowH * 0.9);
     this.texts.fit('tu.hint', this.tuneTab === 0 ? 'Hero numbers are base values (no gear, essence or blessings, before defense). Saved until Reset tuning.' : 'Changes are saved on this device until Reset tuning, which restores the shipped numbers.', hint, kBaseFontPx * S, kTextDim);
   }
 }

@@ -108,9 +108,9 @@ describe('healer Summoner', () => {
 });
 
 describe('tank Barbarian', () => {
-  it('IsAFrontlineTankWithRage', () => {
+  it('IsAFrontlineTankWithBloodrush', () => {
     const row = data.findClassRow('Barbarian')!;
-    CHECK(row.RoleTag === 'Tank' && row.AbilityId === 'Rage' && row.BaseStats.HP > 160 && row.BaseStats.DefensePct > 10, 'row');
+    CHECK(row.RoleTag === 'Tank' && row.AbilityId === 'Bloodrush' && row.PassiveId === 'PrimalFury' && row.BaseStats.HP > 160 && row.BaseStats.DefensePct > 10, 'row');
     const s = new CombatSim(data, 1);
     const b = s.addPartyUnit('Barbarian');
     CHECK(s.getUnit(b)!.behavior === Behavior.Frontline, 'frontline');

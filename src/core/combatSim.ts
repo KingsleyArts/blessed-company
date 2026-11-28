@@ -14,6 +14,7 @@ import { CombatRng, u64 } from './rng';
 import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './statResolver';
 
 /** DESIGN-DECISIONS 3: the Priest's heal is 8 per cast; also the unit of Group Heal and the Shaman heal. DRAFT, no CSV home yet. */
+/** How long a tapped active waits for the hero to finish its current swing or cast. */
 export const kHealBase = 8.0;
 
 const DBL_MAX = Number.MAX_VALUE;
@@ -113,8 +114,62 @@ export interface CombatConfig {
   lastHealerAttacks: boolean;
   /** Abilities that ride the swing timer: when ready they replace the next melee auto (windup is the auto's, no cast time) instead of casting on their own. */
   swingAbilities: string[];
+  /** Passive swing procs (Warrior Steel Arc): ability id -> every Nth own swing also applies the ability's effects. Empty keeps the C++ parity behaviour. */
+  passiveSwingEvery: Map<string, number>;
+  /** Barbarian Primal Fury: passive id -> health fraction below which the passive's effect rows apply (kept refreshed while below it). Empty = off. */
+  lowHealthPassives: Map<string, number>;
+  /** Assassin Flanker: extra damage fraction against an enemy that is attacking a different hero. 0 = off. */
+  flankerBonus: number;
+  /** True: a living hero's ability cooldown timers carry into the next room (only readyAtStartAbilities refill); false = every room restarts them (C++ parity). */
+  holdCooldowns: boolean;
+  /** Mage Arcane Momentum: each auto bolt on the same target as the last adds perStack damage, up to max stacks; a new target resets it. Undefined = off. */
+  momentum?: { perStack: number; max: number };
+  /** False: party heroes never cast their active abilities on their own (the player taps them, castActives); RunManager turns it off while Auto is off. True keeps the C++ parity behaviour. */
+  autoActives: boolean;
+  /** Priest Mercy: healing beyond what an ally is missing becomes a damage-absorbing shield. fraction of the overheal, capped at capFraction of the ally's max HP, lasting seconds. Undefined = off. */
+  mercy?: { fraction: number; capFraction: number; seconds: number };
+  /** Enemy swing abilities (Brute Crushing Blow): the first use is this many seconds into the fight, plus the stagger for each same-name enemy already on the field. */
+  enemyOpenerSeconds: number;
+  enemyOpenerStagger: number;
+  /** Seconds a unit cannot start its next swing after one of these swing abilities lands (the Champion's recovery window). */
+  abilityRecovery: Map<string, number>;
+  /** Per swing ability: seconds into the fight of its first use (replaces enemyOpenerSeconds for that ability; the same-kind stagger still adds). */
+  abilityOpener: Map<string, number>;
+  /** Boss health and damage multipliers on top of floor scaling (debug and tuning; 1 = as drafted). */
+  bossHealthMult: number;
+  bossDamageMult: number;
+  /** A boss that calls reinforcements (the Goblin Champion); undefined = none. */
+  bossReinforce: BossReinforceConfig | undefined;
+  /** A phased boss (the Goblin Champion); undefined = a single phase. */
+  bossPhases: BossPhaseConfig | undefined;
   readyAtStartAbilities: string[];
   logCapacity: number;
+}
+
+/** Call Reinforcements: a boss casts it when its health first falls to each threshold (fraction of max, descending), and/or every intervalSeconds (0 = off).
+ *  Never more than maxActive of its callers alive at once; a call that would exceed it waits until there is room. */
+export interface BossReinforceConfig {
+  hpThresholds: number[];
+  intervalSeconds: number;
+  enemies: string[];
+  maxActive: number;
+  castSeconds: number;
+  /** The called goblins are built as an ordinary enemy this many floors shallower than the boss's floor (0 = the boss's own floor scaling). */
+  floorsBelow: number;
+}
+
+/** Boss phases (the Goblin Champion): phase 2 below phase2At of its health, phase 3 below phase3At. Phase 2: its special abilities come round faster (cooldowns x cooldownMult) so
+ *  they overlap, and Crushing Strike marks the hero in reach with the least max health. Phase 3: it raises a banner enemy it takes reduced damage behind until the banner falls,
+ *  and its damage climbs every enrageEverySeconds. */
+export interface BossPhaseConfig {
+  phase2At: number;
+  phase3At: number;
+  cooldownMult: number;
+  markedStrike: boolean;
+  bannerEnemy: string;
+  bannerDamageReduction: number;
+  enrageEverySeconds: number;
+  enrageStep: number;
 }
 
 export function defaultCombatConfig(): CombatConfig {
@@ -195,6 +250,19 @@ export function defaultCombatConfig(): CombatConfig {
     healerSmitesWhenIdle: false,
     lastHealerAttacks: false,
     swingAbilities: [],
+    passiveSwingEvery: new Map(),
+    lowHealthPassives: new Map(),
+    flankerBonus: 0,
+    holdCooldowns: false,
+    autoActives: true,
+    enemyOpenerSeconds: 5.0,
+    enemyOpenerStagger: 2.0,
+    abilityRecovery: new Map(),
+    abilityOpener: new Map(),
+    bossHealthMult: 1.0,
+    bossDamageMult: 1.0,
+    bossReinforce: undefined,
+    bossPhases: undefined,
     readyAtStartAbilities: ['Taunt'],
     logCapacity: 4096,
   };
@@ -210,6 +278,13 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     autoCastTimes: new Map(c.autoCastTimes),
     projectileUnits: [...c.projectileUnits],
     swingAbilities: [...c.swingAbilities],
+    passiveSwingEvery: new Map(c.passiveSwingEvery),
+    lowHealthPassives: new Map(c.lowHealthPassives),
+    mercy: c.mercy ? { ...c.mercy } : undefined,
+    abilityRecovery: new Map(c.abilityRecovery),
+    abilityOpener: new Map(c.abilityOpener),
+    bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
+    bossPhases: c.bossPhases ? { ...c.bossPhases } : undefined,
     autoPowerMult: new Map(c.autoPowerMult),
     autoSpeedMult: new Map(c.autoSpeedMult),
     abilityPowerMult: new Map(c.abilityPowerMult),
@@ -295,7 +370,33 @@ export class Unit {
   castScale = 1;
   castAbility = '';
   castSlot = -1;
+  /** The boss that called this enemy (Call Reinforcements); kNoUnit for ordinary enemies. */
+  callerId: UnitId = kNoUnit;
+  /** Boss: how many reinforcement calls it has made, the sim time of the last one (for the HUD flash), the next interval call, the floor it spawned on. */
+  callCount = 0;
+  lastCallAt = -1;
+  nextCallAt = 0;
+  reinforceStage = 0;
+  spawnFloor = 1;
+  /** Sim time this unit appeared (reinforcement visuals). */
+  spawnTime = 0;
+  /** Boss phase (1 to 3), the sim time the current one began, and the next damage climb in phase 3. */
+  phase = 1;
+  phaseAt = 0;
+  nextEnrageAt = 0;
+  /** An enemy the party must break (the War Banner): every party unit goes for it first. */
+  objective = false;
   extraAbilities: ExtraAbility[] = [];
+  /** The class passive (ClassData PassiveId) and the swings this unit has made, for a passive that procs every Nth swing. */
+  passiveId = '';
+  swingCount = 0;
+  /** Primal Fury: seconds the refreshed bonus still has; Arcane Momentum: the last bolt's target and the stacks built on it. */
+  furyLeft = 0;
+  momentumTarget: UnitId = kNoUnit;
+  momentumStacks = 0;
+  /** Priest Mercy shield: damage it absorbs before health, and the seconds it has left. */
+  mercyShield = 0;
+  mercyLeft = 0;
   trigger: TriggerMode = 'OnCooldown';
   targetTypes: TargetType[] = ['Closest'];
 
@@ -374,7 +475,12 @@ export class CombatSim {
   private damageAbility = '';
   private nextProjectileId = 1;
   private pendingLifesteal: PendingLifesteal[] = [];
+  /** The point the player aimed a ground ability at (castGround); undefined on Auto. lastGround: the point the latest AreaAtPoint effect struck, for the AbilityCast event. */
+  private groundPoint: { x: number; y: number } | undefined;
+  private lastGround: { x: number; y: number } | undefined;
   private forcingCast = false;
+  /** True while castActives runs: the trigger mode (the Auto rules) does not gate a hand cast, the cooldown still does. */
+  private manualCast = false;
   private partyCount = 0;
   private enemySpawnCount = 0;
   private fightIndex = 1;
@@ -438,6 +544,7 @@ export class CombatSim {
     u.retreat = row.RetreatDistance;
     u.healer = row.RoleTag === 'Healer';
     u.abilityId = row.AbilityId;
+    u.passiveId = row.PassiveId;
     for (const x of row.ExtraAbilityIds) u.extraAbilities.push({ id: x, timer: 0 });
     this.initAbilityTimers(u);
     u.hasWeaponSpirit = this.abilitySummons(u.abilityId);
@@ -498,9 +605,9 @@ export class CombatSim {
     const floors = Math.max(0, floorNumber - 1);
     const hpGrowth = this.cfg.floorHealthScaling >= 0.0 ? this.cfg.floorHealthScaling : this.cfg.floorScaling;
     const dmgGrowth = this.cfg.floorDamageScaling >= 0.0 ? this.cfg.floorDamageScaling : this.cfg.floorScaling;
-    const hpScale = this.cfg.enemyStatMult * Math.pow(hpGrowth, floors);
-    const scale = this.cfg.enemyStatMult * Math.pow(dmgGrowth, floors); // damage (and enemy heal) scale
-    if (floorNumber > 1 || this.cfg.enemyStatMult !== 1.0) {
+    const hpScale = this.cfg.enemyStatMult * Math.pow(hpGrowth, floors) * (row.IsBoss ? this.cfg.bossHealthMult : 1.0);
+    const scale = this.cfg.enemyStatMult * Math.pow(dmgGrowth, floors) * (row.IsBoss ? this.cfg.bossDamageMult : 1.0); // damage (and enemy heal) scale
+    if (floorNumber > 1 || this.cfg.enemyStatMult !== 1.0 || (row.IsBoss && (this.cfg.bossHealthMult !== 1.0 || this.cfg.bossDamageMult !== 1.0))) {
       u.stats.addModifier(StatId.Health, ModKind.Multiplier, hpScale, ModSource.FloorScaling);
       u.stats.addModifier(StatId.Damage, ModKind.Multiplier, scale, ModSource.FloorScaling);
     }
@@ -510,6 +617,12 @@ export class CombatSim {
     u.retreat = row.RetreatDistance;
     u.taunts = row.Taunts;
     u.abilityId = row.AbilityId;
+    // Swing abilities of an enemy (Crushing Blow) open a few seconds in, staggered by how many of its kind are already out so a pack does not swing together.
+    const sameKind = this.units.filter((x) => x.enemy && x.name === enemyName).length;
+    for (const x of row.ExtraAbilityIds) {
+      if (!this.cfg.swingAbilities.includes(x)) continue;
+      u.extraAbilities.push({ id: x, timer: Math.max(0.0, this.cooldownOf(x) - (this.cfg.abilityOpener.get(x) ?? this.cfg.enemyOpenerSeconds) - this.cfg.enemyOpenerStagger * sameKind) });
+    }
     u.smiteThreshold = this.cfg.smiteThreshold;
     u.healFloorMult = scale;
     for (const fx of this.data.effects) {
@@ -520,6 +633,9 @@ export class CombatSim {
     }
     u.elite = row.IsElite;
     u.boss = row.IsBoss;
+    u.spawnFloor = floorNumber;
+    u.spawnTime = this.time;
+    if (u.boss && this.cfg.bossReinforce && this.cfg.bossReinforce.intervalSeconds > 0.0) u.nextCallAt = this.time + this.cfg.bossReinforce.intervalSeconds;
     u.healer = row.RoleTag === 'Healer';
     u.archer = row.RoleTag === 'Ranged';
     switch (row.RoleTag) {
@@ -619,10 +735,14 @@ export class CombatSim {
       const u = this.units[i];
       if (!u.alive) continue;
       if (u.weapon) this.syncWeaponSpirit(u);
+      if (u.boss) this.updatePhase(u);
       this.updateTarget(u);
+      // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: threat cannot retarget or walk it away.
+      const fixated = this.fixatedOn(u);
+      if (fixated) u.target = fixated.id;
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
-      else this.updateMovement(u);
+      else if (!fixated && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
       if (u.castKind !== CastKind.None) {
         this.advanceCast(u);
         // A cast-bound caster has no swing timer to wait on: the next cast (or a ready ability, which gets the gap first) starts on the
@@ -632,7 +752,8 @@ export class CombatSim {
           if (u.alive && (u.castKind as CastKind) === CastKind.None) this.tryAuto(u);
         }
       } else {
-        this.tryAbility(u);
+        if (u.boss) this.tryReinforce(u);
+        if (u.castKind === CastKind.None) this.tryAbility(u);
         if (u.alive && u.castKind === CastKind.None) this.tryAuto(u);
       }
     }
@@ -679,6 +800,11 @@ export class CombatSim {
     u.tauntEnemiesLeft = 0.0;
     u.dmgReduction = u.dmgReductionLeft = 0.0;
     u.shieldLeft = 0.0;
+    u.mercyShield = u.mercyLeft = 0.0;
+    u.swingCount = 0;
+    u.furyLeft = 0.0;
+    u.momentumTarget = kNoUnit;
+    u.momentumStacks = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
     u.rageThreatMult = 1.0;
     u.rageThreatLeft = 0.0;
@@ -732,8 +858,14 @@ export class CombatSim {
       newId.set(u.id, kept.length);
       u.id = kept.length;
       const gs = won && u.alive ? this.greaterSpiritTimer(u) : undefined;
+      const held = this.cfg.holdCooldowns && u.alive ? [u.abilityTimer, ...u.extraAbilities.map((x) => x.timer)] : undefined;
       this.resetTransientState(u);
       if (gs !== undefined) this.setGreaterSpiritTimer(u, gs);
+      if (held) {   // cooldowns wait between rooms; the ready-at-start ability (Taunt) is full again
+        const ready = (id: string): boolean => this.cfg.readyAtStartAbilities.includes(id);
+        if (!(u.abilityId !== '' && ready(u.abilityId))) u.abilityTimer = held[0];
+        u.extraAbilities.forEach((x, i) => { if (!ready(x.id)) x.timer = held[i + 1]; });
+      }
       const p = this.partySlotPosition(kept.length);
       u.x = p.x;
       u.y = p.y;
@@ -897,6 +1029,10 @@ export class CombatSim {
     if (!src || !tgt || !tgt.alive) return 0.0;
     if (tgt.shieldLeft > 0.0) return 0.0; // Divine Shield: no damage, no events
     let dmg = scale * src.stats.get(StatId.Damage);
+    if (this.cfg.flankerBonus > 0.0 && src.passiveId === 'Flanker' && tgt.enemy) {   // Flanker: more damage to an enemy busy with someone else
+      const on = this.getUnit(tgt.target);
+      if (on && on.alive && !on.enemy && on.id !== src.id) dmg *= 1.0 + this.cfg.flankerBonus;
+    }
     let crit = false;
     const critChance = Math.min(1.0, Math.max(0.0, src.stats.get(StatId.CritChance)));
     if (this.rng.chance(critChance)) {
@@ -908,6 +1044,11 @@ export class CombatSim {
     dmg *= 1.0 - def / 100.0;
     if (tgt.dmgReduction > 0.0) dmg *= 1.0 - Math.min(this.cfg.damageReductionCap, tgt.dmgReduction);
     if (tgt.fortitude > 0.0) dmg = Math.max(1.0, dmg - tgt.fortitude);
+    if (tgt.mercyShield > 0.0) {   // Priest Mercy: the shield soaks damage before health
+      const soak = Math.min(dmg, tgt.mercyShield);
+      tgt.mercyShield -= soak;
+      dmg -= soak;
+    }
     const applied = Math.min(dmg, tgt.hp);
     if (applied <= 0.0) return 0.0;
     tgt.hp -= applied;
@@ -926,6 +1067,12 @@ export class CombatSim {
     if (!src.enemy) amount *= this.cfg.partyHealMult;
     const missing = this.maxHp(tgt) - tgt.hp;
     const effective = Math.min(amount, missing);
+    const m = this.cfg.mercy;
+    if (m && src.passiveId === 'Mercy' && !tgt.enemy && amount > effective) {   // Mercy: the overheal becomes a shield
+      const cap = m.capFraction * this.maxHp(tgt);
+      tgt.mercyShield = Math.min(cap, tgt.mercyShield + (amount - Math.max(0.0, effective)) * m.fraction);
+      tgt.mercyLeft = m.seconds;
+    }
     if (effective <= 0.0) return 0.0;
     tgt.hp += effective;
     this.bus.raise('HealApplied', { source: sourceId, target: targetId, effectiveAmount: effective });
@@ -1144,6 +1291,7 @@ export class CombatSim {
     victim.tauntLeft = 0.0;
     victim.tauntEnemiesLeft = 0.0;
     if (!victim.enemy) this.retireSpiritsOf(victim.id, 'vanishes (its Summoner died)');
+    if (victim.boss) for (const o of this.units) if (o.enemy && o.alive && o.callerId === victim.id) this.kill(o, kNoUnit);   // the called goblins break with their Champion
     const k = this.getUnit(killer);
     if (k) ++k.kills;
     if (victim.enemy) ++this.enemiesKilled;
@@ -1236,6 +1384,10 @@ export class CombatSim {
     const dt = this.cfg.dt;
     u.stats.tick(dt);
     if (u.shieldLeft > 0.0) u.shieldLeft = Math.max(0.0, u.shieldLeft - dt);
+    if (u.mercyLeft > 0.0) {
+      u.mercyLeft -= dt;
+      if (u.mercyLeft <= 0.0) u.mercyShield = u.mercyLeft = 0.0;
+    }
     if (u.dmgReductionLeft > 0.0) {
       u.dmgReductionLeft -= dt;
       if (u.dmgReductionLeft <= 0.0) u.dmgReduction = 0.0;
@@ -1249,6 +1401,7 @@ export class CombatSim {
       if (u.rageLifestealLeft <= 0.0) u.rageLifesteal = 0.0;
     }
     if (u.tauntLeft > 0.0) u.tauntLeft = Math.max(0.0, u.tauntLeft - dt);
+    if (u.passiveId !== '' && u.alive && !u.summon) this.updateLowHealthPassive(u, dt);
     if (u.tauntEnemiesLeft > 0.0) u.tauntEnemiesLeft = Math.max(0.0, u.tauntEnemiesLeft - dt);
     const regen = u.stats.get(StatId.HealthRegen);
     if (regen > 0.0) u.hp = Math.min(this.maxHp(u), u.hp + regen * dt);
@@ -1307,6 +1460,12 @@ export class CombatSim {
   }
 
   // ------------------------------------------------------------------ targeting
+  /** The locked target of an enemy's swing-ability cast in progress (config swingAbilities), else undefined. */
+  private fixatedOn(u: Unit): Unit | undefined {
+    if (!u.enemy || u.castKind !== CastKind.Ability || !this.cfg.swingAbilities.includes(u.castAbility)) return undefined;
+    const t = this.getUnit(u.castTarget);
+    return t && t.alive && !t.removed ? t : undefined;
+  }
   private updateTarget(u: Unit): void {
     const foes = this.foes(u);
     if (foes.length === 0) { u.target = kNoUnit; return; }
@@ -1331,6 +1490,10 @@ export class CombatSim {
         u.tauntForced = true;
         return;
       }
+    }
+    if (!u.summon) {   // an objective (the War Banner) comes first for everyone
+      const goals = foes.filter((f) => f.objective);
+      if (goals.length) { u.target = this.closestOf(u, goals)!.id; return; }
     }
     if (u.behavior === Behavior.Frontline) {
       // Tank rule: the enemy this unit has the LOWEST threat on; ties go to the closest. Melee foes first (tankMeleeFirstRange).
@@ -1585,7 +1748,8 @@ export class CombatSim {
       // A ready swing ability (Warrior Cleave) takes this swing: same timer and windup as a normal attack, then its own cooldown starts.
       for (let i = 0; i < u.extraAbilities.length; i++) {
         if (!this.cfg.swingAbilities.includes(u.extraAbilities[i].id)) continue;
-        if (this.castAbility(u, u.extraAbilities[i].id, i, false, true)) { u.attackTimer -= interval; return; }
+        const lock = this.swingLock(u, u.extraAbilities[i].id, tgt);
+        if (this.castAbility(u, u.extraAbilities[i].id, i, false, true, lock)) { u.attackTimer -= interval; return; }
       }
     }
     if (!bound) u.attackTimer -= interval;
@@ -1710,7 +1874,9 @@ export class CombatSim {
   private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(u.name) ?? 1.0; }
   private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(u.name) ?? 1.0); }
   private abilityPower(name: string): number { return this.cfg.abilityPowerMult.get(name) ?? 1.0; }
-  private cooldownOf(name: string): number { return (this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0); }
+  /** Boss phase 2's cooldown speed-up per ability (separate from the testing menu's abilityCooldownMult, which the HUD rewrites every frame). */
+  private phaseCooldown = new Map<string, number>();
+  private cooldownOf(name: string): number { return (this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0) * (this.phaseCooldown.get(name) ?? 1.0); }
 
   /** The unit's base auto cast time when it is cast-bound right now (listed in autoCastTimes and the time scale is on), else 0. */
   private autoCastBase(u: Unit): number {
@@ -1730,7 +1896,42 @@ export class CombatSim {
     return this.autoCastBase(u) * Math.max(1e-6, u.stats.getBase(StatId.AttackSpeed));
   }
   /** An auto hit: a projectile when the unit is a projectile caster and flight time is on, else damage right now. */
+  /** A passive that procs every Nth swing (Steel Arc): on the Nth swing the passive's effects land with it (nothing close by, nothing happens). */
+  private passiveSwing(u: Unit): void {
+    const n = this.cfg.passiveSwingEvery.get(u.passiveId) ?? 0;
+    if (n <= 0 || u.summon) return;
+    if (++u.swingCount % n !== 0) return;
+    const effects = this.sortedEffects(u.passiveId);
+    if (effects.length === 0 || this.effectTargets(u, effects[0]).length === 0) return;
+    this.bus.raise('AbilityCast', { caster: u.id, abilityId: u.passiveId });
+    const was = this.forcingCast;
+    this.forcingCast = true;
+    for (const eff of effects) this.applyEffect(u, eff);
+    this.forcingCast = was;
+  }
+
+  /** Primal Fury: while the hero is below the passive's health fraction its effect rows are re-applied just before they lapse (the rows' short Duration), so they never stack. */
+  private updateLowHealthPassive(u: Unit, dt: number): void {
+    const below = this.cfg.lowHealthPassives.get(u.passiveId);
+    if (below === undefined) return;
+    if (u.furyLeft > 0.0) u.furyLeft = Math.max(0.0, u.furyLeft - dt);
+    if (u.hp / this.maxHp(u) >= below - 1e-9 || u.furyLeft > dt + 1e-9) return;
+    const effects = this.sortedEffects(u.passiveId);
+    if (effects.length === 0) return;
+    for (const eff of effects) this.applyEffect(u, eff);
+    u.furyLeft = Math.max(...effects.map((e) => e.Duration));
+  }
+
   private launchAuto(u: Unit, targetId: UnitId, scale: number, tags: number): void {
+    if (u.passiveId !== '') {
+      this.passiveSwing(u);
+      const m = this.cfg.momentum;
+      if (m && u.passiveId === 'ArcaneMomentum') {   // Arcane Momentum: the same target again builds damage, a new one starts over
+        u.momentumStacks = u.momentumTarget === targetId ? Math.min(m.max, u.momentumStacks + 1) : 0;
+        u.momentumTarget = targetId;
+        scale *= 1.0 + m.perStack * u.momentumStacks;
+      }
+    }
     if (this.cfg.projectileSpeed > 0.0 && this.cfg.projectileUnits.includes(u.name)) {
       this.projectiles.push({ id: this.nextProjectileId++, source: u.id, target: targetId, x: u.x, y: u.y, scale, tags });
       return;
@@ -1797,6 +1998,7 @@ export class CombatSim {
 
   // ------------------------------------------------------------------ abilities (effects as data)
   private triggerAllows(u: Unit): boolean {
+    if (this.manualCast) return true;
     switch (u.trigger) {
       case 'OnCooldown': return true;
       case 'SaveForBossOrElite':
@@ -1833,17 +2035,40 @@ export class CombatSim {
     if (sel === 'Self') return [u];
     if (sel === 'SelfIfEnemyInRange') {
       // In OnCooldown mode only cast with an enemy inside the caster's Range; other trigger modes and forced casts skip it.
-      if (this.forcingCast || u.trigger !== 'OnCooldown') return [u];
+      if (this.forcingCast || (u.trigger !== 'OnCooldown' && !this.manualCast)) return [u];
       for (const f of this.foes(u)) if (dist(u, f) <= range) return [u];
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
     const foes = this.foes(u);
     if (sel === 'AllEnemies') return foes;
+    if (sel === 'AreaAtPoint') {
+      // Arcane Bloom: every enemy within the radius (Duration column) of a point on the ground. The player picks the point (groundPoint); on Auto the caster
+      // aims at the enemy in Range that has the most enemies around it.
+      const radius = eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius;
+      let p = this.groundPoint;
+      if (!p) {
+        let bestN = 0;
+        for (const c of foes) {
+          if (dist(u, c) > range) continue;
+          let n = 0;
+          for (const f of foes) if (hypot(f.x - c.x, f.y - c.y) <= radius) ++n;
+          if (n > bestN) { bestN = n; p = { x: c.x, y: c.y }; }
+        }
+        if (!p) return [];
+      }
+      this.lastGround = p;
+      return foes.filter((f) => hypot(f.x - p!.x, f.y - p!.y) <= radius);
+    }
     if (sel === 'AreaAroundSelf') {
       // Warrior Cleave: every enemy within a radius of the CASTER (the effect row's Duration; <= 0 falls back to areaRadius).
       const radius = eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius;
       return foes.filter((f) => dist(u, f) <= radius);
+    }
+    if (sel === 'CurrentTarget') {
+      // The unit the swing was aimed at when it began (castTarget); it must still be alive and within a little more than reach when the bar fills.
+      const t = this.getUnit(u.castTarget);
+      return t && t.alive && !t.removed && dist(u, t) <= range * 1.5 ? [t] : [];
     }
     if (sel === 'RushTarget') {
       const t = this.bloodrushTarget(u);
@@ -1884,10 +2109,84 @@ export class CombatSim {
     }
   }
 
+  /** The player taps a hero's ability button (director Nov 23): casts every active ability of that party hero that is off cooldown and has something to act on;
+   *  the Auto trigger modes do not apply. It interrupts a basic swing or heal wind-up (refunded, as a fizzled one is; if nothing can cast, the swing carries on)
+   *  but never an ability already being cast. Returns the ids cast; empty: on cooldown, nothing in reach, or mid-ability. */
+  castActives(id: UnitId): string[] {
+    const u = this.getUnit(id);
+    if (!u || !u.alive || u.enemy || u.summon || this.state !== FightState.Running) return [];
+    return this.interruptingCast(u, () => this.manualCastAll(u));
+  }
+
+  /** Runs a hand cast: a basic swing or heal wind-up in progress is set aside first and, if the cast went off, refunded; if nothing cast, it carries on. An ability in mid-cast is never interrupted. */
+  private interruptingCast(u: Unit, cast: () => string[]): string[] {
+    if (u.castKind === CastKind.None) return cast();
+    if (u.castKind !== CastKind.Auto && u.castKind !== CastKind.AutoHeal) return [];
+    const keep = { kind: u.castKind, left: u.castLeft, total: u.castTotal, target: u.castTarget, tags: u.castTags, heal: u.castHeal, scale: u.castScale };
+    u.castKind = CastKind.None;
+    u.castLeft = 0.0;
+    const done = cast();
+    if (done.length > 0) {
+      const interval = 1.0 / this.speedOf(u);
+      u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt);
+    } else if (u.alive && u.castKind === CastKind.None) {
+      u.castKind = keep.kind; u.castLeft = keep.left; u.castTotal = keep.total; u.castTarget = keep.target; u.castTags = keep.tags; u.castHeal = keep.heal; u.castScale = keep.scale;
+    }
+    return done;
+  }
+
+  /** True for an ability whose first effect strikes a point on the ground (Arcane Bloom): the player aims it, castGround. */
+  isGroundAbility(abilityId: string): boolean {
+    return abilityId !== '' && this.sortedEffects(abilityId)[0]?.TargetSelector === 'AreaAtPoint';
+  }
+  /** The ground-aimed ability this party hero has (primary or extra), if any. */
+  groundAbilityOf(id: UnitId): string | undefined {
+    const u = this.getUnit(id);
+    if (!u || u.enemy || u.summon) return undefined;
+    if (this.isGroundAbility(u.abilityId)) return u.abilityId;
+    return u.extraAbilities.map((x) => x.id).find((x) => this.isGroundAbility(x));
+  }
+  /** True when the hero's ground ability is off cooldown (the HUD arms it only then). */
+  groundAbilityReady(id: UnitId): boolean {
+    const u = this.getUnit(id);
+    const ab = this.groundAbilityOf(id);
+    if (!u || !u.alive || !ab || this.state !== FightState.Running) return false;
+    const slot = ab === u.abilityId ? -1 : u.extraAbilities.findIndex((x) => x.id === ab);
+    return this.getTimer(u, slot) >= this.cooldownOf(ab) - 1e-9;
+  }
+  /** The player aims a hero's ground ability at (x, y): it strikes at once, interrupting the hero's basic swing. False when it is on cooldown or no enemy is within the radius. */
+  castGround(id: UnitId, x: number, y: number): boolean {
+    const u = this.getUnit(id);
+    const ab = this.groundAbilityOf(id);
+    if (!u || !u.alive || !ab || this.state !== FightState.Running) return false;
+    const slot = ab === u.abilityId ? -1 : u.extraAbilities.findIndex((c) => c.id === ab);
+    this.groundPoint = { x, y };
+    this.manualCast = true;
+    try {
+      return this.interruptingCast(u, () => (this.castAbility(u, ab, slot, false) ? [ab] : [])).length > 0;
+    } finally { this.groundPoint = undefined; this.manualCast = false; }
+  }
+
+  private manualCastAll(u: Unit): string[] {
+    const cast: string[] = [];
+    this.manualCast = true;
+    try {
+      if (!this.isGroundAbility(u.abilityId) && this.castAbility(u, u.abilityId, -1, false)) cast.push(u.abilityId);
+      for (let i = 0; i < u.extraAbilities.length && u.alive; i++) {
+        const x = u.extraAbilities[i].id;
+        if (this.cfg.swingAbilities.includes(x) || this.isGroundAbility(x)) continue;
+        if (this.castAbility(u, x, i, false)) cast.push(x);
+      }
+    } finally { this.manualCast = false; }
+    return cast;
+  }
+
   private tryAbility(u: Unit): void {
+    if (!u.enemy && !this.cfg.autoActives) return;   // the player casts these by hand
     this.castAbility(u, u.abilityId, -1, false);
     for (let i = 0; i < u.extraAbilities.length && u.alive; i++) {
       if (this.cfg.swingAbilities.includes(u.extraAbilities[i].id)) continue;   // it waits for the swing (tryAuto)
+      if (u.enemy) continue;   // an enemy's extra abilities are swing abilities only
       this.castAbility(u, u.extraAbilities[i].id, i, false);
     }
   }
@@ -1908,7 +2207,7 @@ export class CombatSim {
     return effects.sort((a, b) => a.Order - b.Order); // Array.prototype.sort is stable, like std::stable_sort
   }
 
-  private castAbility(u: Unit, abilityId: string, slot: number, force: boolean, asSwing = false): boolean {
+  private castAbility(u: Unit, abilityId: string, slot: number, force: boolean, asSwing = false, lock: UnitId = kNoUnit): boolean {
     if (abilityId === '' || u.summon) return false;
     if (!force && u.castKind !== CastKind.None) return false; // already casting
     const ab = this.data.findAbility(abilityId);
@@ -1921,33 +2220,152 @@ export class CombatSim {
     const effects = this.sortedEffects(abilityId);
     if (effects.length === 0) return false;
     this.forcingCast = force;
+    if (lock !== kNoUnit) u.castTarget = lock;   // CurrentTarget effects read it: the swing's target, locked now
     if (this.effectTargets(u, effects[0]).length === 0) { this.forcingCast = false; return false; } // nothing to hit: keep it ready
     this.setTimer(u, slot, 0.0);
-    const w = force ? 0.0 : asSwing ? this.autoWindup(u) : this.abilityCastTime(u, ab.Name);   // a swing ability uses the weapon's windup
+    // A party swing ability (Cleave) uses the weapon's windup; an enemy's (Crushing Blow) is a telegraph with its own cast time from the table.
+    const own = this.abilityCastTime(u, ab.Name);
+    const w = force ? 0.0 : asSwing ? (u.enemy && own > 0.0 ? own : this.autoWindup(u)) : own;
     if (w > 0.0) {
       // A cast time: the cooldown starts now, the effects land when the bar fills (resolveAbilityCast).
       this.forcingCast = false;
-      this.startCast(u, CastKind.Ability, w, kNoUnit, 0, 0.0);
+      this.startCast(u, CastKind.Ability, w, lock, 0, 0.0);
       u.castAbility = abilityId;
       u.castSlot = slot >= 0 && slot < u.extraAbilities.length ? slot : -1;
       return true;
     }
-    this.bus.raise('AbilityCast', { caster: u.id, abilityId: ab.Name });
+    this.raiseAbilityCast(u, ab.Name, effects[0]);
     for (const eff of effects) this.applyEffect(u, eff);
     this.forcingCast = false;
     return true;
   }
 
+  private raiseAbilityCast(u: Unit, abilityId: string, first: AbilityEffectRow): void {
+    if (first.TargetSelector === 'AreaAtPoint' && this.lastGround) {
+      this.bus.raise('AbilityCast', { caster: u.id, abilityId, x: this.lastGround.x, y: this.lastGround.y, radius: first.Duration > 0 ? first.Duration : this.cfg.areaRadius });
+    } else this.bus.raise('AbilityCast', { caster: u.id, abilityId });
+  }
+
   /** The cast bar filled: apply the effects to whoever is valid now; with nothing to hit it fizzles and the cooldown is refunded. */
   private resolveAbilityCast(u: Unit): void {
+    if (u.castAbility === 'CallReinforcements') { this.spawnReinforcements(u); return; }
     const ab = this.data.findAbility(u.castAbility);
     const effects = this.sortedEffects(u.castAbility);
     if (effects.length === 0 || !ab) return;
     this.forcingCast = false;
     if (u.castAbility === 'GreaterSpirit' && u.spiritHeals && !this.someoneNeedsHealing(u)) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility)); return; } // everyone healed meanwhile: fizzles, refunded
     if (this.effectTargets(u, effects[0]).length === 0) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility)); return; }
-    this.bus.raise('AbilityCast', { caster: u.id, abilityId: ab.Name });
+    this.raiseAbilityCast(u, ab.Name, effects[0]);
     for (const eff of effects) this.applyEffect(u, eff);
+    const rec = u.enemy ? this.cfg.abilityRecovery.get(u.castAbility) ?? 0.0 : 0.0;
+    if (rec > 0.0) u.attackTimer -= rec;   // recovery: no swing for this long after the blow
+  }
+
+  /** The radius an area ability covers around its caster (the first effect's Duration column, else the shared area radius): the HUD draws it as a telegraph. */
+  areaRadiusOf(abilityId: string): number {
+    const e = this.sortedEffects(abilityId)[0];
+    return e && e.Duration > 0 ? e.Duration : this.cfg.areaRadius;
+  }
+
+  // ------------------------------------------------------------------ boss phases (Goblin Champion)
+  /** Who a swing ability locks onto: the swing's target, except a phase 2+ Crushing Strike marks the hero in reach with the least max health. */
+  private swingLock(u: Unit, abilityId: string, tgt: Unit): UnitId {
+    const pc = this.cfg.bossPhases;
+    if (!pc || !pc.markedStrike || !u.boss || u.phase < 2 || abilityId !== 'CrushingStrike') return tgt.id;
+    const reach = u.stats.get(StatId.Range) * 1.5;
+    let best: Unit | undefined;
+    for (const f of this.foes(u)) {
+      if (f.summon || dist(u, f) > reach) continue;
+      if (!best || this.maxHp(f) < this.maxHp(best) - 1e-9) best = f;
+    }
+    return best ? best.id : tgt.id;
+  }
+  private bannerAlive(boss: Unit): boolean {
+    return this.units.some((o) => o.enemy && o.alive && o.objective && o.callerId === boss.id);
+  }
+  private updatePhase(u: Unit): void {
+    const pc = this.cfg.bossPhases;
+    if (!pc || !u.alive) return;
+    const frac = u.hp / this.maxHp(u);
+    if (u.phase < 2 && frac <= pc.phase2At + 1e-9) {
+      u.phase = 2;
+      u.phaseAt = this.time;
+      for (const x of u.extraAbilities) this.phaseCooldown.set(x.id, (this.phaseCooldown.get(x.id) ?? 1.0) * pc.cooldownMult);   // kept apart from the tuning multipliers
+      this.note(`${this.label(u)} enters phase 2`);
+    }
+    if (u.phase < 3 && frac <= pc.phase3At + 1e-9) {
+      u.phase = 3;
+      u.phaseAt = this.time;
+      u.nextEnrageAt = this.time + pc.enrageEverySeconds;
+      const id = this.addEnemy(pc.bannerEnemy, Math.max(1, u.spawnFloor - Math.max(0, this.cfg.bossReinforce?.floorsBelow ?? 0)), true);
+      const b = this.getUnit(id);
+      if (b) {
+        b.callerId = u.id;
+        b.objective = true;
+        b.x = u.x;
+        b.y = u.y + 160.0;   // toward the party, so it is in view and in reach
+        this.clampToArena(b);
+      }
+      this.note(`${this.label(u)} enters phase 3 and raises a banner`);
+    }
+    if (u.phase >= 3) {
+      if (this.bannerAlive(u)) { u.dmgReduction = pc.bannerDamageReduction; u.dmgReductionLeft = 0.2; }   // protected while the banner stands
+      if (pc.enrageEverySeconds > 0.0 && this.time + 1e-9 >= u.nextEnrageAt) {
+        u.nextEnrageAt += pc.enrageEverySeconds;
+        u.stats.addModifier(StatId.Damage, ModKind.Percent, pc.enrageStep, ModSource.Enrage);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ boss reinforcements (Goblin Champion)
+  private activeCallers(boss: Unit): number {
+    let n = 0;
+    for (const o of this.units) if (o.enemy && o.alive && !o.objective && o.callerId === boss.id) ++n;
+    return n;
+  }
+  /** A boss starts Call Reinforcements when a health threshold is crossed (each only once) or its interval is up, with room under the cap. */
+  private tryReinforce(u: Unit): void {
+    const rc = this.cfg.bossReinforce;
+    if (!rc || !u.boss || !u.alive || u.castKind !== CastKind.None || rc.enemies.length === 0) return;
+    if (this.activeCallers(u) + rc.enemies.length > rc.maxActive) return;   // wait for room
+    const frac = u.hp / this.maxHp(u);
+    let due = false;
+    while (u.reinforceStage < rc.hpThresholds.length && frac <= rc.hpThresholds[u.reinforceStage] + 1e-9) { ++u.reinforceStage; due = true; }   // a threshold fires once, however hard the hit that crossed it
+    if (!due && rc.intervalSeconds > 0.0 && this.time + 1e-9 >= u.nextCallAt) due = true;
+    if (!due) return;
+    if (rc.intervalSeconds > 0.0) u.nextCallAt = this.time + rc.intervalSeconds;
+    const w = Math.max(0.0, this.cfg.castTimeScale) * rc.castSeconds;
+    u.castTarget = kNoUnit;
+    if (w > 0.0) {
+      this.startCast(u, CastKind.Ability, w, kNoUnit, 0, 0.0);
+      u.castAbility = 'CallReinforcements';
+      u.castSlot = -1;
+    } else {
+      this.spawnReinforcements(u);
+    }
+  }
+  private spawnReinforcements(u: Unit): void {
+    const rc = this.cfg.bossReinforce;
+    if (!rc || !u.alive) return;
+    let room = rc.maxActive - this.activeCallers(u);
+    let n = 0;
+    for (const name of rc.enemies) {
+      if (room <= 0) break;
+      const id = this.addEnemy(name, Math.max(1, u.spawnFloor - Math.max(0, rc.floorsBelow)), true);
+      const e = this.getUnit(id);
+      if (!e) continue;
+      e.callerId = u.id;
+      // They arrive around the boss, on the party's side of it.
+      const a = (n * 2.0 * Math.PI) / Math.max(1, rc.enemies.length) + 0.6;
+      e.x = u.x + Math.cos(a) * 220.0;
+      e.y = u.y + Math.sin(a) * 220.0;
+      this.clampToArena(e);
+      ++n;
+      --room;
+    }
+    ++u.callCount;
+    u.lastCallAt = this.time;
+    this.note(`${this.label(u)} calls reinforcements (${n})`);
   }
 
   private applyEffect(u: Unit, eff: AbilityEffectRow): void {
