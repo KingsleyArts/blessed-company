@@ -186,9 +186,11 @@ export interface RunManagerOptions {
   /** Gear upgrades are permanent levels that roll against a chance falling with the slot's level (director, Nov 22). Off keeps temporary
    *  dungeon levels plus Temple purchases (soaks, parity rules). */
   permanentGear: boolean;
+  /** Treasure rooms hold a chest the heroes walk to and open (half of them guarded) before the upgrade arrives (director, Nov 28). Off pays on entry. */
+  treasureChest: boolean;
 }
 
-export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, ...over });
+export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, ...over });
 
 /** The test setup of the next playable run (one shot): start floor and the Priest already in the party (tol.NextRun). */
 export interface NextRunSetup { startFloor: number; priest: boolean }
@@ -213,6 +215,8 @@ export class RunManager {
   private paused = false;
   private inFirstFight = true;
   private transitioning = false;
+  /** The party at a Treasure room's chest: walking to it, talking to it, then it opens and the upgrade arrives. */
+  private chest: { phase: 'walk' | 'talk' | 'open'; t: number } | undefined;
   private transitionSerial = 0;
   private hook: TransitionHook | undefined;
   private playSpeed = 1;   // Params.Speed: walk pace and Auto step delay (the combat speed is the HUD's)
@@ -393,6 +397,7 @@ export class RunManager {
     this.bossMults = debug ? { health: debug.bossHealthMult, damage: debug.bossDamageMult } : { health: 1, damage: 1 };
     this.stats.reset();
     this.flow.setGearChoice(this.opts.gearChoice);
+    this.flow.setChestMode(this.opts.treasureChest);
     if (this.floorSize) this.flow.setFloorSize(this.floorSize);
     this.ensureMetaLoaded();
     this.grantStartingPriest();
@@ -595,6 +600,7 @@ export class RunManager {
       this.stepTimer = undefined;
       t.fn();
     }
+    if (this.chest) this.tickChest(dt);
     const sim = this.sim;
     if (!sim || this.staged || sim.getState() !== FightState.Running) {
       if (sim && sim.finished() && !this.finishHandled) this.finishFight();
@@ -610,6 +616,60 @@ export class RunManager {
     }
     if (this.accumulator >= step) this.accumulator = 0;
     if (sim.finished()) this.finishFight();
+  }
+
+  // ------------------------------------------------------------------------------------------ treasure chest (director, Nov 28)
+  /** Where the chest stands in a Treasure room (north side), and where hero number i of n stands to face it. */
+  private chestSpot(): { x: number; y: number } { return { x: 0, y: -(this.sim?.config().arenaH ?? 1400) * 0.14 }; }
+  private chestStand(i: number, n: number): { x: number; y: number } {
+    const c = this.chestSpot();
+    return { x: c.x + (i - (n - 1) / 2) * 190, y: c.y + 240 };
+  }
+  /** The chest to draw in the current room, or undefined when the room has none: `open` once the party has lifted the lid. */
+  chestInfo(): { x: number; y: number; open: boolean; phase: 'none' | 'walk' | 'talk' | 'open' } | undefined {
+    if (!this.flow.chestEnabled() || !this.flow.active()) return undefined;
+    const node = this.flow.currentFloor().nodes[this.flow.currentNode()];
+    if (node.type !== RoomType.Treasure) return undefined;
+    const c = this.chestSpot();
+    return { x: c.x, y: c.y, open: this.flow.isCleared(node.id) || this.chest?.phase === 'open', phase: this.chest?.phase ?? 'none' };
+  }
+  private startChestSequence(): void {
+    if (this.chest || !this.flow.chestWaiting()) return;
+    if (!this.sim) { this.finishChest(); return; }
+    this.chest = { phase: 'walk', t: 0 };
+  }
+  private tickChest(dt: number): void {
+    const chest = this.chest;
+    const sim = this.sim;
+    if (!chest) return;
+    if (!sim || this.paused) return;
+    const d = dt * Math.min(2.5, Math.max(1, this.playSpeed));
+    chest.t += d;
+    if (chest.phase === 'walk') {
+      const heroes = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
+      let arrived = true;
+      heroes.forEach((u, i) => {
+        const to = this.chestStand(i, heroes.length);
+        const dx = to.x - u.x, dy = to.y - u.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const step = 420 * d;
+        if (dist <= step) { u.x = to.x; u.y = to.y; } else { u.x += (dx / dist) * step; u.y += (dy / dist) * step; arrived = false; }
+      });
+      if (arrived || chest.t > 6) { chest.phase = 'talk'; chest.t = 0; }
+    } else if (chest.phase === 'talk') {
+      if (chest.t >= 1.0) { chest.phase = 'open'; chest.t = 0; }
+    } else if (chest.t >= 0.9) {
+      this.finishChest();
+    }
+  }
+  private finishChest(): void {
+    this.chest = undefined;
+    if (!this.flow.openChest()) return;
+    this.syncMeta();
+    this.notify(RunChange.EssenceChanged);
+    this.notify(RunChange.MapChanged);
+    this.takeRunSave(true);
+    if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
   }
 
   private finishFight(): void {
@@ -670,6 +730,7 @@ export class RunManager {
     this.bossMults = { health: 1, damage: 1 };
     const flow = this.newFlow();
     flow.setGearChoice(this.opts.gearChoice);
+    flow.setChestMode(this.opts.treasureChest);
     if (this.floorSize) flow.setFloorSize(this.floorSize);
     this.flow = flow;
     this.stats.reset();   // a resumed run starts its report afresh
@@ -712,13 +773,14 @@ export class RunManager {
     this.notify(RunChange.RunStarted);
     this.notify(RunChange.MapChanged);
     if (flow.fightPending()) this.startPendingFight();
+    else this.startChestSequence();
     return true;
   }
 
-  private stopTimers(): void { this.stepTimer = undefined; }
+  private stopTimers(): void { this.stepTimer = undefined; this.chest = undefined; }
 
   private canMoveManually(): boolean {
-    if (!this.flow.active() || this.transitioning || this.flow.fightPending()) return false;
+    if (!this.flow.active() || this.transitioning || this.flow.fightPending() || this.chest) return false;
     if (this.auto) this.setAuto(false);   // manual movement overrides Auto
     return true;
   }
@@ -789,7 +851,7 @@ export class RunManager {
 
   private advanceStep(): boolean {
     if (!this.auto || !this.flow.active() || !this.bot) return false;
-    if (this.transitioning) return true;   // still walking in: look again after the next delay
+    if (this.transitioning || this.chest) return true;   // still walking in, or at a chest: look again after the next delay
     if (this.flow.fightPending()) {
       this.startPendingFight();
       return false;
@@ -958,6 +1020,7 @@ export class RunManager {
         break;
     }
     if (entry.kind !== EntryKind.Fight) this.takeRunSave(true);
+    if (entry.kind === EntryKind.Treasure) this.startChestSequence();
   }
 
   private doTeleport(): boolean {
@@ -1006,6 +1069,7 @@ export class RunManager {
       return;
     }
     this.takeRunSave(true);
+    if (this.flow.chestWaiting()) this.startChestSequence();   // a guarded chest: the guards are down, the party goes to it
     if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
   }
 

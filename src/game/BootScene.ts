@@ -37,6 +37,7 @@ export class BootScene extends Phaser.Scene {
         this.load.image(key, `${import.meta.env.BASE_URL}assets/env/${set}/${rest.join('_')}.png`);
       }
     }
+    for (const k of ['closed', 'open']) this.load.image(`chest_${k}`, `${import.meta.env.BASE_URL}assets/env/chest/${k}.png`);
     for (const name of kEnemySpriteNames) {
       this.load.image(enemyTextureKey(name), `${import.meta.env.BASE_URL}assets/enemies/${name.toLowerCase()}_sprite.png`);
     }
@@ -50,6 +51,7 @@ export class BootScene extends Phaser.Scene {
     for (const key of [...kHeroSpriteClasses.map(heroTextureKey), ...kHeroKoClasses.map(heroKoTextureKey), ...kSpiritTextures.map((k) => spiritTextureKey(k === 'greater')), ...kEnemySpriteNames.map(enemyTextureKey), ...kEnemyKoNames.map(enemyKoTextureKey)]) {
       if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
+    for (const k of ['chest_closed', 'chest_open']) if (this.textures.exists(k)) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);
     this.scene.start('Run');
   }
 }

@@ -216,7 +216,7 @@ export function computeKillQuota(floor: Floor, cfg: Config = defaultConfig()): n
 }
 
 // ---------------------------------------------------------------- Layout building
-function rollPack(rng: Rng, mix: ArrayLike<number>, size: number): EnemyPack {
+export function rollPack(rng: Rng, mix: ArrayLike<number>, size: number): EnemyPack {
   const p = emptyPack();
   p.size = size;
   for (let i = 0; i < size; i++) p.counts[rng.pickWeighted(mix, kEnemyTypeCount)] += 1;
