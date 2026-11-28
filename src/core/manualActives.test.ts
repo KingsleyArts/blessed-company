@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { RunManager, MemoryMetaStore, makeRunManagerOptions } from './runManager';
 import { data } from './combatTestKit';
+import { defaultCombatConfig } from './combatSim';
 
 describe('manual actives in the run', () => {
   const newRm = () => new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true }));
@@ -51,5 +52,14 @@ describe('manual actives in the run', () => {
     const w2 = sim.getUnits().find((u) => !u.enemy && u.name === 'Warrior')!;
     expect(m2.abilityTimer).toBe(4.0);
     expect(w2.abilityTimer).toBe((data.findAbility('Taunt')?.Cooldown ?? 0));
+  });
+});
+
+describe('Taunt cast range', () => {
+  it('RunManager gives Taunt a reach beyond melee; the parity default stays at Range', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({}));
+    rm.startRunWithFights(1);
+    expect(rm.getSim()!.mutableConfig().tauntCastRange).toBeGreaterThan(150);
+    expect(defaultCombatConfig().tauntCastRange).toBe(0);
   });
 });

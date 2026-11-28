@@ -87,6 +87,8 @@ export interface CombatConfig {
   enemyMinSpacing: number;
   enemyEdgeMargin: number;
   areaRadius: number;
+  /** Extra reach for a SelfIfEnemyInRange cast (Taunt): it fires when an enemy is within max(Range, this). 0 = the caster's Range (C++ parity). */
+  tauntCastRange: number;
   spiritHp: number;
   spiritDamage: number;
   spiritAttackPerSec: number;
@@ -230,6 +232,7 @@ export function defaultCombatConfig(): CombatConfig {
     enemyMinSpacing: 170.0,
     enemyEdgeMargin: 150.0,
     areaRadius: 300.0,
+    tauntCastRange: 0.0,
     spiritHp: 40.0,
     spiritDamage: 5.0,
     spiritAttackPerSec: 1.0,
@@ -2036,7 +2039,8 @@ export class CombatSim {
     if (sel === 'SelfIfEnemyInRange') {
       // In OnCooldown mode only cast with an enemy inside the caster's Range; other trigger modes and forced casts skip it.
       if (this.forcingCast || (u.trigger !== 'OnCooldown' && !this.manualCast)) return [u];
-      for (const f of this.foes(u)) if (dist(u, f) <= range) return [u];
+      const reach = Math.max(range, this.cfg.tauntCastRange);
+      for (const f of this.foes(u)) if (dist(u, f) <= reach) return [u];
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
