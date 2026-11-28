@@ -337,9 +337,14 @@ export class Hud {
 
   key(code: string): void {
     if (this.overlayOpen) return;
-    if (code === 'Digit1' || code === 'Numpad1') this.arm(MiracleKind.DivineHealing);
-    else if (code === 'Digit2' || code === 'Numpad2') this.arm(MiracleKind.DivineShield);
-    else if (code === 'Digit3' || code === 'Numpad3') this.arm(MiracleKind.DivineSmite);
+    // 1-4 press the hero ability buttons, left to right (director, Nov 28); the miracles moved to Q, E and R.
+    const slot = /^(?:Digit|Numpad)([1-4])$/.exec(code);
+    if (slot) {
+      const u = this.party()[Number(slot[1]) - 1];
+      if (u && u.alive && this.snap.runActive && !this.snap.runEnded) this.castHeroActives(u.id);
+    } else if (code === 'KeyQ') this.arm(MiracleKind.DivineHealing);
+    else if (code === 'KeyE') this.arm(MiracleKind.DivineShield);
+    else if (code === 'KeyR') this.arm(MiracleKind.DivineSmite);
     const dirs: Record<string, number> = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
     if (code in dirs && this.arrowOk(dirs[code])) this.rm.moveDirection(dirs[code]);
   }
@@ -960,6 +965,7 @@ export class Hud {
     const hover = ready && r.contains(this.mouse.x, this.mouse.y);
     if (ready) this.g.fillStyle(kHud.goldLit, 0.28).fillRoundedRect(r.x - 3 * S, r.y - 3 * S, r.w + 6 * S, r.h + 6 * S, 8 * S);
     plate(this.g, r, S, id === '' ? lin(0.05, 0.05, 0.07) : kHud.ink, { edge: casting ? lin(1, 0.8, 0.2) : hover ? 0xffffff : ready ? kHud.goldLit : kHud.bronze, radius: 6 * S, sheen: 0 });
+    this.texts.at(`pt.n${i}`, String(i + 1), r.right() - 3 * S, r.y + 2 * S, Math.max(9, r.h * 0.26), dead ? lin(0.5, 0.5, 0.55) : lin(1, 0.92, 0.6), 1, 0, 1, true);
     if (id === '') {
       this.texts.centered(`pt.ab${i}`, '?', r, r.h * 0.5, lin(0.4, 0.38, 0.45), 1, true);
       return;

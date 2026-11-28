@@ -19,6 +19,10 @@ export const kHeroMotion = {
   victoryHopUu: 22, victoryHz: 1.6,
 };
 
+/** Sprite pixels to sink a hero's picture below its foot point, for sprites whose feet are not at the bottom edge (the Warrior's sword
+ *  tip hangs about 6 px below his boots, so he floated above his shadow). */
+export const kHeroFootDropPx: Record<string, number> = { Warrior: 6 };
+
 /** Testing-only sprite sizes from the pause menu's tuning panel (Sprites tab): an overall multiplier for the party and for enemies, and
  *  one per unit name. 1 everywhere = the shipped sizes. Saved with the other tuning values until the director locks them in. */
 export const spriteSizes = { party: 1, enemy: 1, unit: {} as Record<string, number> };
