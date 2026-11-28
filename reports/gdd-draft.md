@@ -14,7 +14,7 @@ Platform: Phaser 3 + TypeScript web build, played in a browser on desktop or pho
 
 ## Core loop
 
-Title -> Temple (spend Faith) -> Expedition: enter a floor -> walk room to room (fight, loot, rest) -> find the crystal and meet the kill quota -> teleport up to the next floor -> ... -> boss on floor 10 -> run ends (wipe, abandon or victory) -> run results -> Temple -> new run.
+Title -> Temple (spend Faith) -> Expedition: enter a floor -> walk room to room (fight, loot) -> find the crystal and meet the kill quota -> teleport up to the next floor -> ... -> boss on floor 10 -> run ends (wipe, abandon or victory) -> run results -> Temple -> new run.
 
 - The player decides: which party goes, which room next, when to teleport, which hero gets found gear, when to fire a miracle or tap an ability, and what to buy with Essence in the sidebar. Between runs: what to buy at the Temple.
 - Every run, won or lost, ends back at the Temple with Faith to spend.
@@ -51,7 +51,7 @@ Real-time, 30 simulation ticks per second, deterministic from the seed. Readabil
 - **Movement and formation.** Tanks go front and grab enemies, melee close on their target, ranged heroes keep distance, the Priestess stays farthest back. A healer with nobody to heal closes in and casts Searing Light; healers walk to a hurt ally who is out of Range, a low tank takes priority. Enemies with ranged attacks hold their distance.
 - **Threat.** Enemies keep a threat table: damage dealt times the dealer's Threat. The Warrior starts at 1.5x; the Barbarian is a tank with a lower multiplier. Taunt spikes threat and forces attacks. Healing generates threat. The tank attacks the enemy it has the lowest threat on, so it spreads threat across the pack.
 - **Casting.** Mage, Priestess and Summoner basic attacks are casts with projectiles. Enemies telegraph heavy attacks with a windup and a ring on the locked target.
-- **Attrition.** Health carries over between fights. After a fight the Priestess revives fallen heroes at 1 HP; with no living Priestess there is no revive. A Rest room heals 30% and revives. A party wipe ends the run.
+- **Attrition.** Health carries over between fights. After a fight the Priestess revives fallen heroes at 1 HP; with no living Priestess there is no revive. There are no Rest rooms for now (director, Nov 28), so the Priestess is the only recovery. A party wipe ends the run.
 - **Enrage.** Enemy damage ramps up after a set time in a fight.
 - **Scaling.** Enemy health and damage are x1.25 per floor (health and damage growth are tunable separately), with a boss spike. An overall enemy multiplier (currently 1.3) is the main balance lever.
 - **Miracles.** A gauge fills as the party hits and heals (0.2 per hit, DRAFT). It pays for Divine Healing (heal one hero), Divine Shield (a hero takes no damage for 5 s; it also negates a Crushing Blow) and Divine Smite (ground-aimed area, radius 300). Tap the miracle, then tap the hero or the ground. They work between fights too when the gauge can pay.
@@ -63,9 +63,9 @@ Floating numbers by type (merged into one total per unit when crowded), fewer he
 
 Each floor is one connected world of 10 to 20 rooms (the first floor is a smaller tutorial), generated from the seed. The party walks through doors; the old room darkens and the new one brightens as it enters, and the fight starts when the walk ends. A map shows the rooms found so far.
 
-- **Room types:** Combat, Elite, Treasure, Rest, Boss and an Exit (the crystal room). Combat, Elite and Treasure are rolled by weight (floors 1-2: 55 / 10 / 15; floor 3 and deeper: 45 / 20 / 10, renormalized; DRAFT, `floorGenerator.ts`); Rest rooms are placed by the generator (CHECK the placement rule). Elites start on floor 3 and are never the only way forward. Event rooms and room modifiers are not built.
+- **Room types:** Combat, Elite, Treasure, Boss and an Exit (the crystal room). Combat, Elite and Treasure are rolled by weight (floors 1-2: 55 / 10 / 15; floor 3 and deeper: 45 / 20 / 10, renormalized; DRAFT, `floorGenerator.ts`). Elites start on floor 3 and are never the only way forward. **No Rest rooms for now** (director, Nov 28). Event rooms and room modifiers are not built.
 - **Crystal and quota.** A teleport crystal hides in a random room. Teleporting up needs the crystal found and the kill quota met (about 40% of the floor's enemies). The player chooses to explore fully for treasure, Essence and elites, or rush upward.
-- **Rescue.** On a new save the Priestess is a floor-2 rescue room; the current build starts every game with her instead (CHECK which rule ships).
+- **Start.** The Priestess starts with the player (director, Nov 28); there is no rescue room.
 - **Seeds.** Each floor has its own seed stream (seed + floor number). Same seed, same map; combat and loot still vary. The seed is shown on the results card.
 - **Boss every 10 floors.** The jam-era "floor limit" is gone: floors are unlimited, score is best floor reached.
 
@@ -95,7 +95,7 @@ Three currencies (director, Nov 17-18; the code keeps older internal names, see 
 |---|---|---|---|
 | Essence | Kills and cleared rooms (more for Elite and Boss) | Stat ranks from the run sidebar (the Essence menu), any time | No |
 | Faith | Paid when a run ends, more for deeper floors | The Temple: blessings, stat unlocks, Party Luck | Yes, even after a wipe or an abandon |
-| Gold | Small payouts | Equipment (payouts and shop not built yet) | CHECK |
+| Gold | Nothing yet (no source earns it) | The equipment shop, deferred until after the course ends (director, Nov 28) | n/a |
 
 ### Gear
 Two slots per hero (weapon: Damage, armor: Health). Levels are **permanent per class and slot** and kept even when the hero is benched. A weapon level adds +10% of the class's base Damage; an armor level adds +10% of its base Health.
@@ -136,7 +136,7 @@ Tabs Heroes, Enemies, Party and miracles, Room and readability; one unit's block
 
 **Built:** six heroes with passives and actives, Auto and manual play, miracles, procedural connected floors, crystal and quota, Elites from floor 3, the Goblin Champion at floor 10, permanent gear with the set upgrade chance, the Temple, save slots, expedition report, testing menu, phone build.
 
-**Next (director's order, update as needed):** the fourth hero slot and party size four; real ability icons and VFX; Gold payouts and the equipment shop; trigger-mode unlocks; Event rooms; stat tiers 2 and 3; relics; more bosses and floors beyond 10; seed entry on the title screen; the Architect and tower story; audio pass.
+**Next (director's order, update as needed):** the fourth hero slot and party size four; real ability icons and VFX; trigger-mode unlocks; Event rooms; stat tiers 2 and 3; relics; more bosses and floors beyond 10; seed entry on the title screen; the Architect and tower story; audio pass.
 
 **Cut or dropped:** Swarmling and Warden enemies, room modifiers, Unreal systems (GAS, UMG, Paper2D, Niagara), jam deliverables (asset declaration, packaged Windows build, schedule gates), the Focus-bar resource prototype (branch `focus-prototype`, unmerged), the ability-cast queue, Rage and Fireball (rows kept as unused data).
 
@@ -144,12 +144,27 @@ Tabs Heroes, Enemies, Party and miracles, Room and readability; one unit's block
 
 The tower's keeper is The Architect, who protects the world by sacrificing millions through an array of towers. The party is one more group sent in to be lost; the meta loop doubles as the story: each failed run feeds the tower, each return gets the party closer. The Architect is planned for the top of the tower. Current story text: a title card and the run-over card; tower lines and the Architect's portrait are open.
 
+## Under consideration: roguelite pivot for in-run power (director, Nov 28, undecided)
+
+Replace the Essence sidebar (buying stat ranks during the run) with **pick 1 of 3 cards** for in-run upgrades. Everything else stays: the Temple and Faith, permanent gear, heroes, floors, miracles, bosses, saves. Only where a run's power comes from changes.
+
+Direction: cards focus on **class synergy** and on **altering how abilities work** (not flat stat ranks). Examples to explore, none designed yet: an upgrade that turns Arcane Bloom into a lingering field, a Warrior card that makes Taunt pull enemies together for the Mage's Bloom, a Priestess card that spends Mercy shields as damage, a Barbarian card that lets Bloodrush chain.
+
+Open design questions for this pivot:
+- **When cards are offered** (after each cleared room, on floor change, from Elite and Boss clears; how many picks per floor) and whether rerolls exist.
+- **Card pool:** per class, cross-class synergy cards that appear only when both classes are in the party, and generic cards; rarity tiers; whether a card can be offered twice (stacking) or upgrades itself.
+- **Effect on the economy:** Essence is no longer spent in run, so it needs a new job or goes away (Faith and gear stay); the Essence sidebar, the stat ranks it buys, Party Luck's Essence bonuses and the Essence-per-kill payouts all change.
+- **Temple link:** do Temple unlocks add cards to the pool or add slots, instead of raising stat ranks?
+- **Tech note:** passives and actives are already data-driven (ability rows plus effect rows, CombatConfig flags), so card effects fit as modifiers on those rows; the work is a card data table, the pick screen, a run-state list of taken cards, and combat hooks for the new ability behaviours. Tuning menus and the soak bot would need card support.
+
+Until decided, the draft keeps the Essence sidebar as the in-run power source.
+
 ## Risks and open questions
 
-1. Is the Priestess a floor-2 rescue or the starting hero? (the build starts with her; the rescue code still exists)
-2. Gold: what pays it and what does the shop sell? Is it still a currency?
-3. How is the Assassin obtained, and what does a rescue do when the party is full?
-4. When does the fourth hero slot open (a Temple unlock, a floor, a rescue)?
+1. Roguelite pivot: yes or no, and if yes the card rules above.
+2. How is the Assassin obtained, and how are the other classes unlocked now there is no rescue?
+3. When does the fourth hero slot open (a Temple unlock, a floor, a reward)?
+4. When do Rest rooms (or another recovery) come back, now the Priestess is the only healing between fights?
 5. Which DRAFT numbers are final: passives, actives, Champion, miracle costs, Faith payout, enemy multiplier 1.3, floor growth 1.25.
 6. Endless scaling past floor 10 versus a loop with a harder boss.
 7. Is the Architect seen in the game or only heard?
