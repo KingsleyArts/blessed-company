@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { data } from './combatTestKit';
 import { FightState } from './combatSim';
-import { MemoryMetaStore, RunChange, RunManager, type TransitionHook, type WalkStep } from './runManager';
+import { MemoryMetaStore, makeRunManagerOptions, RunChange, RunManager, type TransitionHook, type WalkStep } from './runManager';
 import { parseRunSave, serializeRunSave } from './runSave';
 
 function runFor(rm: RunManager, hook: DelayHook, seconds: number, until: () => boolean = () => false): void {
@@ -32,7 +32,7 @@ class DelayHook implements TransitionHook {
 /** Plays a run on Auto until it has saved `saves` times (or ends); returns the manager, its store and the last save. */
 function playUntilSaves(seed: number, saves: number): { rm: RunManager; store: MemoryMetaStore; text: string | undefined } {
   const store = new MemoryMetaStore();
-  const rm = new RunManager(data, store);
+  const rm = new RunManager(data, store, makeRunManagerOptions({ priestFromStart: true }));
   const hook = new DelayHook(0.4);
   rm.setTransitionHook(hook);
   let count = 0;
@@ -76,7 +76,7 @@ describe('run saves', () => {
       expect(saved, `seed ${seed}`).toBeDefined();
       expect(saved!.flow.roomsCleared, `seed ${seed}`).toBeGreaterThan(3);
       expect(saved!.flow.sidebar.some((c) => c.ranks.length > 0), `seed ${seed}: ranks bought`).toBe(true);
-      const rm2 = new RunManager(data, store);
+      const rm2 = new RunManager(data, store, makeRunManagerOptions({ priestFromStart: true }));
       expect(rm2.resumeRun(text)).toBe(true);
       expect(rm2.getFlow().checkpoint()).toEqual(saved!.flow);
       const sim = rm2.getSim()!;

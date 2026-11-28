@@ -424,6 +424,7 @@ export class RunManager {
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
     cfg.autoActives = this.auto;   // director Nov 23: heroes cast their actives by themselves only while Auto is on; otherwise the player taps them (castActives)
     cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);   // director Nov 23, Barbarian passive Primal Fury: +30% attack speed and 20% lifesteal below half health (effect rows PrimalFury_1/2)
+    cfg.tauntCastRange = 450;   // director Nov 28: Taunt casts when an enemy is within 450 (draft), not only in melee reach, so it lands before enemies reach the squishies
     cfg.holdCooldowns = true;   // director Nov 23: cooldown timers hold between rooms; the tank's Taunt is ready at the start of every room
     cfg.flankerBonus = 0.3;   // director Nov 23, Assassin passive Flanker: +30% damage to an enemy attacking a different hero (DRAFT)
     cfg.momentum = { perStack: 0.05, max: 5 };   // director Nov 23, Mage passive Arcane Momentum: each bolt on the same target adds 5%, up to 5 stacks (DRAFT)
