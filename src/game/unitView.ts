@@ -372,6 +372,7 @@ export class UnitView {
     img.setScale(sc, sc * pose.scaleY).setAngle(pose.angle).setAlpha(pose.alpha).setDepth(depth);
     img.setFlipX((koSprite && u.enemy ? kEnemyKoFacesLeft[u.name] === true : kSpriteFacesLeft) === v.faceRight);
     if (pose.flash) img.setTintFill(0xffffff);
+    else if (koSprite) img.setTint(0xffffff).setAlpha(1);   // KO art keeps normal brightness
     else img.setTint(pose.tint);
   }
 
