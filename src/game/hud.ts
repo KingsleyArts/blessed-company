@@ -88,6 +88,7 @@ const kTune: TuneDef[] = [
   { id: 'show:rings', name: 'Rings under feet (gold party, red enemies)', step: 1, min: 0, max: 1, tab: 3 },
   // Appended after the positional rows. Searing Light heals while the most hurt ally is below this share of max HP.
   { id: 'smiteThreshold', name: 'Heals below (ally HP share; above it, she casts Searing Light)', step: 0.05, min: 0, max: 1, tab: 0, unit: 'Priest' },
+  { id: 'executeReach', name: 'Execute range (x melee range; shipped 1.4)', step: 0.05, min: 1, max: 3, tab: 0, unit: 'Assassin' },
   // Enemy growth per floor, health and damage apart (director Nov 22): each floor multiplies by this (shipped 1.25 for both).
   { id: 'floorHealth', name: 'Enemy health growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
   { id: 'floorDamage', name: 'Enemy damage growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
@@ -1270,6 +1271,7 @@ export class Hud {
     c.miracle.smiteRadius = this.tuneValue[5];
     const threshold = this.tuneValue[tuneRow('smiteThreshold')];
     for (const u of sim.getUnits()) if (u.healer && !u.enemy && !u.summon) u.smiteThreshold = threshold;
+    c.abilityReachMult.set('Execute', this.tuneValue[tuneRow('executeReach')]);
     kTune.forEach((d, i) => {
       const [kind, key] = d.id.split(':');
       const v = this.tuneMult(i);   // the sim keeps taking multipliers; the menu's absolute value is turned into one here
@@ -1312,6 +1314,7 @@ export class Hud {
         case 'hazeDepth': return kHazeDefault.depth;
         case 'hazeAlpha': return kHazeDefault.alpha;
         case 'pauseDim': return 0.6;
+        case 'executeReach': return 1.4;   // runManager combatConfig abilityReachMult
       }
       return 1;
     });
