@@ -5,7 +5,8 @@ import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
-import { kExecuteStripByKey } from './executeFxAssets';
+import { kExecuteStripByKey, kShieldStripByKey } from './executeFxAssets';
+import { kShieldNone, kShieldVfx, shieldFrame, stepShield, type ShieldState } from '../core/shieldVfx';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
 import { formatAmount } from '../core/uiText';
@@ -22,7 +23,7 @@ const kWalkHoldSeconds = 0.15;
 /** Testing-only tuning values (the pause menu in Unreal): hurt frame time, hurt cooldown, sprite size (uu per frame pixel). */
 export const spriteTuning = { hurtSeconds: 0.3, hurtCooldown: 1.0, scale: 1.15 };
 /** Testing-only size multipliers for each sprite effect (tuning menu, tab 3). */
-export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1 };
+export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1 };
 
 const kLifeSeconds = 1.0;
 const kRisePx = 56;
@@ -100,6 +101,10 @@ export class UnitView {
   /** Execute sequences playing, by caster. */
   private execViews = new Map<number, ExecView>();
   private execSim: CombatSim | undefined;
+  /** Holy Shield bubbles by hero id (Priestess Mercy), and the sim time each was last stepped. */
+  private shields = new Map<number, { st: ShieldState; img?: Phaser.GameObjects.Image }>();
+  private shieldSim: CombatSim | undefined;
+  private shieldT = 0;
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
@@ -270,6 +275,7 @@ export class UnitView {
     if (!sim) this.blooms = [];
     this.drawChorus(dt, !!sim);
     this.drawExecute(sim);
+    this.drawShields(sim, dt);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
     this.drawShopNpc();
@@ -335,6 +341,42 @@ export class UnitView {
       } else if (seq.ground) { seq.ground.destroy(); seq.ground = undefined; }
       if (gone && seq.reticles.size === 0 && seq.slashes.length === 0) this.execViews.delete(caster);
     }
+  }
+  /** Holy Shield (director Nov 29): one bubble per hero whose Mercy shield is up, driven by the real shield state (`mercyShield`), never granting anything.
+   *  Timed on sim time while the fight runs (pause and fast-forward carry over) and on the view clock once it has ended, so leftovers fade out. */
+  private drawShields(sim: CombatSim | undefined, dt: number): void {
+    if (!sim || !this.scene.textures.exists('fx_shield_in')) { this.clearShields(); return; }
+    if (this.shieldSim !== sim) { this.clearShields(); this.shieldSim = sim; this.shieldT = sim.getTime(); }
+    const running = sim.getState() === FightState.Running;
+    const t = sim.getTime();
+    const step = running ? Math.max(0, t - this.shieldT) : dt;
+    this.shieldT = t;
+    for (const u of sim.getUnits()) {
+      if (u.enemy || u.summon) continue;
+      const shielded = running && u.alive && u.mercyShield > 0 && this.rm.unitShown(u);
+      let e = this.shields.get(u.id);
+      if (!e) { if (!shielded) continue; e = { st: kShieldNone }; this.shields.set(u.id, e); }
+      e.st = stepShield(e.st, shielded, step);
+      if (e.st.phase === 'none') { e.img?.destroy(); this.shields.delete(u.id); continue; }
+      const key = e.st.phase === 'in' ? 'fx_shield_in' : e.st.phase === 'loop' ? 'fx_shield_loop' : 'fx_shield_out';
+      const strip = kShieldStripByKey.get(key);
+      if (!strip || !this.scene.textures.exists(key)) continue;
+      e.img ??= this.scene.add.image(0, 0, key, 0);
+      if (e.img.texture.key !== key) e.img.setTexture(key, 0);
+      e.img.setOrigin(strip.px / strip.w, strip.py / strip.h).setFrame(shieldFrame(e.st));
+      const p = this.worldPos(u);
+      const foot = this.room.project(p.x + kShieldVfx.offset.x, p.y + kShieldVfx.offset.y, 0);
+      if (foot.depth <= 0) { e.img.setVisible(false); continue; }
+      const side = this.room.project(p.x + 100, p.y, 0);
+      const pxPerUu = Math.abs(side.x - foot.x) / 100;
+      e.img.setVisible(true).setPosition(foot.x, foot.y).setScale(kShieldVfx.uuPerPx * vfxScale.shield * pxPerUu).setAlpha(kShieldVfx.opacity).setDepth(100 + (p.y + 5000) / 100 + 0.45);
+    }
+    // a hero who left the sim altogether
+    for (const [id, e] of this.shields) if (!sim.getUnit(id)) { e.img?.destroy(); this.shields.delete(id); }
+  }
+  private clearShields(): void {
+    for (const e of this.shields.values()) e.img?.destroy();
+    this.shields.clear();
   }
   private clearExecute(): void {
     for (const seq of this.execViews.values()) { seq.ground?.destroy(); for (const r of seq.reticles.values()) r.img?.destroy(); for (const s of seq.slashes) s.img?.destroy(); }
@@ -705,9 +747,8 @@ export class UnitView {
         g.lineStyle(3, lin(0.45, 0.8, 1), 0.95).strokeRect(s.x - side / 2, s.y - side * 0.6, side, side);
         this.texts.at(`shield${u.id}`, `${u.shieldLeft.toFixed(1)}s`, s.x, s.y + side * 0.4 + 2, 1.1 * 16 * scale, lin(0.6, 0.9, 1), 0.5, 0);
       } else if (!u.enemy && u.mercyShield > 0) {
-        // Priest Mercy: a thin pale frame and the damage the shield still soaks.
+        // Priest Mercy: the damage the shield still soaks.
         const side = 1.6 * kBarLiftPx * scale;
-        g.lineStyle(2, lin(0.95, 0.9, 0.6), 0.8).strokeRect(s.x - side / 2, s.y - side * 0.6, side, side);
         this.texts.at(`mercy${u.id}`, `${Math.ceil(u.mercyShield)}`, s.x, s.y + side * 0.4 + 2, 1.0 * 16 * scale, lin(0.95, 0.9, 0.6), 0.5, 0);
       }
     }

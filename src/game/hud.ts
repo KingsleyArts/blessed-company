@@ -88,6 +88,7 @@ const kTune: TuneDef[] = [
   { id: 'vfx:bloom', name: 'Arcane Bloom size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   { id: 'vfx:execReticle', name: 'Execute targeting reticle size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   { id: 'vfx:execSlash', name: 'Execute slash size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
+  { id: 'vfx:shield', name: 'Holy Shield size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   { id: 'vfx:execGround', name: 'Execute caster ground effect size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   // Readability switches (director, Nov 20: pile-ups): 1 on, 0 off; shown as On / Off.
   { id: 'show:merge', name: 'Merge combat numbers (one total per unit, heals to the side)', step: 1, min: 0, max: 1, tab: 3 },

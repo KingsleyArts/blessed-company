@@ -7,3 +7,9 @@ export const kExecuteStrips: readonly ExecuteStrip[] = [
   s('dance_reticle', 204, 150, 5), s('dance_slash1', 139, 107, 7), s('dance_slash2', 165, 115, 7), s('dance_slash3', 157, 151, 7), s('dance_ground', 98, 89, 12, 49, 67.5),
 ];
 export const kExecuteStripByKey = new Map(kExecuteStrips.map((e) => [e.key, e] as const));
+
+// Holy Shield (Priestess Mercy) strips: bubble foot ring pivots at (px, py).
+export const kShieldStrips: readonly ExecuteStrip[] = [
+  s('shield_in', 215, 228, 6, 107.5, 212), s('shield_loop', 220, 238, 4, 110, 224), s('shield_out', 201, 223, 6, 100.5, 208),
+];
+export const kShieldStripByKey = new Map(kShieldStrips.map((e) => [e.key, e] as const));
