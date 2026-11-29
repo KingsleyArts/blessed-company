@@ -90,6 +90,9 @@ export interface FlowCheckpoint {
   cards?: { taken: [string, string[]][]; bonus: number[]; since: number; offer: string[]; rng: bigint };
   /** Shop stock already bought on this floor, by item index (absent in older saves). */
   shopSold?: number[];
+  /** Gems in hand and the shop buffs running (rooms left each); absent in older saves. */
+  gems?: number;
+  buffs?: [string, number][];
 }
 
 /** What the combat layer needs to run one fight room. */
@@ -167,14 +170,22 @@ export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: num
 export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** Bought in the shop: the upgrade always lands. */ sure?: boolean }
 
 /** One thing the gold goblin sells. `kind` is what it gives: a weapon or armor upgrade (the player picks the hero), an Essence pick, or a better Essence pick. */
-export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rareEssence'; name: string; text: string; price: number; sold: boolean }
+export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rareEssence' | 'buff'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
+
+/** The shop's temporary buffs (director Nov 29): they last cfg.buffRooms combat rooms won. Strengths are DRAFT. */
+export const kShopBuffs: { id: string; name: string; text: string }[] = [
+  { id: 'might', name: 'Might', text: 'The party deals 15% more damage.' },
+  { id: 'ward', name: 'Ward', text: 'The party takes 15% less damage.' },
+  { id: 'vigor', name: 'Vigor', text: 'Healing is 25% stronger.' },
+];
+export interface BuffTotals { damage: number; guard: number; heal: number }
 
 const FIGHT_SEED_MUL = 0xa24baed4963ee407n;
 /** Roguelite cards: a pick every this many cleared ordinary rooms (DRAFT), on top of floor clears, Elites, bosses and chests. */
 export const kRoomsPerPick = 3;
 const CARD_SEED_XOR = 0xc0de5eed1234abcdn;
 /** Items the goblin sells on a floor (getShopStock). */
-const kShopSlots = 4;
+const kShopSlots = 6;
 const CHEST_SEED_MUL = 0x9fb21c651e98df25n;
 const GEAR_SEED_XOR = 0x6ea2d40f5eedc0den;
 
@@ -189,6 +200,8 @@ export class RunFlow {
   private runKills = 0;
   private roomsCleared = 0;
   private unsavedGold = 0;
+  private gems = 0;
+  private buffs = new Map<string, number>();
   private priestRescued = false;
   private priestEvent = false;
   private priestOwned = false;
@@ -258,6 +271,8 @@ export class RunFlow {
     this.results.seed = s;
     this.results.outcome = RunOutcome.InProgress;
     this.runKills = this.roomsCleared = this.unsavedGold = this.essenceEarned = this.essenceSpent = 0;
+    this.gems = 0;
+    this.buffs.clear();
     this.sidebar.reset(this.run.party);
     this.priestRescued = this.priestEvent = false;
     this.dungeonGear.clear();
@@ -351,6 +366,8 @@ export class RunFlow {
       ...(this.pendingGear.length > 0 ? { pendingGear: this.pendingGear.map((p) => ({ ...p })) } : {}),
       ...(this.cardMode ? { cards: this.cardsCheckpoint() } : {}),
       ...(this.shopSold.size > 0 ? { shopSold: [...this.shopSold] } : {}),
+      ...(this.gems > 0 ? { gems: this.gems } : {}),
+      ...(this.buffs.size > 0 ? { buffs: [...this.buffs.entries()] } : {}),
     };
   }
 
@@ -392,6 +409,9 @@ export class RunFlow {
     this.runKills = cp.runKills;
     this.roomsCleared = cp.roomsCleared;
     this.unsavedGold = 0;
+    this.gems = Math.max(0, Math.floor(cp.gems ?? 0));
+    this.buffs.clear();
+    for (const [id, n] of cp.buffs ?? []) if (kShopBuffs.some((b) => b.id === id) && Number.isInteger(n) && n > 0) this.buffs.set(id, n);
     this.priestRescued = cp.priestRescued;
     this.priestEvent = false;
     this.essenceEarned = cp.essenceEarned;
@@ -508,33 +528,50 @@ export class RunFlow {
     this.shopPanel = false;
     this.markCleared(this.run.currentNode);
   }
-  /** What the goblin has on this floor: gear for the player's pick of hero, and Essence. Prices rise a little each floor. */
+  /** What the goblin has on this floor (6 slots, director Nov 29): two gear upgrades for gold, two Essence picks for gems, two temporary
+   *  buffs for gems. Prices rise a little each floor. */
   getShopStock(): ShopItem[] {
     const f = this.run.floorNumber;
     const grow = 1 + Math.max(0, this.cfg.shopPriceGrowth) * Math.max(0, f - 1);
-    const gear = Math.max(1, Math.round(this.cfg.shopGearPrice * grow)), ess = Math.max(1, Math.round(this.cfg.shopEssencePrice * grow));
+    const px = (n: number): number => Math.max(1, Math.round(n * grow));
+    const gear = px(this.cfg.shopGearPrice), ess = px(this.cfg.shopGemEssence), rare = px(this.cfg.shopGemRareEssence), buff = px(this.cfg.shopGemBuff);
+    const b0 = kShopBuffs[(f - 1) % kShopBuffs.length], b1 = kShopBuffs[f % kShopBuffs.length];   // the two buffs on offer rotate with the floor
     const base: Omit<ShopItem, 'sold'>[] = [
-      { kind: 'weapon', name: 'Weapon upgrade', text: 'One hero\'s weapon gets stronger.', price: gear },
-      { kind: 'armor', name: 'Armor upgrade', text: 'One hero\'s armor gets stronger.', price: gear },
-      { kind: 'essence', name: 'Essence', text: 'Choose 1 of 3 ability-changing Essences.', price: ess },
-      { kind: 'rareEssence', name: 'Rare Essence', text: 'Choose 1 of 3, leaning toward Rare and Epic.', price: Math.round(ess * 1.6) },
+      { kind: 'weapon', name: 'Weapon upgrade', text: "One hero's weapon gets stronger.", price: gear, currency: 'gold' },
+      { kind: 'armor', name: 'Armor upgrade', text: "One hero's armor gets stronger.", price: gear, currency: 'gold' },
+      { kind: 'essence', name: 'Essence', text: 'Choose 1 of 3 ability-changing Essences.', price: ess, currency: 'gems' },
+      { kind: 'rareEssence', name: 'Rare Essence', text: 'Choose 1 of 3, leaning toward Rare and Epic.', price: rare, currency: 'gems' },
+      { kind: 'buff', name: b0.name, text: `${b0.text} Lasts ${this.cfg.buffRooms} rooms.`, price: buff, currency: 'gems', buff: b0.id },
+      { kind: 'buff', name: b1.name, text: `${b1.text} Lasts ${this.cfg.buffRooms} rooms.`, price: buff, currency: 'gems', buff: b1.id },
     ];
-    return base.map((b, i) => ({ ...b, sold: this.shopSold.has(i) }));
+    return base.map((x, i) => ({ ...x, sold: this.shopSold.has(i) }));
   }
-  /** Buys item `index` with the run's gold. False, changing nothing, when it is sold, too dear, or the party is not in the shop. */
+  getGems(): number { return this.gems; }
+  /** Adds gems (tests and the tuning menu). */
+  grantGems(n: number): void { this.gems = Math.max(0, this.gems + Math.floor(n)); }
+  /** The shop buffs running, with the rooms each has left. */
+  getBuffs(): { id: string; name: string; rooms: number }[] {
+    return [...this.buffs.entries()].map(([id, rooms]) => ({ id, name: kShopBuffs.find((b) => b.id === id)?.name ?? id, rooms }));
+  }
+  buffTotals(): BuffTotals {
+    return { damage: this.buffs.has('might') ? 0.15 : 0, guard: this.buffs.has('ward') ? 0.15 : 0, heal: this.buffs.has('vigor') ? 0.25 : 0 };
+  }
+  /** Buys item `index` (gold for gear, gems for Essence and buffs). False, changing nothing, when it is sold, too dear, or the party is not in the shop. */
   buyShopItem(index: number): boolean {
     if (!this.inShop()) return false;
     const it = this.getShopStock()[index];
-    if (!it || it.sold || this.run.gold < it.price) return false;
+    if (!it || it.sold) return false;
+    if (it.currency === 'gold' ? this.run.gold < it.price : this.gems < it.price) return false;
     if (!this.cardMode && (it.kind === 'essence' || it.kind === 'rareEssence')) return false;
-    this.run.gold -= it.price;
-    this.unsavedGold -= it.price;
+    if (it.currency === 'gold') { this.run.gold -= it.price; this.unsavedGold -= it.price; } else this.gems -= it.price;
     this.shopSold.add(index);
     if (it.kind === 'weapon' || it.kind === 'armor') {
       const slot = it.kind === 'weapon' ? GearSlot.Weapon : GearSlot.Armor;
       const suggested = this.run.party[0] ?? '';
       if (this.gearChoice) this.pendingGear.push({ slot, suggested, sure: true });
       else if (suggested !== '') this.applyGear(suggested, slot, true);
+    } else if (it.kind === 'buff' && it.buff) {
+      this.buffs.set(it.buff, this.cfg.buffRooms);
     } else {
       this.grantPick(it.kind === 'rareEssence' ? 0.3 : 0.1);
     }
@@ -553,6 +590,7 @@ export class RunFlow {
     this.chestNode = -1;
     this.markCleared(node);
     this.pay(RunFlow.scaled(this.cfg.goldTreasure, this.luck.goldPerRoom));
+    if (this.shopMode) this.gems += this.cfg.gemsChest;
     if (this.cardMode) this.grantPick(0.15);   // a chest holds a card pick, not a gear piece
     else this.dropGear();
     return true;
@@ -671,6 +709,10 @@ export class RunFlow {
       default: gold = this.cfg.goldCombat; break;
     }
     this.pay(RunFlow.scaled(gold, this.luck.goldPerRoom));
+    if (this.shopMode) {
+      this.gems += this.pending.room === RoomType.Boss ? this.cfg.gemsBoss : this.pending.room === RoomType.Elite ? this.cfg.gemsElite : this.cfg.gemsCombat;
+      for (const [id, n] of [...this.buffs]) { if (n <= 1) this.buffs.delete(id); else this.buffs.set(id, n - 1); }
+    }
     if (this.pending.room === RoomType.Elite || this.pending.room === RoomType.Boss) this.dropGear(this.pending.room === RoomType.Boss);
   }
 

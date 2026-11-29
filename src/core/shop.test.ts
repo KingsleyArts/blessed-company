@@ -50,18 +50,43 @@ describe('the goblin\'s shop in a run', () => {
     expect(rm.shopOpen()).toBe(true);
     flow.getRun().gold = 500;
     const stock = rm.getShopStock();
-    expect(stock.map((s) => s.kind)).toEqual(['weapon', 'armor', 'essence', 'rareEssence']);
+    expect(stock.map((s) => s.kind)).toEqual(['weapon', 'armor', 'essence', 'rareEssence', 'buff', 'buff']);
+    expect(stock.map((s) => s.currency)).toEqual(['gold', 'gold', 'gems', 'gems', 'gems', 'gems']);
+    flow.grantGems(100);
     expect(rm.buyShopItem(0)).toBe(true);
     expect(flow.getRun().gold).toBe(500 - stock[0].price);
     expect(rm.getShopStock()[0].sold).toBe(true);
     expect(rm.buyShopItem(0)).toBe(false);   // already sold
     expect(flow.getPendingGear().length).toBe(1);
     expect(flow.getPendingGear()[0].sure).toBe(true);
+    const gems = flow.getGems();
     expect(rm.buyShopItem(2)).toBe(true);
+    expect(flow.getGems()).toBe(gems - stock[2].price);
+    expect(flow.getRun().gold).toBe(500 - stock[0].price);   // Essence costs gems, not gold
     expect(flow.getDeck().pending).toBe(1);
     flow.getRun().gold = 1;
     expect(rm.buyShopItem(1)).toBe(false);   // too dear
     expect(flow.getRun().gold).toBe(1);
+  });
+  it('buffs cost gems, run for the set number of combat rooms won, and survive a save', () => {
+    const rm = shopRun();
+    const flow = rm.getFlow();
+    const shop = flow.currentFloor().nodes.find((n) => n.type === RoomType.Shop)!;
+    flow.getRun().currentNode = shop.id;
+    flow.openShop();
+    const stock = rm.getShopStock();
+    flow.grantGems(-flow.getGems());
+    expect(rm.buyShopItem(4)).toBe(false);   // no gems
+    flow.grantGems(100);
+    expect(rm.buyShopItem(4)).toBe(true);
+    const id = stock[4].buff!;
+    expect(flow.getBuffs()).toEqual([{ id, name: expect.any(String), rooms: 5 }]);
+    const cp = flow.checkpoint();
+    const back = parseRunSave(serializeRunSave({ flow: cp, units: [], gauge: 0 }));
+    expect(back?.flow.buffs).toEqual([[id, 5]]);
+    expect(back?.flow.gems).toBe(flow.getGems());
+    const t = flow.buffTotals();
+    expect(t.damage + t.guard + t.heal).toBeGreaterThan(0);
   });
   it('the stock bought survives a run save, and closing the panel marks the room visited', () => {
     const rm = shopRun();

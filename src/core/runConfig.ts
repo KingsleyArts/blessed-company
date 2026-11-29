@@ -14,6 +14,16 @@ export interface RunConfig {
   shopGearPrice: number;
   shopEssencePrice: number;
   shopPriceGrowth: number;
+  /** Gems (the in-run currency, director Nov 29): earned per room won (and per chest), spent on Essence and buffs. DRAFT. */
+  gemsCombat: number;
+  gemsElite: number;
+  gemsBoss: number;
+  gemsChest: number;
+  shopGemEssence: number;
+  shopGemRareEssence: number;
+  shopGemBuff: number;
+  /** Rooms a shop buff lasts (combat rooms won). */
+  buffRooms: number;
   startParty: string[];
   rescueClass: string;
   rescueExtraEnemies: number;
@@ -41,6 +51,14 @@ export function defaultRunConfig(): RunConfig {
     shopGearPrice: 40,
     shopEssencePrice: 70,
     shopPriceGrowth: 0.1,
+    gemsCombat: 2,
+    gemsElite: 5,
+    gemsBoss: 10,
+    gemsChest: 4,
+    shopGemEssence: 12,
+    shopGemRareEssence: 20,
+    shopGemBuff: 8,
+    buffRooms: 5,
     startParty: ['Warrior', 'Mage'],
     rescueClass: 'Priest',
     rescueExtraEnemies: 1,

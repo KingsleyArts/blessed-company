@@ -287,6 +287,7 @@ export class Hud {
     this.drawTopBar(L, S);
     this.drawButtons(L, S);
     this.drawBossBar(L, S);
+    this.drawBuffs(L, S);
     this.drawMinimap(L, S);
     if (this.rm.cardsEnabled()) this.drawHeroPanel(L, S); else this.drawEssence(L, S);
     this.drawRoomControls(L, S);
@@ -529,8 +530,19 @@ export class Hud {
       return q.x;
     };
     let edge = B.w - pad;
+    if (this.rm.shopEnabled()) edge = pill('tb.gems', edge, 'Gems', this.snap.runActive ? this.snap.gems : 0, true) - 10 * S;
     edge = (this.rm.cardsEnabled() ? pill('tb.ess', edge, 'Picks', this.rm.getCardOffer().waiting, false) : pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false)) - 10 * S;
     pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
+  }
+
+  /** Shop buffs running (director Nov 29): a small chip each in the room's top-left corner with the rooms left. */
+  private drawBuffs(L: Layout, S: number): void {
+    if (!this.snap.runActive || this.snap.runEnded || !this.rm.shopEnabled()) return;
+    this.snap.buffs.forEach((b, i) => {
+      const r = new Rect(L.roomArea.x + 8 * S, L.roomArea.y + 8 * S + i * 28 * S, 150 * S, 24 * S);
+      plate(this.g, r, S, kHud.well, { edge: lin(0.55, 0.9, 0.55), radius: 5 * S, sheen: 0.04 });
+      this.texts.centered(`bf${i}`, `${b.name}  ${b.rooms} ${b.rooms === 1 ? 'room' : 'rooms'}`, r, kBaseFontPx * 1.15 * S, lin(0.75, 1, 0.75));
+    });
   }
 
   /** The boss's name and health along the top of the room, its next special's cast bar under it, and the reinforcement call-out. */
@@ -1205,25 +1217,26 @@ export class Hud {
       return;
     }
     const stock = this.rm.getShopStock();
-    const gold = this.rm.getFlow().getRun().gold;
-    const w = Math.min(0.96 * L.roomArea.w, 780 * S);
+    const gold = this.rm.getFlow().getRun().gold, gems = this.rm.getFlow().getGems();
+    const w = Math.min(0.97 * L.roomArea.w, 900 * S);
     const h = Math.min(0.8 * L.roomArea.h, 330 * S);
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 40 * S, w, h);
     plate(this.g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     this.texts.centered('sh.title', 'Fresh from the forge! What will it be?', new Rect(r.x, r.y + 4 * S, r.w, 28 * S), kBaseFontPx * 1.5 * S, lin(1, 0.92, 0.6));
     this.texts.at('sh.gold', `Gold ${gold}`, r.right() - 12 * S, r.y + 10 * S, kBaseFontPx * 1.3 * S, lin(1, 0.85, 0.3), 1, 0);
+    this.texts.at('sh.gems', `Gems ${gems}`, r.x + 12 * S, r.y + 10 * S, kBaseFontPx * 1.3 * S, lin(0.55, 0.8, 1), 0, 0);
     const pad = 8 * S, n = stock.length, bw = (r.w - pad * (n + 1)) / n, bh = r.h - 36 * S - 50 * S;
     stock.forEach((it, i) => {
       const b = new Rect(r.x + pad + i * (bw + pad), r.y + 36 * S, bw, bh);
-      const afford = gold >= it.price && !it.sold;
+      const afford = (it.currency === 'gold' ? gold : gems) >= it.price && !it.sold;
       const hover = afford && b.contains(this.mouse.x, this.mouse.y);
-      const rc = it.kind === 'rareEssence' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : lin(0.95, 0.8, 0.4);
+      const rc = it.kind === 'rareEssence' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : it.kind === 'buff' ? lin(0.55, 0.9, 0.55) : lin(0.95, 0.8, 0.4);
       plate(this.g, b, S, it.sold ? lin(0.06, 0.06, 0.08) : lin(0.1, 0.09, 0.2), { edge: hover ? kHud.goldLit : it.sold ? lin(0.25, 0.25, 0.3) : rc, radius: 5 * S, sheen: hover ? 0.12 : 0.04 });
       this.texts.fit(`sh.n${i}`, it.name, new Rect(b.x + 8 * S, b.y + 6 * S, b.w - 16 * S, 26 * S), kBaseFontPx * 1.45 * S, it.sold ? lin(0.5, 0.5, 0.55) : kTextLight);
       this.wrap(`sh.t${i}`, it.text, b.x + 10 * S, b.y + 40 * S, bw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
       const pr = new Rect(b.x + 10 * S, b.bottom() - 34 * S, b.w - 20 * S, 26 * S);
-      this.texts.centered(`sh.p${i}`, it.sold ? 'Sold' : `${it.price} gold`, pr, kBaseFontPx * 1.3 * S, it.sold ? lin(0.5, 0.5, 0.55) : afford ? lin(1, 0.85, 0.3) : lin(0.9, 0.35, 0.3), 1, true);
+      this.texts.centered(`sh.p${i}`, it.sold ? 'Sold' : `${it.price} ${it.currency}`, pr, kBaseFontPx * 1.3 * S, it.sold ? lin(0.5, 0.5, 0.55) : afford ? (it.currency === 'gems' ? lin(0.55, 0.8, 1) : lin(1, 0.85, 0.3)) : lin(0.9, 0.35, 0.3), 1, true);
       if (afford) this.hit(b, 3, () => { this.rm.buyShopItem(i); this.sideDirty = true; });
     });
     const leave = new Rect(r.x + 0.5 * (r.w - 180 * S), r.bottom() - 42 * S, 180 * S, 34 * S);

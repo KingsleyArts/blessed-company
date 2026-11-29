@@ -538,6 +538,7 @@ export class RunManager {
   private beginFight(): void {
     const sim = this.sim!;
     this.staged = false;
+    sim.partyBuff = this.flow.buffTotals();
     sim.startFight();
     this.trackStats(sim);
     this.heldShields.clear();   // held shields now tick down in this fight

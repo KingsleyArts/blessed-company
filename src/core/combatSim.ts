@@ -1088,6 +1088,8 @@ export class CombatSim {
       if (busy || opp) dmg *= 1.0 + (src.cards.has('backstab') ? N.backstabBonus : this.cfg.flankerBonus);
     }
     if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg);
+    if (!src.enemy && !src.summon) dmg *= 1.0 + this.partyBuff.damage;
+    if (!tgt.enemy) dmg *= 1.0 - this.partyBuff.guard;
     let crit = false;
     const critChance = Math.min(1.0, Math.max(0.0, src.stats.get(StatId.CritChance)));
     if (this.rng.chance(critChance)) {
@@ -1121,12 +1123,14 @@ export class CombatSim {
   }
 
   /** Heal pipeline: base -> Heal Power -> (party) heal multiplier -> clamp to missing HP -> apply -> HealApplied. */
+  /** Shop buffs on the party for this fight (director Nov 29): damage dealt, damage taken less, healing more. */
+  partyBuff = { damage: 0, guard: 0, heal: 0 };
   applyHeal(sourceId: UnitId, targetId: UnitId, baseHeal: number): number {
     const src = this.getUnit(sourceId);
     const tgt = this.getUnit(targetId);
     if (!src || !tgt || !tgt.alive) return 0.0;
     let amount = baseHeal * (1.0 + Math.max(0.0, src.stats.get(StatId.HealPower)));
-    if (!src.enemy) amount *= this.cfg.partyHealMult;
+    if (!src.enemy) amount *= this.cfg.partyHealMult * (1.0 + this.partyBuff.heal);
     const missing = this.maxHp(tgt) - tgt.hp;
     const effective = Math.min(amount, missing);
     const m = this.cfg.mercy && src.cards.has('overflowing_grace') ? { ...this.cfg.mercy, fraction: N.graceFraction, capFraction: N.graceCap } : this.cfg.mercy;
