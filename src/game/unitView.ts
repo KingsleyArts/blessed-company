@@ -3,7 +3,7 @@
 // shrinks a little with its HP, a dead one is a flat marker. Bars, cast bars, shield frames and floating numbers are drawn over them.
 import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
-import { kNoUnit } from '../core/eventBus';
+import { DamageTag, kNoUnit } from '../core/eventBus';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
 import { formatAmount } from '../core/uiText';
@@ -53,6 +53,7 @@ interface Visual {
 
 
 const kBloomSeconds = 0.8;
+const kSlashSeconds = 0.32;
 
 export class UnitView {
   private visuals = new Map<string, Visual>();
@@ -76,6 +77,10 @@ export class UnitView {
   groundAim: { x: number; y: number; radius: number } | undefined;
   /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
   private blooms: { x: number; y: number; radius: number; age: number }[] = [];
+  /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
+  private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
+  /** Assassins whose Execute was just cast and whose damage has not landed yet (unit id -> seconds waited). */
+  private executePending = new Map<number, number>();
 
   constructor(private readonly scene: Phaser.Scene, private readonly rm: RunManager, private readonly room: RoomView,
     private readonly texts: TextPool, private readonly hasGoblin: boolean) {
@@ -146,10 +151,19 @@ export class UnitView {
     sim.getBus().subscribe('AbilityCast', (ev) => {
       const f = heroFx(ev.caster);
       if (f) f.cast = 0;
+      if (ev.abilityId === 'Cleave') {
+        const c = sim.getUnit(ev.caster);
+        if (c) this.slashes.push({ kind: 'arc', x: c.x, y: c.y, radius: 170, flip: this.slashes.length % 2 === 0 ? 1 : -1, age: 0 });
+      } else if (ev.abilityId === 'Execute') this.executePending.set(ev.caster, 0);
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
     sim.getBus().subscribe('DamageDealt', (ev) => {
+      if (this.executePending.has(ev.source) && (ev.tags & DamageTag.Ability) !== 0) {
+        this.executePending.delete(ev.source);
+        const t = sim.getUnit(ev.target);
+        if (t) this.slashes.push({ kind: 'cross', x: t.x, y: t.y, radius: 90, flip: 1, age: 0 });
+      }
       if (ev.amount > 0) this.lastHit.set(ev.target, this.clock);
       const t = sim.getUnit(ev.target);
       let color = t && !t.enemy ? lin(1, 0.35, 0.3) : lin(1, 1, 1);
@@ -211,6 +225,10 @@ export class UnitView {
     if (!sim) this.lastHit.clear();
     this.smiteFlash.age += dt;
     for (const b of this.blooms) b.age += dt;
+    for (const s of this.slashes) s.age += dt;
+    this.slashes = this.slashes.filter((s) => s.age < kSlashSeconds);
+    for (const [id, w] of this.executePending) { if (w > 1.5) this.executePending.delete(id); else this.executePending.set(id, w + dt); }
+    if (!sim) { this.slashes = []; this.executePending.clear(); }
     this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
     if (!sim) this.blooms = [];
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
@@ -521,6 +539,43 @@ export class UnitView {
       g.lineStyle(thick, color, alpha).strokePoints(pts, false);
     };
     if (this.groundAim && sim.getState() === FightState.Running) circle(this.groundAim.x, this.groundAim.y, this.groundAim.radius, lin(0.78, 0.6, 1), 0.95, 3);
+    for (const s of this.slashes) {
+      const p = Math.min(1, s.age / kSlashSeconds);
+      const fade = 1 - p * p;
+      if (s.kind === 'arc') {
+        // A crescent: the bright head races a full turn around the Warrior, trailing a tapering tail.
+        const head = s.flip * (-Math.PI / 2 + 2 * Math.PI * (1 - (1 - p) * (1 - p)));
+        const tail = 1.7 * Math.min(1, p * 3) * (1 - 0.5 * p);
+        const outer: Phaser.Geom.Point[] = [];
+        const inner: Phaser.Geom.Point[] = [];
+        for (let j = 0; j <= 16; ++j) {
+          const t = j / 16;   // 0 at the tail, 1 at the head
+          const a = head - s.flip * tail * (1 - t);
+          const w = Math.sin(Math.PI * Math.min(1, t * 0.5 + 0.5)) * 0.22 + 0.04 * t;
+          const po = this.room.project(s.x + s.radius * Math.cos(a), s.y + s.radius * Math.sin(a), 100);
+          const pi = this.room.project(s.x + s.radius * (1 - w * t) * Math.cos(a), s.y + s.radius * (1 - w * t) * Math.sin(a), 100);
+          outer.push(new Phaser.Geom.Point(po.x, po.y));
+          inner.push(new Phaser.Geom.Point(pi.x, pi.y));
+        }
+        const poly = [...outer, ...inner.reverse()];
+        g.fillStyle(lin(0.75, 0.85, 1), 0.55 * fade).fillPoints(poly, true);
+        g.lineStyle(3 * fade + 1, lin(1, 1, 1), fade).strokePoints(outer, false);
+      } else {
+        // Two quick diagonal cuts through the target, each drawn as a streak that grows and then thins out.
+        for (let k = 0; k < 2; ++k) {
+          const delay = k * 0.25;
+          const q = Math.min(1, Math.max(0, (p - delay) / (1 - delay)));
+          if (q <= 0) continue;
+          const dir = k === 0 ? 1 : -1;
+          const ext = Math.min(1, q * 2.5);
+          const a = this.room.project(s.x - dir * s.radius, s.y - s.radius * 0.7, 100);
+          const b = this.room.project(s.x - dir * s.radius + dir * 2 * s.radius * ext, s.y - s.radius * 0.7 + 1.4 * s.radius * ext, 100);
+          const f = 1 - q * q;
+          g.lineStyle(7 * f + 1, lin(1, 0.3, 0.35), 0.55 * f).lineBetween(a.x, a.y, b.x, b.y);
+          g.lineStyle(3 * f + 1, lin(1, 1, 1), f).lineBetween(a.x, a.y, b.x, b.y);
+        }
+      }
+    }
     for (const b of this.blooms) {
       const p = Math.min(1, b.age / kBloomSeconds);
       const open = 1 - (1 - p) * (1 - p);
