@@ -21,6 +21,8 @@ const kRoundZ = 1.9;
 const kWalkHoldSeconds = 0.15;
 /** Testing-only tuning values (the pause menu in Unreal): hurt frame time, hurt cooldown, sprite size (uu per frame pixel). */
 export const spriteTuning = { hurtSeconds: 0.3, hurtCooldown: 1.0, scale: 1.15 };
+/** Testing-only size multipliers for each sprite effect (tuning menu, tab 3). */
+export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1 };
 
 const kLifeSeconds = 1.0;
 const kRisePx = 56;
@@ -299,7 +301,7 @@ export class UnitView {
         unitAt(id, r);
         r.img ??= this.scene.add.image(0, 0, rk, 0);
         r.img.setFrame(Math.max(0, Math.min(4, Math.floor(((t - r.born) / vc.reticleExpand) * 5))));
-        place(r.img, r, vc.centerHeight, vc.uuPerPx.reticle, 0.4, a * vc.opacity.reticle);
+        place(r.img, r, vc.centerHeight, vc.uuPerPx.reticle * vfxScale.execReticle, 0.4, a * vc.opacity.reticle);
       }
       // Slashes
       for (let k = seq.slashes.length - 1; k >= 0; --k) {
@@ -311,7 +313,7 @@ export class UnitView {
         unitAt(s.target, s);
         s.img ??= this.scene.add.image(0, 0, key, 0);
         s.img.setFrame(Math.max(0, Math.min(6, Math.floor((age / vc.slashDuration) * 7))));
-        place(s.img, s, vc.centerHeight, vc.uuPerPx.slash, 0.8, a * vc.opacity.slash);
+        place(s.img, s, vc.centerHeight, vc.uuPerPx.slash * vfxScale.execSlash, 0.8, a * vc.opacity.slash);
       }
       // The caster's ground effect: plays once, beneath the Assassin, following her
       const gk = seq.combo ? 'fx_dance_ground' : 'fx_execute_ground';
@@ -325,7 +327,7 @@ export class UnitView {
         seq.ground.setFrame(frame);
         seq.cutFrame = seq.cutAt === undefined ? frame : seq.cutFrame;
         const c = unitAt(caster, seq);
-        place(seq.ground, { x: c.x + vc.groundOffset.x, y: c.y + vc.groundOffset.y }, 0, vc.uuPerPx.ground, -0.5, vc.opacity.ground);
+        place(seq.ground, { x: c.x + vc.groundOffset.x, y: c.y + vc.groundOffset.y }, 0, vc.uuPerPx.ground * vfxScale.execGround, -0.5, vc.opacity.ground);
       } else if (seq.ground) { seq.ground.destroy(); seq.ground = undefined; }
       if (gone && seq.reticles.size === 0 && seq.slashes.length === 0) this.execViews.delete(caster);
     }
@@ -381,7 +383,7 @@ export class UnitView {
       const pxPerUu = Math.abs(side.x - foot.x) / 100;
       const p = Math.min(0.999, c.age / kGroupHealSeconds);
       c.img ??= this.scene.add.image(0, 0, 'fx_group_heal', 0).setOrigin(0.5, 365 / 415);
-      c.img.setFrame(Math.floor(p * 8)).setVisible(true).setPosition(foot.x, foot.y).setScale((c.w * pxPerUu) / 384).setDepth(100 + (c.y + 5000) / 100 + 0.5);
+      c.img.setFrame(Math.floor(p * 8)).setVisible(true).setPosition(foot.x, foot.y).setScale((c.w * vfxScale.chorus * pxPerUu) / 384).setDepth(100 + (c.y + 5000) / 100 + 0.5);
     }
   }
 
@@ -778,7 +780,7 @@ export class UnitView {
         const side = this.room.project(b.x + 100, b.y, 0);
         const pxPerUu = Math.abs(side.x - foot.x) / 100;
         b.img ??= this.scene.add.image(0, 0, 'fx_arcane_bloom', 0).setOrigin(0.5, 325 / 430);
-        b.img.setFrame(Math.min(7, Math.floor(p * 8))).setVisible(true).setPosition(foot.x, foot.y).setScale((b.radius * 2.3 * pxPerUu) / 384).setDepth(100 + (b.y + 5000) / 100 + 0.5);
+        b.img.setFrame(Math.min(7, Math.floor(p * 8))).setVisible(true).setPosition(foot.x, foot.y).setScale((b.radius * 2.3 * vfxScale.bloom * pxPerUu) / 384).setDepth(100 + (b.y + 5000) / 100 + 0.5);
         continue;
       }
       const open = 1 - (1 - p) * (1 - p);

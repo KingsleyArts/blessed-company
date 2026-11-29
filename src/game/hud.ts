@@ -24,7 +24,7 @@ import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
 import { heroFaceKey, spriteSizes } from './heroMotion';
 import { loadTuning, saveTuning } from './localStore';
-import { spriteTuning, type UnitView } from './unitView';
+import { spriteTuning, vfxScale, type UnitView } from './unitView';
 
 export interface HudOptions {
   testing: boolean;
@@ -83,6 +83,12 @@ const kTune: TuneDef[] = [
   { id: 'hazeAlpha', name: 'Room haze darkness at edge', step: 0.05, min: 0, max: 1, tab: 3 },
   { id: 'pauseDim', name: 'Pause screen darkening', step: 0.05, min: 0, max: 1, tab: 3 },
   { id: 'teleportDelay', name: 'Teleport delay (s the crystal charges after Ascend)', step: 0.1, min: 0, max: 5, tab: 3 },
+  // Size of each sprite effect (director Nov 29), x the shipped size.
+  { id: 'vfx:chorus', name: 'Healing Chorus size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
+  { id: 'vfx:bloom', name: 'Arcane Bloom size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
+  { id: 'vfx:execReticle', name: 'Execute targeting reticle size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
+  { id: 'vfx:execSlash', name: 'Execute slash size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
+  { id: 'vfx:execGround', name: 'Execute caster ground effect size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   // Readability switches (director, Nov 20: pile-ups): 1 on, 0 off; shown as On / Off.
   { id: 'show:merge', name: 'Merge combat numbers (one total per unit, heals to the side)', step: 1, min: 0, max: 1, tab: 3 },
   { id: 'show:bars', name: 'Fewer health bars (enemies just hit, heroes when low; thinner)', step: 1, min: 0, max: 1, tab: 3 },
@@ -1314,6 +1320,7 @@ export class Hud {
       this.room.redraw();
     }
     pauseDim.alpha = this.tuneValue[tuneRow('pauseDim')];
+    for (const k of Object.keys(vfxScale) as (keyof typeof vfxScale)[]) vfxScale[k] = this.tuneValue[tuneRow(`vfx:${k}`)];
     readability.mergeNumbers = this.tuneValue[tuneRow('show:merge')] > 0.5;
     readability.fewerBars = this.tuneValue[tuneRow('show:bars')] > 0.5;
     readability.footRings = this.tuneValue[tuneRow('show:rings')] > 0.5;
