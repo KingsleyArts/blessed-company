@@ -596,10 +596,9 @@ export class RunFlow {
     else this.dropGear();
     return true;
   }
-  /** The guards a Treasure room holds: none in half the rooms (decided by the floor seed and room, so a revisit agrees). */
+  /** The guards a Treasure room holds (director Nov 29: every chest is guarded; the pack is decided by the floor seed and room, so a revisit agrees). */
   private chestGuards(node: Node): EnemyPack | undefined {
     const rng = new Rng(floorSeed(this.run.seed, this.run.floor.number) ^ u64(CHEST_SEED_MUL * BigInt(node.id + 1)));
-    if (rng.nextInt(0, 1) === 0) return undefined;
     const tutorial = this.run.floor.number === this.cfg.floor.tutorialFloor;
     return rollPack(rng, this.cfg.floor.enemyWeights, tutorial ? rng.nextInt(1, 2) : rng.nextInt(2, 3));
   }

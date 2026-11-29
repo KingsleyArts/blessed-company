@@ -1,4 +1,4 @@
-// Director Nov 28: a Treasure room holds a chest the heroes walk to and open; half the rooms also hold guards that must fall first.
+// Director Nov 28: a Treasure room holds a chest the heroes walk to and open; every chest is guarded (guards must fall first, director Nov 29).
 import { describe, expect, it } from 'vitest';
 import { RoomType } from './floorGenerator';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
@@ -55,15 +55,15 @@ describe('treasure chest rooms', () => {
       expect(rm.getPendingGear().length, `seed ${seed}: the upgrade arrives`).toBe(1);
       expect(rm.chestInfo()!.open).toBe(true);
     }
-    expect(guarded).toBeGreaterThan(5);
-    expect(open).toBeGreaterThan(5);
+    expect(guarded).toBe(30);   // every chest has guards
+    expect(open).toBe(0);
   });
 
   it('the party stands at the chest when it opens', () => {
     for (let seed = 1; seed <= 30; ++seed) {
       const rm = enterTreasure(seed, true);
       const flow = rm.getFlow();
-      if (flow.fightPending()) continue;
+      if (flow.fightPending()) { tickUntil(rm, () => !flow.fightPending()); if (!flow.active()) continue; }
       tickUntil(rm, () => rm.chestInfo()?.phase === 'talk', 30);
       const c = rm.chestInfo()!;
       for (const u of rm.getSim()!.getUnits()) {
