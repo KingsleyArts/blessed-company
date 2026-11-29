@@ -88,3 +88,32 @@ describe('opening a chest', () => {
     expect(r.gear).toBe(1);
   });
 });
+
+describe('scheduled chests (Hades pacing)', () => {
+  const sched = { ...defaultConfig(), chestSchedule: true, shopEvery: 2, rescueFloor: 0, tutorialFloor: 0 };
+  it('give each non-boss floor one chest per metal (no silver on a Shop floor), none on boss floors, never adjacent, and are seeded', () => {
+    for (let seed = 1; seed <= 40; ++seed) for (let f = 1; f <= 12; ++f) {
+      const fl = generate(seed, f, sched);
+      const chests = fl.nodes.filter((n) => n.type === RoomType.Treasure);
+      const shop = fl.nodes.some((n) => n.type === RoomType.Shop);
+      if (fl.isBoss) { expect(chests.length, `seed ${seed} floor ${f}`).toBe(0); continue; }
+      expect(chests.length, `seed ${seed} floor ${f}`).toBeLessThanOrEqual(shop ? 2 : 3);
+      expect(chests.length, `seed ${seed} floor ${f}`).toBeGreaterThanOrEqual(shop ? 1 : 2);
+      if (shop) expect(chests.some((n) => n.silver)).toBe(false);
+      expect(chests.filter((n) => n.silver).length).toBeLessThanOrEqual(1);
+      expect(chests.filter((n) => n.copper).length).toBeLessThanOrEqual(1);
+      for (const a of chests) for (const b of chests) if (a !== b) expect(a.next.includes(b.id)).toBe(false);
+      expect(generate(seed, f, sched).nodes.map((n) => `${n.type}${n.silver ? 's' : ''}${n.copper ? 'c' : ''}`)).toEqual(fl.nodes.map((n) => `${n.type}${n.silver ? 's' : ''}${n.copper ? 'c' : ''}`));
+    }
+  });
+  it('most floors get the full set', () => {
+    let full = 0, floors = 0;
+    for (let seed = 1; seed <= 40; ++seed) for (let f = 1; f <= 9; ++f) {
+      const fl = generate(seed, f, sched);
+      if (fl.isBoss || fl.nodes.some((n) => n.type === RoomType.Shop)) continue;
+      ++floors;
+      if (fl.nodes.filter((n) => n.type === RoomType.Treasure).length === 3) ++full;
+    }
+    expect(full / floors).toBeGreaterThan(0.9);
+  });
+});

@@ -122,6 +122,8 @@ export interface Config {
   silverShare: number;
   /** Share of the non-silver Treasure rooms holding a copper chest (rank-up). */
   copperShare: number;
+  /** Director Nov 29 (Hades pacing): chests are scheduled, not rolled. Rolled Treasure rooms become Combat; each non-boss floor gets silver (new Essence), copper (rank-up) and gold (gear) chests at set depths (no silver on a Shop floor). */
+  chestSchedule: boolean;
 }
 
 const INT_MAX = 2147483647;
@@ -157,6 +159,7 @@ export function defaultConfig(): Config {
     shopEvery: 0,
     silverShare: 0,
     copperShare: 0,
+    chestSchedule: false,
   };
 }
 
@@ -630,6 +633,35 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
         const h2 = Number(((BigInt(f.seed) * 40503n + BigInt(n.id + 1) * 2654435761n * 31n) >> 9n) % 1000n) / 1000;
         if (h2 < cfg.copperShare) n.copper = true;
       }
+    }
+  }
+
+  // --- 2d. Scheduled chests: rolled Treasure rooms turn into Combat, then each chest is placed in a depth band from the floor seed.
+  if (cfg.chestSchedule) {
+    for (const n of f.nodes) if (n.type === RoomType.Treasure) { n.type = RoomType.Combat; n.silver = undefined; n.copper = undefined; }
+    if (!f.isBoss) {
+      const shopFloor = f.nodes.some((n) => n.type === RoomType.Shop);
+      const metals: ('silver' | 'copper' | 'gold')[] = shopFloor ? ['copper', 'gold'] : ['silver', 'copper', 'gold'];
+      const bands = shopFloor ? [0.35, 0.75] : [0.25, 0.55, 0.8];
+      const hh = (k: number): number => Number(((BigInt(f.seed) + BigInt(k + 1) * 7919n) * 2654435761n >> 7n) % 1000003n);
+      for (let i = metals.length - 1; i > 0; --i) { const j = hh(i) % (i + 1); [metals[i], metals[j]] = [metals[j], metals[i]]; }
+      const dist = doorDistances(f, f.startNode);
+      const maxD = Math.max(...dist);
+      const adj = new Map<number, Set<number>>(f.nodes.map((n) => [n.id, new Set<number>()]));
+      for (const n of f.nodes) for (const m of n.next) { adj.get(n.id)?.add(m); adj.get(m)?.add(n.id); }
+      const chests: number[] = [];
+      bands.forEach((frac, i) => {
+        const target = Math.max(1, Math.round(maxD * frac));
+        const cands = f.nodes.filter((n) => n.type === RoomType.Combat && !n.isStart && !n.isRescueRoom && dist[n.id] >= 1 && !chests.some((c) => c === n.id || adj.get(c)?.has(n.id)));
+        if (cands.length === 0) return;
+        const best = Math.min(...cands.map((n) => Math.abs(dist[n.id] - target)));
+        const near = cands.filter((n) => Math.abs(dist[n.id] - target) === best);
+        const pick = near[hh(10 + i) % near.length];
+        pick.type = RoomType.Treasure;
+        if (metals[i] === 'silver') pick.silver = true;
+        else if (metals[i] === 'copper') pick.copper = true;
+        chests.push(pick.id);
+      });
     }
   }
 

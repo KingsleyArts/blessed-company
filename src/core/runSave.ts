@@ -89,7 +89,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
   if (f.cards !== undefined) {
     const cj = f.cards as Json;
     const rng = typeof cj === 'object' && cj !== null ? u64Text(cj.rng) : undefined;
-    if (typeof cj !== 'object' || cj === null || rng === undefined || !Array.isArray(cj.taken) || !Array.isArray(cj.bonus) || !isInt(cj.since) || !Array.isArray(cj.offer)) return undefined;
+    if (typeof cj !== 'object' || cj === null || rng === undefined || !Array.isArray(cj.taken) || !Array.isArray(cj.bonus) || !Array.isArray(cj.offer)) return undefined;
     if (!(cj.bonus as unknown[]).every(isNum) || !(cj.offer as unknown[]).every(isStr)) return undefined;
     const taken: [string, string[]][] = [];
     for (const t of cj.taken as unknown[]) {
@@ -99,7 +99,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
     const ranks: [string, number][] = [];
     if (Array.isArray(cj.ranks)) for (const r of cj.ranks as unknown[]) { if (!Array.isArray(r) || r.length !== 2 || !isStr(r[0]) || !isInt(r[1])) return undefined; ranks.push([r[0], r[1]]); }
     const kinds = Array.isArray(cj.kinds) ? (cj.kinds as unknown[]).map((k) => (k === 'rank' ? 'rank' : 'new') as 'new' | 'rank') : undefined;
-    cards = { taken, bonus: [...(cj.bonus as number[])], since: cj.since, offer: [...(cj.offer as string[])], rng, ranks, ...(kinds ? { kinds } : {}), ...(cj.offerKind === 'rank' ? { offerKind: 'rank' as const } : {}) };
+    cards = { taken, bonus: [...(cj.bonus as number[])], offer: [...(cj.offer as string[])], rng, ranks, ...(kinds ? { kinds } : {}), ...(cj.offerKind === 'rank' ? { offerKind: 'rank' as const } : {}) };
   }
   if (f.shopSold !== undefined && (!Array.isArray(f.shopSold) || !(f.shopSold as unknown[]).every(isInt))) return undefined;
   if (f.gems !== undefined && !isInt(f.gems)) return undefined;

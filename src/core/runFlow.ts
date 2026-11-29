@@ -86,8 +86,8 @@ export interface FlowCheckpoint {
   gearRng: bigint;
   /** Gear found but not yet given to a hero (choice mode, director Nov 21); absent in older saves. */
   pendingGear?: PendingGear[];
-  /** Roguelite cards (card mode only): the taken cards, picks waiting with their rare bonus, rooms since the last pick, the offer on screen and the offer stream. */
-  cards?: { taken: [string, string[]][]; bonus: number[]; kinds?: ('new' | 'rank')[]; ranks?: [string, number][]; offerKind?: 'new' | 'rank'; since: number; offer: string[]; rng: bigint };
+  /** Roguelite cards (card mode only): the taken cards, picks waiting with their rare bonus, the offer on screen and the offer stream. */
+  cards?: { taken: [string, string[]][]; bonus: number[]; kinds?: ('new' | 'rank')[]; ranks?: [string, number][]; offerKind?: 'new' | 'rank'; offer: string[]; rng: bigint };
   /** Shop stock already bought on this floor, by item index (absent in older saves). */
   shopSold?: number[];
   /** Gems in hand and the shop buffs running (rooms left each); absent in older saves. */
@@ -182,7 +182,6 @@ export interface BuffTotals { damage: number; guard: number; heal: number }
 
 const FIGHT_SEED_MUL = 0xa24baed4963ee407n;
 /** Roguelite cards: a pick every this many cleared ordinary rooms (DRAFT), on top of floor clears, Elites, bosses and chests. */
-export const kRoomsPerPick = 3;
 const CARD_SEED_XOR = 0xc0de5eed1234abcdn;
 /** Items the goblin sells on a floor (getShopStock). */
 const kShopSlots = 6;
@@ -237,7 +236,6 @@ export class RunFlow {
   private pickBonus: number[] = [];
   /** What each waiting pick is: a new Essence, or a rank-up among the ones owned (director Nov 29). */
   private pickKinds: ('new' | 'rank')[] = [];
-  private roomsSincePick = 0;
   private builtSize: FloorSize;
   private priestStart: boolean | undefined;   // undefined: the original rescue rules (soaks, parity, older saves)
 
@@ -284,7 +282,6 @@ export class RunFlow {
     this.deck.reset();
     this.pickBonus = [];
     this.pickKinds = [];
-    this.roomsSincePick = 0;
     this.cardRng = new Rng(s ^ CARD_SEED_XOR);
     this.pendingFight = false;
     this.resetFloorState();
@@ -296,8 +293,7 @@ export class RunFlow {
    *  and the gentler floor 1-2 room mix are off. The Unreal-parity layer never turns this on. */
   setCardMode(on: boolean): void {
     this.cardMode = on;
-    this.cfg.floor.silverShare = on ? 0.5 : 0;
-    this.cfg.floor.copperShare = on ? 0.5 : 0;
+    this.cfg.floor.chestSchedule = on;
     if (on) {
       this.cfg.floor.tutorialFloor = 0;
       this.cfg.floor.weightTiers = [this.cfg.floor.weightTiers[this.cfg.floor.weightTiers.length - 1]];
@@ -339,13 +335,12 @@ export class RunFlow {
   private cardsCheckpoint(): FlowCheckpoint['cards'] {
     if (!this.cardMode) return undefined;
     const s = this.deck.exportState();
-    return { taken: s.taken, bonus: [...this.pickBonus], kinds: [...this.pickKinds], ranks: s.ranks, ...(s.offerKind === 'rank' ? { offerKind: 'rank' as const } : {}), since: this.roomsSincePick, offer: s.offer, rng: this.cardRng.getState() };
+    return { taken: s.taken, bonus: [...this.pickBonus], kinds: [...this.pickKinds], ranks: s.ranks, ...(s.offerKind === 'rank' ? { offerKind: 'rank' as const } : {}), offer: s.offer, rng: this.cardRng.getState() };
   }
   private cardRoomWon(room: RoomType): void {
     if (!this.cardMode) return;
     if (room === RoomType.Boss) this.grantPick(0.3);
-    else if (room === RoomType.Elite) return;   // Elites pay gear only (director Nov 29)
-    else if (++this.roomsSincePick >= kRoomsPerPick) { this.roomsSincePick = 0; this.grantPick(0, 'rank'); }   // the combat rhythm is a rank-up
+    // Elites pay gear only and combat rooms pay gold and gems; Essence picks come from chests, floor clears, bosses and the shop (director Nov 29)
   }
 
   // ---- run saves ----
@@ -436,7 +431,6 @@ export class RunFlow {
     this.deck.importState(cp.cards ? { taken: cp.cards.taken, pending: cp.cards.bonus.length, offer: cp.cards.offer, ranks: cp.cards.ranks, offerKind: cp.cards.offerKind } : undefined);
     this.pickBonus = cp.cards ? [...cp.cards.bonus] : [];
     this.pickKinds = this.pickBonus.map((_, i) => cp.cards?.kinds?.[i] === 'rank' ? 'rank' : 'new');
-    this.roomsSincePick = cp.cards?.since ?? 0;
     this.cardRng = new Rng(cp.cards?.rng ?? (cp.seed ^ CARD_SEED_XOR));
     this.pendingFight = false;
     if (!this.isCleared(run.currentNode)) this.enterCurrent();

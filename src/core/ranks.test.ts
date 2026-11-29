@@ -1,4 +1,4 @@
-// Director Nov 29: Essences are tuned at full power and earned in three ranks (50/75/100%); rank-ups come from the combat rhythm, copper chests and the shop.
+// Director Nov 29: Essences are tuned at full power and earned in three ranks (50/75/100%); rank-ups come from copper chests and the shop.
 import { describe, expect, it } from 'vitest';
 import { CardDeck, cardRankFactor, cardRanked } from './cards';
 import { Rng } from './rng';
@@ -31,7 +31,7 @@ describe('essence ranks', () => {
       expect(deck.rankOf(offer[0])).toBe(2);
     }
   });
-  it('in a run, the third combat room offers a rank-up (a new essence while none is owned), and it survives a save', () => {
+  it('a rank-up pick falls back to a new essence while none is owned, and survives a save', () => {
     const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true, cards: true }));
     rm.startRunWithFights(5);
     const flow = rm.getFlow();
