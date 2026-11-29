@@ -54,6 +54,7 @@ interface Visual {
 
 const kBloomSeconds = 0.8;
 const kGroupHealSeconds = 1.0;
+const kExecuteSeconds = 0.6;
 const kSlashSeconds = 0.32;
 
 export class UnitView {
@@ -82,6 +83,8 @@ export class UnitView {
   /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
   private blooms: { x: number; y: number; radius: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Healing Chorus bursts (director Nov 29): one over the party, 8 frames of art played over kGroupHealSeconds. */
+  /** Execute strikes (director Nov 29): the 8-frame art over the target. */
+  private executeFx: { x: number; y: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
@@ -176,7 +179,10 @@ export class UnitView {
       if (this.executePending.has(ev.source) && (ev.tags & DamageTag.Ability) !== 0) {
         this.executePending.delete(ev.source);
         const t = sim.getUnit(ev.target);
-        if (t) this.slashes.push({ kind: 'cross', x: t.x, y: t.y, radius: 90, flip: 1, age: 0 });
+        if (t) {
+          if (this.scene.textures.exists('fx_execute')) this.executeFx.push({ x: t.x, y: t.y, age: 0 });
+          else this.slashes.push({ kind: 'cross', x: t.x, y: t.y, radius: 90, flip: 1, age: 0 });
+        }
       }
       if (ev.amount > 0) this.lastHit.set(ev.target, this.clock);
       const t = sim.getUnit(ev.target);
@@ -247,10 +253,27 @@ export class UnitView {
     this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
     if (!sim) this.blooms = [];
     this.drawChorus(dt, !!sim);
+    this.drawExecute(dt, !!sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
     this.drawShopNpc();
     this.drawCrystal();
+  }
+
+  /** The Execute strike: the 8-frame art at the target's feet, about as wide as a big enemy and a half. */
+  private drawExecute(dt: number, live: boolean): void {
+    for (const e of this.executeFx) e.age += dt;
+    for (const e of this.executeFx) if (e.age >= kExecuteSeconds || !live) e.img?.destroy();
+    this.executeFx = this.executeFx.filter((e) => e.age < kExecuteSeconds && live);
+    if (!this.scene.textures.exists('fx_execute')) return;
+    for (const e of this.executeFx) {
+      const foot = this.room.project(e.x, e.y, 0);
+      if (foot.depth <= 0) { e.img?.setVisible(false); continue; }
+      const side = this.room.project(e.x + 100, e.y, 0);
+      const pxPerUu = Math.abs(side.x - foot.x) / 100;
+      e.img ??= this.scene.add.image(0, 0, 'fx_execute', 0).setOrigin(0.5, 318 / 380);
+      e.img.setFrame(Math.min(7, Math.floor((e.age / kExecuteSeconds) * 8))).setVisible(true).setPosition(foot.x, foot.y).setScale((420 * pxPerUu) / 440).setDepth(100 + (e.y + 5000) / 100 + 0.5);
+    }
   }
 
   /** The Healing Chorus burst: the 8-frame art over the party, scaled to the party's spread, fading out as the last frame plays. */
@@ -329,7 +352,7 @@ export class UnitView {
     if (!this.chestImg) this.chestImg = this.scene.add.image(0, 0, key).setOrigin(0.5, 1);
     const img = this.chestImg;
     if (img.texture.key !== key) img.setTexture(key);
-    img.setVisible(true).setPosition(foot.x, foot.y).setScale((230 * pxPerUu) / 160).setDepth(100 + (y + 5000) / 100 - 0.5);
+    img.setVisible(true).setPosition(foot.x, foot.y).setScale((230 * pxPerUu) / img.width).setDepth(100 + (y + 5000) / 100 - 0.5);
     if (!this.chestShadow) this.chestShadow = this.scene.add.graphics();
     const depth = 100 + (y + 5000) / 100;
     this.chestShadow.setDepth(depth - 0.6).fillStyle(0x000000, 0.3).fillEllipse(foot.x, foot.y, 230 * pxPerUu, 70 * pxPerUu);
