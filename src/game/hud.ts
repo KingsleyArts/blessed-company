@@ -17,6 +17,7 @@ import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight,
 import { HudGraphics, type IconName, blueGem, goldGem, greyGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
+import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
 import { cardDef, cardKindLabel, cardRarityLabel, type CardRarity } from '../core/cards';
 import { heroLabel, skillOf, type HeroSkill } from '../core/heroSheet';
 import { GearSlot } from '../core/temple';
@@ -25,7 +26,15 @@ import { heroFaceKey, spriteSizes } from './heroMotion';
 import { loadTuning, saveTuning } from './localStore';
 import { spriteTuning, type UnitView } from './unitView';
 
-export interface HudOptions { testing: boolean }
+export interface HudOptions {
+  testing: boolean;
+  /** The pause menu's Settings page: the music volume (0 to 1). */
+  volume?: { get: () => number; set: (v: number) => void };
+  /** The pause menu's Quit: the scene saves and goes back to the title screen. */
+  quit?: () => void;
+}
+/** How dark the pause menu makes the screen (0 to 1); the Tuning menu's "Pause screen darkening" row sets it. */
+export const pauseDim = { alpha: 0.6 };
 
 /** A tuning row. `id` is what the saved values are keyed by, so keep ids stable; `tab`: 0 heroes, 1 enemies, 2 party and miracles, 3 room
  *  and readability. */
@@ -72,6 +81,7 @@ const kTune: TuneDef[] = [
   })),
   { id: 'hazeDepth', name: 'Room haze depth (share of view)', step: 0.02, min: 0, max: 0.5, tab: 3 },
   { id: 'hazeAlpha', name: 'Room haze darkness at edge', step: 0.05, min: 0, max: 1, tab: 3 },
+  { id: 'pauseDim', name: 'Pause screen darkening', step: 0.05, min: 0, max: 1, tab: 3 },
   // Readability switches (director, Nov 20: pile-ups): 1 on, 0 off; shown as On / Off.
   { id: 'show:merge', name: 'Merge combat numbers (one total per unit, heals to the side)', step: 1, min: 0, max: 1, tab: 3 },
   { id: 'show:bars', name: 'Fewer health bars (enemies just hit, heroes when low; thinner)', step: 1, min: 0, max: 1, tab: 3 },
@@ -187,6 +197,13 @@ export class Hud {
   overlayOpen = false;
   /** Set while the Temple is up with no run in progress: the HUD draws nothing (the Temple page covers the screen). */
   preRun = false;
+  /** The pause menu: darkened screen, a box in the middle with the options, and a bar that explains the selected one. */
+  private menu: PauseMenu;
+  private gPause: Phaser.GameObjects.Graphics;
+  private pauseTexts: TextPool;
+  private wasPaused = false;
+  private viewW = 0;
+  private viewH = 0;
   layout!: Layout;
   scale = 1;
 
@@ -195,6 +212,9 @@ export class Hud {
     this.g = scene.add.existing(new HudGraphics(scene)).setDepth(500);
     this.gTop = scene.add.existing(new HudGraphics(scene)).setDepth(520);
     this.scene = scene;
+    this.menu = new PauseMenu(opts.testing);
+    this.gPause = scene.add.existing(new HudGraphics(scene)).setDepth(700);
+    this.pauseTexts = new TextPool(scene, 710, (scene.registry.get('dpr') as number) ?? 1);
     rm.onChange(() => { this.sideDirty = true; });
   }
 
@@ -209,6 +229,10 @@ export class Hud {
   // ------------------------------------------------------------------------------------------ per frame
   update(dt: number, w: number, h: number): void {
     this.snap = this.rm.getFloorSnapshot();
+    this.viewW = w;
+    this.viewH = h;
+    if (this.ui.paused && !this.wasPaused) this.menu.open();
+    this.wasPaused = this.ui.paused;
     if (this.snap.runActive || this.snap.runEnded) this.ui.autoOn = this.snap.auto;
     const party = this.party();
     this.ui.clampSelection(party.length);
@@ -239,6 +263,14 @@ export class Hud {
   }
 
   draw(): void {
+    this.pauseTexts.begin();
+    this.gPause.clear();
+    this.drawHud();
+    this.drawPauseMenu();
+    this.pauseTexts.end();
+  }
+
+  private drawHud(): void {
     const g = this.g;
     g.clear();
     this.gTop.clear();
@@ -257,7 +289,7 @@ export class Hud {
     this.drawMinimap(L, S);
     if (this.rm.cardsEnabled()) this.drawHeroPanel(L, S); else this.drawEssence(L, S);
     this.drawRoomControls(L, S);
-    if (this.opts.testing && this.ui.paused && !this.snap.runEnded && !this.overlayOpen) this.drawTune(L, S);
+    if (this.opts.testing && this.menuOpen() && this.menu.page === 'tuning') this.drawTune(L, S);
     this.drawPortraits(L, S);
     this.drawGearToast(L, S);
     if (!this.drawCardPick(L, S)) this.drawGearChoice(L, S);
@@ -345,7 +377,32 @@ export class Hud {
     return false;
   }
 
+  /** The pause menu shows while the game is paused in a run (not under the results card or the Temple). */
+  private menuOpen(): boolean {
+    return this.ui.paused && this.snap.runActive && !this.snap.runEnded && !this.overlayOpen && !this.preRun;
+  }
+
+  private runPauseAction(a: PauseAction): void {
+    if (this.menu.go(a)) return;
+    if (this.ui.paused) this.ui.togglePause();
+    this.armed = undefined;
+    this.armedGround = undefined;
+    if (a === 'giveUp') this.rm.abandonRun();
+    else if (a === 'quit') this.opts.quit?.();
+  }
+
+  private pauseKey(code: string): void {
+    let a: PauseAction | undefined;
+    if (code === 'Escape') a = this.menu.back();
+    else if (code === 'Enter' || code === 'NumpadEnter') a = this.menu.enter();
+    else if (code === 'ArrowUp' || code === 'KeyW') this.menu.move(-1);
+    else if (code === 'ArrowDown' || code === 'KeyS') this.menu.move(1);
+    if (a) this.runPauseAction(a);
+  }
+
   key(code: string): void {
+    if (this.menuOpen()) { this.pauseKey(code); return; }
+    if (code === 'Escape' && this.snap.runActive && !this.snap.runEnded && !this.overlayOpen && !this.preRun) { this.ui.togglePause(); return; }
     if (this.overlayOpen) return;
     // 1-4 press the hero ability buttons, left to right (director, Nov 28); the miracles moved to Q, E and R.
     const slot = /^(?:Digit|Numpad)([1-4])$/.exec(code);
@@ -1192,6 +1249,7 @@ export class Hud {
       roomHaze.alpha = hazeAlpha;
       this.room.redraw();
     }
+    pauseDim.alpha = this.tuneValue[tuneRow('pauseDim')];
     readability.mergeNumbers = this.tuneValue[tuneRow('show:merge')] > 0.5;
     readability.fewerBars = this.tuneValue[tuneRow('show:bars')] > 0.5;
     readability.footRings = this.tuneValue[tuneRow('show:rings')] > 0.5;
@@ -1253,6 +1311,7 @@ export class Hud {
         case 'hurtSeconds': return 0.3;
         case 'hazeDepth': return kHazeDefault.depth;
         case 'hazeAlpha': return kHazeDefault.alpha;
+        case 'pauseDim': return 0.6;
       }
       return 1;
     });
@@ -1327,6 +1386,86 @@ ${text}`);
         this.tunePush();
         saveTuning(this.tuneChanged());
       }
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------ pause menu
+  private pauseHit(rect: Rect, action: () => void): void { this.hit(rect, 21, action); }
+
+  /** A button on the pause menu's sub pages. */
+  private pauseButton(key: string, label: string, r: Rect, S: number, on = false): void {
+    const hover = r.contains(this.mouse.x, this.mouse.y);
+    plate(this.gPause, r, S, on || hover ? kHud.plumLit : kHud.plum, { edge: on || hover ? kHud.goldLit : kHud.bronze, radius: 5 * S, sheen: 0.05 });
+    this.pauseTexts.centered(key, label, r, kBaseFontPx * 1.5 * S, kTextLight);
+  }
+
+  private drawPauseMenu(): void {
+    if (!this.menuOpen()) return;
+    const S = this.scale, W = this.viewW, H = this.viewH, g = this.gPause;
+    const full = new Rect(0, 0, W, H);
+    const page = this.menu.page;
+    if (page === 'tuning') {   // the tuning panel is drawn by drawTune; no darkening so its changes can be seen
+      const back = new Rect(8 * S, 8 * S, 110 * S, 32 * S);
+      this.pauseButton('pm.back', 'Back', back, S);
+      this.pauseHit(back, () => { this.menu.back(); });
+      return;
+    }
+    box(g, full, 0x000000, pauseDim.alpha);
+    this.pauseHit(full, () => undefined);   // the darkened screen takes every click
+    const pad = 14 * S, rowH = 44 * S, gap = 8 * S, titleH = 38 * S, helpH = 64 * S;
+    const bw = Math.min(W * 0.92, 440 * S);
+    const items = this.menu.items();
+    const bodyH = page === 'main' ? items.length * (rowH + gap) : page === 'settings' ? 2 * (rowH + gap) : kControlLines.length * 30 * S + rowH + gap;
+    const bh = pad + titleH + bodyH + (page === 'main' ? helpH + gap : 0) + pad;
+    const box0 = new Rect((W - bw) / 2, Math.max(4 * S, (H - bh) / 2), bw, bh);
+    plate(g, box0, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
+    this.pauseHit(box0, () => undefined);
+    const title = page === 'main' ? 'Paused' : page === 'settings' ? 'Settings' : 'Controls';
+    this.pauseTexts.centered('pm.title', title, new Rect(box0.x, box0.y + pad * 0.5, bw, titleH), kBaseFontPx * 2.0 * S, lin(1, 0.92, 0.6), 1, true);
+    const x = box0.x + pad, w = bw - 2 * pad;
+    let y = box0.y + pad + titleH;
+    if (page === 'main') {
+      items.forEach((it, i) => {
+        const r = new Rect(x, y, w, rowH);
+        const on = this.menu.selected === i;
+        const hover = r.contains(this.mouse.x, this.mouse.y);
+        plate(g, r, S, on ? kHud.plumLit : kHud.plum, { edge: on ? kHud.goldLit : hover ? kHud.gold : kHud.bronze, inner: on ? kHud.goldLit : undefined, radius: 6 * S, sheen: on ? 0.1 : 0.04 });
+        this.pauseTexts.centered(`pm.i${i}`, it.label, r, kBaseFontPx * 1.8 * S, on ? 0xffffff : kTextLight, 1, on);
+        this.pauseHit(r, () => { const a = this.menu.tap(i); if (a) this.runPauseAction(a); });
+        y += rowH + gap;
+      });
+      // The bar along the bottom says what the selected option does.
+      const bar = new Rect(x, y, w, helpH);
+      plate(g, bar, S, kHud.well, { edge: kHud.steel, radius: 5 * S, sheen: 0 });
+      const t = this.pauseTexts.at('pm.help', items[this.menu.selected].help, bar.x + 10 * S, bar.y + 8 * S, kBaseFontPx * 1.3 * S, kTextDim, 0, 0, 1);
+      if (t.style.wordWrapWidth !== bar.w - 20 * S) t.setWordWrapWidth(bar.w - 20 * S, true);
+    } else if (page === 'settings') {
+      const vol = this.opts.volume;
+      const v = vol ? Math.round(vol.get() * 100) : 0;
+      const label = new Rect(x, y, w * 0.5, rowH);
+      this.pauseTexts.fit('pm.vl', 'Music volume', label, kBaseFontPx * 1.5 * S, kTextLight);
+      const bs = rowH;
+      const plus = new Rect(x + w - bs, y, bs, rowH), val = new Rect(plus.x - bs * 1.8, y, bs * 1.8, rowH), minus = new Rect(val.x - bs, y, bs, rowH);
+      this.pauseButton('pm.vm', '-', minus, S);
+      this.pauseTexts.centered('pm.vv', `${v}%`, val, kBaseFontPx * 1.5 * S, lin(0.6, 1, 0.7));
+      this.pauseButton('pm.vp', '+', plus, S);
+      const set = (d: number): void => { if (vol) vol.set(Math.min(1, Math.max(0, Math.round((vol.get() + d) * 10) / 10))); };
+      this.pauseHit(minus, () => set(-0.1));
+      this.pauseHit(plus, () => set(0.1));
+      y += rowH + gap;
+      const back = new Rect(x, y, w, rowH);
+      this.pauseButton('pm.sb', 'Back', back, S, true);
+      this.pauseHit(back, () => { this.menu.back(); });
+    } else {
+      kControlLines.forEach(([k, d], i) => {
+        const row = new Rect(x, y, w, 30 * S);
+        this.pauseTexts.fit(`pm.ck${i}`, k, new Rect(row.x, row.y, row.w * 0.36, row.h), kBaseFontPx * 1.3 * S, lin(1, 0.92, 0.6));
+        this.pauseTexts.fit(`pm.cd${i}`, d, new Rect(row.x + row.w * 0.38, row.y, row.w * 0.62, row.h), kBaseFontPx * 1.2 * S, kTextLight);
+        y += 30 * S;
+      });
+      const back = new Rect(x, y + gap, w, rowH);
+      this.pauseButton('pm.cb', 'Back', back, S, true);
+      this.pauseHit(back, () => { this.menu.back(); });
     }
   }
 

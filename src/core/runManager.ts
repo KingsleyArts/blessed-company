@@ -861,6 +861,17 @@ export class RunManager {
     return this.doTeleport();
   }
 
+  /** Leaves the run without ending it (Quit on the pause menu): the run save already taken stays, and the next Continue picks it up. */
+  leaveRun(): void {
+    if (!this.flow.active()) return;
+    this.setAuto(false);
+    this.stopTimers();
+    this.cancelTransition();
+    this.flow = this.newFlow();
+    this.sim = undefined;
+    this.notify(RunChange.MapChanged);
+  }
+
   abandonRun(): void {
     if (!this.flow.active()) return;
     this.stopTimers();
