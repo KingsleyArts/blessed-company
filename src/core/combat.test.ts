@@ -2,8 +2,9 @@
 // CombatData readers; the only literals are tolerances.
 import { describe, it } from 'vitest';
 import { CombatLog, logEntry } from './combatSupport';
-import { CombatSim, FightState, defaultCombatConfig, kHealBase, runFightHeadless, type WaveSpec } from './combatSim';
+import { CastKind, CombatSim, FightState, defaultCombatConfig, kHealBase, runFightHeadless, type WaveSpec } from './combatSim';
 import { DamageTag, kNoUnit } from './eventBus';
+import { installShippedCastTimes } from './castTimes';
 import { ModKind, ModSource, StatId } from './statResolver';
 import {
   CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, cloneData, data, dist, oldAbilityData } from './combatTestKit';
@@ -819,5 +820,40 @@ describe('combat: end of fight', () => {
     CHECK(s.getUnit(p)!.mercyShield === 0 && s.getUnit(p)!.mercyLeft === 0);
     CHECK(s.postWinRevive() === 1);
     NEAR(s.getUnit(m)!.hp, 0.3 * s.maxHp(s.getUnit(m)!), 1e-9);
+  });
+});
+
+describe('combat: swing redirect', () => {
+  const setup = (window: number) => {
+    const cfg = defaultCombatConfig();
+    installShippedCastTimes(cfg);
+    cfg.swingAbilities = ['CrushingBlow'];
+    cfg.swingRedirect = new Map([['CrushingBlow', window]]);
+    const s = new CombatSim(data, 1, cfg);
+    const w = s.addPartyUnit('Warrior');
+    const m = s.addPartyUnit('Mage');
+    const b = s.addEnemy('Brute', 1);
+    s.startFight();
+    for (let i = 0; i < 600 && s.getUnit(b)!.castAbility !== 'CrushingBlow'; ++i) s.step();
+    CHECK(s.getUnit(b)!.castKind === CastKind.Ability);
+    s.mutableUnit(b)!.castTarget = m;   // the blow is locked on the Mage
+    return { s, w, m, b };
+  };
+  it('a Taunt early in the telegraph pulls the blow onto the Warrior', () => {
+    const { s, w, b } = setup(0.6);
+    s.mutableUnit(w)!.tauntEnemiesLeft = 4;
+    s.step();
+    CHECK(s.getUnit(b)!.castTarget === w);
+  });
+  it('without the window, or too late in the cast, the lock holds', () => {
+    const a = setup(0);
+    a.s.mutableUnit(a.w)!.tauntEnemiesLeft = 4;
+    a.s.step();
+    CHECK(a.s.getUnit(a.b)!.castTarget === a.m);
+    const c = setup(0.6);
+    c.s.mutableUnit(c.b)!.castLeft = 0.2 * c.s.getUnit(c.b)!.castTotal;
+    c.s.mutableUnit(c.w)!.tauntEnemiesLeft = 4;
+    c.s.step();
+    CHECK(c.s.getUnit(c.b)!.castTarget === c.m);
   });
 });

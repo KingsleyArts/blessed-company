@@ -120,6 +120,8 @@ export interface CombatConfig {
   lastHealerAttacks: boolean;
   /** Abilities that ride the swing timer: when ready they replace the next melee auto (windup is the auto's, no cast time) instead of casting on their own. */
   swingAbilities: string[];
+  /** Swing abilities a Taunt can pull off their locked target: ability -> the share of the cast (0..1) during which a taunting hero takes the blow over (director Nov 29). Absent/0 = the lock holds. */
+  swingRedirect: Map<string, number>;
   /** The Assassin's Execute plays as a timed sequence (strikes land on their impact frames, see executeSeq.ts) instead of one instant hit. Off = instant (tests, soaks). */
   executeSequence: boolean;
   executeBase: ExecuteSeqConfig;
@@ -262,6 +264,7 @@ export function defaultCombatConfig(): CombatConfig {
     healerSmitesWhenIdle: false,
     lastHealerAttacks: false,
     swingAbilities: [],
+    swingRedirect: new Map(),
     executeSequence: false,
     executeBase: kExecuteBase,
     executeCombo: kExecuteCombo,
@@ -293,6 +296,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     autoCastTimes: new Map(c.autoCastTimes),
     projectileUnits: [...c.projectileUnits],
     swingAbilities: [...c.swingAbilities],
+    swingRedirect: new Map(c.swingRedirect),
     executeSequence: c.executeSequence,
     executeBase: c.executeBase,
     executeCombo: c.executeCombo,
@@ -383,6 +387,8 @@ export class Unit {
   castLeft = 0;
   castTotal = 0;
   castTarget: UnitId = kNoUnit;
+  /** The swing's lock was handed to a taunting hero mid-cast: the caster walks to them if they are out of reach. */
+  swingRedirected = false;
   castTags = 0;
   castHeal = 0;
   /** Power of the auto cast in progress (1 for everyone but a cast-bound caster). */
@@ -809,11 +815,12 @@ export class CombatSim {
       if (u.boss) this.updatePhase(u);
       this.updateTarget(u);
       // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: threat cannot retarget or walk it away.
+      this.redirectSwing(u);
       const fixated = this.fixatedOn(u);
       if (fixated) u.target = fixated.id;
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
-      else if (!fixated && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
+      else if ((!fixated || (u.swingRedirected && dist(u, fixated) > u.stats.get(StatId.Range))) && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
       if (u.castKind !== CastKind.None) {
         this.advanceCast(u);
         // A cast-bound caster has no swing timer to wait on: the next cast (or a ready ability, which gets the gap first) starts on the
@@ -887,6 +894,7 @@ export class CombatSim {
     u.buffRefs = [];
     u.retreating = false;
     u.tauntForced = false;
+    u.swingRedirected = false;
     for (const x of u.extraAbilities) x.timer = 0.0;
     this.initAbilityTimers(u);
     u.stats.removeBySource(ModSource.Buff);
@@ -1924,6 +1932,20 @@ export class CombatSim {
     if (!u.enemy || u.castKind !== CastKind.Ability || !this.cfg.swingAbilities.includes(u.castAbility)) return undefined;
     const t = this.getUnit(u.castTarget);
     return t && t.alive && !t.removed ? t : undefined;
+  }
+  /** A Taunt cast while an enemy's locked swing is still early in its telegraph (config swingRedirect) pulls the blow onto the taunting hero. Later than that the lock holds. */
+  private redirectSwing(u: Unit): void {
+    if (!u.enemy || u.castKind !== CastKind.Ability) { u.swingRedirected = false; return; }
+    const window = this.cfg.swingRedirect.get(u.castAbility) ?? 0;
+    if (window <= 0 || u.castTotal <= 0 || u.castTotal - u.castLeft > window * u.castTotal + 1e-9) return;
+    const taunters = this.foes(u).filter((f) => f.alive && !f.removed && f.tauntEnemiesLeft > 0.0);
+    if (taunters.length === 0) return;
+    const cur = this.getUnit(u.castTarget);
+    if (cur && taunters.includes(cur)) return;
+    const to = this.closestOf(u, taunters)!;
+    u.castTarget = to.id;
+    u.swingRedirected = true;
+    this.note(`${this.label(u)}: ${u.castAbility} pulled onto ${this.label(to)} by Taunt`);
   }
   private updateTarget(u: Unit): void {
     const foes = this.foes(u);
