@@ -135,3 +135,37 @@ Current baselines: Taunt 8 s cooldown, 4 s forced aggro, 30% less damage; Healin
 2. Should the exclusive pairs (`vs`) exist, or may a hero stack everything?
 3. Do Epics need a Temple unlock before they enter the pool?
 4. Which cards should be built first as a test slice? Recommended: Lingering Bloom, Gravity Well, Pull and Bloom, Overflowing Grace, Backstab, Second Wind.
+
+---
+
+## Built on branch `roguelite-cards` (Nov 28)
+
+All 63 cards are implemented and the live game uses them on this branch (`cards: true` in `RunScene`); `main` still has the Essence sidebar. Everything is gated so a fight without cards is bit-identical (the golden fixtures and the 805-test fast suite pass).
+
+**How picks are earned (DRAFT, `kRoomsPerPick = 3` in `runFlow.ts`)**
+- one pick per 3 cleared ordinary rooms, one for every Elite win, one for every boss win, one for every treasure chest opened (the chest now holds a card instead of gear), and one for every floor cleared;
+- Elite, boss and chest picks lean toward Rare and Epic (the offer's rare bonus 15 / 30 / 15%); gear still drops from Elites and bosses;
+- Auto takes the rarest card on offer; with Auto off the player chooses.
+
+**Where the code is**
+- `src/core/cards.ts`: the 63 cards, `CARD_NUM` (every number a card uses), offer rolling and the deck rules (exclusive pairs, one Epic per hero, party-gated synergy cards).
+- `src/core/combatSim.ts`: card hooks in the damage, heal, kill, cast, tick and step paths; they cost nothing when no card is in play.
+- `src/core/runFlow.ts`, `runManager.ts`, `runSave.ts`: picks, the offer, saving and resuming them.
+- `src/game/hud.ts`: the pick screen, the "Picks" pill, and the hero panel that replaces the Essence menu in card mode.
+- `src/core/heroSheet.ts`: `heroSkillsWithCards` folds each taken card into the skill it changes.
+
+**Hero panel (replaces the Essence menu in card mode):** shows the selected hero's attack, ability and passive. A skill with cards shows its normal description and, under it in gold, one line per card saying what the skill does because of it. Taken party cards get their own entry.
+
+**Changes from the proposal above (so the cards read honestly)**
+- Sundering Blows: each strike makes the target take 5% more damage from everyone (5 stacks, 6 s), instead of stripping defense.
+- Bloodied Banner: once per fight. Undying Fury's one-per-floor survival is separate.
+- Bonded Spirit: the standing spirit pulses 30% faster than the Summoner. Healing Wisp: the spirit's heals also strike the closest enemy.
+- Fortune's Edge: miracles cost 20% less (permanently, not just the next one). Mender's Instinct: healing abilities start every fight ready. Overtime: cooldowns recover 35% faster.
+- Shadowstep and Ghost use a "hidden" status: enemies skip that hero when choosing a target (they fall back to him if everyone is hidden).
+- Gravity Well pulls enemies to 170 units from the Warrior.
+
+**Not built / known gaps**
+- The Essence sidebar code and its stat ranks are still in the code (used when `cards` is off); nothing in card mode spends Essence, and Essence pays out as before but is unused.
+- Party Luck and the Temple's stat unlocks are untouched; how Temple unlocks should feed the card pool is still the open design question.
+- No reroll, no skip. A pick with nothing left to offer is dropped.
+- The soak bot (`npm run soak`) does not use cards; balance of the pick rate and the cards is untested.
