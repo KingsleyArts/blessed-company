@@ -54,6 +54,8 @@ interface Visual {
 
 const kBloomSeconds = 0.8;
 const kGroupHealSeconds = 1.0;
+/** The Healing Chorus art is always this wide (world units), whatever the party's spread (director Nov 29). */
+const kGroupHealWidth = 900;
 const kExecuteSeconds = 0.6;
 const kSlashSeconds = 0.32;
 
@@ -169,7 +171,7 @@ export class UnitView {
         if (party.length > 0) {
           const xs = party.map((u) => u.x), ys = party.map((u) => u.y);
           const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-          this.chorus.push({ x: cx, y: cy, w: Math.min(1000, Math.max(800, Math.max(...xs) - Math.min(...xs) + 520)), age: 0 });
+          this.chorus.push({ x: cx, y: cy, w: kGroupHealWidth, age: 0 });
         }
       }
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
