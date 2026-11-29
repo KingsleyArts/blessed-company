@@ -15,21 +15,22 @@ Rank II numbers are rounded to keep them readable; the exact values come from 75
 
 ## Needs your eye
 
-- **U essences (3):** Gravity Well, Eternal Guardian, Legion. They never rank up. Say if you would rather give any of them a number to scale.
+- **U essences (3):** Gravity Well, Eternal Guardian, Legion. They never rank up. Gravity Well is now an Epic synergy (Warrior + Mage); say if you want a number for it to rank up, for example the pull strength or how long enemies stay packed.
+- **Epic clash:** Gravity Well is owned by the Warrior, who also has Bloodied Banner, and a hero may hold only one Epic. Say if Gravity Well should belong to the Mage instead (she has Glass Cannon, so the same clash applies).
 - **Trade-off essences:** Wide Bloom, Glass Cannon and Blood Price carry a drawback. I scaled the drawback with the benefit so Rank I is a small trade, not a free hit.
-- **Epics (7):** Bloodied Banner, Last Rites, Glass Cannon, Ghost, Undying Fury, Legion and Overtime. All rank up except Legion. Say if Epics should skip ranks. By rarity the pool is 25 Common, 31 Rare and 7 Epic.
+- **Epics (8):** Bloodied Banner, Gravity Well, Last Rites, Glass Cannon, Ghost, Undying Fury, Legion and Overtime. All rank up except Gravity Well and Legion. Say if Epics should skip ranks. By rarity the pool is 25 Common, 30 Rare and 8 Epic.
 - **Rank-up windows** only offer N and B essences below Rank III; with nothing left to rank up, the window turns into a new-essence pick.
+
 
 ## Warrior
 
 | Essence | Rarity | Type | Today (Rank III) | Rank I / II / III |
 |---|---|---|---|---|
 | Rallying Cry | Common | N | allies take 10% less damage during Taunt | 5% / 7.5% / 10% |
-| Gravity Well | Rare | U | Taunt drags and packs enemies; forced aggro 3 s instead of 4 | single rank (a behaviour, no number to split) |
 | Iron Reprisal | Rare | N | shockwave deals 100% of the damage stored during Taunt | 50% / 75% / 100% of stored damage |
-| Steel Storm | Rare | B | Steel Arc every 2nd swing, circle 25% wider | circle +12.5% / +19% / +25%; the "every 2nd swing" (instead of every 3rd) unlocks at Rank III |
+| Steel Storm | Rare | B | Steel Arc every 2nd swing, circle 50% wider (was 25%) | circle +25% / +37.5% / +50%; the "every 2nd swing" (instead of every 3rd) unlocks at Rank III |
 | Bulwark Stance | Common | N | above 70% health: 10% less damage taken, 20% more threat | 5% / 7.5% / 10% less damage; threat +10% / +15% / +20% |
-| Bloodied Banner | Epic | B | stays up at 1 health for 3 s, Taunt ready again, once per fight | duration 1.5 s / 2.25 s / 3 s; the Taunt reset unlocks at Rank II |
+| Bloodied Banner | Epic | B | stays up at 1 health for 5 s, Taunt ready again, once per fight (was 3 s) | duration 2.5 s / 3.75 s / 5 s; the Taunt reset unlocks at Rank II |
 | Shield Bash | Common | B | every 4th strike stuns for 1 s | stun 0.5 s / 0.75 s / 1 s |
 | Sundering Blows | Rare | N | 5% more damage taken per strike, up to 5 stacks, 6 s | 2.5% / 3.75% / 5% per stack (cap and time fixed) |
 
@@ -39,9 +40,9 @@ Rank II numbers are rounded to keep them readable; the exact values come from 75
 |---|---|---|---|---|
 | Echoing Chorus | Common | N | Healing Chorus repeats 2 s later for 50% | 25% / 37.5% / 50% |
 | Radiant Ward | Rare | N | Chorus gives every ally a shield of 8% of their health | 4% / 6% / 8% |
-| Litany | Rare | N | Chorus comes back 1 s sooner per ally under half health | 0.5 s / 0.75 s / 1 s |
+| Litany | Rare | N | Chorus comes back 3 s sooner per ally under half health (was 1 s) | 1.5 s / 2.25 s / 3 s |
 | Overflowing Grace | Rare | N | Mercy turns 150% of overheal into shield, cap 25% health | 75% / 112% / 150% of overheal; cap 12.5% / 19% / 25% |
-| Martyr's Mercy | Rare | N | a spent shield explodes for what was left in it | 50% / 75% / 100% of what was left |
+| Martyr's Mercy | Rare | N | a spent shield explodes for twice what was left in it (was 100%) | 100% / 150% / 200% of what was left |
 | Last Rites | Epic | N | first fallen hero each floor revived at 30% health | 15% / 22.5% / 30% health |
 | Searing Chain | Common | N | Searing Light jumps to a second enemy for 50% | 25% / 37.5% / 50% |
 | Gentle Hands | Common | N | each heal gives 10% less damage taken for 3 s | 5% / 7.5% / 10% |
@@ -102,6 +103,7 @@ Rank II numbers are rounded to keep them readable; the exact values come from 75
 
 | Essence | Rarity | Type | Today (Rank III) | Rank I / II / III |
 |---|---|---|---|---|
+| Gravity Well | Epic | U | Taunt drags and packs enemies tight for Arcane Bloom; forced aggro 3 s instead of 4 (Warrior + Mage) | single rank for now (a behaviour); needs a number if you want it to rank up |
 | Pull and Bloom | Rare | N | taunted enemies take 25% more Bloom damage | 12.5% / 19% / 25% |
 | Frozen Fury | Rare | N | Bloom slows taunted enemies by 30% for 3 s | 15% / 22.5% / 30% |
 | Shield Wall | Rare | N | Taunt gives the Warrior a shield of 30% health | 15% / 22.5% / 30% |

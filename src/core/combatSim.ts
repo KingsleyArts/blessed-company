@@ -1717,7 +1717,7 @@ export class CombatSim {
     const o = this.getUnit(u.mercyOwner);
     if (!o || !o.cards.has('martyrs_mercy')) return;
     const near = this.closestOf(u, this.units.filter((f) => f.enemy && f.alive && !f.removed));
-    if (near) this.cardRaw(o.id, near, u.mercyShield);
+    if (near) this.cardRaw(o.id, near, u.mercyShield * N.martyrFraction);
   }
   private cardSpiritBurst(s: Unit): void {
     const o = this.getUnit(s.owner);

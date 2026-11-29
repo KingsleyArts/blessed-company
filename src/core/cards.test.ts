@@ -39,11 +39,11 @@ function makeSim(party: string[], enemies: string[], seed = 7): { sim: CombatSim
 const allClasses = ['Warrior', 'Priest', 'Mage', 'Assassin', 'Barbarian', 'Summoner'];
 
 describe('the card pool', () => {
-  it('has 63 cards, 8 for each hero, 8 synergy and 7 party', () => {
+  it('has 63 cards, 8 for each hero (the Warrior 7: Gravity Well is a synergy), 9 synergy and 7 party', () => {
     expect(kCardPool.length).toBe(63);
     expect(new Set(kCardPool.map((d) => d.id)).size).toBe(63);
-    for (const h of allClasses) expect(kCardPool.filter((d) => d.owner === h && d.kind !== 'synergy').length, h).toBe(8);
-    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(8);
+    for (const h of allClasses) expect(kCardPool.filter((d) => d.owner === h && d.kind !== 'synergy').length, h).toBe(h === 'Warrior' ? 7 : 8);
+    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(9);
     expect(kCardPool.filter((d) => d.kind === 'party').length).toBe(7);
   });
   it('is consistent: exclusive pairs exist both ways and each card changes a skill its hero really has', () => {
@@ -180,7 +180,7 @@ describe('what the cards do', () => {
     }
     expect(stunnedAt).toBe(CARD_NUM.shieldBashEvery);
   });
-  it('Bloodied Banner keeps the Warrior up at 1 health once and makes him untouchable for 3 s', () => {
+  it('Bloodied Banner keeps the Warrior up at 1 health once and makes him untouchable for 5 s', () => {
     const { sim, ids } = makeSim(['Warrior'], []);
     const g = Dummy(sim, 'Grunt', 40, 0);
     const w = sim.mutableUnit(ids.Warrior)!;
@@ -190,7 +190,7 @@ describe('what the cards do', () => {
     expect(w.alive).toBe(true);
     expect(w.hp).toBeCloseTo(1, 5);
     expect(hit()).toBe(0);
-    StepSeconds(sim, 3.1);
+    StepSeconds(sim, CARD_NUM.lastStandSeconds + 0.1);
     w.hp = Math.min(w.hp, 5);
     hit();
     expect(w.alive).toBe(false);

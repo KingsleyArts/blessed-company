@@ -30,9 +30,9 @@ const c = (id: string, name: string, owner: string, kind: CardKind, rarity: Card
 /** Every number a card uses (DRAFT). */
 export const CARD_NUM = {
   rallyingCryReduction: 0.10, gravityTauntSeconds: 3, gravityPullStop: 170, reprisalRadius: 300,
-  steelStormEvery: 2, steelStormRadius: 1.25, bulwarkAbove: 0.7, bulwarkReduction: 0.10, bulwarkThreat: 1.2,
-  lastStandSeconds: 3, shieldBashEvery: 4, shieldBashSeconds: 1, sunderStep: 0.05, sunderMax: 5, sunderSeconds: 6,
-  echoDelay: 2, echoFraction: 0.5, wardShield: 0.08, wardSeconds: 10, litanySeconds: 1,
+  steelStormEvery: 2, steelStormRadius: 1.5, bulwarkAbove: 0.7, bulwarkReduction: 0.10, bulwarkThreat: 1.2,
+  lastStandSeconds: 5, shieldBashEvery: 4, shieldBashSeconds: 1, sunderStep: 0.05, sunderMax: 5, sunderSeconds: 6,
+  echoDelay: 2, echoFraction: 0.5, wardShield: 0.08, wardSeconds: 10, litanySeconds: 3, martyrFraction: 2,
   graceFraction: 1.5, graceCap: 0.25, lastRitesHp: 0.3, chainFraction: 0.5, gentleReduction: 0.10, gentleSeconds: 3,
   lingerSeconds: 4, lingerFraction: 0.4, twinDelay: 1.5, wideRadius: 1.3, wideCooldown: 1, overStacks: 8,
   surgeShots: 3, surgeSpeed: 0.4, glassDamage: 0.4, glassThreat: 2.5, pierceFraction: 0.6, pierceReach: 260, chainBounceEvery: 4, chainBounceTargets: 3, chainBounceFraction: 0.5,
@@ -49,19 +49,18 @@ export const CARD_NUM = {
 export const kCardPool: readonly CardDef[] = [
   // ---- Warrior
   c('rallying_cry', 'Rallying Cry', 'Warrior', 'active', 'common', 'Taunt', 'Taunt also gives every ally 10% less damage taken while it lasts.', ['iron_reprisal']),
-  c('gravity_well', 'Gravity Well', 'Warrior', 'active', 'rare', 'Taunt', 'Taunt drags every enemy in toward the Warrior and packs them tight; the forced aggro lasts 3 s instead of 4.'),
   c('iron_reprisal', 'Iron Reprisal', 'Warrior', 'active', 'rare', 'Taunt', 'Damage the Warrior takes during Taunt is stored; when it ends a shockwave deals that much to every enemy close by.', ['rallying_cry']),
-  c('steel_storm', 'Steel Storm', 'Warrior', 'passive', 'rare', 'Cleave', 'Steel Arc triggers every 2nd swing instead of every 3rd, in a 25% wider circle.'),
+  c('steel_storm', 'Steel Storm', 'Warrior', 'passive', 'rare', 'Cleave', 'Steel Arc triggers every 2nd swing instead of every 3rd, in a 50% wider circle.'),
   c('bulwark_stance', 'Bulwark Stance', 'Warrior', 'passive', 'common', 'Cleave', 'While above 70% health the Warrior takes 10% less damage and draws 20% more attention.'),
-  c('bloodied_banner', 'Bloodied Banner', 'Warrior', 'passive', 'epic', 'Cleave', 'When the Warrior would fall he stays up at 1 health for 3 s and Taunt is ready again (once per fight).'),
+  c('bloodied_banner', 'Bloodied Banner', 'Warrior', 'passive', 'epic', 'Cleave', 'When the Warrior would fall he stays up at 1 health for 5 s and Taunt is ready again (once per fight).'),
   c('shield_bash', 'Shield Bash', 'Warrior', 'basic', 'common', 'MeleeStrike', 'Every 4th strike stuns the target for 1 s.'),
   c('sundering_blows', 'Sundering Blows', 'Warrior', 'basic', 'rare', 'MeleeStrike', 'Each strike makes the target take 5% more damage from everyone, up to 5 times, for 6 s.'),
   // ---- Priestess
   c('echoing_chorus', 'Echoing Chorus', 'Priest', 'active', 'common', 'GroupHeal', 'Healing Chorus sounds again 2 s later for half as much.', ['radiant_ward']),
   c('radiant_ward', 'Radiant Ward', 'Priest', 'active', 'rare', 'GroupHeal', 'Healing Chorus also gives every ally a Mercy shield worth 8% of their health, even at full health.', ['echoing_chorus']),
-  c('litany', 'Litany', 'Priest', 'active', 'rare', 'GroupHeal', 'Healing Chorus comes back 1 s sooner for every ally that was below half health when it was cast.'),
+  c('litany', 'Litany', 'Priest', 'active', 'rare', 'GroupHeal', 'Healing Chorus comes back 3 s sooner for every ally that was below half health when it was cast.'),
   c('overflowing_grace', 'Overflowing Grace', 'Priest', 'passive', 'rare', 'Mercy', 'Mercy turns 150% of overheal into shield and the shield can reach 25% of health.', ['martyrs_mercy']),
-  c('martyrs_mercy', 'Martyr\'s Mercy', 'Priest', 'passive', 'rare', 'Mercy', 'A Mercy shield that runs out explodes, hurting the closest enemy for what was left in it.', ['overflowing_grace']),
+  c('martyrs_mercy', 'Martyr\'s Mercy', 'Priest', 'passive', 'rare', 'Mercy', 'A Mercy shield that runs out explodes, hurting the closest enemy for twice what was left in it.', ['overflowing_grace']),
   c('last_rites', 'Last Rites', 'Priest', 'passive', 'epic', 'Mercy', 'The first hero to fall each floor is revived at 30% health (once per floor).'),
   c('searing_chain', 'Searing Chain', 'Priest', 'basic', 'common', 'HealOrSmite', 'Searing Light jumps to a second enemy for half damage.'),
   c('gentle_hands', 'Gentle Hands', 'Priest', 'basic', 'common', 'HealOrSmite', 'Each heal also gives its target 10% less damage taken for 3 s.'),
@@ -102,6 +101,7 @@ export const kCardPool: readonly CardDef[] = [
   c('piercing_spirit_bolt', 'Piercing Spirit Bolt', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Spirit Bolt also hits a second enemy for 60%.'),
   c('soul_siphon', 'Soul Siphon', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Enemies the Summoner or her spirits kill restore 5% of her health.'),
   // ---- Synergy
+  c('gravity_well', 'Gravity Well', 'Warrior', 'synergy', 'epic', 'Taunt', 'Taunt drags every enemy in toward the Warrior and packs them tight, ready for Arcane Bloom; the forced aggro lasts 3 s instead of 4.', [], ['Mage']),
   c('pull_and_bloom', 'Pull and Bloom', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Enemies the Warrior has taunted take 25% more damage from Arcane Bloom.', [], ['Warrior']),
   c('frozen_fury', 'Frozen Fury', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Arcane Bloom slows enemies the Warrior has taunted by 30% for 3 s.', [], ['Warrior']),
   c('shield_wall', 'Shield Wall', 'Warrior', 'synergy', 'rare', 'Taunt', 'Taunt gives the Warrior a Mercy shield worth 30% of his health.', [], ['Priest']),
