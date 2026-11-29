@@ -260,7 +260,15 @@ export class RunFlow {
   }
 
   // ---- roguelite cards ----
-  setCardMode(on: boolean): void { this.cardMode = on; }
+  /** Card (roguelite) mode: with four heroes the first floors are ordinary ones (director Nov 28), so the small Grunt-only tutorial floor
+   *  and the gentler floor 1-2 room mix are off. The Unreal-parity layer never turns this on. */
+  setCardMode(on: boolean): void {
+    this.cardMode = on;
+    if (on) {
+      this.cfg.floor.tutorialFloor = 0;
+      this.cfg.floor.weightTiers = [this.cfg.floor.weightTiers[this.cfg.floor.weightTiers.length - 1]];
+    }
+  }
   cardsEnabled(): boolean { return this.cardMode; }
   getDeck(): CardDeck { return this.deck; }
   /** A pick is earned: it opens an offer of 3 cards. `rareBonus` pushes the offer toward Rare and Epic (chests, Elites, bosses). */

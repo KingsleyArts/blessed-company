@@ -1,6 +1,7 @@
 // Director Nov 28: the fourth party slot is open (kActiveSlots = 4).
 import { describe, expect, it } from 'vitest';
-import { data } from './combatTestKit';
+import { data, Place } from './combatTestKit';
+import { CombatSim, defaultCombatConfig } from './combatSim';
 import { activeParty, kActiveSlots } from './roster';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
 
@@ -20,5 +21,28 @@ describe('the fourth party slot', () => {
     rm.setCombatSpeed(8);
     for (let t = 0; t < 120 && rm.getFlow().active(); t += 1 / 30) rm.tick(1 / 30);
     expect(rm.getFlow().getRun().party.length).toBe(4);
+  });
+});
+
+describe('first floors and Execute reach (director Nov 28)', () => {
+  it('card mode has no tutorial floor', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true, cards: true }));
+    rm.startRunWithFights(1);
+    expect(rm.getFlow().getRun().floor.isTutorial).toBe(false);
+  });
+  it('Execute reaches past melee range only with the reach multiplier', () => {
+    const strike = (mult: number): boolean => {
+      const cfg = defaultCombatConfig();
+      if (mult !== 1) cfg.abilityReachMult = new Map([['Execute', mult]]);
+      const s = new CombatSim(data, 1, cfg);
+      const a = s.addPartyUnit('Assassin');
+      const g = s.addEnemy('Grunt', 1);
+      Place(s, a, 0, 0);
+      Place(s, g, 190, 0);
+      s.startFight();
+      return s.forceCastAbility(a);
+    };
+    expect(strike(1)).toBe(false);
+    expect(strike(1.4)).toBe(true);
   });
 });

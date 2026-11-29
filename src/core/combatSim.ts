@@ -72,6 +72,8 @@ export interface CombatConfig {
   autoSpeedMult: Map<string, number>;
   abilityPowerMult: Map<string, number>;
   abilityCooldownMult: Map<string, number>;
+  /** Ability id -> multiplier on the caster's Range for finding its target (Execute reaches a little past melee). Empty = off. */
+  abilityReachMult: Map<string, number>;
   /** Testing menu: ability cast time x, by ability name (only abilities with a cast time in abilityCastTimes). */
   abilityCastMult: Map<string, number>;
   /** Testing menu: a healer's Heal (not its Searing Light smite), by class name: heal amount x and cast speed x. The smite uses autoPowerMult and autoSpeedMult. */
@@ -219,6 +221,7 @@ export function defaultCombatConfig(): CombatConfig {
     autoSpeedMult: new Map(),
     abilityPowerMult: new Map(),
     abilityCooldownMult: new Map(),
+    abilityReachMult: new Map(),
     abilityCastMult: new Map(),
     autoHealMult: new Map(),
     autoHealSpeedMult: new Map(),
@@ -293,6 +296,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     autoSpeedMult: new Map(c.autoSpeedMult),
     abilityPowerMult: new Map(c.abilityPowerMult),
     abilityCooldownMult: new Map(c.abilityCooldownMult),
+    abilityReachMult: new Map(c.abilityReachMult),
     abilityCastMult: new Map(c.abilityCastMult),
     autoHealMult: new Map(c.autoHealMult),
     autoHealSpeedMult: new Map(c.autoHealSpeedMult),
@@ -2455,7 +2459,8 @@ export class CombatSim {
       const t = this.bloodrushTarget(u);
       return t ? [t] : [];
     }
-    const inRange = foes.filter((f) => dist(u, f) <= range);
+    const reach = range * (this.cfg.abilityReachMult.get(eff.AbilityId) ?? 1);
+    const inRange = foes.filter((f) => dist(u, f) <= reach);
     if (inRange.length === 0) return [];
     if (sel === 'WeakestEnemy') {
       let best = inRange[0];
