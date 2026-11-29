@@ -824,11 +824,12 @@ describe('combat: end of fight', () => {
 });
 
 describe('combat: swing redirect', () => {
-  const setup = (window: number) => {
+  const setup = (window: number, guard = 0) => {
     const cfg = defaultCombatConfig();
     installShippedCastTimes(cfg);
     cfg.swingAbilities = ['CrushingBlow'];
     cfg.swingRedirect = new Map([['CrushingBlow', window]]);
+    if (guard > 0) cfg.swingBodyguard = new Map([['CrushingBlow', guard]]);
     const s = new CombatSim(data, 1, cfg);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
@@ -837,6 +838,7 @@ describe('combat: swing redirect', () => {
     for (let i = 0; i < 600 && s.getUnit(b)!.castAbility !== 'CrushingBlow'; ++i) s.step();
     CHECK(s.getUnit(b)!.castKind === CastKind.Ability);
     s.mutableUnit(b)!.castTarget = m;   // the blow is locked on the Mage
+    s.mutableUnit(w)!.tauntEnemiesLeft = 0;   // no Taunt running unless a test sets it
     return { s, w, m, b };
   };
   it('a Taunt early in the telegraph pulls the blow onto the Warrior', () => {
@@ -855,5 +857,17 @@ describe('combat: swing redirect', () => {
     c.s.mutableUnit(c.w)!.tauntEnemiesLeft = 4;
     c.s.step();
     CHECK(c.s.getUnit(c.b)!.castTarget === c.m);
+  });
+  it('bodyguard: a tank near the marked hero takes the blow; a far or dead tank does not', () => {
+    const a = setup(0.6, 5000);
+    a.s.step();
+    CHECK(a.s.getUnit(a.b)!.castTarget === a.w);
+    const far = setup(0.6, 1);
+    far.s.step();
+    CHECK(far.s.getUnit(far.b)!.castTarget === far.m);
+    const dead = setup(0.6, 5000);
+    dead.s.mutableUnit(dead.w)!.alive = false;
+    dead.s.step();
+    CHECK(dead.s.getUnit(dead.b)!.castTarget === dead.m);
   });
 });

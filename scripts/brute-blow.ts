@@ -22,11 +22,11 @@ const floors = process.env.DBG ? [3] : [1, 2, 3, 4, 5, 6, 7, 8];
 for (const v of variants) {
   console.log(`\n== ${v.name} ==  floor: blows/fight on a non-tank | kill share | fights where a non-tank died to a blow | blows on tank/fight`);
   for (const floor of floors) {
-    let redirects = 0, dmg = 0, nBlows = 0, nonTank = 0, kills = 0, tank = 0, fightsWithKill = 0;
+    let withTank = 0, redirects = 0, dmg = 0, nBlows = 0, nonTank = 0, kills = 0, tank = 0, fightsWithKill = 0;
     for (let seed = 1; seed <= kSeeds; ++seed) {
       const cfg = defaultCombatConfig();
       installShippedCastTimes(cfg);
-      cfg.swingAbilities = ['CrushingBlow']; if (!process.env.NOREDIR) cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]);
+      cfg.swingAbilities = ['CrushingBlow']; if (!process.env.NOREDIR) { cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]); cfg.swingBodyguard = new Map([['CrushingBlow', Number(process.env.GUARD ?? 600)]]); }
       cfg.tauntCastRange = 450; cfg.holdCooldowns = true; cfg.flankerBonus = 0.3; cfg.randomEnemySpawn = true; cfg.autoActives = true;
       cfg.passiveSwingEvery = new Map([['Cleave', 3]]); cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);
       cfg.momentum = { perStack: 0.05, max: 5 }; cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };
@@ -46,6 +46,7 @@ for (const v of variants) {
         const t = sim.getUnit(ev.target)!;
         if (t.name === 'Warrior') { ++tank; return; }
         ++nonTank;
+        if (sim.getUnit(ids[0])!.alive) ++withTank;
         pending.set(ev.target, sim.getTime());
         dmg += ev.amount; ++nBlows;
       });
@@ -53,10 +54,10 @@ for (const v of variants) {
       if (process.env.DBG) sim.getBus().subscribe('DamageDealt', (ev) => console.log('DMG', ev.ability, sim.getUnit(ev.source)?.name, '->', sim.getUnit(ev.target)?.name, ev.amount.toFixed(0)));
       sim.startFight();
       sim.runToEnd();
-      redirects += (sim.getLog().toText().match(/pulled onto/g) ?? []).length;
+      redirects += (sim.getLog().toText().match(/taken by/g) ?? []).length;
       if (killed) ++fightsWithKill;
     }
     const f = (n: number): string => (n / kSeeds).toFixed(2);
-    console.log(`F${floor}: ${f(nonTank)} | ${nonTank ? Math.round((100 * kills) / nonTank) + '%' : '-'} | ${Math.round((100 * fightsWithKill) / kSeeds)}% | ${f(tank)} | redirects/fight ${(redirects / kSeeds).toFixed(2)} | avg blow ${nBlows ? Math.round(dmg / nBlows) : '-'}`);
+    console.log(`F${floor}: ${f(nonTank)} | ${nonTank ? Math.round((100 * kills) / nonTank) + '%' : '-'} | ${Math.round((100 * fightsWithKill) / kSeeds)}% | ${f(tank)} | tank alive on ${nonTank ? Math.round((100 * withTank) / nonTank) : '-'}% | redirects/fight ${(redirects / kSeeds).toFixed(2)} | avg blow ${nBlows ? Math.round(dmg / nBlows) : '-'}`);
   }
 }

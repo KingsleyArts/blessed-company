@@ -473,6 +473,7 @@ export class RunManager {
     cfg.executeSequence = true;   // director Nov 29: Execute plays as a timed sequence (reticle, slashes, ground effect) with damage on the impact frames
     cfg.swingAbilities = ['CrushingBlow'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
     cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]);   // director Nov 29 (DRAFT: 60%): a Taunt in the first 0.9 s of the telegraph pulls the blow onto the tank
+    cfg.swingBodyguard = new Map([['CrushingBlow', 600]]);   // director Nov 29 (DRAFT: 600 units): a tank near the marked hero takes the blow instead, highest threat first
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
     cfg.abilityReachMult = new Map([['Execute', 1.4]]);   // director Nov 28: Execute reaches 40% past melee (DRAFT) so an Assassin chasing a target just out of reach still casts
     cfg.autoActives = this.auto;   // director Nov 23: heroes cast their actives by themselves only while Auto is on; otherwise the player taps them (castActives)

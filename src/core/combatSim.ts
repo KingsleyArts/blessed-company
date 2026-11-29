@@ -122,6 +122,8 @@ export interface CombatConfig {
   swingAbilities: string[];
   /** Swing abilities a Taunt can pull off their locked target: ability -> the share of the cast (0..1) during which a taunting hero takes the blow over (director Nov 29). Absent/0 = the lock holds. */
   swingRedirect: Map<string, number>;
+  /** Bodyguard (director Nov 29): a swing in this map that locks onto a hero who is not a frontline tank is taken by a tank standing within this many world units of that hero (highest threat on the caster first, then the closest), during the same window as swingRedirect. Absent/0 = off. */
+  swingBodyguard: Map<string, number>;
   /** The Assassin's Execute plays as a timed sequence (strikes land on their impact frames, see executeSeq.ts) instead of one instant hit. Off = instant (tests, soaks). */
   executeSequence: boolean;
   executeBase: ExecuteSeqConfig;
@@ -265,6 +267,7 @@ export function defaultCombatConfig(): CombatConfig {
     lastHealerAttacks: false,
     swingAbilities: [],
     swingRedirect: new Map(),
+    swingBodyguard: new Map(),
     executeSequence: false,
     executeBase: kExecuteBase,
     executeCombo: kExecuteCombo,
@@ -297,6 +300,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     projectileUnits: [...c.projectileUnits],
     swingAbilities: [...c.swingAbilities],
     swingRedirect: new Map(c.swingRedirect),
+    swingBodyguard: new Map(c.swingBodyguard),
     executeSequence: c.executeSequence,
     executeBase: c.executeBase,
     executeCombo: c.executeCombo,
@@ -1933,19 +1937,31 @@ export class CombatSim {
     const t = this.getUnit(u.castTarget);
     return t && t.alive && !t.removed ? t : undefined;
   }
-  /** A Taunt cast while an enemy's locked swing is still early in its telegraph (config swingRedirect) pulls the blow onto the taunting hero. Later than that the lock holds. */
+  /** An enemy's locked swing (config swingRedirect) can change hands early in its telegraph: a taunting hero takes it, else (config swingBodyguard) a frontline tank
+   *  standing near the marked hero steps in. Later than the window the lock holds. */
   private redirectSwing(u: Unit): void {
     if (!u.enemy || u.castKind !== CastKind.Ability) { u.swingRedirected = false; return; }
     const window = this.cfg.swingRedirect.get(u.castAbility) ?? 0;
     if (window <= 0 || u.castTotal <= 0 || u.castTotal - u.castLeft > window * u.castTotal + 1e-9) return;
-    const taunters = this.foes(u).filter((f) => f.alive && !f.removed && f.tauntEnemiesLeft > 0.0);
-    if (taunters.length === 0) return;
+    const foes = this.foes(u);
     const cur = this.getUnit(u.castTarget);
-    if (cur && taunters.includes(cur)) return;
-    const to = this.closestOf(u, taunters)!;
+    const taunters = foes.filter((f) => f.alive && !f.removed && f.tauntEnemiesLeft > 0.0);
+    let to: Unit | undefined;
+    let why = 'Taunt';
+    if (taunters.length > 0) { if (cur && taunters.includes(cur)) return; to = this.closestOf(u, taunters); }
+    else {
+      const range = this.cfg.swingBodyguard.get(u.castAbility) ?? 0;
+      if (range <= 0 || !cur || cur.behavior === Behavior.Frontline) return;
+      for (const f of foes) {
+        if (!f.alive || f.removed || f.summon || f.behavior !== Behavior.Frontline || dist(f, cur) > range) continue;
+        if (!to || this.threatValue(u, f.id) > this.threatValue(u, to.id) + 1e-9 || (Math.abs(this.threatValue(u, f.id) - this.threatValue(u, to.id)) <= 1e-9 && dist(f, cur) < dist(to, cur))) to = f;
+      }
+      why = 'bodyguard';
+    }
+    if (!to || to.id === u.castTarget) return;
     u.castTarget = to.id;
     u.swingRedirected = true;
-    this.note(`${this.label(u)}: ${u.castAbility} pulled onto ${this.label(to)} by Taunt`);
+    this.note(`${this.label(u)}: ${u.castAbility} taken by ${this.label(to)} (${why})`);
   }
   private updateTarget(u: Unit): void {
     const foes = this.foes(u);
