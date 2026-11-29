@@ -256,7 +256,7 @@ export class UnitView {
       img.setVisible(true).setPosition(foot.x, foot.y - bob * pxPerUu).setScale((heightUu * pxPerUu) / srcH).setDepth(100 + (y + 5000) / 100 - 0.5);
       si.shadow?.setDepth(100 + (y + 5000) / 100 - 0.6).fillStyle(0x000000, 0.3).fillEllipse(foot.x, foot.y, heightUu * 0.7 * pxPerUu, heightUu * 0.2 * pxPerUu);
     };
-    place('anvil', 'npc_anvil', info.anvil, 250, 310, 0);
+    place('anvil', 'npc_anvil', info.anvil, 250, 305, 0);
     place('goblin', 'npc_goblin_shop', info.goblin, 330, 180, Math.max(0, Math.sin(this.clock * 3.2)) * 6);
   }
 
