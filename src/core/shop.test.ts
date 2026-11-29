@@ -106,3 +106,31 @@ describe('the goblin\'s shop in a run', () => {
     expect(rm.inShop()).toBe(true);
   });
 });
+
+describe('the teleport crystal', () => {
+  it('shows idle until the quota is met, then ready, then charges for the delay before the floor changes', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true }));
+    rm.startRunWithFights(5);
+    const flow = rm.getFlow();
+    flow.onFightFinished(FightResult.Won);
+    const cp = flow.checkpoint();
+    const cn = flow.currentFloor().crystalNode;
+    cp.currentNode = cn;
+    cp.crystalFound = true;
+    cp.cleared = [...new Set([...cp.cleared, cn])];
+    cp.floorKills = 0;
+    expect(flow.restore(cp)).toBe(true);
+    expect(flow.quotaMet()).toBe(false);
+    expect(rm.crystalInfo()?.state).toBe('idle');
+    while (!flow.quotaMet()) flow.onEnemyKilled();
+    expect(rm.crystalInfo()?.state).toBe('ready');
+    rm.teleportDelay = 1;
+    const floor = flow.getRun().floorNumber;
+    expect(rm.teleportUp()).toBe(true);
+    expect(rm.crystalInfo()?.state).toBe('charging');
+    rm.tick(0.5);
+    expect(flow.getRun().floorNumber).toBe(floor);
+    rm.tick(0.6);
+    expect(flow.getRun().floorNumber).toBe(floor + 1);
+  });
+});

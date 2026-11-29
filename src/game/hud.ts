@@ -82,6 +82,7 @@ const kTune: TuneDef[] = [
   { id: 'hazeDepth', name: 'Room haze depth (share of view)', step: 0.02, min: 0, max: 0.5, tab: 3 },
   { id: 'hazeAlpha', name: 'Room haze darkness at edge', step: 0.05, min: 0, max: 1, tab: 3 },
   { id: 'pauseDim', name: 'Pause screen darkening', step: 0.05, min: 0, max: 1, tab: 3 },
+  { id: 'teleportDelay', name: 'Teleport delay (s the crystal charges after Ascend)', step: 0.1, min: 0, max: 5, tab: 3 },
   // Readability switches (director, Nov 20: pile-ups): 1 on, 0 off; shown as On / Off.
   { id: 'show:merge', name: 'Merge combat numbers (one total per unit, heals to the side)', step: 1, min: 0, max: 1, tab: 3 },
   { id: 'show:bars', name: 'Fewer health bars (enemies just hit, heroes when low; thinner)', step: 1, min: 0, max: 1, tab: 3 },
@@ -471,7 +472,7 @@ export class Hud {
   }
 
   private teleportOk(): boolean {
-    return this.snap.runActive && this.snap.canTeleport && this.inCrystalRoom() && !this.snap.fightPending && !this.rm.isTransitioning();
+    return this.snap.runActive && this.snap.canTeleport && this.inCrystalRoom() && !this.snap.fightPending && !this.rm.isTransitioning() && !this.rm.isTeleporting();
   }
 
   // ------------------------------------------------------------------------------------------ top bar and buttons
@@ -1304,6 +1305,7 @@ export class Hud {
     spriteSizes.party = this.tuneValue[9];
     kTune.forEach((d, i) => { if (d.id.startsWith('size:')) spriteSizes.unit[d.id.slice(5)] = this.tuneValue[i]; });
     // This runs every frame, so the room (an expensive repaint) is redrawn only when the haze really changed.
+    this.rm.teleportDelay = this.tuneValue[tuneRow('teleportDelay')];
     const hazeDepth = this.tuneValue[tuneRow('hazeDepth')], hazeAlpha = this.tuneValue[tuneRow('hazeAlpha')];
     if (hazeDepth !== roomHaze.depth || hazeAlpha !== roomHaze.alpha) {
       roomHaze.depth = hazeDepth;
@@ -1374,6 +1376,7 @@ export class Hud {
         case 'hazeDepth': return kHazeDefault.depth;
         case 'hazeAlpha': return kHazeDefault.alpha;
         case 'pauseDim': return 0.6;
+        case 'teleportDelay': return 1.5;
         case 'executeReach': return 1.4;   // runManager combatConfig abilityReachMult
       }
       return 1;

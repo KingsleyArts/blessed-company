@@ -63,6 +63,8 @@ export class UnitView {
   private overlay: Phaser.GameObjects.Graphics;
   /** The treasure chest of the current room (closed, then open once the party has opened it). */
   private chestImg: Phaser.GameObjects.Image | undefined;
+  private crystalImg: Phaser.GameObjects.Image | undefined;
+  private crystalShadow: Phaser.GameObjects.Graphics | undefined;
   private chestShadow: Phaser.GameObjects.Graphics | undefined;
   private shopImgs: { goblin?: Phaser.GameObjects.Image; anvil?: Phaser.GameObjects.Image; shadow?: Phaser.GameObjects.Graphics } = {};
   /** Recent hits, lunges and casts per sprite unit id (reset with each new fight's sim). */
@@ -235,6 +237,27 @@ export class UnitView {
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
     this.drawShopNpc();
+    this.drawCrystal();
+  }
+
+  /** The teleport crystal on its pedestal (director Nov 29): grey until the kill quota is met, lit once it is, and a bright beam while it charges. */
+  private drawCrystal(): void {
+    const info = this.rm.crystalInfo();
+    this.crystalShadow?.clear();
+    const key = info ? `npc_crystal_${info.state === 'idle' ? 'idle' : info.state === 'ready' ? 'ready' : 'charge'}` : '';
+    if (!info || !this.scene.textures.exists(key)) { this.crystalImg?.setVisible(false); return; }
+    const o = this.room.isTransitioning() ? this.room.stagedOffset() : { x: 0, y: 0 };
+    const x = info.x + o.x, y = info.y + o.y;
+    const foot = this.room.project(x, y, 0);
+    if (foot.depth <= 0) { this.crystalImg?.setVisible(false); return; }
+    const side = this.room.project(x + 100, y, 0);
+    const pxPerUu = Math.abs(side.x - foot.x) / 100;
+    const img = (this.crystalImg ??= this.scene.add.image(0, 0, key).setOrigin(0.5, 1));
+    if (img.texture.key !== key) img.setTexture(key);
+    const pulse = info.state === 'charging' ? 1 + 0.03 * Math.sin(this.clock * 18) : 1;
+    img.setVisible(true).setPosition(foot.x, foot.y).setScale((330 * pxPerUu) / 430 * pulse).setDepth(100 + (y + 5000) / 100 - 0.5);
+    this.crystalShadow ??= this.scene.add.graphics();
+    this.crystalShadow.setDepth(100 + (y + 5000) / 100 - 0.6).fillStyle(0x000000, 0.3).fillEllipse(foot.x, foot.y, 250 * pxPerUu, 60 * pxPerUu);
   }
 
   /** The gold goblin and her anvil in a Shop room (director Nov 29). She is an NPC: no unit, no stats, never in a fight. */

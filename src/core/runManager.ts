@@ -233,6 +233,9 @@ export class RunManager {
   private listeners: ((c: RunChange) => void)[] = [];
   private clock = 0;   // unscaled seconds (world time for the timers)
   private stepTimer: Timer | undefined;
+  /** Seconds the teleport crystal charges between the Ascend button and the next floor (tuning menu; director Nov 29). */
+  teleportDelay = 0;   // headless runs and tests teleport at once; the HUD sets the shipped value
+  private teleporting: { t: number } | undefined;
   lastGearDropText = '';
   lastGearDropTime = -100;
 
@@ -645,6 +648,10 @@ export class RunManager {
     }
     if (this.pickWaiting()) return;   // director Nov 29: the game holds still while a card pick is open
     if (this.flow.shopOpen()) return;   // the shop panel is open: nothing moves
+    if (this.teleporting) {
+      if (!this.paused) { this.teleporting.t += dt; if (this.teleporting.t >= this.teleportDelay) { this.teleporting = undefined; this.doTeleport(); } }
+      return;
+    }
     if (this.chest) this.tickChest(dt);
     const sim = this.sim;
     if (!sim || this.staged || sim.getState() !== FightState.Running) {
@@ -851,10 +858,10 @@ export class RunManager {
     return true;
   }
 
-  private stopTimers(): void { this.stepTimer = undefined; this.chest = undefined; }
+  private stopTimers(): void { this.stepTimer = undefined; this.chest = undefined; this.teleporting = undefined; }
 
   private canMoveManually(): boolean {
-    if (!this.flow.active() || this.transitioning || this.flow.fightPending() || this.chest) return false;
+    if (!this.flow.active() || this.transitioning || this.flow.fightPending() || this.chest || this.teleporting) return false;
     if (this.auto) this.setAuto(false);   // manual movement overrides Auto
     return true;
   }
@@ -882,7 +889,24 @@ export class RunManager {
   teleportUp(): boolean {
     if (!this.canMoveManually()) return false;
     if (this.flow.teleportRefusal() !== '') return false;
-    return this.doTeleport();
+    return this.beginTeleport();
+  }
+
+  isTeleporting(): boolean { return this.teleporting !== undefined; }
+  /** Starts the crystal's charge; the floor changes when the delay is up (at once when it is 0). */
+  private beginTeleport(): boolean {
+    if (this.teleporting) return true;
+    if (this.teleportDelay <= 0) return this.doTeleport();
+    this.teleporting = { t: 0 };
+    return true;
+  }
+  /** The teleport crystal in the current room, or undefined in a room without one. idle: the quota is not met; ready: it is; charging: Ascend was pressed. */
+  crystalInfo(): { x: number; y: number; state: 'idle' | 'ready' | 'charging'; charge: number } | undefined {
+    if (!this.flow.active() || !this.flow.inCrystalRoom() || !this.flow.isCrystalFound()) return undefined;
+    const node = this.flow.currentFloor().nodes[this.flow.currentNode()];
+    const h = this.sim?.config().arenaH ?? 1400;
+    const state = this.teleporting ? 'charging' : this.flow.canTeleport() ? 'ready' : 'idle';
+    return { x: node.type === RoomType.Treasure || node.type === RoomType.Shop ? 380 : 0, y: -h * 0.16, state, charge: this.teleporting ? Math.min(1, this.teleporting.t / Math.max(0.01, this.teleportDelay)) : 0 };
   }
 
   /** Leaves the run without ending it (Quit on the pause menu): the run save already taken stays, and the next Continue picks it up. */
@@ -936,7 +960,7 @@ export class RunManager {
 
   private advanceStep(): boolean {
     if (!this.auto || !this.flow.active() || !this.bot) return false;
-    if (this.transitioning || this.chest) return true;   // still walking in, or at a chest: look again after the next delay
+    if (this.transitioning || this.chest || this.teleporting) return true;   // still walking in, or at a chest: look again after the next delay
     if (this.flow.fightPending()) {
       this.startPendingFight();
       return false;
@@ -947,6 +971,7 @@ export class RunManager {
     if (choice.teleport) {
       // Unreal returns false here and waits for the new floor's start-room fight to schedule the next step. A start room with an
       // empty pack has no fight, so Unreal's Auto stalled there; keep stepping when no fight is pending (fix noted in the Stage 4 report).
+      if (this.teleportDelay > 0) return this.beginTeleport();
       return this.doTeleport() && this.flow.active() && !this.flow.fightPending();
     }
     if (choice.node < 0) {
