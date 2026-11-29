@@ -318,7 +318,7 @@ export class UnitView {
   private drawChest(scale: number): void {
     const info = this.rm.chestInfo();
     this.chestShadow?.clear();
-    const key = info ? (info.open ? 'chest_open' : 'chest_closed') : '';
+    const key = info ? `chest_${info.silver ? 'silver_' : ''}${info.open ? 'open' : 'closed'}` : '';
     if (!info || !this.scene.textures.exists(key)) { this.chestImg?.setVisible(false); return; }
     const o = this.room.isTransitioning() ? this.room.stagedOffset() : { x: 0, y: 0 };
     const x = info.x + o.x, y = info.y + o.y;

@@ -705,12 +705,12 @@ export class RunManager {
     return { x: c.x + (i - (n - 1) / 2) * 190, y: c.y + 240 };
   }
   /** The chest to draw in the current room, or undefined when the room has none: `open` once the party has lifted the lid. */
-  chestInfo(): { x: number; y: number; open: boolean; phase: 'none' | 'walk' | 'talk' | 'open' } | undefined {
+  chestInfo(): { x: number; y: number; open: boolean; silver: boolean; phase: 'none' | 'walk' | 'talk' | 'open' } | undefined {
     if (!this.flow.chestEnabled() || !this.flow.active()) return undefined;
     const node = this.flow.currentFloor().nodes[this.flow.currentNode()];
     if (node.type !== RoomType.Treasure) return undefined;
     const c = this.chestSpot();
-    return { x: c.x, y: c.y, open: this.flow.isCleared(node.id) || this.chest?.phase === 'open', phase: this.chest?.phase ?? 'none' };
+    return { x: c.x, y: c.y, open: this.flow.isCleared(node.id) || this.chest?.phase === 'open', silver: node.silver === true, phase: this.chest?.phase ?? 'none' };
   }
   private startChestSequence(): void {
     if (this.chest || !this.flow.chestWaiting()) return;

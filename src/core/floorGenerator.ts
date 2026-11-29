@@ -44,6 +44,8 @@ export interface Node {
   shape: number; // bit d set (1 << Dir) when the room has a door in direction d
   isDeadEnd: boolean;
   isRescueRoom: boolean;
+  /** A Treasure room whose chest is silver (an Essence pick) instead of gold (a weapon or armor upgrade); director Nov 29. */
+  silver?: boolean;
 }
 
 export interface Floor {
@@ -114,6 +116,8 @@ export interface Config {
   reinforcementSize: number;
   /** Every Nth floor (not a boss floor) turns one far Combat room into the gold goblin's Shop; 0 = never (the default, so the rule sweeps never see one). */
   shopEvery: number;
+  /** Share of Treasure rooms holding a silver chest (Essence); 0 = none (the default). Chosen from the floor seed without touching the map stream. */
+  silverShare: number;
 }
 
 const INT_MAX = 2147483647;
@@ -147,6 +151,7 @@ export function defaultConfig(): Config {
     combatReinforcementChance: 0.3,
     reinforcementSize: 2,
     shopEvery: 0,
+    silverShare: 0,
   };
 }
 
@@ -608,6 +613,15 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
     const far = pool.filter((n) => dist[n.id] >= 2);
     if (far.length > 0) pool = far;
     if (pool.length > 0) pool[Number((BigInt(f.seed) * 2654435761n >> 7n) % BigInt(pool.length))].type = RoomType.Shop;
+  }
+
+  // --- 2c. Silver chests (director Nov 29): a seeded share of the Treasure rooms hold Essence instead of gear.
+  if (cfg.silverShare > 0) {
+    for (const n of f.nodes) {
+      if (n.type !== RoomType.Treasure) continue;
+      const h = Number(((BigInt(f.seed) * 2654435761n + BigInt(n.id + 1) * 40503n * 7919n) >> 5n) % 1000n) / 1000;
+      if (h < cfg.silverShare) n.silver = true;
+    }
   }
 
   // --- 3. Enemy packs and reinforcement waves
