@@ -10,6 +10,10 @@ export interface RunConfig {
   goldElite: number;
   goldBoss: number;
   goldTreasure: number;
+  /** The gold goblin's prices on floor 1 (DRAFT, director Nov 29); each later floor adds shopPriceGrowth of the base. */
+  shopGearPrice: number;
+  shopEssencePrice: number;
+  shopPriceGrowth: number;
   startParty: string[];
   rescueClass: string;
   rescueExtraEnemies: number;
@@ -34,6 +38,9 @@ export function defaultRunConfig(): RunConfig {
     goldElite: 25,
     goldBoss: 50,
     goldTreasure: 15,
+    shopGearPrice: 40,
+    shopEssencePrice: 70,
+    shopPriceGrowth: 0.1,
     startParty: ['Warrior', 'Mage'],
     rescueClass: 'Priest',
     rescueExtraEnemies: 1,

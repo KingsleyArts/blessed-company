@@ -64,6 +64,7 @@ export class UnitView {
   /** The treasure chest of the current room (closed, then open once the party has opened it). */
   private chestImg: Phaser.GameObjects.Image | undefined;
   private chestShadow: Phaser.GameObjects.Graphics | undefined;
+  private shopImgs: { goblin?: Phaser.GameObjects.Image; anvil?: Phaser.GameObjects.Image; shadow?: Phaser.GameObjects.Graphics } = {};
   /** Recent hits, lunges and casts per sprite unit id (reset with each new fight's sim). */
   private fx = new Map<number, HeroFx>();
   /** The clock time each unit was last damaged (fewer health bars). */
@@ -233,6 +234,30 @@ export class UnitView {
     if (!sim) this.blooms = [];
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
+    this.drawShopNpc();
+  }
+
+  /** The gold goblin and her anvil in a Shop room (director Nov 29). She is an NPC: no unit, no stats, never in a fight. */
+  private drawShopNpc(): void {
+    const info = this.rm.shopInfo();
+    const si = this.shopImgs;
+    si.shadow?.clear();
+    const ok = info !== undefined && this.scene.textures.exists('npc_goblin_shop') && this.scene.textures.exists('npc_anvil');
+    if (!ok) { si.goblin?.setVisible(false); si.anvil?.setVisible(false); return; }
+    const o = this.room.isTransitioning() ? this.room.stagedOffset() : { x: 0, y: 0 };
+    si.shadow ??= this.scene.add.graphics();
+    const place = (who: 'goblin' | 'anvil', key: string, at: { x: number; y: number }, heightUu: number, srcH: number, bob: number): void => {
+      const x = at.x + o.x, y = at.y + o.y;
+      const foot = this.room.project(x, y, 0);
+      if (foot.depth <= 0) { si[who]?.setVisible(false); return; }
+      const side = this.room.project(x + 100, y, 0);
+      const pxPerUu = Math.abs(side.x - foot.x) / 100;
+      const img = (si[who] ??= this.scene.add.image(0, 0, key).setOrigin(0.5, 1));
+      img.setVisible(true).setPosition(foot.x, foot.y - bob * pxPerUu).setScale((heightUu * pxPerUu) / srcH).setDepth(100 + (y + 5000) / 100 - 0.5);
+      si.shadow?.setDepth(100 + (y + 5000) / 100 - 0.6).fillStyle(0x000000, 0.3).fillEllipse(foot.x, foot.y, heightUu * 0.7 * pxPerUu, heightUu * 0.2 * pxPerUu);
+    };
+    place('anvil', 'npc_anvil', info.anvil, 250, 310, 0);
+    place('goblin', 'npc_goblin_shop', info.goblin, 330, 180, Math.max(0, Math.sin(this.clock * 3.2)) * 6);
   }
 
   /** The Treasure room's chest (director, Nov 28), standing in the room like an enemy would: in the next room while the party walks over. */

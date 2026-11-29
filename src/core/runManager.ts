@@ -24,7 +24,7 @@ import { RosterResult, activeParty, kActiveSlots, rosterIsActive, rosterOwns, ro
 import { RunBot } from './runBot';
 import type { AutoMode } from './runAuto';
 import { RunStats, type DamageReport, type RoomDamage } from './runStats';
-import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults } from './runFlow';
+import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults, type ShopItem } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
@@ -190,9 +190,11 @@ export interface RunManagerOptions {
   treasureChest: boolean;
   /** Roguelite cards (branch roguelite-cards): in-run upgrades are card picks (1 of 3) instead of Essence stat ranks. Off keeps the Essence sidebar. */
   cards: boolean;
+  /** The gold goblin's Shop room on every other floor (director, Nov 29). Off keeps the generator's rooms as they were. */
+  shop: boolean;
 }
 
-export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, cards: false, ...over });
+export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, cards: false, shop: false, ...over });
 
 /** The test setup of the next playable run (one shot): start floor and the Priest already in the party (tol.NextRun). */
 export interface NextRunSetup { startFloor: number; priest: boolean }
@@ -332,7 +334,7 @@ export class RunManager {
     const gold = this.flow.consumeGoldDelta();
     if (this.debugRun) this.flow.consumePriestUnlock();   // a debug run pays nothing into the save: no Faith, no Priestess, no best floor, no permanent gear
     else if (gold !== 0) {
-      this.meta.gold = Math.min(kMetaMaxGold, this.meta.gold + gold);
+      this.meta.gold = Math.min(kMetaMaxGold, Math.max(0, this.meta.gold + gold));
       changed = true;
     }
     if (!this.debugRun && this.flow.consumePriestUnlock() && !this.meta.priestUnlocked) {
@@ -401,6 +403,7 @@ export class RunManager {
     this.flow.setGearChoice(this.opts.gearChoice);
     this.flow.setChestMode(this.opts.treasureChest);
     this.flow.setCardMode(this.opts.cards);
+    this.flow.setShopMode(this.opts.shop);
     if (this.floorSize) this.flow.setFloorSize(this.floorSize);
     this.ensureMetaLoaded();
     this.grantStartingPriest();
@@ -640,6 +643,7 @@ export class RunManager {
       t.fn();
     }
     if (this.pickWaiting()) return;   // director Nov 29: the game holds still while a card pick is open
+    if (this.flow.shopOpen()) return;   // the shop panel is open: nothing moves
     if (this.chest) this.tickChest(dt);
     const sim = this.sim;
     if (!sim || this.staged || sim.getState() !== FightState.Running) {
@@ -656,6 +660,33 @@ export class RunManager {
     }
     if (this.accumulator >= step) this.accumulator = 0;
     if (sim.finished()) this.finishFight();
+  }
+
+  // ------------------------------------------------------------------------------------------ the gold goblin's shop (director, Nov 29)
+  shopEnabled(): boolean { return this.flow.shopEnabled(); }
+  /** The shop panel is open in the current Shop room; the game holds still meanwhile, like a card pick. */
+  shopOpen(): boolean { return this.flow.shopOpen(); }
+  /** The party stands in a Shop room (panel open or not). */
+  inShop(): boolean { return this.flow.inShop(); }
+  getShopStock(): ShopItem[] { return this.flow.getShopStock(); }
+  buyShopItem(index: number): boolean {
+    if (!this.flow.buyShopItem(index)) return false;
+    this.syncMeta();
+    this.notify(RunChange.EssenceChanged);
+    this.takeRunSave(true);
+    return true;
+  }
+  openShop(): void { this.flow.openShop(); }
+  closeShop(): void {
+    this.flow.closeShop();
+    this.takeRunSave(true);
+    if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
+  }
+  /** Where the goblin and her anvil stand in the Shop room (north side, like the chest), or undefined outside a Shop. */
+  shopInfo(): { goblin: { x: number; y: number }; anvil: { x: number; y: number } } | undefined {
+    if (!this.flow.shopEnabled() || !this.flow.active() || !this.flow.inShop()) return undefined;
+    const h = this.sim?.config().arenaH ?? 1400;
+    return { goblin: { x: 120, y: -h * 0.14 }, anvil: { x: -190, y: -h * 0.12 } };
   }
 
   // ------------------------------------------------------------------------------------------ treasure chest (director, Nov 28)
@@ -772,6 +803,7 @@ export class RunManager {
     flow.setGearChoice(this.opts.gearChoice);
     flow.setChestMode(this.opts.treasureChest);
     flow.setCardMode(this.opts.cards);
+    flow.setShopMode(this.opts.shop);
     if (this.floorSize) flow.setFloorSize(this.floorSize);
     this.flow = flow;
     this.stats.reset();   // a resumed run starts its report afresh
@@ -908,7 +940,7 @@ export class RunManager {
       this.startPendingFight();
       return false;
     }
-    if (this.pickWaiting()) return true;   // director Nov 29: Auto never chooses a card; it waits for the player
+    if (this.pickWaiting() || this.flow.shopOpen()) return true;   // director Nov 29: Auto never chooses a card or buys; it waits for the player
     // Nov 14: the Auto button never spends Gold (buying upgrades stays the player's input); only the soak bot does.
     const choice = this.bot.choose(this.flow, this.sim ? partyHpFraction(this.sim) : 1.0, this.autoMode);
     if (choice.teleport) {

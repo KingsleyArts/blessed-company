@@ -293,7 +293,9 @@ export class Hud {
     if (this.opts.testing && this.menuOpen() && this.menu.page === 'tuning') this.drawTune(L, S);
     this.drawPortraits(L, S);
     this.drawGearToast(L, S);
-    if (!this.drawCardPick(L, S)) this.drawGearChoice(L, S);
+    const picking = this.drawCardPick(L, S);
+    if (!picking) this.drawGearChoice(L, S);
+    if (!picking && this.rm.getPendingGear().length === 0) this.drawShop(L, S);
     this.hideUnusedFaces();
   }
 
@@ -719,6 +721,10 @@ export class Hud {
           break;
         case RoomType.Exit:
           this.triangle(cx, cy, 1.2 * H, 0, lin(0.3, 0.95, 0.5), a);
+          break;
+        case RoomType.Shop:   // a gold coin: the goblin's shop
+          g.fillStyle(lin(1, 0.82, 0.2), a).fillCircle(cx, cy, 0.85 * H);
+          g.fillStyle(lin(0.72, 0.5, 0.08), a).fillCircle(cx, cy, 0.5 * H);
           break;
       }
     }
@@ -1186,6 +1192,47 @@ export class Hud {
   }
 
   /** Found gear waits for the player to pick the hero it goes to (director, Nov 21): a banner over the room with one button per hero. */
+  /** The gold goblin's shop (director Nov 29): her wares over the room while the party stands in a Shop room. Buying takes gold at once; closing
+   *  the panel leaves the stock as it is, and a small button brings it back. The game holds still while it is open. */
+  private drawShop(L: Layout, S: number): void {
+    if (!this.snap.runActive || this.snap.runEnded || this.overlayOpen || !this.rm.inShop()) return;
+    if (!this.rm.shopOpen()) {
+      const b = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - 170 * S), L.roomArea.bottom() - 54 * S, 170 * S, 38 * S);
+      const hover = b.contains(this.mouse.x, this.mouse.y);
+      this.frame(b, lin(0.1, 0.09, 0.2), 0.95, hover, false);
+      this.texts.centered('sh.reopen', 'Shop', b, kBaseFontPx * 1.4 * S, lin(1, 0.92, 0.6));
+      this.hit(b, 3, () => this.rm.openShop());
+      return;
+    }
+    const stock = this.rm.getShopStock();
+    const gold = this.rm.getFlow().getRun().gold;
+    const w = Math.min(0.96 * L.roomArea.w, 780 * S);
+    const h = Math.min(0.8 * L.roomArea.h, 330 * S);
+    const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 40 * S, w, h);
+    plate(this.g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
+    this.hit(r, 2, () => undefined);
+    this.texts.centered('sh.title', 'Fresh from the forge! What will it be?', new Rect(r.x, r.y + 4 * S, r.w, 28 * S), kBaseFontPx * 1.5 * S, lin(1, 0.92, 0.6));
+    this.texts.at('sh.gold', `Gold ${gold}`, r.right() - 12 * S, r.y + 10 * S, kBaseFontPx * 1.3 * S, lin(1, 0.85, 0.3), 1, 0);
+    const pad = 8 * S, n = stock.length, bw = (r.w - pad * (n + 1)) / n, bh = r.h - 36 * S - 50 * S;
+    stock.forEach((it, i) => {
+      const b = new Rect(r.x + pad + i * (bw + pad), r.y + 36 * S, bw, bh);
+      const afford = gold >= it.price && !it.sold;
+      const hover = afford && b.contains(this.mouse.x, this.mouse.y);
+      const rc = it.kind === 'rareEssence' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : lin(0.95, 0.8, 0.4);
+      plate(this.g, b, S, it.sold ? lin(0.06, 0.06, 0.08) : lin(0.1, 0.09, 0.2), { edge: hover ? kHud.goldLit : it.sold ? lin(0.25, 0.25, 0.3) : rc, radius: 5 * S, sheen: hover ? 0.12 : 0.04 });
+      this.texts.fit(`sh.n${i}`, it.name, new Rect(b.x + 8 * S, b.y + 6 * S, b.w - 16 * S, 26 * S), kBaseFontPx * 1.45 * S, it.sold ? lin(0.5, 0.5, 0.55) : kTextLight);
+      this.wrap(`sh.t${i}`, it.text, b.x + 10 * S, b.y + 40 * S, bw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
+      const pr = new Rect(b.x + 10 * S, b.bottom() - 34 * S, b.w - 20 * S, 26 * S);
+      this.texts.centered(`sh.p${i}`, it.sold ? 'Sold' : `${it.price} gold`, pr, kBaseFontPx * 1.3 * S, it.sold ? lin(0.5, 0.5, 0.55) : afford ? lin(1, 0.85, 0.3) : lin(0.9, 0.35, 0.3), 1, true);
+      if (afford) this.hit(b, 3, () => { this.rm.buyShopItem(i); this.sideDirty = true; });
+    });
+    const leave = new Rect(r.x + 0.5 * (r.w - 180 * S), r.bottom() - 42 * S, 180 * S, 34 * S);
+    const lh = leave.contains(this.mouse.x, this.mouse.y);
+    this.frame(leave, lin(0.1, 0.09, 0.2), 0.95, lh, false);
+    this.texts.centered('sh.leave', 'Leave shop', leave, kBaseFontPx * 1.3 * S, kTextLight);
+    this.hit(leave, 3, () => this.rm.closeShop());
+  }
+
   private drawGearChoice(L: Layout, S: number): void {
     const pending = this.rm.getPendingGear();
     const party = this.party();

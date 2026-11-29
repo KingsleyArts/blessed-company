@@ -6,8 +6,8 @@ export { Rng, floorSeed } from './rng';
 
 // ---------------------------------------------------------------- Types
 // Rest is RETIRED (never generated); the value stays so Boss and Exit keep their numbers.
-export enum RoomType { Combat = 0, Elite = 1, Treasure = 2, Rest = 3, Boss = 4, Exit = 5 }
-export const kRoomTypeCount = 6;
+export enum RoomType { Combat = 0, Elite = 1, Treasure = 2, Rest = 3, Boss = 4, Exit = 5, Shop = 6 }
+export const kRoomTypeCount = 7;
 export const kRollableRoomTypes = 3; // Combat, Elite, Treasure
 
 export enum EnemyType { Grunt = 0, Brute = 1, Archer = 2, Shaman = 3 }
@@ -112,6 +112,8 @@ export interface Config {
   tutorialPackMax: number;
   combatReinforcementChance: number;
   reinforcementSize: number;
+  /** Every Nth floor (not a boss floor) turns one far Combat room into the gold goblin's Shop; 0 = never (the default, so the rule sweeps never see one). */
+  shopEvery: number;
 }
 
 const INT_MAX = 2147483647;
@@ -132,8 +134,8 @@ export function defaultConfig(): Config {
       { maxFloor: 2, weights: [55, 10, 15] },
       { maxFloor: INT_MAX, weights: [45, 20, 10] },
     ],
-    packSizeMin: [2, 4, 0, 0, 5, 0],
-    packSizeMax: [4, 5, 0, 0, 5, 0],
+    packSizeMin: [2, 4, 0, 0, 5, 0, 0],
+    packSizeMax: [4, 5, 0, 0, 5, 0, 0],
     enemyWeights: [40, 20, 25, 15],
     rescueFloor: 2,
     tutorialFloor: 1,
@@ -144,6 +146,7 @@ export function defaultConfig(): Config {
     tutorialPackMax: 2,
     combatReinforcementChance: 0.3,
     reinforcementSize: 2,
+    shopEvery: 0,
   };
 }
 
@@ -597,6 +600,16 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
     typed[n.id] = true;
   }
 
+  // --- 2b. The shop (director Nov 29): every Nth floor one Combat room away from the start becomes the goblin's Shop. Chosen from the floor seed
+  // without touching the map stream, so nothing else on the floor moves.
+  if (cfg.shopEvery > 0 && floorNumber % cfg.shopEvery === 0 && !rescueLayout && !tutorial) {
+    const dist = doorDistances(f, f.startNode);
+    let pool = f.nodes.filter((n) => !n.isStart && n.type === RoomType.Combat);
+    const far = pool.filter((n) => dist[n.id] >= 2);
+    if (far.length > 0) pool = far;
+    if (pool.length > 0) pool[Number((BigInt(f.seed) * 2654435761n >> 7n) % BigInt(pool.length))].type = RoomType.Shop;
+  }
+
   // --- 3. Enemy packs and reinforcement waves
   const mix = tutorial ? [1, 0, 0, 0] : cfg.enemyWeights;
   f.totalEnemies = 0;
@@ -622,7 +635,7 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
 
   // --- 4. Hidden teleport crystal
   {
-    let eligible: number[] = f.nodes.filter((n) => !n.isStart).map((n) => n.id);
+    let eligible: number[] = f.nodes.filter((n) => !n.isStart && n.type !== RoomType.Shop).map((n) => n.id);
     const nearCrystal = cfg.tutorialFloor > 0 && floorNumber === cfg.tutorialFloor && !rescueLayout;
     if (nearCrystal && cfg.tutorialCrystalMaxDistance > 0) {
       const dist = doorDistances(f, f.startNode); // same breadth-first distances as the C++ inline loop

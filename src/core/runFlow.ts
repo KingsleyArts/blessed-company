@@ -38,6 +38,7 @@ export function roomTypeName(t: RoomType): string {
     case RoomType.Rest: return 'Rest';
     case RoomType.Boss: return 'Boss';
     case RoomType.Exit: return 'Exit';
+    case RoomType.Shop: return 'Shop';
   }
   return '?';
 }
@@ -87,6 +88,8 @@ export interface FlowCheckpoint {
   pendingGear?: PendingGear[];
   /** Roguelite cards (card mode only): the taken cards, picks waiting with their rare bonus, rooms since the last pick, the offer on screen and the offer stream. */
   cards?: { taken: [string, string[]][]; bonus: number[]; since: number; offer: string[]; rng: bigint };
+  /** Shop stock already bought on this floor, by item index (absent in older saves). */
+  shopSold?: number[];
 }
 
 /** What the combat layer needs to run one fight room. */
@@ -110,7 +113,7 @@ export const makeFightSpec = (): FightSpec => ({
   waveEnemies: [], seed: 0n,
 });
 
-export enum EntryKind { Rejected, Fight, Treasure, Passed, Exit }
+export enum EntryKind { Rejected, Fight, Treasure, Passed, Exit, Shop }
 export interface RoomEntry {
   kind: EntryKind;
   gold: number;
@@ -161,12 +164,17 @@ export function formatRoomLine(floor: number, node: number, room: string, result
 export interface PartyLuck { essencePerKill: number; essencePerRoom: number; goldPerKill: number; goldPerRoom: number }
 export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: number; /** false when a permanent upgrade's roll failed (dungeonLevel is then the unchanged level). */ landed: boolean }
 /** A found piece of gear waiting for the player to pick a hero. `suggested` is the hero the old random roll picked (what Auto gives it to). */
-export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean }
+export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** Bought in the shop: the upgrade always lands. */ sure?: boolean }
+
+/** One thing the gold goblin sells. `kind` is what it gives: a weapon or armor upgrade (the player picks the hero), an Essence pick, or a better Essence pick. */
+export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rareEssence'; name: string; text: string; price: number; sold: boolean }
 
 const FIGHT_SEED_MUL = 0xa24baed4963ee407n;
 /** Roguelite cards: a pick every this many cleared ordinary rooms (DRAFT), on top of floor clears, Elites, bosses and chests. */
 export const kRoomsPerPick = 3;
 const CARD_SEED_XOR = 0xc0de5eed1234abcdn;
+/** Items the goblin sells on a floor (getShopStock). */
+const kShopSlots = 4;
 const CHEST_SEED_MUL = 0x9fb21c651e98df25n;
 const GEAR_SEED_XOR = 0x6ea2d40f5eedc0den;
 
@@ -199,6 +207,12 @@ export class RunFlow {
   private chestNode = -1;
   /** Treasure rooms of this floor whose guards are already beaten. */
   private guardsDown = new Set<number>();
+  /** The gold goblin's shop (live game): off, the Shop room is just passed through. */
+  private shopMode = false;
+  /** Items bought from this floor's shop, by index. */
+  private shopSold = new Set<number>();
+  /** The party stands in the shop and its panel is open (closing it only hides the panel; the stock stays). */
+  private shopPanel = false;
   /** Permanent gear mode (live game): upgrades are permanent levels kept in this map (the MetaSave's), rolled against upgradeChance. */
   private permGear: Map<string, number> | undefined;
   private pendingGear: PendingGear[] = [];
@@ -336,6 +350,7 @@ export class RunFlow {
       gearRng: this.gearRng.getState(),
       ...(this.pendingGear.length > 0 ? { pendingGear: this.pendingGear.map((p) => ({ ...p })) } : {}),
       ...(this.cardMode ? { cards: this.cardsCheckpoint() } : {}),
+      ...(this.shopSold.size > 0 ? { shopSold: [...this.shopSold] } : {}),
     };
   }
 
@@ -370,6 +385,7 @@ export class RunFlow {
     this.results.outcome = RunOutcome.InProgress;
     this.resetFloorState();
     for (const i of cp.cleared) this.cleared[i] = 1;
+    for (const i of cp.shopSold ?? []) if (Number.isInteger(i) && i >= 0 && i < kShopSlots) this.shopSold.add(i);
     this.crystalFound = cp.crystalFound;
     this.bossKilled = cp.bossKilled;
     this.floorKills = cp.floorKills;
@@ -473,6 +489,58 @@ export class RunFlow {
   /** Choice mode (the live game): found gear waits for the player to pick a hero instead of going to a random one. Off keeps the
    *  random hero, which the soaks and the Unreal parity rely on. The rolls are drawn either way, so the random stream never changes. */
   setGearChoice(on: boolean): void { this.gearChoice = on; }
+  // ---- the gold goblin's shop (director Nov 29) ----
+  /** Every other floor has a Shop room. Off, the generator makes none and the soaks never see one. */
+  setShopMode(on: boolean): void {
+    this.shopMode = on;
+    this.cfg.floor.shopEvery = on ? 2 : 0;
+  }
+  shopEnabled(): boolean { return this.shopMode; }
+  /** The party stands in this floor's Shop room (a pending fight cannot be: the room has no pack). */
+  inShop(): boolean {
+    return this.shopMode && this.run.active && !this.pendingFight && this.run.floor.nodes[this.run.currentNode]?.type === RoomType.Shop;
+  }
+  shopOpen(): boolean { return this.inShop() && this.shopPanel; }
+  openShop(): void { if (this.inShop()) this.shopPanel = true; }
+  /** Hides the panel. The room counts as visited from now on, so Auto does not come back for it. */
+  closeShop(): void {
+    if (!this.shopPanel) return;
+    this.shopPanel = false;
+    this.markCleared(this.run.currentNode);
+  }
+  /** What the goblin has on this floor: gear for the player's pick of hero, and Essence. Prices rise a little each floor. */
+  getShopStock(): ShopItem[] {
+    const f = this.run.floorNumber;
+    const grow = 1 + Math.max(0, this.cfg.shopPriceGrowth) * Math.max(0, f - 1);
+    const gear = Math.max(1, Math.round(this.cfg.shopGearPrice * grow)), ess = Math.max(1, Math.round(this.cfg.shopEssencePrice * grow));
+    const base: Omit<ShopItem, 'sold'>[] = [
+      { kind: 'weapon', name: 'Weapon upgrade', text: 'One hero\'s weapon gets stronger.', price: gear },
+      { kind: 'armor', name: 'Armor upgrade', text: 'One hero\'s armor gets stronger.', price: gear },
+      { kind: 'essence', name: 'Essence', text: 'Choose 1 of 3 ability-changing Essences.', price: ess },
+      { kind: 'rareEssence', name: 'Rare Essence', text: 'Choose 1 of 3, leaning toward Rare and Epic.', price: Math.round(ess * 1.6) },
+    ];
+    return base.map((b, i) => ({ ...b, sold: this.shopSold.has(i) }));
+  }
+  /** Buys item `index` with the run's gold. False, changing nothing, when it is sold, too dear, or the party is not in the shop. */
+  buyShopItem(index: number): boolean {
+    if (!this.inShop()) return false;
+    const it = this.getShopStock()[index];
+    if (!it || it.sold || this.run.gold < it.price) return false;
+    if (!this.cardMode && (it.kind === 'essence' || it.kind === 'rareEssence')) return false;
+    this.run.gold -= it.price;
+    this.unsavedGold -= it.price;
+    this.shopSold.add(index);
+    if (it.kind === 'weapon' || it.kind === 'armor') {
+      const slot = it.kind === 'weapon' ? GearSlot.Weapon : GearSlot.Armor;
+      const suggested = this.run.party[0] ?? '';
+      if (this.gearChoice) this.pendingGear.push({ slot, suggested, sure: true });
+      else if (suggested !== '') this.applyGear(suggested, slot, true);
+    } else {
+      this.grantPick(it.kind === 'rareEssence' ? 0.3 : 0.1);
+    }
+    return true;
+  }
+
   /** Director Nov 28: treasure rooms hold a chest to walk to and open, and half of them hold guards that must fall first. */
   setChestMode(on: boolean): void { this.chestMode = on; }
   chestEnabled(): boolean { return this.chestMode; }
@@ -517,7 +585,7 @@ export class RunFlow {
     }
     if (!this.run.party.includes(className)) return false;
     this.pendingGear.splice(index, 1);
-    this.applyGear(className, p.slot);
+    this.applyGear(className, p.slot, p.sure === true);
     return true;
   }
   consumeGoldDelta(): number {
@@ -561,7 +629,7 @@ export class RunFlow {
       r.last = this.travel(next);
       if (r.last.kind === EntryKind.Rejected) break;
       r.walked.push(next);
-      if (r.last.kind === EntryKind.Fight || this.chestNode === next) break;   // a chest has to be opened before the walk goes on
+      if (r.last.kind === EntryKind.Fight || r.last.kind === EntryKind.Shop || this.chestNode === next) break;   // a chest has to be opened before the walk goes on
     }
     r.arrived = r.walked.length > 0 && r.walked[r.walked.length - 1] === r.path[r.path.length - 1];
     return r;
@@ -641,6 +709,8 @@ export class RunFlow {
     this.floorKills = 0;
     this.chestNode = -1;
     this.guardsDown.clear();
+    this.shopSold.clear();
+    this.shopPanel = false;
   }
   private markCleared(node: number): void {
     if (node >= 0 && node < this.cleared.length) this.cleared[node] = 1;
@@ -663,11 +733,11 @@ export class RunFlow {
     else if (party) for (const c of this.run.party) this.applyGear(c, slot);
     else this.applyGear(className, slot);
   }
-  private applyGear(className: string, slot: GearSlot): void {
+  private applyGear(className: string, slot: GearSlot, sure = false): void {
     const key = gearKey(className, slot);
     if (this.permGear) {
       const cur = this.permanentLevel(className, slot);
-      const landed = this.gearRng.nextDouble() < this.upgradeChanceFor(className, slot);
+      const landed = this.gearRng.nextDouble() < this.upgradeChanceFor(className, slot) || sure;
       if (landed) this.permGear.set(key, cur + 1);
       this.drops.push({ className, slot, dungeonLevel: landed ? cur + 1 : cur, landed });
       return;
@@ -701,6 +771,12 @@ export class RunFlow {
     const node = this.run.floor.nodes[this.run.currentNode];
     if (node.hasCrystal) this.crystalFound = true;
     const e: RoomEntry = { kind: EntryKind.Rejected, gold: 0 };
+    this.shopPanel = false;
+    if (this.shopMode && node.type === RoomType.Shop) {   // the goblin is always at home, whether or not the party has been before
+      this.shopPanel = true;
+      e.kind = EntryKind.Shop;
+      return e;
+    }
     if (this.isCleared(node.id)) {
       e.kind = EntryKind.Passed;
       return e;

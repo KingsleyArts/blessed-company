@@ -82,7 +82,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
       if (typeof p !== 'object' || p === null) return undefined;
       const pj = p as Json;
       if (!isInt(pj.slot) || !isStr(pj.suggested)) return undefined;
-      pendingGear.push({ slot: pj.slot, suggested: pj.suggested, ...(pj.party === true ? { party: true } : {}) });
+      pendingGear.push({ slot: pj.slot, suggested: pj.suggested, ...(pj.party === true ? { party: true } : {}), ...(pj.sure === true ? { sure: true } : {}) });
     }
   }
   let cards: FlowCheckpoint['cards'];
@@ -98,6 +98,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
     }
     cards = { taken, bonus: [...(cj.bonus as number[])], since: cj.since, offer: [...(cj.offer as string[])], rng };
   }
+  if (f.shopSold !== undefined && (!Array.isArray(f.shopSold) || !(f.shopSold as unknown[]).every(isInt))) return undefined;
   if (!Array.isArray(f.sidebar)) return undefined;
   const sidebar: FlowCheckpoint['sidebar'] = [];
   for (const c of f.sidebar as unknown[]) {
@@ -129,6 +130,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
       sidebar, dungeonGear: f.dungeonGear.map(([k, v]) => [k, v] as [string, number]),
       ...(pendingGear && pendingGear.length > 0 ? { pendingGear } : {}),
       ...(cards ? { cards } : {}),
+      ...(Array.isArray(f.shopSold) && f.shopSold.length > 0 ? { shopSold: [...(f.shopSold as number[])] } : {}),
     },
     units,
     gauge: r.gauge,
