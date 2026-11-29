@@ -311,7 +311,7 @@ export class UnitView {
         const a = fade(seq.cutAt);
         if (age >= vc.slashDuration || a <= 0 || !exist(key)) { s.img?.destroy(); seq.slashes.splice(k, 1); continue; }
         unitAt(s.target, s);
-        s.img ??= this.scene.add.image(0, 0, key, 0);
+        s.img ??= this.scene.add.image(0, 0, key, 0).setFlipX(seq.combo && s.index === 1);   // the second Blade Dance slash is mirrored so it crosses the first
         s.img.setFrame(Math.max(0, Math.min(6, Math.floor((age / vc.slashDuration) * 7))));
         place(s.img, s, vc.centerHeight, vc.uuPerPx.slash * vfxScale.execSlash, 0.8, a * vc.opacity.slash);
       }
