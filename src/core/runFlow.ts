@@ -293,6 +293,7 @@ export class RunFlow {
    *  and the gentler floor 1-2 room mix are off. The Unreal-parity layer never turns this on. */
   setCardMode(on: boolean): void {
     this.cardMode = on;
+    this.cfg.floor.silverShare = on ? 0.5 : 0;
     if (on) {
       this.cfg.floor.tutorialFloor = 0;
       this.cfg.floor.weightTiers = [this.cfg.floor.weightTiers[this.cfg.floor.weightTiers.length - 1]];
@@ -591,7 +592,7 @@ export class RunFlow {
     this.markCleared(node);
     this.pay(RunFlow.scaled(this.cfg.goldTreasure, this.luck.goldPerRoom));
     if (this.shopMode) this.gems += this.cfg.gemsChest;
-    if (this.cardMode) this.grantPick(0.15);   // a chest holds a card pick, not a gear piece
+    if (this.cardMode && this.run.floor.nodes[node]?.silver) this.grantPick(0.15);   // a silver chest holds an Essence pick; a gold one a weapon or armor upgrade
     else this.dropGear();
     return true;
   }

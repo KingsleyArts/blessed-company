@@ -709,7 +709,7 @@ export class Hud {
   }
 
   // ------------------------------------------------------------------------------------------ mini-map
-  private drawRoomIcon(type: RoomType, crystal: boolean, R: Rect, a: number, S: number, key: string): void {
+  private drawRoomIcon(type: RoomType, crystal: boolean, R: Rect, a: number, S: number, key: string, silver = false): void {
     const g = this.g;
     const cx = R.x + R.w / 2, cy = R.y + R.h / 2;
     const H = 0.3 * R.h;
@@ -724,9 +724,9 @@ export class Hud {
           g.fillStyle(lin(0.1, 0, 0), a).fillRect(cx - 0.5 * H, cy - 0.25 * H, 0.3 * H, 0.3 * H).fillRect(cx + 0.2 * H, cy - 0.25 * H, 0.3 * H, 0.3 * H);
           break;
         case RoomType.Treasure:
-          g.fillStyle(lin(0.95, 0.72, 0.18), a).fillRect(cx - H, cy - 0.6 * H, 2 * H, 1.3 * H);
+          g.fillStyle(silver ? lin(0.78, 0.82, 0.9) : lin(0.95, 0.72, 0.18), a).fillRect(cx - H, cy - 0.6 * H, 2 * H, 1.3 * H);
           g.fillStyle(lin(0.45, 0.25, 0.05), a).fillRect(cx - H, cy - 0.15 * H, 2 * H, 0.28 * H);
-          g.fillStyle(lin(1, 0.95, 0.6), a).fillRect(cx - 0.18 * H, cy - 0.2 * H, 0.36 * H, 0.38 * H);
+          g.fillStyle(silver ? lin(0.95, 0.97, 1) : lin(1, 0.95, 0.6), a).fillRect(cx - 0.18 * H, cy - 0.2 * H, 0.36 * H, 0.38 * H);
           break;
         case RoomType.Boss:
           this.diamond(cx, cy, 1.6 * H, 1.5 * H, lin(0.8, 0.1, 0.35), a);
@@ -788,7 +788,7 @@ export class Hud {
       }
       box(this.g, Q, fill, fillA);
       outline(this.g, Q, edge, current ? 2 * th : th);
-      this.drawRoomIcon(r.type, r.crystalIcon, Q, iconA, S, `mm${r.id}`);
+      this.drawRoomIcon(r.type, r.crystalIcon, Q, iconA, S, `mm${r.id}`, r.silver);
       if (current) {
         const hh = Math.max(3 * S, 0.14 * G.pitch);
         this.triangle(Q.x + Q.w / 2, Q.y - 0.12 * G.pitch - hh / 2, hh, 2, lin(1, 0.95, 0.6));
