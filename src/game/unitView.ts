@@ -80,7 +80,7 @@ export class UnitView {
   /** Set by the HUD while a hero's ground ability (Arcane Bloom) is armed and the pointer is over the room: the point and radius to ring. */
   groundAim: { x: number; y: number; radius: number } | undefined;
   /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
-  private blooms: { x: number; y: number; radius: number; age: number }[] = [];
+  private blooms: { x: number; y: number; radius: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Healing Chorus bursts (director Nov 29): one over the party, 8 frames of art played over kGroupHealSeconds. */
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
@@ -243,6 +243,7 @@ export class UnitView {
     this.slashes = this.slashes.filter((s) => s.age < kSlashSeconds);
     for (const [id, w] of this.executePending) { if (w > 1.5) this.executePending.delete(id); else this.executePending.set(id, w + dt); }
     if (!sim) { this.slashes = []; this.executePending.clear(); }
+    for (const b of this.blooms) if (b.age >= kBloomSeconds || !sim) b.img?.destroy();
     this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
     if (!sim) this.blooms = [];
     this.drawChorus(dt, !!sim);
@@ -654,8 +655,18 @@ export class UnitView {
         }
       }
     }
+    const bloomArt = this.scene.textures.exists('fx_arcane_bloom');
     for (const b of this.blooms) {
       const p = Math.min(1, b.age / kBloomSeconds);
+      if (bloomArt) {   // the 8-frame Arcane Bloom art (director Nov 29), its ring sized to the blast radius
+        const foot = this.room.project(b.x, b.y, 0);
+        if (foot.depth <= 0) { b.img?.setVisible(false); continue; }
+        const side = this.room.project(b.x + 100, b.y, 0);
+        const pxPerUu = Math.abs(side.x - foot.x) / 100;
+        b.img ??= this.scene.add.image(0, 0, 'fx_arcane_bloom', 0).setOrigin(0.5, 325 / 430).setBlendMode(Phaser.BlendModes.ADD);
+        b.img.setFrame(Math.min(7, Math.floor(p * 8))).setVisible(true).setPosition(foot.x, foot.y).setScale((b.radius * 2.3 * pxPerUu) / 384).setDepth(100 + (b.y + 5000) / 100 + 0.5);
+        continue;
+      }
       const open = 1 - (1 - p) * (1 - p);
       const fade = 1 - p;
       const petals = 8;
