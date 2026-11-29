@@ -1,9 +1,11 @@
 // Roster port (Core/Roster.h): which heroes are owned and which go on the next expedition (draft rules, Nov 18).
 // All six heroes are owned (director, Nov 21: unlock them all for the prototype; how they are earned is decided later). The default party is
-// Warrior, Mage and Priestess (the Priestess joins it once granted; see runManager.grantStartingPriest). Up to kActiveSlots active, at least one.
+// Warrior, Mage and Priestess (the Priestess joins it once granted; see runManager.grantStartingPriest). Up to kActiveSlots (four since Nov 28) active, at least one.
 import type { MetaSave } from './metaSave';
 
-export const kActiveSlots = 3;
+export const kActiveSlots = 4;
+/** The Unreal-parity soak layer (autoRun) keeps the old three-slot party so its golden histograms stay valid. */
+export const kLegacySlots = 3;
 export const rosterPriestClass = (): string => 'Priest';
 
 export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'];

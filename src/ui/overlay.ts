@@ -2,6 +2,7 @@
 // view only (DrawResultsOverlay), so the HUD around it stays visible; the Temple is a full-screen page (temple.ts, director's mockup Nov 19).
 // Everything is built with DOM calls, never innerHTML with game text.
 import type { HeroSheet } from '../core/heroSheet';
+import { kActiveSlots } from '../core/roster';
 import type { TempleSnapshot } from '../core/runManager';
 import type { ResultLine } from '../core/uiText';
 import type { FloorSizeDebug } from './floorSizeDebug';
@@ -208,7 +209,7 @@ export class Overlay {
         this.onRerender?.();
       },
       pickHero: (cls) => { this.heroPick = cls; this.onRerender?.(); },
-      toggleHero: (cls) => saveParty(party.includes(cls) ? party.filter((x) => x !== cls) : party.length < 3 ? [...party, cls] : party),
+      toggleHero: (cls) => saveParty(party.includes(cls) ? party.filter((x) => x !== cls) : party.length < kActiveSlots ? [...party, cls] : party),
       autoParty: () => saveParty(h.autoParty()),
       clearParty: () => { this.heroDraft = []; this.onRerender?.(); },
       reset: () => {

@@ -130,20 +130,22 @@ describe('run', () => {
     CHECK(toggleActiveHero(m, 'Assassin') === RosterResult.Added);
     CHECK(eqArr(activeParty(m), ['Warrior', 'Mage', 'Assassin']));
     m.priestUnlocked = true;
-    CHECK(toggleActiveHero(m, 'Priest') === RosterResult.PartyFull);
+    CHECK(toggleActiveHero(m, 'Priest') === RosterResult.Added);   // the fourth slot (director, Nov 28)
+    CHECK(toggleActiveHero(m, 'Barbarian') === RosterResult.PartyFull);
     CHECK(toggleActiveHero(m, 'Mage') === RosterResult.Removed);
-    CHECK(toggleActiveHero(m, 'Priest') === RosterResult.Added);
-    CHECK(eqArr(activeParty(m), ['Warrior', 'Assassin', 'Priest']));
+    CHECK(toggleActiveHero(m, 'Barbarian') === RosterResult.Added);
+    CHECK(eqArr(activeParty(m), ['Warrior', 'Assassin', 'Priest', 'Barbarian']));
     CHECK(toggleActiveHero(m, 'Warrior') === RosterResult.Removed);
     CHECK(toggleActiveHero(m, 'Assassin') === RosterResult.Removed);
-    CHECK(toggleActiveHero(m, 'Priest') === RosterResult.LastHero);
+    CHECK(toggleActiveHero(m, 'Priest') === RosterResult.Removed);
+    CHECK(toggleActiveHero(m, 'Barbarian') === RosterResult.LastHero);
     CHECK(activeParty(m).length === 1);
   });
 
   it('roster_sanitises_a_bad_saved_party', () => {
     const m = makeMeta();
     m.activeParty = ['Priest', 'Mage', 'Mage', 'Barbarian', 'Warrior', 'Assassin'];
-    CHECK(eqArr(activeParty(m), ['Priest', 'Mage', 'Barbarian']));
+    CHECK(eqArr(activeParty(m), ['Priest', 'Mage', 'Barbarian', 'Warrior']));   // four slots since Nov 28
     m.activeParty = ['Nobody'];
     CHECK(eqArr(activeParty(m), ['Warrior', 'Mage']));
   });

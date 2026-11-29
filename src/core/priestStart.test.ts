@@ -51,11 +51,11 @@ describe('Priestess from the start', () => {
     expect(a.priestUnlocked).toBe(true);
     expect(a.activeParty).toEqual(['Warrior', 'Assassin', 'Priest']);
 
-    const full = storeWith((m) => { m.activeParty = ['Warrior', 'Mage', 'Assassin']; });
+    const full = storeWith((m) => { m.activeParty = ['Warrior', 'Mage', 'Assassin', 'Barbarian']; });
     game(full).grantStartingPriest();
     const b = parseMeta(full.load()!).meta;
     expect(b.priestUnlocked).toBe(true);
-    expect(b.activeParty).toEqual(['Warrior', 'Mage', 'Assassin']);
+    expect(b.activeParty).toEqual(['Warrior', 'Mage', 'Assassin', 'Barbarian']);
   });
 
   it('benching her is kept', () => {

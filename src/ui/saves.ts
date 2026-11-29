@@ -207,7 +207,7 @@ function buildCard(v: SavesView, a: SavesActions, slot: number, card: SlotCard |
   root.appendChild(info);
 
   const party = el('div', 'sv-party');
-  for (let i = 0; i < 3; ++i) {
+  for (let i = 0; i < 4; ++i) {
     const p = card?.party[i];
     const face = el('div', `sv-face${p ? '' : ' none'}`, p?.letter ?? '');
     if (p) {

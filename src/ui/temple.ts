@@ -3,6 +3,7 @@
 // The Heroes tab (director's mockup, Nov 19) is wider: the whole page slides left over the priestess, and a party bar replaces the
 // footer. Built with DOM calls only, never innerHTML with game text.
 import type { HeroSheet } from '../core/heroSheet';
+import { kActiveSlots } from '../core/roster';
 import type { TempleItem, TempleSnapshot } from '../core/runManager';
 import type { ExpeditionReport } from '../core/expeditionReport';
 import { kReportCss, reportDamageBody } from './reportView';
@@ -490,7 +491,7 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
   let ok = true;
   if (!h.owned) { label = h.note; ok = false; }
   else if (inParty) label = 'Remove from Party';
-  else if (v.party.length >= 3) { label = 'Party is full'; ok = false; }
+  else if (v.party.length >= kActiveSlots) { label = 'Party is full'; ok = false; }
   const act = btn(`hr-act${inParty ? ' rem' : ''}`, () => { if (ok) a.toggleHero(h.className); }, label);
   act.disabled = !ok;
   card.appendChild(act);
@@ -518,9 +519,9 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
 function partyBar(v: TempleView, a: TempleActions): HTMLElement {
   const bar = el('div', 'tp-party');
   const words = el('div', 'pt-words');
-  words.append(el('h3', '', 'Expedition Party'), el('p', '', 'Select up to 3 heroes for your next run.'));
+  words.append(el('h3', '', 'Expedition Party'), el('p', '', 'Select up to 4 heroes for your next run.'));
   const slots = el('div', 'pt-slots');
-  for (let i = 0; i < 3; ++i) {
+  for (let i = 0; i < kActiveSlots; ++i) {
     const cls = v.party[i];
     const h = cls === undefined ? undefined : v.heroes.find((x) => x.className === cls);
     const s = h ? btn('pt-slot', () => a.pickHero(h.className)) : el('div', 'pt-slot empty');

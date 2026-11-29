@@ -53,16 +53,17 @@ describe('hero sheets', () => {
     }
   });
 
-  it('party rules: 1 to 3 owned heroes, no repeats; Auto Party takes a tank, a healer, then damage', () => {
+  it('party rules: 1 to 4 owned heroes, no repeats; Auto Party takes a tank, a healer, then damage', () => {
     const rm = new RunManager(data, new MemoryMetaStore());
     expect(rm.setParty([])).toBe(false);
     expect(rm.setParty(['Warrior', 'Warrior'])).toBe(false);
     expect(rm.setParty(['Warrior', 'Barbarian'])).toBe(true);
-    expect(rm.setParty(['Warrior', 'Mage', 'Assassin', 'Priest'])).toBe(false);   // three slots
+    expect(rm.setParty(['Warrior', 'Mage', 'Assassin', 'Priest'])).toBe(true);   // four slots
+    expect(rm.setParty(['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian'])).toBe(false);
     expect(rm.setParty(['Nobody'])).toBe(false);
     expect(rm.setParty(['Assassin'])).toBe(true);
     expect(rm.getHeroes().filter((h) => h.active).map((h) => h.className)).toEqual(['Assassin']);
     // One hero per role first: a tank, a healer, a ranged damage dealer (not two tanks).
-    expect(rm.autoParty()).toEqual(['Warrior', 'Priest', 'Mage']);
+    expect(rm.autoParty()).toEqual(['Warrior', 'Priest', 'Mage', 'Assassin']);
   });
 });

@@ -1443,7 +1443,7 @@ export class RunManager {
     return activeParty(this.meta);
   }
 
-  /** Auto Party: the owned heroes in role order (a tank, a healer, then damage), up to 3. */
+  /** Auto Party: the owned heroes in role order (a tank, a healer, then damage), up to 4. */
   autoParty(): string[] {
     this.ensureMetaLoaded();
     const owned = kHeroOrder.filter((h) => rosterOwns(this.meta, h));
