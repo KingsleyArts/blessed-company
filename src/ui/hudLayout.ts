@@ -200,10 +200,13 @@ export function computeMinimapRegions(panel: Rect, scale: number): MinimapRegion
   const inset = 4 * scale + t;
   const pad = inset + 6 * scale;
   const ruleY = panel.y + inset + 6 * scale + 22 * scale;
-  const quota = new Rect(panel.x + pad, ruleY + 3 * scale, panel.w - 2 * pad, 20 * scale);
-  const top = quota.bottom() + 4 * scale;
+  // Quota: a column at the left holding two framed icons, kills (crossed swords) above the crystal; the map takes the rest.
+  const top = ruleY + 3 * scale;
   const bottom = panel.bottom() - inset - 4 * scale;
-  return { quota, map: new Rect(panel.x + pad, top, panel.w - 2 * pad, Math.max(0, bottom - top)) };
+  const box = Math.max(0, Math.min(30 * scale, (bottom - top - 4 * scale) / 2));
+  const quota = new Rect(panel.x + pad, top, box, 2 * box + 4 * scale);
+  const mapX = quota.right() + 5 * scale;
+  return { quota, map: new Rect(mapX, top, Math.max(0, panel.right() - pad - mapX), Math.max(0, bottom - top)) };
 }
 
 export class MapGeometry {

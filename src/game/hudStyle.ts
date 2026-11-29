@@ -140,6 +140,7 @@ export function gem(g: G, cx: number, cy: number, rx: number, ry: number, light:
   poly(g, [core, right, bottom], dark);
 }
 export const blueGem = (g: G, cx: number, cy: number, rx: number, ry: number): void => gem(g, cx, cy, rx, ry, 0xb9e6ff, 0x4f9ff0, 0x2358c4);
+export const greyGem = (g: G, cx: number, cy: number, rx: number, ry: number): void => gem(g, cx, cy, rx, ry, 0xb4b4b9, 0x7c7c82, 0x4c4c52);
 export const goldGem = (g: G, cx: number, cy: number, rx: number, ry: number): void => gem(g, cx, cy, rx, ry, 0xfff0b0, 0xf2b53a, 0xb96f16);
 
 export type IconName = 'sword' | 'swords' | 'speed' | 'heart' | 'shield' | 'cooldown' | 'crit' | 'cross' | 'sun' | 'scales';
@@ -148,21 +149,25 @@ function shieldShape(cx: number, cy: number, s: number): number[][] {
   return [[cx - s * 0.85, cy - s * 0.7], [cx, cy - s], [cx + s * 0.85, cy - s * 0.7], [cx + s * 0.75, cy + s * 0.2], [cx, cy + s], [cx - s * 0.75, cy + s * 0.2]];
 }
 
-function blade(g: G, cx: number, cy: number, s: number, flip: number, color: number): void {
+function blade(g: G, cx: number, cy: number, s: number, flip: number, color: number, guard: number = kHud.gold, grip: number = kHud.bronze): void {
   const tipX = cx + flip * s, tipY = cy - s;
   const baseX = cx - flip * s * 0.45, baseY = cy + s * 0.45;
   const w = Math.max(1.5, s * 0.22);
   g.lineStyle(w, color, 1).lineBetween(baseX, baseY, tipX, tipY);
-  g.lineStyle(w * 0.9, kHud.gold, 1).lineBetween(baseX - flip * s * 0.28, baseY - s * 0.28, baseX + flip * s * 0.28, baseY + s * 0.28);
-  g.lineStyle(w * 1.1, kHud.bronze, 1).lineBetween(baseX, baseY, cx - flip * s * 0.9, cy + s * 0.9);
+  g.lineStyle(w * 0.9, guard, 1).lineBetween(baseX - flip * s * 0.28, baseY - s * 0.28, baseX + flip * s * 0.28, baseY + s * 0.28);
+  g.lineStyle(w * 1.1, grip, 1).lineBetween(baseX, baseY, cx - flip * s * 0.9, cy + s * 0.9);
 }
 
 /** A small icon centred on (cx, cy), `s` from centre to edge. */
-export function icon(g: G, name: IconName, cx: number, cy: number, s: number, color = 0xf1ece4): void {
+export function icon(g: G, name: IconName, cx: number, cy: number, s: number, color = 0xf1ece4, muted = false): void {
   const w = Math.max(1.5, s * 0.26);
   switch (name) {
     case 'sword': blade(g, cx, cy, s, 1, color); break;
-    case 'swords': blade(g, cx, cy, s, 1, color); blade(g, cx, cy, s, -1, color); break;
+    case 'swords':
+      for (const f of [1, -1]) {
+        if (muted) blade(g, cx, cy, s, f, color, 0x77777c, 0x55555a); else blade(g, cx, cy, s, f, color);
+      }
+      break;
     case 'speed':
       g.lineStyle(w, color, 1);
       for (const dx of [-0.65, 0.05]) {

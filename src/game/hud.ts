@@ -14,7 +14,7 @@ import {
   fillFraction, portraitAt, type Layout,
 } from '../ui/hudLayout';
 import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight, lin, outline } from './draw';
-import { HudGraphics, type IconName, blueGem, goldGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
+import { HudGraphics, type IconName, blueGem, goldGem, greyGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
 import { cardDef, cardKindLabel, cardRarityLabel, type CardRarity } from '../core/cards';
@@ -678,17 +678,16 @@ export class Hud {
       this.texts.centered('mm.none', 'No run', reg.map, kBaseFontPx * 0.95 * S, lin(0.5, 0.48, 0.46), 0.6);
       return;
     }
-    const q = this.snap.boss ? (this.snap.bossKilled ? 'Boss defeated' : 'Defeat the boss')
-      : `Kills ${this.snap.kills} / ${this.snap.quota}${this.snap.quotaMet ? '  quota met' : ''}`;
-    const qh = reg.quota.h;
-    icon(this.g, 'swords', reg.quota.x + qh * 0.5, reg.quota.y + qh * 0.52, qh * 0.44);
-    // Kills on the left, the crystal on the right; each keeps to its own share of the line.
-    const split = reg.quota.x + reg.quota.w * 0.6;
-    this.texts.fit('mm.quota', q, new Rect(reg.quota.x + qh * 1.1, reg.quota.y, split - reg.quota.x - qh * 1.1 - 4 * S, qh), kBaseFontPx * 1.2 * S, this.snap.quotaMet ? lin(0.4, 1, 0.5) : kTextLight);
-    const crystalBox = new Rect(split + qh * 0.9, reg.quota.y, reg.quota.right() - split - qh * 0.9, qh);
-    const crystalText = this.texts.at('mm.crystal', this.snap.crystalFound ? 'Crystal found' : 'Crystal ?', crystalBox.right(), crystalBox.y + qh / 2, kBaseFontPx * 1.1 * S, this.snap.crystalFound ? lin(0.45, 0.75, 1) : kTextLight, 1, 0.5);
-    crystalText.setScale(fitScale(crystalText, crystalBox.w, qh));
-    blueGem(this.g, crystalBox.right() - crystalText.displayWidth - qh * 0.45, reg.quota.y + qh * 0.5, qh * 0.3, qh * 0.44);
+    // Two framed icons: crossed swords (the kill quota, or the boss on a boss floor) above the crystal. Grey until done.
+    const bw = reg.quota.w;
+    const swordsDone = this.snap.boss ? this.snap.bossKilled : this.snap.quotaMet;
+    const crystalDone = this.snap.crystalFound;
+    const boxA = new Rect(reg.quota.x, reg.quota.y, bw, bw), boxB = new Rect(reg.quota.x, reg.quota.y + bw + 4 * S, bw, bw);
+    plate(this.g, boxA, S, kHud.well, { edge: swordsDone ? kHud.gold : kHud.steel, radius: 5 * S, sheen: 0 });
+    plate(this.g, boxB, S, kHud.well, { edge: crystalDone ? kHud.gold : kHud.steel, radius: 5 * S, sheen: 0 });
+    icon(this.g, 'swords', boxA.x + bw * 0.5, boxA.y + bw * 0.52, bw * 0.3, swordsDone ? 0xf1ece4 : 0x9a9aa0, !swordsDone);
+    if (crystalDone) blueGem(this.g, boxB.x + bw * 0.5, boxB.y + bw * 0.5, bw * 0.2, bw * 0.3);
+    else greyGem(this.g, boxB.x + bw * 0.5, boxB.y + bw * 0.5, bw * 0.2, bw * 0.3);
     plate(this.g, reg.map, S, kHud.well, { edge: kHud.steel, radius: 5 * S, sheen: 0 });
     const G = new MapGeometry(reg.map, this.snap.cols, this.snap.rows);
     if (!G.valid()) return;
