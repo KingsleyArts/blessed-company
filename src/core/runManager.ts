@@ -11,7 +11,6 @@ import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
 import { kNoUnit, type UnitId } from './eventBus';
-import { cardDef } from './cards';
 import { applyEssenceToSim, kEssenceAppliesToRunningFight } from './essenceApply';
 import { StatId } from './statResolver';
 import { shippedEssenceConfig, type EssenceStatDef } from './essenceConfig';
@@ -454,17 +453,8 @@ export class RunManager {
   }
   /** Ids of the cards a hero has ('*' for the party's own). */
   cardsOf(owner: string): readonly string[] { return this.flow.getDeck().ownedBy(owner); }
-  /** Auto takes the rarest card on offer (the first of equals). */
-  private autoPickCards(): void {
-    for (let guard = 0; guard < 8; ++guard) {
-      const offer = this.flow.currentOffer();
-      if (offer.length === 0) return;
-      const rank = (id: string): number => { const r = cardDef(id)?.rarity; return r === 'epic' ? 2 : r === 'rare' ? 1 : 0; };
-      let best = 0;
-      for (let i = 1; i < offer.length; ++i) if (rank(offer[i]) > rank(offer[best])) best = i;
-      if (!this.pickCard(best)) return;
-    }
-  }
+  /** A card pick is on screen (the HUD shows it over the room whenever an offer exists in a live run). */
+  private pickWaiting(): boolean { return this.flow.cardsEnabled() && this.flow.active() && this.flow.currentOffer().length > 0; }
 
   // ------------------------------------------------------------------------------------------ the combat manager part
   private combatConfig(): CombatConfig {
@@ -649,6 +639,7 @@ export class RunManager {
       this.stepTimer = undefined;
       t.fn();
     }
+    if (this.pickWaiting()) return;   // director Nov 29: the game holds still while a card pick is open
     if (this.chest) this.tickChest(dt);
     const sim = this.sim;
     if (!sim || this.staged || sim.getState() !== FightState.Running) {
@@ -917,7 +908,7 @@ export class RunManager {
       this.startPendingFight();
       return false;
     }
-    if (this.flow.cardsEnabled()) this.autoPickCards();
+    if (this.pickWaiting()) return true;   // director Nov 29: Auto never chooses a card; it waits for the player
     // Nov 14: the Auto button never spends Gold (buying upgrades stays the player's input); only the soak bot does.
     const choice = this.bot.choose(this.flow, this.sim ? partyHpFraction(this.sim) : 1.0, this.autoMode);
     if (choice.teleport) {
