@@ -1390,7 +1390,8 @@ ${text}`);
   }
 
   // ------------------------------------------------------------------------------------------ pause menu
-  private pauseHit(rect: Rect, action: () => void): void { this.hit(rect, 21, action); }
+  /** Pause menu hit boxes: the darkened screen (20) under the box (21) under its buttons (22); equal priorities keep draw order, so the order matters. */
+  private pauseHit(rect: Rect, action: () => void, prio = 22): void { this.hit(rect, prio, action); }
 
   /** A button on the pause menu's sub pages. */
   private pauseButton(key: string, label: string, r: Rect, S: number, on = false): void {
@@ -1411,7 +1412,7 @@ ${text}`);
       return;
     }
     box(g, full, 0x000000, pauseDim.alpha);
-    this.pauseHit(full, () => undefined);   // the darkened screen takes every click
+    this.pauseHit(full, () => undefined, 20);   // the darkened screen takes every click
     const pad = 14 * S, rowH = 44 * S, gap = 8 * S, titleH = 38 * S, helpH = 64 * S;
     const bw = Math.min(W * 0.92, 440 * S);
     const items = this.menu.items();
@@ -1419,7 +1420,7 @@ ${text}`);
     const bh = pad + titleH + bodyH + (page === 'main' ? helpH + gap : 0) + pad;
     const box0 = new Rect((W - bw) / 2, Math.max(4 * S, (H - bh) / 2), bw, bh);
     plate(g, box0, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
-    this.pauseHit(box0, () => undefined);
+    this.pauseHit(box0, () => undefined, 21);
     const title = page === 'main' ? 'Paused' : page === 'settings' ? 'Settings' : 'Controls';
     this.pauseTexts.centered('pm.title', title, new Rect(box0.x, box0.y + pad * 0.5, bw, titleH), kBaseFontPx * 2.0 * S, lin(1, 0.92, 0.6), 1, true);
     const x = box0.x + pad, w = bw - 2 * pad;
