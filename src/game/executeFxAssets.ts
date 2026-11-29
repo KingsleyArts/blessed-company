@@ -1,0 +1,9 @@
+// The Assassin's Execute art (director Nov 29), cut from the two sheets: horizontal strips, one frame per cell, every frame in a strip the same size.
+// Reticles and slashes centre on the frame; the ground effects pivot at (px, py), the middle of the ring at the caster's feet.
+export interface ExecuteStrip { key: string; file: string; w: number; h: number; n: number; px: number; py: number }
+const s = (name: string, w: number, h: number, n: number, px = w / 2, py = h / 2): ExecuteStrip => ({ key: `fx_${name}`, file: `assets/fx/${name}.png`, w, h, n, px, py });
+export const kExecuteStrips: readonly ExecuteStrip[] = [
+  s('execute_reticle', 270, 216, 5), s('execute_slash', 232, 167, 7), s('execute_ground', 155, 124, 8, 77.5, 90.5),
+  s('dance_reticle', 204, 150, 5), s('dance_slash1', 139, 107, 7), s('dance_slash2', 165, 115, 7), s('dance_slash3', 157, 151, 7), s('dance_ground', 98, 89, 12, 49, 67.5),
+];
+export const kExecuteStripByKey = new Map(kExecuteStrips.map((e) => [e.key, e] as const));

@@ -10,6 +10,7 @@ import { DamageTag, EventBus, kNoUnit, type UnitId } from './eventBus';
 import { MiracleGauge, MiracleKind, MiracleResult, defaultMiracleConfig, miracleName, type MiracleConfig } from './miracleGauge';
 import { hypot } from './fmath';
 import { CARD_NUM as N, cardRankFactor } from './cards';
+import { kExecuteBase, kExecuteCombo, distributeStrikes, type ExecuteSeqConfig } from './executeSeq';
 import { fmtF, padL } from './printf';
 import { CombatRng, u64 } from './rng';
 import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './statResolver';
@@ -119,6 +120,10 @@ export interface CombatConfig {
   lastHealerAttacks: boolean;
   /** Abilities that ride the swing timer: when ready they replace the next melee auto (windup is the auto's, no cast time) instead of casting on their own. */
   swingAbilities: string[];
+  /** The Assassin's Execute plays as a timed sequence (strikes land on their impact frames, see executeSeq.ts) instead of one instant hit. Off = instant (tests, soaks). */
+  executeSequence: boolean;
+  executeBase: ExecuteSeqConfig;
+  executeCombo: ExecuteSeqConfig;
   /** Passive swing procs (Warrior Steel Arc): ability id -> every Nth own swing also applies the ability's effects. Empty keeps the C++ parity behaviour. */
   passiveSwingEvery: Map<string, number>;
   /** Barbarian Primal Fury: passive id -> health fraction below which the passive's effect rows apply (kept refreshed while below it). Empty = off. */
@@ -257,6 +262,9 @@ export function defaultCombatConfig(): CombatConfig {
     healerSmitesWhenIdle: false,
     lastHealerAttacks: false,
     swingAbilities: [],
+    executeSequence: false,
+    executeBase: kExecuteBase,
+    executeCombo: kExecuteCombo,
     passiveSwingEvery: new Map(),
     lowHealthPassives: new Map(),
     flankerBonus: 0,
@@ -285,6 +293,9 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     autoCastTimes: new Map(c.autoCastTimes),
     projectileUnits: [...c.projectileUnits],
     swingAbilities: [...c.swingAbilities],
+    executeSequence: c.executeSequence,
+    executeBase: c.executeBase,
+    executeCombo: c.executeCombo,
     passiveSwingEvery: new Map(c.passiveSwingEvery),
     lowHealthPassives: new Map(c.lowHealthPassives),
     mercy: c.mercy ? { ...c.mercy } : undefined,
@@ -525,6 +536,8 @@ export class CombatSim {
   private cardsOn = false;
   private fields: CardField[] = [];
   private delayed: { at: number; run: () => void }[] = [];
+  /** Execute sequences in flight, by caster (one at a time per Assassin; a new cast waits for the old one to end). */
+  private execSeqs = new Map<UnitId, { plan: UnitId[]; cancelled: boolean; endsAt: number }>();
   private effValueMult = 1.0;
   private effDamageMult = 1.0;
   private lastGround: { x: number; y: number } | undefined;
@@ -783,7 +796,7 @@ export class CombatSim {
     this.spawnDueWaves();
     this.updateEnrage();
     for (let i = 0; i < this.units.length; i++) if (this.units[i].alive) this.tickTimers(this.units[i]);
-    if (this.cardsOn) this.stepCards();
+    if (this.cardsOn || this.delayed.length > 0) this.stepCards();
     const count = this.units.length; // summons created this tick act next tick
     for (let i = 0; i < count; i++) {
       const u = this.units[i];
@@ -1415,6 +1428,8 @@ export class CombatSim {
     this.projectiles = [];
     this.fields = [];
     this.delayed = [];
+    for (const [caster, seq] of this.execSeqs) if (!seq.cancelled) this.bus.raise('ExecuteFx', { caster, phase: 'end', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: true, duration: 0 });
+    this.execSeqs.clear();
     if (result === FightState.TimedOut) this.note('Fight hit the runaway guard (no one can win): TIMEOUT');
     this.bus.raise('FightEnded', { fightIndex: this.fightIndex, partyWon: result === FightState.Won });
     if (result === FightState.Wiped && this.firstDeath.valid) this.note(this.firstDeath.text);
@@ -1712,7 +1727,59 @@ export class CombatSim {
       }
     }
   }
-  private cardExecute(u: Unit, ids: UnitId[], value: number): void {
+  /** Execute as a sequence (director Nov 29): the cast lands, then each strike has a start and an impact time; damage is dealt at the impact, never by the view. */
+  private startExecute(u: Unit, eff: AbilityEffectRow, value: number): void {
+    const prev = this.execSeqs.get(u.id);
+    if (prev && !prev.cancelled && prev.endsAt > this.time + 1e-9) {   // never two of one Assassin's sequences at once
+      this.later(prev.endsAt - this.time, () => { if (u.alive) this.startExecute(u, eff, value); });
+      return;
+    }
+    const combo = this.cardsOn && u.cards.has('blade_dance');
+    const sc = combo ? this.cfg.executeCombo : this.cfg.executeBase;
+    const marked = (combo ? this.foes(u).sort((a, b) => a.hp - b.hp || a.id - b.id) : this.effectTargets(u, eff)).slice(0, sc.maxTargets).map((t) => t.id);
+    if (marked.length === 0) return;
+    if (this.cardsOn && u.cards.has('shadowstep')) this.cardExecute(u, [marked[0]], 0, true);
+    const seq = { plan: distributeStrikes(marked, sc.strikes.length), cancelled: false, endsAt: this.time + sc.duration };
+    this.execSeqs.set(u.id, seq);
+    const fx = (phase: 'start' | 'slash' | 'impact' | 'end', index: number, target: UnitId, cancelled = false): void =>
+      this.bus.raise('ExecuteFx', { caster: u.id, phase, combo, index, target, plan: [...seq.plan], cancelled, duration: sc.duration });
+    const alive = (id: UnitId): boolean => { const t = this.getUnit(id); return !!t && t.alive && !t.removed; };
+    const cancel = (): void => { if (seq.cancelled) return; seq.cancelled = true; fx('end', 0, kNoUnit, true); };
+    /** The enemy strike `i` should hit now: its own, else a marked survivor, else the weakest enemy left (and then it gets marked). */
+    const validTarget = (i: number): UnitId => {
+      if (alive(seq.plan[i])) return seq.plan[i];
+      if (!sc.reassign) return kNoUnit;
+      const next = seq.plan.find((id) => id !== kNoUnit && alive(id)) ?? this.foes(u).sort((a, b) => a.hp - b.hp || a.id - b.id)[0]?.id ?? kNoUnit;
+      return next;
+    };
+    fx('start', 0, marked[0]);
+    sc.strikes.forEach((st, i) => {
+      this.later(st.start, () => {
+        if (seq.cancelled) return;
+        if (!u.alive) return cancel();
+        const t = validTarget(i);
+        if (t === kNoUnit) return cancel();
+        seq.plan[i] = t;
+        fx('slash', i, t);
+      });
+      this.later(st.impact, () => {
+        if (seq.cancelled) return;
+        if (!u.alive) return cancel();
+        const t = validTarget(i);
+        if (t === kNoUnit) return cancel();
+        seq.plan[i] = t;
+        this.threatNow = this.data.findAbility('Execute')?.ThreatMultiplier ?? 1.0;
+        this.damageAbility = 'Execute';
+        const mult = combo ? N.danceScale * this.rk(u, 'blade_dance') : value;
+        this.dealDamage(u.id, t, mult * st.damage, DamageTag.Ability);
+        this.threatNow = 1.0;
+        this.damageAbility = '';
+        fx('impact', i, t);
+      });
+    });
+    this.later(sc.duration, () => { if (this.execSeqs.get(u.id) === seq) { if (!seq.cancelled) fx('end', 0, kNoUnit); this.execSeqs.delete(u.id); } });
+  }
+  private cardExecute(u: Unit, ids: UnitId[], value: number, onlyStep = false): void {
     if (u.cards.has('shadowstep') && ids.length > 0) {
       const t = this.getUnit(ids[0]);
       if (t) {
@@ -1724,6 +1791,7 @@ export class CombatSim {
         for (const e of this.units) if (e.enemy && u.id < e.threat.length) e.threat[u.id] = 0.0;
       }
     }
+    if (onlyStep) return;
     if (u.cards.has('blade_dance')) {
       const weakest = this.foes(u).sort((a, b) => a.hp - b.hp || a.id - b.id).slice(0, N.danceHits);
       for (const f of weakest) this.dealDamage(u.id, f.id, N.danceScale * this.rk(u, 'blade_dance'), DamageTag.Ability);
@@ -2792,7 +2860,8 @@ export class CombatSim {
       case 'Damage': {
         this.threatNow = this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
         this.damageAbility = eff.AbilityId;
-        if (this.cardsOn && eff.AbilityId === 'Execute' && u.cards.size > 0) this.cardExecute(u, ids, value);
+        if (this.cfg.executeSequence && eff.AbilityId === 'Execute') this.startExecute(u, eff, value);
+        else if (this.cardsOn && eff.AbilityId === 'Execute' && u.cards.size > 0) this.cardExecute(u, ids, value);
         else for (const id of ids) this.dealDamage(u.id, id, value, DamageTag.Ability);
         this.threatNow = 1.0;
         this.damageAbility = '';

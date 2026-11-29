@@ -24,6 +24,9 @@ export interface DamageTaken { target: UnitId; source: UnitId; amount: number; c
 export interface HealApplied { source: UnitId; target: UnitId; effectiveAmount: number }
 /** x, y and radius are set when the ability strikes a point on the ground (Arcane Bloom), for the view's effect. */
 export interface AbilityCast { caster: UnitId; abilityId: string; x?: number; y?: number; radius?: number }
+/** One Execute sequence (Assassin), announced by the sim for the view. 'start': the cast landed, `plan` is the enemy for each strike; 'slash': strike `index` begins on `target`;
+ *  'impact': its damage landed on `target`; 'end': the sequence is over (`cancelled` when it was cut short). A strike whose enemy died arrives with a new `target`. */
+export interface ExecuteFx { caster: UnitId; phase: 'start' | 'slash' | 'impact' | 'end'; combo: boolean; index: number; target: UnitId; plan: UnitId[]; cancelled: boolean; /** Seconds the whole sequence lasts ('start' only). */ duration: number }
 export interface UnitDied { unit: UnitId; killer: UnitId; wasEnemy: boolean }
 export interface EnemyKilled { enemy: UnitId; killer: UnitId }
 export interface EnrageTick { step: number; damageBonus: number }
@@ -36,6 +39,7 @@ export interface EventMap {
   DamageTaken: DamageTaken;
   HealApplied: HealApplied;
   AbilityCast: AbilityCast;
+  ExecuteFx: ExecuteFx;
   UnitDied: UnitDied;
   EnemyKilled: EnemyKilled;
   EnrageTick: EnrageTick;
@@ -51,6 +55,7 @@ export const eventDefaults: { [K in EventName]: EventMap[K] } = {
   DamageTaken: { target: kNoUnit, source: kNoUnit, amount: 0, crit: false, tags: DamageTag.None },
   HealApplied: { source: kNoUnit, target: kNoUnit, effectiveAmount: 0 },
   AbilityCast: { caster: kNoUnit, abilityId: '' },
+  ExecuteFx: { caster: kNoUnit, phase: 'start', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: false, duration: 0 },
   UnitDied: { unit: kNoUnit, killer: kNoUnit, wasEnemy: false },
   EnemyKilled: { enemy: kNoUnit, killer: kNoUnit },
   EnrageTick: { step: 0, damageBonus: 0 },

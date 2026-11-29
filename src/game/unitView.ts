@@ -3,7 +3,9 @@
 // shrinks a little with its HP, a dead one is a flat marker. Bars, cast bars, shield frames and floating numbers are drawn over them.
 import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
-import { DamageTag, kNoUnit } from '../core/eventBus';
+import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
+import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
+import { kExecuteStripByKey } from './executeFxAssets';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
 import { formatAmount } from '../core/uiText';
@@ -56,7 +58,15 @@ const kBloomSeconds = 0.8;
 const kGroupHealSeconds = 1.0;
 /** The Healing Chorus art is always this wide (world units), whatever the party's spread (director Nov 29). */
 const kGroupHealWidth = 900;
-const kExecuteSeconds = 0.6;
+/** One Assassin's Execute on screen (see drawExecute). */
+interface ExecView {
+  combo: boolean; t0: number; duration: number; plan: number[]; x: number; y: number;
+  reticles: Map<number, { x: number; y: number; born: number; remaining: number; fadeAt?: number; img?: Phaser.GameObjects.Image }>;
+  slashes: { index: number; target: number; t0: number; x: number; y: number; img?: Phaser.GameObjects.Image }[];
+  ground?: Phaser.GameObjects.Image;
+  /** Sim time the sequence was cut short (no enemy left, the Assassin down, fight over); the leftovers fade from here. */
+  cutAt?: number; cutFrame: number;
+}
 const kSlashSeconds = 0.32;
 
 export class UnitView {
@@ -85,8 +95,8 @@ export class UnitView {
   /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
   private blooms: { x: number; y: number; radius: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Healing Chorus bursts (director Nov 29): one over the party, 8 frames of art played over kGroupHealSeconds. */
-  /** Execute strikes (director Nov 29): the 8-frame art over the target. */
-  private executeFx: { x: number; y: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
+  /** Execute sequences playing, by caster. */
+  private execViews = new Map<number, ExecView>();
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
@@ -176,14 +186,15 @@ export class UnitView {
       }
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
+    sim.getBus().subscribe('ExecuteFx', (ev) => this.onExecuteFx(sim, ev));
+    sim.getBus().subscribe('FightEnded', () => { const t = sim.getTime(); for (const q of this.execViews.values()) q.cutAt ??= t; });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
     sim.getBus().subscribe('DamageDealt', (ev) => {
       if (this.executePending.has(ev.source) && (ev.tags & DamageTag.Ability) !== 0) {
         this.executePending.delete(ev.source);
         const t = sim.getUnit(ev.target);
         if (t) {
-          if (this.scene.textures.exists('fx_execute')) this.executeFx.push({ x: t.x, y: t.y, age: 0 });
-          else this.slashes.push({ kind: 'cross', x: t.x, y: t.y, radius: 90, flip: 1, age: 0 });
+          this.slashes.push({ kind: 'cross', x: t.x, y: t.y, radius: 90, flip: 1, age: 0 });
         }
       }
       if (ev.amount > 0) this.lastHit.set(ev.target, this.clock);
@@ -255,27 +266,105 @@ export class UnitView {
     this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
     if (!sim) this.blooms = [];
     this.drawChorus(dt, !!sim);
-    this.drawExecute(dt, !!sim);
+    this.drawExecute(sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
     this.drawShopNpc();
     this.drawCrystal();
   }
 
-  /** The Execute strike: the 8-frame art at the target's feet, about as wide as a big enemy and a half. */
-  private drawExecute(dt: number, live: boolean): void {
-    for (const e of this.executeFx) e.age += dt;
-    for (const e of this.executeFx) if (e.age >= kExecuteSeconds || !live) e.img?.destroy();
-    this.executeFx = this.executeFx.filter((e) => e.age < kExecuteSeconds && live);
-    if (!this.scene.textures.exists('fx_execute')) return;
-    for (const e of this.executeFx) {
-      const foot = this.room.project(e.x, e.y, 0);
-      if (foot.depth <= 0) { e.img?.setVisible(false); continue; }
-      const side = this.room.project(e.x + 100, e.y, 0);
-      const pxPerUu = Math.abs(side.x - foot.x) / 100;
-      e.img ??= this.scene.add.image(0, 0, 'fx_execute', 0).setOrigin(0.5, 318 / 380);
-      e.img.setFrame(Math.min(7, Math.floor((e.age / kExecuteSeconds) * 8))).setVisible(true).setPosition(foot.x, foot.y).setScale((420 * pxPerUu) / 440).setDepth(100 + (e.y + 5000) / 100 + 0.5);
+  /** The Assassin's Execute (director Nov 29): reticle on each marked enemy, one slash per strike on its target, and one ground effect under the caster.
+   *  Everything is timed off the sim clock (so pause and fast-forward carry over) and the sim says when and where each phase happens; damage is the sim's. */
+  private drawExecute(sim: CombatSim | undefined): void {
+    const exist = (k: string): boolean => this.scene.textures.exists(k);
+    if (!sim || !exist('fx_execute_reticle')) { this.clearExecute(); return; }
+    const t = sim.getTime();
+    for (const [caster, seq] of this.execViews) {
+      const vc = seq.combo ? kExecuteVfxCombo : kExecuteVfxBase;
+      const unitAt = (id: number, keep: { x: number; y: number }): { x: number; y: number } => { const u = sim.getUnit(id); if (u) { keep.x = u.x; keep.y = u.y; } return keep; };
+      const place = (img: Phaser.GameObjects.Image, p: { x: number; y: number }, z: number, uuPerPx: number, depthBias: number, alpha: number): void => {
+        const foot = this.room.project(p.x, p.y, z);
+        if (foot.depth <= 0) { img.setVisible(false); return; }
+        const side = this.room.project(p.x + 100, p.y, z);
+        const pxPerUu = Math.abs(side.x - foot.x) / 100;
+        img.setVisible(true).setPosition(foot.x, foot.y).setScale(uuPerPx * pxPerUu).setAlpha(alpha).setDepth(100 + (p.y + 5000) / 100 + depthBias);
+      };
+      const fade = (cutAt: number | undefined): number => (cutAt === undefined ? 1 : Math.max(0, 1 - (t - cutAt) / vc.cancelFade));
+      // Reticles
+      const rk = seq.combo ? 'fx_dance_reticle' : 'fx_execute_reticle';
+      for (const [id, r] of seq.reticles) {
+        const life = r.fadeAt === undefined ? 1 : Math.max(0, 1 - (t - r.fadeAt) / vc.reticleFade);
+        const a = Math.min(life, fade(seq.cutAt));
+        if (a <= 0 || !exist(rk)) { r.img?.destroy(); seq.reticles.delete(id); continue; }
+        unitAt(id, r);
+        r.img ??= this.scene.add.image(0, 0, rk, 0);
+        r.img.setFrame(Math.max(0, Math.min(4, Math.floor(((t - r.born) / vc.reticleExpand) * 5))));
+        place(r.img, r, vc.centerHeight, vc.uuPerPx.reticle, 0.4, a * vc.opacity.reticle);
+      }
+      // Slashes
+      for (let k = seq.slashes.length - 1; k >= 0; --k) {
+        const s = seq.slashes[k];
+        const key = seq.combo ? `fx_dance_slash${Math.min(3, s.index + 1)}` : 'fx_execute_slash';
+        const age = t - s.t0;
+        const a = fade(seq.cutAt);
+        if (age >= vc.slashDuration || a <= 0 || !exist(key)) { s.img?.destroy(); seq.slashes.splice(k, 1); continue; }
+        unitAt(s.target, s);
+        s.img ??= this.scene.add.image(0, 0, key, 0);
+        s.img.setFrame(Math.max(0, Math.min(6, Math.floor((age / vc.slashDuration) * 7))));
+        place(s.img, s, vc.centerHeight, vc.uuPerPx.slash, 0.8, a * vc.opacity.slash);
+      }
+      // The caster's ground effect: plays once, beneath the Assassin, following her
+      const gk = seq.combo ? 'fx_dance_ground' : 'fx_execute_ground';
+      const strip = kExecuteStripByKey.get(gk);
+      const age = t - seq.t0;
+      const gone = seq.cutAt !== undefined ? t - seq.cutAt >= vc.cancelFade : age >= seq.duration;
+      if (strip && exist(gk) && !gone) {
+        let frame = Math.min(strip.n - 1, Math.floor((age / seq.duration) * strip.n));
+        if (seq.cutAt !== undefined) frame = Math.round(seq.cutFrame + (strip.n - 1 - seq.cutFrame) * Math.min(1, (t - seq.cutAt) / vc.cancelFade));   // settle into the last frames
+        seq.ground ??= this.scene.add.image(0, 0, gk, 0).setOrigin(strip.px / strip.w, strip.py / strip.h);
+        seq.ground.setFrame(frame);
+        seq.cutFrame = seq.cutAt === undefined ? frame : seq.cutFrame;
+        const c = unitAt(caster, seq);
+        place(seq.ground, { x: c.x + vc.groundOffset.x, y: c.y + vc.groundOffset.y }, 0, vc.uuPerPx.ground, -0.5, vc.opacity.ground);
+      } else if (seq.ground) { seq.ground.destroy(); seq.ground = undefined; }
+      if (gone && seq.reticles.size === 0 && seq.slashes.length === 0) this.execViews.delete(caster);
     }
+  }
+  private clearExecute(): void {
+    for (const seq of this.execViews.values()) { seq.ground?.destroy(); for (const r of seq.reticles.values()) r.img?.destroy(); for (const s of seq.slashes) s.img?.destroy(); }
+    this.execViews.clear();
+  }
+  /** The sim's word on an Execute sequence. A strike whose enemy died arrives with a new target: the reticle count moves with it. */
+  private onExecuteFx(sim: CombatSim, ev: ExecuteFx): void {
+    const t = sim.getTime();
+    const mark = (seq: ExecView, id: number): void => {
+      const r = seq.reticles.get(id);
+      if (r) { r.remaining++; r.fadeAt = undefined; } else { const u = sim.getUnit(id); seq.reticles.set(id, { x: u?.x ?? 0, y: u?.y ?? 0, born: t, remaining: 1 }); }
+    };
+    const unmark = (seq: ExecView, id: number): void => {
+      const r = seq.reticles.get(id);
+      if (r && --r.remaining <= 0) r.fadeAt = t;
+    };
+    if (ev.phase === 'start') {
+      this.executePending.delete(ev.caster);
+      this.clearExecuteFor(ev.caster);
+      const seq: ExecView = { combo: ev.combo, t0: t, duration: ev.duration, plan: [...ev.plan], x: 0, y: 0, reticles: new Map(), slashes: [], cutFrame: 0 };
+      this.execViews.set(ev.caster, seq);
+      for (const id of seq.plan) mark(seq, id);
+      return;
+    }
+    const seq = this.execViews.get(ev.caster);
+    if (!seq) return;
+    if (ev.phase === 'end') { if (ev.cancelled) seq.cutAt = t; return; }
+    if (seq.plan[ev.index] !== ev.target) { unmark(seq, seq.plan[ev.index]); mark(seq, ev.target); seq.plan[ev.index] = ev.target; }
+    if (ev.phase === 'slash') seq.slashes.push({ index: ev.index, target: ev.target, t0: t, x: 0, y: 0 });
+    else { unmark(seq, ev.target); for (const s of seq.slashes) if (s.index === ev.index) s.target = ev.target; }
+  }
+  private clearExecuteFor(caster: number): void {
+    const seq = this.execViews.get(caster);
+    if (!seq) return;
+    seq.ground?.destroy(); for (const r of seq.reticles.values()) r.img?.destroy(); for (const s of seq.slashes) s.img?.destroy();
+    this.execViews.delete(caster);
   }
 
   /** The Healing Chorus burst: the 8-frame art over the party, scaled to the party's spread, fading out as the last frame plays. */
