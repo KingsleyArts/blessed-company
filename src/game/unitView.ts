@@ -266,7 +266,7 @@ export class UnitView {
       const side = this.room.project(c.x + 100, c.y, 0);
       const pxPerUu = Math.abs(side.x - foot.x) / 100;
       const p = Math.min(0.999, c.age / kGroupHealSeconds);
-      c.img ??= this.scene.add.image(0, 0, 'fx_group_heal', 0).setOrigin(0.5, 365 / 415).setBlendMode(Phaser.BlendModes.ADD);
+      c.img ??= this.scene.add.image(0, 0, 'fx_group_heal', 0).setOrigin(0.5, 365 / 415);
       c.img.setFrame(Math.floor(p * 8)).setVisible(true).setPosition(foot.x, foot.y).setScale((c.w * pxPerUu) / 384).setDepth(100 + (c.y + 5000) / 100 + 0.5);
     }
   }
@@ -663,7 +663,7 @@ export class UnitView {
         if (foot.depth <= 0) { b.img?.setVisible(false); continue; }
         const side = this.room.project(b.x + 100, b.y, 0);
         const pxPerUu = Math.abs(side.x - foot.x) / 100;
-        b.img ??= this.scene.add.image(0, 0, 'fx_arcane_bloom', 0).setOrigin(0.5, 325 / 430).setBlendMode(Phaser.BlendModes.ADD);
+        b.img ??= this.scene.add.image(0, 0, 'fx_arcane_bloom', 0).setOrigin(0.5, 325 / 430);
         b.img.setFrame(Math.min(7, Math.floor(p * 8))).setVisible(true).setPosition(foot.x, foot.y).setScale((b.radius * 2.3 * pxPerUu) / 384).setDepth(100 + (b.y + 5000) / 100 + 0.5);
         continue;
       }
