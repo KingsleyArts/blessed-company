@@ -67,7 +67,7 @@ interface ExecView {
   slashes: { index: number; target: number; t0: number; x: number; y: number; img?: Phaser.GameObjects.Image }[];
   ground?: Phaser.GameObjects.Image;
   /** Sim time the sequence was cut short (no enemy left, the Assassin down, fight over); the leftovers fade from here. */
-  cutAt?: number; cutFrame: number;
+  cutAt?: number; cutFrame: number;   // cutAt is on the view's own clock: the sim stops ticking once a fight is over
 }
 const kSlashSeconds = 0.32;
 
@@ -99,6 +99,7 @@ export class UnitView {
   /** Healing Chorus bursts (director Nov 29): one over the party, 8 frames of art played over kGroupHealSeconds. */
   /** Execute sequences playing, by caster. */
   private execViews = new Map<number, ExecView>();
+  private execSim: CombatSim | undefined;
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
@@ -189,7 +190,7 @@ export class UnitView {
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
     sim.getBus().subscribe('ExecuteFx', (ev) => this.onExecuteFx(sim, ev));
-    sim.getBus().subscribe('FightEnded', () => { const t = sim.getTime(); for (const q of this.execViews.values()) q.cutAt ??= t; });
+    sim.getBus().subscribe('FightEnded', () => { for (const q of this.execViews.values()) q.cutAt ??= this.clock; });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
     sim.getBus().subscribe('DamageDealt', (ev) => {
       if (this.executePending.has(ev.source) && (ev.tags & DamageTag.Ability) !== 0) {
@@ -280,8 +281,11 @@ export class UnitView {
   private drawExecute(sim: CombatSim | undefined): void {
     const exist = (k: string): boolean => this.scene.textures.exists(k);
     if (!sim || !exist('fx_execute_reticle')) { this.clearExecute(); return; }
+    if (this.execSim !== sim) { this.clearExecute(); this.execSim = sim; }   // a new room's sim: nothing of the old one carries over
     const t = sim.getTime();
+    const over = sim.getState() !== FightState.Running;   // the fight ended (the sim no longer ticks): whatever is left fades out on the view's clock
     for (const [caster, seq] of this.execViews) {
+      if (over) seq.cutAt ??= this.clock;
       const vc = seq.combo ? kExecuteVfxCombo : kExecuteVfxBase;
       const unitAt = (id: number, keep: { x: number; y: number }): { x: number; y: number } => { const u = sim.getUnit(id); if (u) { keep.x = u.x; keep.y = u.y; } return keep; };
       const place = (img: Phaser.GameObjects.Image, p: { x: number; y: number }, z: number, uuPerPx: number, depthBias: number, alpha: number): void => {
@@ -291,7 +295,7 @@ export class UnitView {
         const pxPerUu = Math.abs(side.x - foot.x) / 100;
         img.setVisible(true).setPosition(foot.x, foot.y).setScale(uuPerPx * pxPerUu).setAlpha(alpha).setDepth(100 + (p.y + 5000) / 100 + depthBias);
       };
-      const fade = (cutAt: number | undefined): number => (cutAt === undefined ? 1 : Math.max(0, 1 - (t - cutAt) / vc.cancelFade));
+      const fade = (cutAt: number | undefined): number => (cutAt === undefined ? 1 : Math.max(0, 1 - (this.clock - cutAt) / vc.cancelFade));
       // Reticles
       const rk = seq.combo ? 'fx_dance_reticle' : 'fx_execute_reticle';
       for (const [id, r] of seq.reticles) {
@@ -319,10 +323,10 @@ export class UnitView {
       const gk = seq.combo ? 'fx_dance_ground' : 'fx_execute_ground';
       const strip = kExecuteStripByKey.get(gk);
       const age = t - seq.t0;
-      const gone = seq.cutAt !== undefined ? t - seq.cutAt >= vc.cancelFade : age >= seq.duration;
+      const gone = seq.cutAt !== undefined ? this.clock - seq.cutAt >= vc.cancelFade : age >= seq.duration;
       if (strip && exist(gk) && !gone) {
         let frame = Math.min(strip.n - 1, Math.floor((age / seq.duration) * strip.n));
-        if (seq.cutAt !== undefined) frame = Math.round(seq.cutFrame + (strip.n - 1 - seq.cutFrame) * Math.min(1, (t - seq.cutAt) / vc.cancelFade));   // settle into the last frames
+        if (seq.cutAt !== undefined) frame = Math.round(seq.cutFrame + (strip.n - 1 - seq.cutFrame) * Math.min(1, (this.clock - seq.cutAt) / vc.cancelFade));   // settle into the last frames
         seq.ground ??= this.scene.add.image(0, 0, gk, 0).setOrigin(strip.px / strip.w, strip.py / strip.h);
         seq.ground.setFrame(frame);
         seq.cutFrame = seq.cutAt === undefined ? frame : seq.cutFrame;
@@ -357,7 +361,7 @@ export class UnitView {
     }
     const seq = this.execViews.get(ev.caster);
     if (!seq) return;
-    if (ev.phase === 'end') { if (ev.cancelled) seq.cutAt = t; return; }
+    if (ev.phase === 'end') { if (ev.cancelled) seq.cutAt ??= this.clock; return; }
     if (seq.plan[ev.index] !== ev.target) { unmark(seq, seq.plan[ev.index]); mark(seq, ev.target); seq.plan[ev.index] = ev.target; }
     if (ev.phase === 'slash') seq.slashes.push({ index: ev.index, target: ev.target, t0: t, x: 0, y: 0 });
     else { unmark(seq, ev.target); for (const s of seq.slashes) if (s.index === ev.index) s.target = ev.target; }
