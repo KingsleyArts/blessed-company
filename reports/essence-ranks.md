@@ -15,10 +15,9 @@ Rank II numbers are rounded to keep them readable; the exact values come from 75
 
 ## Needs your eye
 
-- **U essences (3):** Gravity Well, Eternal Guardian, Legion. They never rank up. Gravity Well is now an Epic synergy (Warrior + Mage); say if you want a number for it to rank up, for example the pull strength or how long enemies stay packed.
-- **Epic clash:** Gravity Well is owned by the Warrior, who also has Bloodied Banner, and a hero may hold only one Epic. Say if Gravity Well should belong to the Mage instead (she has Glass Cannon, so the same clash applies).
+- **U essences (3):** Gravity Well, Eternal Guardian, Legion. They never rank up. Gravity Well is a Rare synergy (Warrior + Mage); say if you want a number for it to rank up, for example the pull strength or how long enemies stay packed.
 - **Trade-off essences:** Wide Bloom, Glass Cannon and Blood Price carry a drawback. I scaled the drawback with the benefit so Rank I is a small trade, not a free hit.
-- **Epics (8):** Bloodied Banner, Gravity Well, Last Rites, Glass Cannon, Ghost, Undying Fury, Legion and Overtime. All rank up except Gravity Well and Legion. Say if Epics should skip ranks. By rarity the pool is 25 Common, 30 Rare and 8 Epic.
+- **Epics (7):** Bloodied Banner, Last Rites, Glass Cannon, Ghost, Undying Fury, Legion and Overtime. All rank up except Legion. Say if Epics should skip ranks. By rarity the pool is 25 Common, 31 Rare and 7 Epic.
 - **Rank-up windows** only offer N and B essences below Rank III; with nothing left to rank up, the window turns into a new-essence pick.
 
 
@@ -103,7 +102,7 @@ Rank II numbers are rounded to keep them readable; the exact values come from 75
 
 | Essence | Rarity | Type | Today (Rank III) | Rank I / II / III |
 |---|---|---|---|---|
-| Gravity Well | Epic | U | Taunt drags and packs enemies tight for Arcane Bloom; forced aggro 3 s instead of 4 (Warrior + Mage) | single rank for now (a behaviour); needs a number if you want it to rank up |
+| Gravity Well | Rare | U | Taunt drags and packs enemies tight for Arcane Bloom; forced aggro 3 s instead of 4 (Warrior + Mage) | single rank for now (a behaviour); needs a number if you want it to rank up |
 | Pull and Bloom | Rare | N | taunted enemies take 25% more Bloom damage | 12.5% / 19% / 25% |
 | Frozen Fury | Rare | N | Bloom slows taunted enemies by 30% for 3 s | 15% / 22.5% / 30% |
 | Shield Wall | Rare | N | Taunt gives the Warrior a shield of 30% health | 15% / 22.5% / 30% |

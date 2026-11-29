@@ -101,7 +101,7 @@ export const kCardPool: readonly CardDef[] = [
   c('piercing_spirit_bolt', 'Piercing Spirit Bolt', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Spirit Bolt also hits a second enemy for 60%.'),
   c('soul_siphon', 'Soul Siphon', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Enemies the Summoner or her spirits kill restore 5% of her health.'),
   // ---- Synergy
-  c('gravity_well', 'Gravity Well', 'Warrior', 'synergy', 'epic', 'Taunt', 'Taunt drags every enemy in toward the Warrior and packs them tight, ready for Arcane Bloom; the forced aggro lasts 3 s instead of 4.', [], ['Mage']),
+  c('gravity_well', 'Gravity Well', 'Warrior', 'synergy', 'rare', 'Taunt', 'Taunt drags every enemy in toward the Warrior and packs them tight, ready for Arcane Bloom; the forced aggro lasts 3 s instead of 4.', [], ['Mage']),
   c('pull_and_bloom', 'Pull and Bloom', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Enemies the Warrior has taunted take 25% more damage from Arcane Bloom.', [], ['Warrior']),
   c('frozen_fury', 'Frozen Fury', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Arcane Bloom slows enemies the Warrior has taunted by 30% for 3 s.', [], ['Warrior']),
   c('shield_wall', 'Shield Wall', 'Warrior', 'synergy', 'rare', 'Taunt', 'Taunt gives the Warrior a Mercy shield worth 30% of his health.', [], ['Priest']),
