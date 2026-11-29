@@ -439,7 +439,7 @@ export class UnitView {
         g.lineStyle(border, 0xffffff, 0.6).strokeRect(left - border / 2, top - border / 2, barW + border, barH + border);
       }
       // Cast bar: amber over a unit that is casting or winding up (no bar for a sprite unit's melee swing).
-      if (u.castKind !== CastKind.None && u.castTotal > 0) {
+      if (u.castKind !== CastKind.None && u.castTotal > 0 && !sim.finished()) {
         const spriteMelee = u.castKind === CastKind.Auto && u.stats.get(StatId.Range) <= sim.config().tankMeleeFirstRange && u.enemy && u.name === 'Grunt' && this.hasGoblin;
         if (!spriteMelee) {
           const cw = barW;
