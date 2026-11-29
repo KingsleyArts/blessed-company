@@ -22,7 +22,7 @@ export function serializeRunSave(cp: RunCheckpoint): string {
   const f = cp.flow;
   return JSON.stringify({
     v: kRunSaveVersion,
-    flow: { ...f, seed: f.seed.toString(), gearRng: f.gearRng.toString() },
+    flow: { ...f, seed: f.seed.toString(), gearRng: f.gearRng.toString(), ...(f.cards ? { cards: { ...f.cards, rng: f.cards.rng.toString() } } : {}) },
     units: cp.units,
     gauge: cp.gauge,
   });
@@ -85,6 +85,19 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
       pendingGear.push({ slot: pj.slot, suggested: pj.suggested, ...(pj.party === true ? { party: true } : {}) });
     }
   }
+  let cards: FlowCheckpoint['cards'];
+  if (f.cards !== undefined) {
+    const cj = f.cards as Json;
+    const rng = typeof cj === 'object' && cj !== null ? u64Text(cj.rng) : undefined;
+    if (typeof cj !== 'object' || cj === null || rng === undefined || !Array.isArray(cj.taken) || !Array.isArray(cj.bonus) || !isInt(cj.since) || !Array.isArray(cj.offer)) return undefined;
+    if (!(cj.bonus as unknown[]).every(isNum) || !(cj.offer as unknown[]).every(isStr)) return undefined;
+    const taken: [string, string[]][] = [];
+    for (const t of cj.taken as unknown[]) {
+      if (!Array.isArray(t) || t.length !== 2 || !isStr(t[0]) || !Array.isArray(t[1]) || !t[1].every(isStr)) return undefined;
+      taken.push([t[0], [...(t[1] as string[])]]);
+    }
+    cards = { taken, bonus: [...(cj.bonus as number[])], since: cj.since, offer: [...(cj.offer as string[])], rng };
+  }
   if (!Array.isArray(f.sidebar)) return undefined;
   const sidebar: FlowCheckpoint['sidebar'] = [];
   for (const c of f.sidebar as unknown[]) {
@@ -115,6 +128,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
       priestRescued: f.priestRescued, essenceEarned: f.essenceEarned, essenceSpent: f.essenceSpent,
       sidebar, dungeonGear: f.dungeonGear.map(([k, v]) => [k, v] as [string, number]),
       ...(pendingGear && pendingGear.length > 0 ? { pendingGear } : {}),
+      ...(cards ? { cards } : {}),
     },
     units,
     gauge: r.gauge,

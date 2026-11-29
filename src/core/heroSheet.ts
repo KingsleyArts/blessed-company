@@ -2,6 +2,7 @@
 // the stats it would start a fight with: the class base plus Temple blessings plus Temple gear (in-run Essence is not included).
 // The numbers are read from a party unit built exactly as a fight builds it, so the screen cannot drift from combat. Hero levels
 // were cut for the prototype (orchestrator's recommendation, Nov 19). Pure rules code: no Phaser imports.
+import { cardDef } from './cards';
 import type { ClassDataRow } from './dataTypes';
 import { StatId, type StatResolver } from './statResolver';
 
@@ -17,7 +18,12 @@ export interface HeroStatLine {
   locked: boolean;
 }
 
-export interface HeroSkill { id: string; name: string; text: string; kind: 'attack' | 'ability' | 'passive' }
+export interface HeroSkill {
+  id: string; name: string; text: string; kind: 'attack' | 'ability' | 'passive';
+  /** Roguelite cards that change this skill (names) and what each one makes it do now, in the same order. Absent when none. */
+  cards?: string[];
+  extra?: string[];
+}
 
 export interface HeroSheet {
   className: string;
@@ -98,6 +104,16 @@ export function heroSkills(row: ClassDataRow): HeroSkill[] {
   for (const x of row.ExtraAbilityIds) if (x !== '') out.push(skillOf(x, 'ability'));
   if (row.PassiveId !== '') out.push(skillOf(row.PassiveId, 'passive'));
   return out;
+}
+
+/** The skills as they stand with the cards taken: each skill the cards change lists them with what the skill does because of each. */
+export function heroSkillsWithCards(row: ClassDataRow, taken: readonly string[]): HeroSkill[] {
+  const list = heroSkills(row);
+  for (const s of list) {
+    const mine = taken.map((id) => cardDef(id)).filter((d) => d !== undefined && d.skill === s.id && d.owner !== '*');
+    if (mine.length > 0) { s.cards = mine.map((d) => d!.name); s.extra = mine.map((d) => d!.text); }
+  }
+  return list;
 }
 
 /** The six stat lines of the mockup, read from a party unit's resolved stats. `unlocked(stat)` says whether a Temple stat is unlocked. */

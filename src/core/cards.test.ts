@@ -1,0 +1,345 @@
+// Roguelite cards (branch roguelite-cards): the pool, the deck rules, every card in a real fight, the behaviours that are easy to get wrong,
+// and the run flow that earns and saves picks.
+import { describe, expect, it } from 'vitest';
+import { CARD_NUM, CardDeck, cardDef, kCardPool } from './cards';
+import { CombatSim, defaultCombatConfig, FightState, type CombatConfig } from './combatSim';
+import { Dummy, data, StepSeconds } from './combatTestKit';
+import { StatId } from './statResolver';
+import { heroSkillsWithCards } from './heroSheet';
+import { Rng } from './rng';
+import { RunManager, MemoryMetaStore, makeRunManagerOptions } from './runManager';
+import { parseRunSave, serializeRunSave } from './runSave';
+
+/** The shipped run's combat rules, so the cards are tried where they will be played. */
+function runConfig(): CombatConfig {
+  const cfg = defaultCombatConfig();
+  cfg.randomEnemySpawn = true;
+  cfg.autoActives = true;
+  cfg.holdCooldowns = true;
+  cfg.tauntCastRange = 450;
+  cfg.passiveSwingEvery = new Map([['Cleave', 3]]);
+  cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);
+  cfg.flankerBonus = 0.3;
+  cfg.momentum = { perStack: 0.05, max: 5 };
+  cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };
+  cfg.healerSmitesWhenIdle = true;
+  cfg.greaterSpiritPersists = true;
+  return cfg;
+}
+
+function makeSim(party: string[], enemies: string[], seed = 7): { sim: CombatSim; ids: Record<string, number> } {
+  const sim = new CombatSim(data, seed, runConfig());
+  const ids: Record<string, number> = {};
+  for (const p of party) ids[p] = sim.addPartyUnit(p);
+  for (const e of enemies) sim.addEnemy(e, 1);
+  sim.startFight();
+  return { sim, ids };
+}
+
+const allClasses = ['Warrior', 'Priest', 'Mage', 'Assassin', 'Barbarian', 'Summoner'];
+
+describe('the card pool', () => {
+  it('has 63 cards, 8 for each hero, 8 synergy and 7 party', () => {
+    expect(kCardPool.length).toBe(63);
+    expect(new Set(kCardPool.map((d) => d.id)).size).toBe(63);
+    for (const h of allClasses) expect(kCardPool.filter((d) => d.owner === h && d.kind !== 'synergy').length, h).toBe(8);
+    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(8);
+    expect(kCardPool.filter((d) => d.kind === 'party').length).toBe(7);
+  });
+  it('is consistent: exclusive pairs exist both ways and each card changes a skill its hero really has', () => {
+    for (const d of kCardPool) {
+      expect(d.text.length, d.id).toBeGreaterThan(20);
+      for (const v of d.vs) {
+        const o = cardDef(v);
+        expect(o, `${d.id} vs ${v}`).toBeDefined();
+        expect(o!.owner, `${d.id} vs ${v}`).toBe(d.owner);
+        expect(o!.vs, `${v} vs ${d.id}`).toContain(d.id);
+      }
+      for (const n of d.needs) expect(allClasses).toContain(n);
+      if (d.owner === '*') { expect(d.skill).toBe(''); continue; }
+      const row = data.findClassRow(d.owner)!;
+      const skills = [row.AutoActionId, row.AbilityId, ...row.ExtraAbilityIds, row.PassiveId];
+      expect(skills, `${d.id} changes ${d.skill}`).toContain(d.skill);
+      const kind = d.skill === row.AutoActionId ? 'basic' : d.skill === row.AbilityId ? 'active' : d.skill === row.PassiveId ? 'passive' : '';
+      if (d.kind !== 'synergy' && d.kind !== 'party') expect(d.kind, d.id).toBe(kind);
+    }
+  });
+});
+
+describe('the deck', () => {
+  const party = ['Warrior', 'Priest', 'Mage'];
+  it('offers three distinct eligible cards, the same ones for the same seed', () => {
+    const a = new CardDeck().roll(new Rng(5), party);
+    const b = new CardDeck().roll(new Rng(5), party);
+    expect(a).toEqual(b);
+    expect(new Set(a).size).toBe(3);
+    for (const id of a) {
+      const d = cardDef(id)!;
+      expect(d.owner === '*' || party.includes(d.owner)).toBe(true);
+      expect(d.needs.every((n) => party.includes(n))).toBe(true);
+    }
+  });
+  it('never offers cards for heroes who are not in the party, or a synergy card without its partner', () => {
+    const deck = new CardDeck();
+    const rng = new Rng(11);
+    for (let i = 0; i < 200; ++i) {
+      for (const id of deck.roll(rng, ['Warrior', 'Mage'])) {
+        const d = cardDef(id)!;
+        expect(['Warrior', 'Mage', '*']).toContain(d.owner);
+        expect(d.needs.every((n) => n === 'Warrior' || n === 'Mage')).toBe(true);
+      }
+    }
+  });
+  it('removes a taken card, its exclusive partner, and a second Epic for the same hero', () => {
+    const deck = new CardDeck();
+    deck.offer = ['lingering_bloom', 'glass_cannon'];
+    deck.pending = 2;
+    expect(deck.take(0)).toBe('lingering_bloom');
+    expect(deck.eligible(cardDef('lingering_bloom')!, party)).toBe(false);
+    expect(deck.eligible(cardDef('twin_bloom')!, party)).toBe(false);
+    deck.offer = ['glass_cannon'];
+    expect(deck.take(0)).toBe('glass_cannon');
+    for (const e of kCardPool.filter((d) => d.owner === 'Mage' && d.rarity === 'epic')) expect(deck.eligible(e, party)).toBe(false);
+    expect(deck.ownedBy('Mage')).toEqual(['lingering_bloom', 'glass_cannon']);
+  });
+  it('a chest or boss shifts the offer toward rarer cards', () => {
+    const rare = (bonus: number): number => {
+      const rng = new Rng(3);
+      let n = 0;
+      for (let i = 0; i < 400; ++i) for (const id of new CardDeck().roll(rng, allClasses, 3, bonus)) if (cardDef(id)!.rarity !== 'common') ++n;
+      return n;
+    };
+    expect(rare(0.3)).toBeGreaterThan(rare(0));
+  });
+  it('exports and imports its state', () => {
+    const deck = new CardDeck();
+    deck.offer = ['rallying_cry'];
+    deck.pending = 1;
+    deck.take(0);
+    deck.offer = ['second_wind'];
+    deck.pending = 3;
+    const copy = new CardDeck();
+    copy.importState(JSON.parse(JSON.stringify(deck.exportState())));
+    expect(copy.exportState()).toEqual(deck.exportState());
+    expect(copy.has('Warrior', 'rallying_cry')).toBe(true);
+  });
+});
+
+describe('every card in a real fight', () => {
+  for (const d of kCardPool) {
+    it(`${d.id} runs a fight and is deterministic`, () => {
+      const run = (): { log: string; state: FightState } => {
+        const { sim, ids } = makeSim(allClasses, ['Grunt', 'Grunt', 'Brute', 'Archer', 'Shaman'], 13);
+        if (d.owner === '*') sim.setPartyCards([d.id]);
+        else sim.setCards(ids[d.owner], [d.id]);
+        for (const other of d.needs) void ids[other];
+        for (let i = 0; i < 30 * 60 && sim.getState() === FightState.Running; ++i) sim.step();
+        return { log: sim.getLog().toText(), state: sim.getState() };
+      };
+      const a = run();
+      const b = run();
+      expect(a.log).toBe(b.log);
+      expect(a.log.length).toBeGreaterThan(100);
+    });
+  }
+  it('without cards nothing changes', () => {
+    const plain = makeSim(allClasses, ['Grunt', 'Grunt', 'Brute'], 3);
+    const empty = makeSim(allClasses, ['Grunt', 'Grunt', 'Brute'], 3);
+    empty.sim.setPartyCards([]);
+    for (const c of allClasses) empty.sim.setCards(empty.ids[c], []);
+    StepSeconds(plain.sim, 30);
+    StepSeconds(empty.sim, 30);
+    expect(empty.sim.getLog().toText()).toBe(plain.sim.getLog().toText());
+  });
+});
+
+describe('what the cards do', () => {
+  it('Gravity Well pulls the enemies in and shortens the aggro to 3 s', () => {
+    const { sim, ids } = makeSim(['Warrior', 'Mage'], []);
+    const far = [Dummy(sim, 'Grunt', 700, 0), Dummy(sim, 'Grunt', 650, 120)];
+    const w = sim.mutableUnit(ids.Warrior)!;
+    w.x = 0; w.y = 0; w.moveSpeed = 0;
+    sim.setCards(ids.Warrior, ['gravity_well']);
+    sim.forceCastAbility(ids.Warrior, 'Taunt');
+    for (const f of far) {
+      const e = sim.getUnit(f)!;
+      expect(Math.hypot(e.x - w.x, e.y - w.y)).toBeLessThan(CARD_NUM.gravityPullStop + 5);
+    }
+    expect(w.tauntEnemiesLeft).toBeLessThanOrEqual(CARD_NUM.gravityTauntSeconds + 1e-9);
+  });
+  it('Shield Bash stuns on every 4th strike', () => {
+    const { sim, ids } = makeSim(['Warrior'], []);
+    const dummy = Dummy(sim, 'Grunt', 60, 0);
+    const w = sim.mutableUnit(ids.Warrior)!;
+    w.x = 0; w.y = 0; w.moveSpeed = 0;
+    sim.setCards(ids.Warrior, ['shield_bash']);
+    let stunnedAt = -1;
+    for (let i = 0; i < 30 * 12 && stunnedAt < 0; ++i) {
+      sim.step();
+      if (sim.getUnit(dummy)!.stunLeft > 0) stunnedAt = w.cardSwings;
+    }
+    expect(stunnedAt).toBe(CARD_NUM.shieldBashEvery);
+  });
+  it('Bloodied Banner keeps the Warrior up at 1 health once and makes him untouchable for 3 s', () => {
+    const { sim, ids } = makeSim(['Warrior'], []);
+    const g = Dummy(sim, 'Grunt', 40, 0);
+    const w = sim.mutableUnit(ids.Warrior)!;
+    sim.setCards(ids.Warrior, ['bloodied_banner']);
+    const hit = (): number => { const e = sim.mutableUnit(g)!; e.stats.setBase(StatId.Damage, 1e6); return sim.dealDamage(g, ids.Warrior, 1, 0); };
+    hit();
+    expect(w.alive).toBe(true);
+    expect(w.hp).toBeCloseTo(1, 5);
+    expect(hit()).toBe(0);
+    StepSeconds(sim, 3.1);
+    w.hp = Math.min(w.hp, 5);
+    hit();
+    expect(w.alive).toBe(false);
+  });
+  it('Lingering Bloom keeps hurting the area after the cast', () => {
+    const run = (cards: string[]): number => {
+      const { sim, ids } = makeSim(['Mage'], []);
+      const t = Dummy(sim, 'Grunt', 200, 0, 5000);
+      const m = sim.mutableUnit(ids.Mage)!;
+      m.x = 0; m.y = 0; m.moveSpeed = 0;
+      sim.setCards(ids.Mage, cards);
+      sim.forceCastAbility(ids.Mage, 'ArcaneBloom');
+      const after = 5000 - sim.getUnit(t)!.hp;
+      StepSeconds(sim, 4.2);
+      return sim.getUnit(t)!.hp < 5000 - after - 1 ? 1 : 0;
+    };
+    expect(run(['lingering_bloom'])).toBe(1);
+  });
+  it('Coup de Grace doubles Execute on a nearly dead enemy and brings Execute back when it kills', () => {
+    const { sim, ids } = makeSim(['Assassin'], []);
+    const t = Dummy(sim, 'Grunt', 40, 0, 100);
+    const a = sim.mutableUnit(ids.Assassin)!;
+    a.x = 0; a.y = 0; a.moveSpeed = 0;
+    sim.mutableUnit(t)!.hp = 20;
+    sim.setCards(ids.Assassin, ['coup_de_grace']);
+    a.abilityTimer = 0;
+    sim.forceCastAbility(ids.Assassin, 'Execute');
+    expect(sim.getUnit(t)!.alive).toBe(false);
+    expect(a.abilityTimer).toBeGreaterThanOrEqual(data.findAbility('Execute')!.Cooldown - 1e-9);
+  });
+  it('Last Rites raises the first fallen hero once per floor', () => {
+    const { sim, ids } = makeSim(['Warrior', 'Priest'], []);
+    const g = Dummy(sim, 'Grunt', 500, 0);
+    sim.mutableUnit(g)!.stats.setBase(StatId.Damage, 1e6);
+    sim.setCards(ids.Priest, ['last_rites']);
+    sim.dealDamage(g, ids.Warrior, 1, 0);
+    const w = sim.getUnit(ids.Warrior)!;
+    expect(w.alive).toBe(true);
+    expect(w.hp).toBeCloseTo(CARD_NUM.lastRitesHp * sim.maxHp(w), 3);
+    sim.dealDamage(g, ids.Warrior, 1, 0);
+    expect(w.alive).toBe(false);
+    sim.cardNewFloor();
+    sim.reviveUnit(ids.Warrior, 1, 'test');
+    sim.dealDamage(g, ids.Warrior, 1, 0);
+    expect(w.alive).toBe(true);
+  });
+  it('Overflowing Grace turns more of the overheal into a bigger shield', () => {
+    const shield = (cards: string[]): number => {
+      const { sim, ids } = makeSim(['Warrior', 'Priest'], []);
+      sim.setCards(ids.Priest, cards);
+      const w = sim.getUnit(ids.Warrior)!;
+      sim.applyHeal(ids.Priest, ids.Warrior, 100);
+      return w.mercyShield;
+    };
+    expect(shield(['overflowing_grace'])).toBeGreaterThan(shield([]));
+  });
+  it('Second Wind heals each living hero after a room and Overtime speeds cooldowns', () => {
+    const { sim, ids } = makeSim(['Warrior', 'Mage'], []);
+    const w = sim.mutableUnit(ids.Warrior)!;
+    w.hp = 100;
+    sim.setPartyCards(['second_wind']);
+    sim.cardRoomWon();
+    expect(w.hp).toBeCloseTo(100 + CARD_NUM.windHeal * sim.maxHp(w), 3);
+    const slow = makeSim(['Mage'], []);
+    const fast = makeSim(['Mage'], []);
+    fast.sim.setPartyCards(['overtime']);
+    for (const s of [slow.sim, fast.sim]) { const m = s.mutableUnit(s.getUnits()[0].id)!; m.abilityTimer = 0; }
+    StepSeconds(slow.sim, 3);
+    StepSeconds(fast.sim, 3);
+    expect(fast.sim.getUnits()[0].abilityTimer).toBeGreaterThan(slow.sim.getUnits()[0].abilityTimer);
+  });
+  it('Fortune\'s Edge and Gauge Surge change the Miracle Gauge', () => {
+    const { sim } = makeSim(['Warrior'], []);
+    const base = sim.getGauge().cost(0);
+    const fill = sim.getGauge().config().fillPerHit;
+    sim.setPartyCards(['fortunes_edge', 'gauge_surge']);
+    expect(sim.getGauge().cost(0)).toBeCloseTo(base * (1 - CARD_NUM.edgeDiscount), 6);
+    expect(sim.getGauge().config().fillPerHit).toBeCloseTo(fill * (1 + CARD_NUM.surgeGauge), 6);
+  });
+});
+
+describe('the hero sheet explains a skill with its cards', () => {
+  it('lists each card on the skill it changes, and leaves other skills alone', () => {
+    const row = data.findClassRow('Warrior')!;
+    const plain = heroSkillsWithCards(row, []);
+    expect(plain.every((s) => s.cards === undefined)).toBe(true);
+    const skills = heroSkillsWithCards(row, ['gravity_well', 'steel_storm']);
+    const taunt = skills.find((s) => s.id === 'Taunt')!;
+    expect(taunt.cards).toEqual(['Gravity Well']);
+    expect(taunt.extra![0]).toContain('drags every enemy');
+    expect(skills.find((s) => s.id === 'Cleave')!.cards).toEqual(['Steel Storm']);
+    expect(skills.find((s) => s.id === 'MeleeStrike')!.cards).toBeUndefined();
+  });
+});
+
+describe('earning and saving picks in a run', () => {
+  const newRm = () => new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true, gearChoice: true, permanentGear: true, treasureChest: true, cards: true }));
+  it('is off by default: no picks, no offer', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true }));
+    rm.startRunWithFights(3);
+    expect(rm.cardsEnabled()).toBe(false);
+    rm.getFlow().grantPick();
+    expect(rm.getCardOffer().ids.length).toBe(0);
+  });
+  it('a pick opens an offer of 3, taking one gives the hero the card in the fight and the sheet', () => {
+    const rm = newRm();
+    rm.startRunWithFights(3);
+    rm.getFlow().grantPick(0.15);
+    const offer = rm.getCardOffer();
+    expect(offer.ids.length).toBe(3);
+    expect(offer.waiting).toBe(1);
+    const id = offer.ids[0];
+    const d = cardDef(id)!;
+    expect(rm.pickCard(0)).toBe(true);
+    expect(rm.getCardOffer().ids.length).toBe(0);
+    expect(rm.cardsOf(d.owner)).toContain(id);
+    const unit = rm.getSim()!.getUnits().find((u) => !u.enemy && u.name === d.owner);
+    if (unit) expect(unit.cards.has(id)).toBe(true);
+    if (d.owner !== '*') expect(rm.heroSkillsFor(d.owner).some((s) => s.cards?.includes(d.name))).toBe(true);
+    expect(rm.pickCard(0)).toBe(false);
+  });
+  it('clearing rooms, elites, chests and floors earn picks', () => {
+    const rm = newRm();
+    rm.startRunWithFights(5);
+    rm.setCombatSpeed(8);
+    for (let t = 0; t < 600 && rm.getFlow().active() && rm.getCardOffer().waiting === 0; t += 1 / 30) {
+      rm.tick(1 / 30);
+      if (!rm.getFlow().fightPending() && !rm.isAuto()) rm.setAuto(true);
+    }
+    expect(rm.getCardOffer().waiting).toBeGreaterThan(0);
+  });
+  it('a saved run keeps its cards, waiting picks and offer', () => {
+    const rm = newRm();
+    rm.startRunWithFights(3);
+    rm.getFlow().grantPick(0);
+    rm.getFlow().grantPick(0.3);
+    const first = rm.getCardOffer().ids[0];
+    rm.pickCard(0);
+    const offer = [...rm.getCardOffer().ids];
+    const cp = rm.getFlow().checkpoint();
+    const text = serializeRunSave({ flow: cp, units: [], gauge: 0 });
+    const back = parseRunSave(text)!;
+    expect(back).toBeDefined();
+    expect(back.flow.cards).toEqual(cp.cards);
+    const rm2 = newRm();
+    rm2.startRunWithFights(3);
+    expect(rm2.getFlow().restore(back.flow)).toBe(true);
+    expect(rm2.cardsOf(cardDef(first)!.owner)).toContain(first);
+    expect(rm2.getCardOffer().ids).toEqual(offer);
+    expect(rm2.getCardOffer().waiting).toBe(1);
+  });
+});

@@ -9,6 +9,7 @@ import {
   type Config, type Dir, type EnemyPack, type FloorSize, type Floor, type Node,
 } from './floorGenerator';
 import { kChampionName } from './championConfig';
+import { CardDeck } from './cards';
 import { padL } from './printf';
 import { Rng, u64 } from './rng';
 import { cloneRunConfig, defaultRunConfig, type RunConfig } from './runConfig';
@@ -84,6 +85,8 @@ export interface FlowCheckpoint {
   gearRng: bigint;
   /** Gear found but not yet given to a hero (choice mode, director Nov 21); absent in older saves. */
   pendingGear?: PendingGear[];
+  /** Roguelite cards (card mode only): the taken cards, picks waiting with their rare bonus, rooms since the last pick, the offer on screen and the offer stream. */
+  cards?: { taken: [string, string[]][]; bonus: number[]; since: number; offer: string[]; rng: bigint };
 }
 
 /** What the combat layer needs to run one fight room. */
@@ -161,6 +164,9 @@ export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: num
 export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean }
 
 const FIGHT_SEED_MUL = 0xa24baed4963ee407n;
+/** Roguelite cards: a pick every this many cleared ordinary rooms (DRAFT), on top of floor clears, Elites, bosses and chests. */
+export const kRoomsPerPick = 3;
+const CARD_SEED_XOR = 0xc0de5eed1234abcdn;
 const CHEST_SEED_MUL = 0x9fb21c651e98df25n;
 const GEAR_SEED_XOR = 0x6ea2d40f5eedc0den;
 
@@ -197,6 +203,12 @@ export class RunFlow {
   private permGear: Map<string, number> | undefined;
   private pendingGear: PendingGear[] = [];
   private gearRng = new Rng(0);
+  /** Roguelite cards (branch roguelite-cards): off by default; the live game turns it on. */
+  private cardMode = false;
+  private deck = new CardDeck();
+  private cardRng = new Rng(0);
+  private pickBonus: number[] = [];
+  private roomsSincePick = 0;
   private builtSize: FloorSize;
   private priestStart: boolean | undefined;   // undefined: the original rescue rules (soaks, parity, older saves)
 
@@ -238,9 +250,53 @@ export class RunFlow {
     this.drops = [];
     this.pendingGear = [];
     this.gearRng = new Rng(s ^ GEAR_SEED_XOR);
+    this.deck.reset();
+    this.pickBonus = [];
+    this.roomsSincePick = 0;
+    this.cardRng = new Rng(s ^ CARD_SEED_XOR);
     this.pendingFight = false;
     this.resetFloorState();
     this.enterCurrent();
+  }
+
+  // ---- roguelite cards ----
+  setCardMode(on: boolean): void { this.cardMode = on; }
+  cardsEnabled(): boolean { return this.cardMode; }
+  getDeck(): CardDeck { return this.deck; }
+  /** A pick is earned: it opens an offer of 3 cards. `rareBonus` pushes the offer toward Rare and Epic (chests, Elites, bosses). */
+  grantPick(rareBonus = 0): void {
+    if (!this.cardMode) return;
+    this.pickBonus.push(rareBonus);
+    this.deck.pending = this.pickBonus.length;
+  }
+  /** The offer on screen (rolled when the first pick is waiting); empty when nothing is waiting or no card is left to offer. */
+  currentOffer(): readonly string[] {
+    if (!this.cardMode) return [];
+    while (this.deck.offer.length === 0 && this.pickBonus.length > 0) {
+      this.deck.offer = this.deck.roll(this.cardRng, this.run.party, 3, this.pickBonus[0]);
+      if (this.deck.offer.length === 0) { this.pickBonus.shift(); this.deck.pending = this.pickBonus.length; }   // nothing left to offer: the pick is lost
+    }
+    return this.deck.offer;
+  }
+  /** Takes card `index` of the offer; returns its id, '' when there is no such card. */
+  pickCard(index: number): string {
+    if (this.currentOffer().length === 0) return '';
+    const id = this.deck.take(index);
+    if (id === '') return '';
+    this.pickBonus.shift();
+    this.deck.pending = this.pickBonus.length;
+    return id;
+  }
+  private cardsCheckpoint(): FlowCheckpoint['cards'] {
+    if (!this.cardMode) return undefined;
+    const s = this.deck.exportState();
+    return { taken: s.taken, bonus: [...this.pickBonus], since: this.roomsSincePick, offer: s.offer, rng: this.cardRng.getState() };
+  }
+  private cardRoomWon(room: RoomType): void {
+    if (!this.cardMode) return;
+    if (room === RoomType.Boss) this.grantPick(0.3);
+    else if (room === RoomType.Elite) this.grantPick(0.15);
+    else if (++this.roomsSincePick >= kRoomsPerPick) { this.roomsSincePick = 0; this.grantPick(0); }
   }
 
   // ---- run saves ----
@@ -271,6 +327,7 @@ export class RunFlow {
       dungeonGear: [...this.dungeonGear.entries()],
       gearRng: this.gearRng.getState(),
       ...(this.pendingGear.length > 0 ? { pendingGear: this.pendingGear.map((p) => ({ ...p })) } : {}),
+      ...(this.cardMode ? { cards: this.cardsCheckpoint() } : {}),
     };
   }
 
@@ -320,6 +377,10 @@ export class RunFlow {
     this.drops = [];
     this.pendingGear = (cp.pendingGear ?? []).map((p) => ({ ...p }));
     this.gearRng = new Rng(cp.gearRng);
+    this.deck.importState(cp.cards ? { taken: cp.cards.taken, pending: cp.cards.bonus.length, offer: cp.cards.offer } : undefined);
+    this.pickBonus = cp.cards ? [...cp.cards.bonus] : [];
+    this.roomsSincePick = cp.cards?.since ?? 0;
+    this.cardRng = new Rng(cp.cards?.rng ?? (cp.seed ^ CARD_SEED_XOR));
     this.pendingFight = false;
     if (!this.isCleared(run.currentNode)) this.enterCurrent();
     return true;
@@ -416,7 +477,8 @@ export class RunFlow {
     this.chestNode = -1;
     this.markCleared(node);
     this.pay(RunFlow.scaled(this.cfg.goldTreasure, this.luck.goldPerRoom));
-    this.dropGear();
+    if (this.cardMode) this.grantPick(0.15);   // a chest holds a card pick, not a gear piece
+    else this.dropGear();
     return true;
   }
   /** The guards a Treasure room holds: none in half the rooms (decided by the floor seed and room, so a revisit agrees). */
@@ -522,6 +584,7 @@ export class RunFlow {
       this.markCleared(this.pending.nodeId);
     }
     ++this.roomsCleared;
+    if (this.pending.room !== RoomType.Treasure) this.cardRoomWon(this.pending.room);
     const perRoom = RunFlow.scaled(this.cfg.essencePerRoom, this.luck.essencePerRoom);
     this.run.essence += perRoom;
     this.essenceEarned += perRoom;
@@ -545,6 +608,7 @@ export class RunFlow {
     this.builtSize = floorSizeOf(this.cfg.floor);
     nextFloor(this.run, this.floorConfig(this.partyHasPriest()));
     this.resetFloorState();
+    this.grantPick(0);   // clearing a floor earns a card pick
     this.enterCurrent();
     return TeleportResult.NextFloor;
   }

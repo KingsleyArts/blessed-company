@@ -17,7 +17,8 @@ import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight,
 import { HudGraphics, type IconName, blueGem, goldGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
-import { heroLabel, skillOf } from '../core/heroSheet';
+import { cardDef, cardKindLabel, cardRarityLabel, type CardRarity } from '../core/cards';
+import { heroLabel, skillOf, type HeroSkill } from '../core/heroSheet';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
 import { heroFaceKey, spriteSizes } from './heroMotion';
@@ -157,6 +158,10 @@ export class Hud {
   private flashRow = -1;
   /** Essence menu scroll: the first stat row shown, the layout last drawn (for the wheel and the thumb) and a thumb drag in progress. */
   private essScroll = 0;
+  /** Card mode: the hero panel's first skill entry shown, its rectangle (for the wheel) and the skills last read (rebuilt when the cards change). */
+  private skillFirst = 0;
+  private skillPanel: Rect | undefined;
+  private skillCache: { key: string; list: HeroSkill[] } = { key: '', list: [] };
   private essFor = -1;
   private essLayout: EssenceLayout | undefined;
   private essPress: { stat: string | undefined; y0: number; scroll0: number; moved: boolean } | undefined;
@@ -250,12 +255,12 @@ export class Hud {
     this.drawButtons(L, S);
     this.drawBossBar(L, S);
     this.drawMinimap(L, S);
-    this.drawEssence(L, S);
+    if (this.rm.cardsEnabled()) this.drawHeroPanel(L, S); else this.drawEssence(L, S);
     this.drawRoomControls(L, S);
     if (this.opts.testing && this.ui.paused && !this.snap.runEnded && !this.overlayOpen) this.drawTune(L, S);
     this.drawPortraits(L, S);
     this.drawGearToast(L, S);
-    this.drawGearChoice(L, S);
+    if (!this.drawCardPick(L, S)) this.drawGearChoice(L, S);
     this.hideUnusedFaces();
   }
 
@@ -295,6 +300,11 @@ export class Hud {
   }
   /** The mouse wheel over the Essence menu scrolls its stat rows; true when it was used. */
   wheel(x: number, y: number, deltaY: number): boolean {
+    if (this.rm.cardsEnabled()) {   // card mode: the hero panel scrolls skill by skill
+      if (!this.skillPanel || !this.skillPanel.contains(x, y) || deltaY === 0) return false;
+      this.skillFirst = Math.max(0, this.skillFirst + (deltaY > 0 ? 1 : -1));
+      return true;
+    }
     const E = this.essLayout;
     if (!E || E.maxFirst <= 0 || !E.panel.contains(x, y) || deltaY === 0) return false;
     this.essScroll = Math.max(0, Math.min(E.maxFirst, E.first + (deltaY > 0 ? 1 : -1)));
@@ -459,7 +469,7 @@ export class Hud {
       return q.x;
     };
     let edge = B.w - pad;
-    edge = pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false) - 10 * S;
+    edge = (this.rm.cardsEnabled() ? pill('tb.ess', edge, 'Picks', this.rm.getCardOffer().waiting, false) : pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false)) - 10 * S;
     pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
   }
 
@@ -867,6 +877,138 @@ export class Hud {
       this.texts.centered(`es.am${i}`, amountLabel(i), B, kBaseFontPx * 1.4 * S, active ? 0x2a1a08 : kTextLight);
       this.hit(B, 1, () => { this.ui.amountMode = i; this.sideDirty = true; });
     }
+  }
+
+
+  // ------------------------------------------------------------------------------------------ hero panel and card picks (roguelite cards)
+  private static readonly kRarityColor: Record<CardRarity, number> = { common: lin(0.82, 0.82, 0.88), rare: lin(0.45, 0.72, 1), epic: lin(0.88, 0.55, 1) };
+
+  /** Wrapped text at (x, y): returns its height. */
+  private wrap(key: string, text: string, x: number, y: number, w: number, px: number, color: number, bold = false): number {
+    const t = this.texts.at(key, text, x, y, px, color, 0, 0, 1, bold);
+    if (t.style.wordWrapWidth !== w) t.setWordWrapWidth(w, true);
+    return t.height;
+  }
+  private hideText(key: string): void { this.texts.at(key, '', -9999, -9999, 1, 0); }
+
+  /** Card mode's replacement for the Essence menu: the selected hero's attack, ability and passive, each explained as it works with the cards taken. */
+  private drawHeroPanel(L: Layout, S: number): void {
+    const side = this.side;
+    const ok = !!side && side.valid;
+    this.panel(L.essence, 'Heroes');
+    this.skillPanel = L.essence;
+    if (!ok) {
+      this.texts.centered('es.none', 'No run', L.essence, kBaseFontPx * 0.95 * S, lin(0.5, 0.48, 0.46), 0.6);
+      return;
+    }
+    if (this.essFor !== side.characterIndex) { this.essFor = side.characterIndex; this.skillFirst = 0; }
+    const E = computeEssenceLayout(L.essence, 0, S, 0);
+    this.essLayout = undefined;
+    const member = side.party[side.characterIndex];
+    const cls = member ? member.className : side.characterName;
+    const col = classColor(cls);
+    plate(this.g, E.portrait, S, lin(col[0] * 0.28, col[1] * 0.28, col[2] * 0.28), { edge: kHud.gold, radius: 5 * S, sheen: 0 });
+    const faceInset = Math.max(2, 2.5 * S);
+    if (this.face('essence', cls, new Rect(E.portrait.x + faceInset, E.portrait.y + faceInset, E.portrait.w - 2 * faceInset, E.portrait.h - 2 * faceInset), false)) {
+      this.texts.centered('es.init', '', E.portrait, 1, kTextLight);
+    } else this.texts.centered('es.init', cls.slice(0, 1).toUpperCase(), E.portrait, kBaseFontPx * 1.9 * S, lin(col[0], col[1], col[2]), 1, true);
+    this.texts.fit('es.name', displayName(side.characterName), E.nameText, kBaseFontPx * 1.9 * S, kTextLight);
+    this.texts.fit('es.class', displayName(cls), E.classText, kBaseFontPx * 1.3 * S, lin(1, 0.55, 0.3));
+    plate(this.g, E.gearSlot, S, kHud.well, { edge: kHud.steel, radius: 4 * S, sheen: 0 });
+    const gearText = (n: string, lv: number, drops: number): string => (drops > 0 ? `${n} ${lv} (+${drops})` : `${n} ${lv}`);
+    const gh = 0.5 * E.gearSlot.h, gi = Math.min(gh * 0.3, 10 * S), gx = E.gearSlot.x + 5 * S + gi;
+    icon(this.g, 'sword', gx, E.gearSlot.y + gh / 2, gi);
+    icon(this.g, 'shield', gx, E.gearSlot.y + gh * 1.5, gi);
+    const half = new Rect(gx + gi + 4 * S, E.gearSlot.y, E.gearSlot.right() - (gx + gi + 8 * S), gh);
+    this.texts.fit('es.w', gearText('Weapon', side.weaponLevel, side.weaponDrops), half, kBaseFontPx * 1.05 * S, kTextLight);
+    this.texts.fit('es.a', gearText('Armor', side.armorLevel, side.armorDrops), new Rect(half.x, half.y + half.h, half.w, half.h), kBaseFontPx * 1.05 * S, kTextLight);
+
+    // The skills with the cards folded in; rebuilt only when this hero's cards change.
+    const mine = this.rm.cardsOf(cls);
+    const party = this.rm.cardsOf('*');
+    const key = `${cls}|${mine.join(',')}`;
+    if (this.skillCache.key !== key) this.skillCache = { key, list: this.rm.heroSkillsFor(cls) };
+    const entries: { name: string; tag: string; text: string; cards: string[]; extra: string[] }[] = this.skillCache.list.map((s) => ({
+      name: s.name, tag: s.kind === 'attack' ? 'Attack' : s.kind === 'ability' ? 'Ability' : 'Passive', text: s.text, cards: s.cards ?? [], extra: s.extra ?? [],
+    }));
+    if (party.length > 0) entries.push({ name: 'Party cards', tag: 'Party', text: 'Taken by the whole party this run.', cards: party.map((id) => cardDef(id)?.name ?? id), extra: party.map((id) => cardDef(id)?.text ?? '') });
+    this.skillFirst = Math.max(0, Math.min(this.skillFirst, Math.max(0, entries.length - 1)));
+
+    const vp = new Rect(E.portrait.x, E.portrait.bottom() + 8 * S, E.gearSlot.right() - E.portrait.x, L.essence.bottom() - 12 * S - (E.portrait.bottom() + 8 * S));
+    const px = kBaseFontPx * 1.0 * S, hpx = kBaseFontPx * 1.3 * S;
+    const ix = vp.x + 8 * S, iw = vp.w - 16 * S;
+    let y = vp.y;
+    let drawn = 0;
+    for (let i = this.skillFirst; i < entries.length; ++i) {
+      const e = entries[i];
+      const head = `${e.name}  ·  ${e.tag}`;
+      const hh = hpx * 1.5;
+      this.texts.fit(`hp.h${i}`, head, new Rect(ix, y + 4 * S, iw, hh), hpx, e.cards.length > 0 ? kHud.goldLit : kTextLight);
+      const bh = this.wrap(`hp.t${i}`, e.text, ix, y + 4 * S + hh, iw, px, kTextDim);
+      let eh = 0;
+      if (e.cards.length > 0) eh = this.wrap(`hp.x${i}`, e.cards.map((n, j) => `▸ ${n}: ${e.extra[j]}`).join('\n'), ix, y + 4 * S + hh + bh + 3 * S, iw, px, lin(1, 0.86, 0.5));
+      else this.hideText(`hp.x${i}`);
+      const total = 4 * S + hh + bh + (eh > 0 ? 3 * S + eh : 0) + 6 * S;
+      if (i > this.skillFirst && y + total > vp.bottom()) {   // does not fit: leave it for the next page
+        this.hideText(`hp.h${i}`); this.hideText(`hp.t${i}`); this.hideText(`hp.x${i}`);
+        break;
+      }
+      plate(this.g, new Rect(vp.x, y, vp.w, total), S, kHud.well, { edge: e.cards.length > 0 ? kHud.gold : 0x5d4530, radius: 3 * S, sheen: 0.025 });
+      y += total + 6 * S;
+      ++drawn;
+    }
+    for (let i = this.skillFirst + drawn; i < entries.length + 4; ++i) if (i > this.skillFirst + drawn) { this.hideText(`hp.h${i}`); this.hideText(`hp.t${i}`); this.hideText(`hp.x${i}`); }
+    for (let i = 0; i < this.skillFirst; ++i) { this.hideText(`hp.h${i}`); this.hideText(`hp.t${i}`); this.hideText(`hp.x${i}`); }
+    const more = this.skillFirst + drawn < entries.length;
+    if (this.skillFirst > 0 || more) {
+      const aw = 30 * S, ah = 18 * S;
+      const pill = (up: boolean): void => {
+        const R = new Rect(vp.x + (vp.w - aw) / 2, up ? vp.y - ah * 0.6 : vp.bottom() - ah * 0.4, aw, ah);
+        plate(this.gTop, R, S, 0x180b26, { edge: R.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.gold, radius: ah / 2, sheen: 0 });
+        const cx = R.x + R.w / 2, cy = R.y + R.h / 2, w = ah * 0.34, h = ah * 0.16, d = up ? -1 : 1;
+        this.gTop.lineStyle(Math.max(1.5, 2 * S), kHud.goldLit, 1);
+        for (const o of [-0.2, 0.2]) { const yy = cy + o * ah; this.gTop.lineBetween(cx - w, yy - d * h, cx, yy + d * h).lineBetween(cx, yy + d * h, cx + w, yy - d * h); }
+        this.hit(R, 3, () => { this.skillFirst = Math.max(0, this.skillFirst + (up ? -1 : 1)); });
+      };
+      if (this.skillFirst > 0) pill(true);
+      if (more) pill(false);
+    }
+  }
+
+  /** The card pick: 1 of 3 cards over the room whenever a pick is waiting. Returns true while it is on screen. */
+  private drawCardPick(L: Layout, S: number): boolean {
+    if (!this.rm.cardsEnabled() || !this.snap.runActive || this.snap.runEnded || this.overlayOpen) return false;
+    const offer = this.rm.getCardOffer();
+    const n = offer.ids.length;
+    if (n === 0) return false;
+    const w = Math.min(0.96 * L.roomArea.w, 780 * S);
+    const h = Math.min(0.8 * L.roomArea.h, 330 * S);
+    const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 40 * S, w, h);
+    plate(this.g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
+    this.hit(r, 2, () => undefined);
+    const more = offer.waiting > 1 ? `  (${offer.waiting - 1} more waiting)` : '';
+    this.texts.centered('cp.title', `Choose a card${more}`, new Rect(r.x, r.y + 4 * S, r.w, 28 * S), kBaseFontPx * 1.5 * S, lin(1, 0.92, 0.6));
+    const pad = 8 * S, cw = (r.w - pad * (n + 1)) / n, ch = r.h - 40 * S - pad;
+    offer.ids.forEach((id, i) => {
+      const d = cardDef(id);
+      if (!d) return;
+      const b = new Rect(r.x + pad + i * (cw + pad), r.y + 36 * S, cw, ch);
+      const hover = b.contains(this.mouse.x, this.mouse.y);
+      const rc = Hud.kRarityColor[d.rarity];
+      plate(this.g, b, S, lin(0.1, 0.09, 0.2), { edge: hover ? kHud.goldLit : rc, radius: 5 * S, sheen: hover ? 0.12 : 0.04 });
+      const fs = Math.min(40 * S, ch * 0.2);
+      const face = new Rect(b.x + 8 * S, b.y + 8 * S, fs, fs);
+      if (d.owner === '*') this.texts.centered(`cp.f${i}`, 'All', face, fs * 0.5, rc, 1, true);
+      else if (!this.face(`cp${i}`, d.owner, face, false)) this.texts.centered(`cp.f${i}`, d.owner.slice(0, 1), face, fs * 0.6, 0xffffff, 1, true);
+      const tx = face.right() + 8 * S;
+      this.texts.fit(`cp.n${i}`, d.name, new Rect(tx, b.y + 6 * S, b.right() - tx - 8 * S, fs * 0.55), kBaseFontPx * 1.45 * S, kTextLight);
+      this.texts.fit(`cp.k${i}`, `${cardRarityLabel(d.rarity)} · ${cardKindLabel(d.kind)} · ${d.owner === '*' ? 'Party' : heroLabel(d.owner)}`, new Rect(tx, b.y + 6 * S + fs * 0.55, b.right() - tx - 8 * S, fs * 0.45), kBaseFontPx * 1.0 * S, rc);
+      this.wrap(`cp.t${i}`, d.text, b.x + 10 * S, b.y + fs + 18 * S, cw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
+      if (d.needs.length > 0) this.texts.fit(`cp.s${i}`, `With ${d.needs.map(heroLabel).join(', ')}`, new Rect(b.x + 10 * S, b.bottom() - 24 * S, cw - 20 * S, 18 * S), kBaseFontPx * 1.0 * S, lin(0.7, 0.85, 1));
+      else this.hideText(`cp.s${i}`);
+      this.hit(b, 3, () => { this.rm.pickCard(i); this.sideDirty = true; });
+    });
+    return true;
   }
 
   /** Two texts on one line between x0 and x1: the second starts at `minB` if there is room; if not, both shrink together until they fit. */

@@ -11,6 +11,7 @@ import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
 import { kNoUnit, type UnitId } from './eventBus';
+import { cardDef } from './cards';
 import { applyEssenceToSim, kEssenceAppliesToRunningFight } from './essenceApply';
 import { StatId } from './statResolver';
 import { shippedEssenceConfig, type EssenceStatDef } from './essenceConfig';
@@ -27,7 +28,7 @@ import { RunStats, type DamageReport, type RoomDamage } from './runStats';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
-import { heroLabel, heroSkills, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet } from './heroSheet';
+import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, partyHpFraction } from './runSim';
@@ -188,9 +189,11 @@ export interface RunManagerOptions {
   permanentGear: boolean;
   /** Treasure rooms hold a chest the heroes walk to and open (half of them guarded) before the upgrade arrives (director, Nov 28). Off pays on entry. */
   treasureChest: boolean;
+  /** Roguelite cards (branch roguelite-cards): in-run upgrades are card picks (1 of 3) instead of Essence stat ranks. Off keeps the Essence sidebar. */
+  cards: boolean;
 }
 
-export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, ...over });
+export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, cards: false, ...over });
 
 /** The test setup of the next playable run (one shot): start floor and the Priest already in the party (tol.NextRun). */
 export interface NextRunSetup { startFloor: number; priest: boolean }
@@ -398,6 +401,7 @@ export class RunManager {
     this.stats.reset();
     this.flow.setGearChoice(this.opts.gearChoice);
     this.flow.setChestMode(this.opts.treasureChest);
+    this.flow.setCardMode(this.opts.cards);
     if (this.floorSize) this.flow.setFloorSize(this.floorSize);
     this.ensureMetaLoaded();
     this.grantStartingPriest();
@@ -417,6 +421,49 @@ export class RunManager {
     if (!this.sim) return;
     applyEssenceToSim(this.sim, this.flow.getSidebar());
     applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear());
+    this.applyCardsToSim();
+  }
+
+  // ------------------------------------------------------------------------------------------ roguelite cards
+  /** Hands each hero in the fight its cards (and the party its party cards). */
+  private applyCardsToSim(): void {
+    const sim = this.sim;
+    if (!sim || !this.flow.cardsEnabled()) return;
+    const deck = this.flow.getDeck();
+    for (const u of sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) sim.setCards(u.id, deck.ownedBy(u.name));
+    sim.setPartyCards(deck.ownedBy('*'));
+  }
+  cardsEnabled(): boolean { return this.flow.cardsEnabled(); }
+  /** The 3 cards on offer now (empty when no pick is waiting) and how many picks are waiting in all. */
+  getCardOffer(): { ids: readonly string[]; waiting: number } {
+    const ids = this.flow.currentOffer();
+    return { ids, waiting: this.flow.getDeck().pending };
+  }
+  pickCard(index: number): boolean {
+    const id = this.flow.pickCard(index);
+    if (id === '') return false;
+    this.applyCardsToSim();
+    this.takeRunSave(true);
+    this.notify(RunChange.EssenceChanged);
+    return true;
+  }
+  /** A hero's attack, ability and passive text with the cards taken so far folded in (the HUD's hero panel). */
+  heroSkillsFor(cls: string): HeroSkill[] {
+    const row = this.data.findClassRow(cls);
+    return row ? heroSkillsWithCards(row, this.flow.getDeck().ownedBy(cls)) : [];
+  }
+  /** Ids of the cards a hero has ('*' for the party's own). */
+  cardsOf(owner: string): readonly string[] { return this.flow.getDeck().ownedBy(owner); }
+  /** Auto takes the rarest card on offer (the first of equals). */
+  private autoPickCards(): void {
+    for (let guard = 0; guard < 8; ++guard) {
+      const offer = this.flow.currentOffer();
+      if (offer.length === 0) return;
+      const rank = (id: string): number => { const r = cardDef(id)?.rarity; return r === 'epic' ? 2 : r === 'rare' ? 1 : 0; };
+      let best = 0;
+      for (let i = 1; i < offer.length; ++i) if (rank(offer[i]) > rank(offer[best])) best = i;
+      if (!this.pickCard(best)) return;
+    }
   }
 
   // ------------------------------------------------------------------------------------------ the combat manager part
@@ -732,6 +779,7 @@ export class RunManager {
     const flow = this.newFlow();
     flow.setGearChoice(this.opts.gearChoice);
     flow.setChestMode(this.opts.treasureChest);
+    flow.setCardMode(this.opts.cards);
     if (this.floorSize) flow.setFloorSize(this.floorSize);
     this.flow = flow;
     this.stats.reset();   // a resumed run starts its report afresh
@@ -857,6 +905,7 @@ export class RunManager {
       this.startPendingFight();
       return false;
     }
+    if (this.flow.cardsEnabled()) this.autoPickCards();
     // Nov 14: the Auto button never spends Gold (buying upgrades stays the player's input); only the soak bot does.
     const choice = this.bot.choose(this.flow, this.sim ? partyHpFraction(this.sim) : 1.0, this.autoMode);
     if (choice.teleport) {
@@ -1032,6 +1081,7 @@ export class RunManager {
       return true;
     }
     this.syncMeta();
+    this.sim?.cardNewFloor();
     this.notify(RunChange.FloorChanged);
     this.notify(RunChange.RoomChanged);
     this.notify(RunChange.MapChanged);
@@ -1060,6 +1110,7 @@ export class RunManager {
         if (k) killer = k.name;
       }
     }
+    if (won) sim.cardRoomWon();
     this.flow.onFightFinished(result, cause, killer);
     this.syncMeta();
     this.notify(RunChange.FightFinished);
