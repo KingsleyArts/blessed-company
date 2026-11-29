@@ -1768,7 +1768,7 @@ export class CombatSim {
         const t = validTarget(i);
         if (t === kNoUnit) return cancel();
         seq.plan[i] = t;
-        this.threatNow = this.data.findAbility('Execute')?.ThreatMultiplier ?? 1.0;
+        this.threatNow = this.cardsOn && u.cards.has('shadowstep') ? 0.0 : this.data.findAbility('Execute')?.ThreatMultiplier ?? 1.0;   // Shadowstep: Execute makes no threat
         this.damageAbility = 'Execute';
         const mult = combo ? N.danceScale * this.rk(u, 'blade_dance') : value;
         this.dealDamage(u.id, t, mult * st.damage, DamageTag.Ability);
@@ -1787,8 +1787,8 @@ export class CombatSim {
         u.x = t.x + ((t.x - u.x) / d) * 70.0;
         u.y = t.y + ((t.y - u.y) / d) * 70.0;
         this.clampToArena(u);
-        u.hideLeft = N.shadowHideSeconds * this.rk(u, 'shadowstep');
-        for (const e of this.units) if (e.enemy && u.id < e.threat.length) e.threat[u.id] = 0.0;
+        const keep = 1.0 - Math.min(1.0, N.shadowThreatCut * this.rankOf(u, 'shadowstep'));   // 10% / 20% / 30% by rank
+        for (const e of this.units) if (e.enemy && u.id < e.threat.length) e.threat[u.id] *= keep;
       }
     }
     if (onlyStep) return;
@@ -2400,7 +2400,7 @@ export class CombatSim {
       const m = this.cfg.momentum;
       if (m && u.passiveId === 'ArcaneMomentum') {   // Arcane Momentum: the same target again builds damage, a new one starts over
         const over = u.cards.has('overcharged_momentum');
-        u.momentumStacks = u.momentumTarget === targetId || (over && u.momentumTarget !== kNoUnit) ? Math.min(over ? Math.max(1, Math.round(N.overStacks * this.rk(u, 'overcharged_momentum'))) : m.max, u.momentumStacks + 1) : 0;
+        u.momentumStacks = u.momentumTarget === targetId || (over && u.momentumTarget !== kNoUnit) ? Math.min(over ? m.max + Math.round((N.overStacks - m.max) * this.rankOf(u, 'overcharged_momentum') / 3) : m.max, u.momentumStacks + 1) : 0;
         u.momentumTarget = targetId;
         scale *= 1.0 + m.perStack * u.momentumStacks;
       }
@@ -2858,7 +2858,7 @@ export class CombatSim {
     const ids = this.effectTargets(u, eff).map((t) => t.id);
     switch (eff.Type) {
       case 'Damage': {
-        this.threatNow = this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
+        this.threatNow = this.cardsOn && eff.AbilityId === 'Execute' && u.cards.has('shadowstep') ? 0.0 : this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
         this.damageAbility = eff.AbilityId;
         if (this.cfg.executeSequence && eff.AbilityId === 'Execute') this.startExecute(u, eff, value);
         else if (this.cardsOn && eff.AbilityId === 'Execute' && u.cards.size > 0) this.cardExecute(u, ids, value);

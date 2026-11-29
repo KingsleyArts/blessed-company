@@ -1,7 +1,7 @@
 // Roguelite cards (branch roguelite-cards): the pool, the deck rules, every card in a real fight, the behaviours that are easy to get wrong,
 // and the run flow that earns and saves picks.
 import { describe, expect, it } from 'vitest';
-import { CARD_NUM, CardDeck, cardDef, kCardPool } from './cards';
+import { CARD_NUM, CardDeck, cardDef, cardText, kCardPool } from './cards';
 import { CombatSim, defaultCombatConfig, FightState, type CombatConfig } from './combatSim';
 import { Dummy, data, StepSeconds } from './combatTestKit';
 import { StatId } from './statResolver';
@@ -309,7 +309,7 @@ describe('earning and saving picks in a run', () => {
     expect(rm.cardsOf(d.owner)).toContain(id);
     const unit = rm.getSim()!.getUnits().find((u) => !u.enemy && u.name === d.owner);
     if (unit) expect(unit.cards.has(id)).toBe(true);
-    if (d.owner !== '*') expect(rm.heroSkillsFor(d.owner).some((s) => s.cards?.includes(d.name))).toBe(true);
+    if (d.owner !== '*') expect(rm.heroSkillsFor(d.owner).some((s) => s.cards?.some((n) => n.startsWith(d.name)))).toBe(true);
     expect(rm.pickCard(0)).toBe(false);
   });
   it('clearing rooms, elites, chests and floors earn picks', () => {
@@ -341,5 +341,30 @@ describe('earning and saving picks in a run', () => {
     expect(rm2.cardsOf(cardDef(first)!.owner)).toContain(first);
     expect(rm2.getCardOffer().ids).toEqual(offer);
     expect(rm2.getCardOffer().waiting).toBe(1);
+  });
+});
+
+describe('essence text and Shadowstep', () => {
+  it('rank numbers read a / b / c with no rank, the value of one rank with a rank, and from to to for a rank-up', () => {
+    expect(cardText('rallying_cry')).toContain('5% / 7.5% / 10%');
+    expect(cardText('rallying_cry', 1)).toContain('5%');
+    expect(cardText('rallying_cry', 2)).toContain('7.5%');
+    expect(cardText('rallying_cry', 1, 2)).toContain('5% → 7.5%');
+    expect(cardText('gravity_well')).not.toContain('{');
+    for (const d of kCardPool) expect(cardText(d.id), d.id).not.toMatch(/[{}]/);
+  });
+  it('Shadowstep: Execute makes no threat and cuts existing threat by 10% / 20% / 30% by rank', () => {
+    for (const rank of [1, 2, 3]) {
+      const { sim, ids } = makeSim(['Assassin'], []);
+      const t = Dummy(sim, 'Grunt', 40, 0, 100000);
+      const a = sim.mutableUnit(ids.Assassin)!;
+      a.x = 0; a.y = 0; a.moveSpeed = 0;
+      sim.setCards(ids.Assassin, ['shadowstep'], new Map([['shadowstep', rank]]));
+      const e = sim.mutableUnit(t)!;
+      e.threat[ids.Assassin] = 100;
+      a.abilityTimer = 0;
+      sim.forceCastAbility(ids.Assassin, 'Execute');
+      expect(e.threat[ids.Assassin]).toBeCloseTo(100 * (1 - 0.1 * rank), 6);   // the strike itself added none
+    }
   });
 });

@@ -53,7 +53,7 @@ Rank II numbers are rounded to keep them readable; the exact values come from 75
 | Lingering Bloom | Rare | N | field for 4 s hurting for 40% of Bloom damage per second | 20% / 30% / 40% per second |
 | Twin Bloom | Rare | N | Bloom strikes again 1.5 s later at full strength | second strike 50% / 75% / 100% |
 | Wide Bloom | Common | N | area 30% wider, +1 s cooldown | area +15% / +22.5% / +30%; cooldown cost +0.5 s / +0.75 s / +1 s (the trade scales with it) |
-| Overcharged Momentum | Rare | B | up to 8 stacks; resets only when Bloom is cast | max stacks 4 / 6 / 8; the "no reset on target change" part works from Rank I |
+| Overcharged Momentum | Rare | B | up to 8 stacks; resets only when Bloom is cast | max stacks 6 / 7 / 8 (normal cap is 5; changed Nov 29, Rank I used to be 4); the "no reset on target change" part works from Rank I |
 | Mana Surge | Common | N | next 3 shots 40% faster after Bloom | 20% / 30% / 40% (3 shots fixed) |
 | Glass Cannon | Epic | N | +40% damage, 2.5x threat | +20% / +30% / +40% damage; threat x1.75 / x2.1 / x2.5 (the trade scales with it) |
 | Piercing Bolt | Common | N | second enemy behind the target hit for 60% | 30% / 45% / 60% |
@@ -64,7 +64,7 @@ Rank II numbers are rounded to keep them readable; the exact values come from 75
 | Essence | Rarity | Type | Today (Rank III) | Rank I / II / III |
 |---|---|---|---|---|
 | Coup de Grace | Rare | N | Execute deals x2 under 30% health; resets on a kill | x1.5 / x1.75 / x2 (the reset on a kill works from Rank I) |
-| Shadowstep | Common | B | Execute teleports behind the target and drops threat for 2 s | threat drop 1 s / 1.5 s / 2 s; the teleport works from Rank I |
+| Shadowstep | Common | B | Execute teleports behind the target, makes no threat, and cuts the Assassin's current threat on every enemy | threat cut 10% / 20% / 30%; the teleport and the zero threat work from Rank I (changed Nov 29) |
 | Blade Dance | Rare | B | Execute becomes three hits on the three weakest enemies, 120% each | per hit 60% / 90% / 120% |
 | Backstab | Common | N | Flanker bonus +30% becomes +60% | +45% / +52.5% / +60% |
 | Opportunist | Rare | B | Flanker also hits stunned, slowed or casting enemies | bonus on those targets 50% / 75% / 100% of the normal Flanker bonus |

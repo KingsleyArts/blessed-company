@@ -457,7 +457,7 @@ export class RunManager {
   /** A hero's attack, ability and passive text with the cards taken so far folded in (the HUD's hero panel). */
   heroSkillsFor(cls: string): HeroSkill[] {
     const row = this.data.findClassRow(cls);
-    return row ? heroSkillsWithCards(row, this.flow.getDeck().ownedBy(cls)) : [];
+    return row ? heroSkillsWithCards(row, this.flow.getDeck().ownedBy(cls), (id) => this.flow.getDeck().rankOf(id)) : [];
   }
   /** Ids of the cards a hero has ('*' for the party's own). */
   cardsOf(owner: string): readonly string[] { return this.flow.getDeck().ownedBy(owner); }

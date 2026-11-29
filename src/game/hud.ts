@@ -18,7 +18,7 @@ import { HudGraphics, type IconName, blueGem, goldGem, greyGem, icon, kHud, orna
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
 import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
-import { cardDef, cardKindLabel, cardRankLabel, cardRanked, cardRarityLabel, kMaxRank, type CardRarity } from '../core/cards';
+import { cardDef, cardKindLabel, cardRankLabel, cardRanked, cardRarityLabel, cardText, kMaxRank, type CardRarity } from '../core/cards';
 import { heroLabel, skillOf, type HeroSkill } from '../core/heroSheet';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
@@ -1008,12 +1008,12 @@ export class Hud {
     // The skills with the cards folded in; rebuilt only when this hero's cards change.
     const mine = this.rm.cardsOf(cls);
     const party = this.rm.cardsOf('*');
-    const key = `${cls}|${mine.join(',')}`;
+    const key = `${cls}|${mine.map((id) => `${id}${this.rm.cardRank(id)}`).join(',')}`;
     if (this.skillCache.key !== key) this.skillCache = { key, list: this.rm.heroSkillsFor(cls) };
     const entries: { name: string; tag: string; text: string; cards: string[]; extra: string[] }[] = this.skillCache.list.map((s) => ({
       name: s.name, tag: s.kind === 'attack' ? 'Attack' : s.kind === 'ability' ? 'Ability' : 'Passive', text: s.text, cards: s.cards ?? [], extra: s.extra ?? [],
     }));
-    if (party.length > 0) entries.push({ name: 'Party cards', tag: 'Party', text: 'Taken by the whole party this run.', cards: party.map((id) => `${cardDef(id)?.name ?? id}${cardRanked(id) ? ' ' + cardRankLabel(this.rm.cardRank(id)) : ''}`), extra: party.map((id) => cardDef(id)?.text ?? '') });
+    if (party.length > 0) entries.push({ name: 'Party cards', tag: 'Party', text: 'Taken by the whole party this run.', cards: party.map((id) => `${cardDef(id)?.name ?? id}${cardRanked(id) ? ' ' + cardRankLabel(this.rm.cardRank(id)) : ''}`), extra: party.map((id) => cardText(id, this.rm.cardRank(id))) });
     this.skillFirst = Math.max(0, Math.min(this.skillFirst, Math.max(0, entries.length - 1)));
 
     const vp = new Rect(E.portrait.x, E.portrait.bottom() + 8 * S, E.gearSlot.right() - E.portrait.x, L.essence.bottom() - 12 * S - (E.portrait.bottom() + 8 * S));
@@ -1084,9 +1084,10 @@ export class Hud {
       else if (!this.face(`cp${i}`, d.owner, face, false)) this.texts.centered(`cp.f${i}`, d.owner.slice(0, 1), face, fs * 0.6, 0xffffff, 1, true);
       const tx = face.right() + 8 * S;
       this.texts.fit(`cp.n${i}`, d.name, new Rect(tx, b.y + 6 * S, b.right() - tx - 8 * S, fs * 0.55), kBaseFontPx * 1.45 * S, kTextLight);
-      const rankTag = !cardRanked(id) ? '' : offer.rankUp ? ` · Rank ${cardRankLabel(this.rm.cardRank(id))} → ${cardRankLabel(Math.min(kMaxRank, this.rm.cardRank(id) + 1))}` : ' · Rank I';
+      const rankTag = !cardRanked(id) ? '' : offer.rankUp ? ` · Rank ${cardRankLabel(this.rm.cardRank(id))} → ${cardRankLabel(Math.min(kMaxRank, this.rm.cardRank(id) + 1))}` : ' · starts at Rank I';
       this.texts.fit(`cp.k${i}`, `${cardRarityLabel(d.rarity)} · ${cardKindLabel(d.kind)} · ${d.owner === '*' ? 'Party' : heroLabel(d.owner)}${rankTag}`, new Rect(tx, b.y + 6 * S + fs * 0.55, b.right() - tx - 8 * S, fs * 0.45), kBaseFontPx * 1.0 * S, rc);
-      this.wrap(`cp.t${i}`, d.text, b.x + 10 * S, b.y + fs + 18 * S, cw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
+      const body = offer.rankUp ? cardText(id, this.rm.cardRank(id), Math.min(kMaxRank, this.rm.cardRank(id) + 1)) : cardText(id);   // a new essence lists all three ranks, a rank-up shows from -> to
+      this.wrap(`cp.t${i}`, body, b.x + 10 * S, b.y + fs + 18 * S, cw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
       if (d.needs.length > 0) this.texts.fit(`cp.s${i}`, `With ${d.needs.map(heroLabel).join(', ')}`, new Rect(b.x + 10 * S, b.bottom() - 24 * S, cw - 20 * S, 18 * S), kBaseFontPx * 1.0 * S, lin(0.7, 0.85, 1));
       else this.hideText(`cp.s${i}`);
       this.hit(b, 3, () => { this.rm.pickCard(i); this.sideDirty = true; });
