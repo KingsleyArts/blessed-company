@@ -11,6 +11,8 @@ export const DamageTag = {
   Summon: 1 << 2,
   Thorns: 1 << 3,
   Smite: 1 << 4,
+  /** A hit a roguelite card added on top of another hit (it never triggers card effects itself). */
+  Card: 1 << 5,
 } as const;
 
 export interface FightStarted { fightIndex: number }

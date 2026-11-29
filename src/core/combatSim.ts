@@ -9,6 +9,7 @@ import type { AbilityEffectRow, TargetType, TriggerMode } from './dataTypes';
 import { DamageTag, EventBus, kNoUnit, type UnitId } from './eventBus';
 import { MiracleGauge, MiracleKind, MiracleResult, defaultMiracleConfig, miracleName, type MiracleConfig } from './miracleGauge';
 import { hypot } from './fmath';
+import { CARD_NUM as N } from './cards';
 import { fmtF, padL } from './printf';
 import { CombatRng, u64 } from './rng';
 import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './statResolver';
@@ -429,7 +430,36 @@ export class Unit {
   damageTaken = 0;
   threatGenerated = 0;
   kills = 0;
+
+  /** Roguelite cards this hero has taken (ids) and the statuses cards use (all zero without cards). */
+  cards = new Set<string>();
+  stunLeft = 0;
+  slowLeft = 0;
+  hideLeft = 0;
+  pulledLeft = 0;
+  packLeft = 0;
+  sunderStacks = 0;
+  sunderLeft = 0;
+  poisonStacks = 0;
+  poisonDps = 0;
+  poisonLeft = 0;
+  poisonSrc: UnitId = kNoUnit;
+  lastStandLeft = 0;
+  lastStandUsed = false;
+  floorSaveUsed = false;
+  storedDamage = 0;
+  reprisalOn = false;
+  cardSwings = 0;
+  gripStacks = 0;
+  gripTarget: UnitId = kNoUnit;
+  surgeShots = 0;
+  furyForce = 0;
+  mercyOwner: UnitId = kNoUnit;
+  /** A second standing spirit (the Legion card). */
+  second = false;
 }
+
+interface CardField { x: number; y: number; r: number; left: number; acc: number; src: UnitId; scale: number; heal: boolean }
 
 export interface CauseOfDeath {
   valid: boolean;
@@ -480,6 +510,12 @@ export class CombatSim {
   private pendingLifesteal: PendingLifesteal[] = [];
   /** The point the player aimed a ground ability at (castGround); undefined on Auto. lastGround: the point the latest AreaAtPoint effect struck, for the AbilityCast event. */
   private groundPoint: { x: number; y: number } | undefined;
+  /** Roguelite cards: party-wide card ids, whether any card is in play (the fast path), ground fields, delayed effects, and the Fury value multiplier. */
+  private partyCards = new Set<string>();
+  private cardsOn = false;
+  private fields: CardField[] = [];
+  private delayed: { at: number; run: () => void }[] = [];
+  private effValueMult = 1.0;
   private lastGround: { x: number; y: number } | undefined;
   private forcingCast = false;
   /** True while castActives runs: the trigger mode (the Auto rules) does not gate a hand cast, the cooldown still does. */
@@ -680,9 +716,12 @@ export class CombatSim {
       const o = this.units[i];
       if (o.enemy || o.summon || !o.alive || !o.hasWeaponSpirit) continue;
       let has = false;
-      for (const s of this.units) if (s.weapon && s.alive && s.owner === o.id) has = true;
+      let second = false;
+      for (const s of this.units) if (s.weapon && s.alive && s.owner === o.id) { if (s.second) second = true; else has = true; }
       if (!has) this.spawnWeaponSpirit(o);
+      if (o.cards.has('legion') && !second) this.spawnWeaponSpirit(o, true);
     }
+    if (this.cardsOn) this.cardFightStart();
     for (const s of this.carriedSpirits) {   // a greater spirit left over from the last fight (resumes with what it had)
       const o = this.units[s.owner];
       this.resetTransientState(s);
@@ -733,11 +772,13 @@ export class CombatSim {
     this.spawnDueWaves();
     this.updateEnrage();
     for (let i = 0; i < this.units.length; i++) if (this.units[i].alive) this.tickTimers(this.units[i]);
+    if (this.cardsOn) this.stepCards();
     const count = this.units.length; // summons created this tick act next tick
     for (let i = 0; i < count; i++) {
       const u = this.units[i];
       if (!u.alive) continue;
       if (u.weapon) this.syncWeaponSpirit(u);
+      if (this.cardsOn && u.stunLeft > 0.0) continue;   // stunned: no moving, attacking or casting
       if (u.boss) this.updatePhase(u);
       this.updateTarget(u);
       // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: threat cannot retarget or walk it away.
@@ -806,6 +847,9 @@ export class CombatSim {
     u.mercyShield = u.mercyLeft = 0.0;
     u.swingCount = 0;
     u.furyLeft = 0.0;
+    u.stunLeft = u.slowLeft = u.hideLeft = u.pulledLeft = u.packLeft = u.sunderStacks = u.sunderLeft = 0;
+    u.poisonStacks = u.poisonDps = u.poisonLeft = u.lastStandLeft = u.storedDamage = u.cardSwings = u.gripStacks = u.surgeShots = u.furyForce = 0;
+    u.lastStandUsed = u.reprisalOn = false;
     u.momentumTarget = kNoUnit;
     u.momentumStacks = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
@@ -921,7 +965,7 @@ export class CombatSim {
     const ab = this.data.findAbility(abilityId);
     if (!ab || !(ab.Cooldown > 0)) return c;
     c.valid = true;
-    c.total = this.cooldownOf(abilityId);
+    c.total = this.cooldownOf(abilityId, u);
     c.remaining = Math.max(0.0, c.total - timer);
     return c;
   }
@@ -1031,11 +1075,15 @@ export class CombatSim {
     const tgt = this.getUnit(targetId);
     if (!src || !tgt || !tgt.alive) return 0.0;
     if (tgt.shieldLeft > 0.0) return 0.0; // Divine Shield: no damage, no events
+    if (tgt.lastStandLeft > 0.0) return 0.0; // a card's last stand: nothing gets through
     let dmg = scale * src.stats.get(StatId.Damage);
     if (this.cfg.flankerBonus > 0.0 && src.passiveId === 'Flanker' && tgt.enemy) {   // Flanker: more damage to an enemy busy with someone else
       const on = this.getUnit(tgt.target);
-      if (on && on.alive && !on.enemy && on.id !== src.id) dmg *= 1.0 + this.cfg.flankerBonus;
+      const busy = !!on && on.alive && !on.enemy && on.id !== src.id;
+      const opp = src.cards.has('opportunist') && (tgt.stunLeft > 0.0 || tgt.slowLeft > 0.0 || tgt.castKind !== CastKind.None);
+      if (busy || opp) dmg *= 1.0 + (src.cards.has('backstab') ? N.backstabBonus : this.cfg.flankerBonus);
     }
+    if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg);
     let crit = false;
     const critChance = Math.min(1.0, Math.max(0.0, src.stats.get(StatId.CritChance)));
     if (this.rng.chance(critChance)) {
@@ -1046,18 +1094,25 @@ export class CombatSim {
     const def = Math.min(this.cfg.defenseCap, Math.max(0.0, tgt.stats.get(StatId.DefensePercent)));
     dmg *= 1.0 - def / 100.0;
     if (tgt.dmgReduction > 0.0) dmg *= 1.0 - Math.min(this.cfg.damageReductionCap, tgt.dmgReduction);
+    if (this.cardsOn) dmg = this.cardIn(tgt, dmg);
     if (tgt.fortitude > 0.0) dmg = Math.max(1.0, dmg - tgt.fortitude);
     if (tgt.mercyShield > 0.0) {   // Priest Mercy: the shield soaks damage before health
       const soak = Math.min(dmg, tgt.mercyShield);
       tgt.mercyShield -= soak;
       dmg -= soak;
     }
-    const applied = Math.min(dmg, tgt.hp);
+    let applied = Math.min(dmg, tgt.hp);
     if (applied <= 0.0) return 0.0;
+    if (this.cardsOn && !tgt.enemy && applied >= tgt.hp - 1e-9 && this.cardSurvive(tgt)) {
+      applied = Math.max(0.0, tgt.hp - 1.0);
+      if (applied <= 0.0) return 0.0;
+    }
     tgt.hp -= applied;
+    if (this.cardsOn && tgt.reprisalOn) tgt.storedDamage += applied;
     this.bus.raise('DamageDealt', { source: sourceId, target: targetId, amount: applied, crit, tags, ability: this.damageAbility });
     this.bus.raise('DamageTaken', { target: targetId, source: sourceId, amount: applied, crit, tags });
     if (tgt.hp <= 1e-9) this.kill(tgt, sourceId);
+    if (this.cardsOn) this.cardOnHit(src, tgt, applied, tags, scale);
     return applied;
   }
 
@@ -1070,13 +1125,15 @@ export class CombatSim {
     if (!src.enemy) amount *= this.cfg.partyHealMult;
     const missing = this.maxHp(tgt) - tgt.hp;
     const effective = Math.min(amount, missing);
-    const m = this.cfg.mercy;
+    const m = this.cfg.mercy && src.cards.has('overflowing_grace') ? { ...this.cfg.mercy, fraction: N.graceFraction, capFraction: N.graceCap } : this.cfg.mercy;
     if (m && src.passiveId === 'Mercy' && !tgt.enemy && amount > effective) {   // Mercy: the overheal becomes a shield
       const cap = m.capFraction * this.maxHp(tgt);
       tgt.mercyShield = Math.min(cap, tgt.mercyShield + (amount - Math.max(0.0, effective)) * m.fraction);
       tgt.mercyLeft = m.seconds;
+      tgt.mercyOwner = src.id;
     }
     if (effective <= 0.0) return 0.0;
+    if (this.cardsOn && tgt.cards.has('bonded_fury') && tgt.hp / this.maxHp(tgt) < 0.5) tgt.furyForce = N.furyExtend;
     tgt.hp += effective;
     this.bus.raise('HealApplied', { source: sourceId, target: targetId, effectiveAmount: effective });
     return effective;
@@ -1208,7 +1265,7 @@ export class CombatSim {
       }
       // Damage-based threat: Threat stat x class ThreatMultiplier x Rage's multiplier (while active) x the ability's own (Bloodrush), each once.
       const rage = credited.rageThreatLeft > 0.0 ? credited.rageThreatMult : 1.0;
-      const add = ev.amount * credited.stats.get(StatId.Threat) * credited.threatMult * share * rage * this.threatNow;
+      const add = ev.amount * credited.stats.get(StatId.Threat) * credited.threatMult * share * rage * this.threatNow * (this.cardsOn ? this.cardThreat(credited) : 1.0);
       this.addThreat(tgt, credited.id, add);
       credited.threatGenerated += add;
     });
@@ -1269,6 +1326,7 @@ export class CombatSim {
   /** Quiet end of a summon. Spirits never raise UnitDied / EnemyKilled. */
   private retireSummon(s: Unit, how: string): void {
     if (!s.alive) return;
+    if (this.cardsOn && how === 'fades away' && s.greater) this.cardSpiritBurst(s);
     s.alive = false;
     s.removed = true;
     s.hp = 0.0;
@@ -1316,6 +1374,7 @@ export class CombatSim {
     }
     this.bus.raise('UnitDied', { unit: victim.id, killer, wasEnemy: victim.enemy });
     if (victim.enemy) this.bus.raise('EnemyKilled', { enemy: victim.id, killer });
+    if (this.cardsOn) this.cardOnKill(victim, killer);
   }
 
   private checkEnd(): void {
@@ -1337,6 +1396,8 @@ export class CombatSim {
       if (u.summon && u.alive && !(result === FightState.Won && this.cfg.greaterSpiritPersists && u.greater && !u.weapon)) { u.alive = false; u.removed = true; }   // a greater spirit waits for the next fight
     }
     this.projectiles = [];
+    this.fields = [];
+    this.delayed = [];
     if (result === FightState.TimedOut) this.note('Fight hit the runaway guard (no one can win): TIMEOUT');
     this.bus.raise('FightEnded', { fightIndex: this.fightIndex, partyWon: result === FightState.Won });
     if (result === FightState.Wiped && this.firstDeath.valid) this.note(this.firstDeath.text);
@@ -1387,9 +1448,13 @@ export class CombatSim {
     const dt = this.cfg.dt;
     u.stats.tick(dt);
     if (u.shieldLeft > 0.0) u.shieldLeft = Math.max(0.0, u.shieldLeft - dt);
+    if (this.cardsOn) this.tickCards(u, dt);
     if (u.mercyLeft > 0.0) {
       u.mercyLeft -= dt;
-      if (u.mercyLeft <= 0.0) u.mercyShield = u.mercyLeft = 0.0;
+      if (u.mercyLeft <= 0.0) {
+        if (this.cardsOn && u.mercyShield > 0.0) this.cardMercyExpire(u);
+        u.mercyShield = u.mercyLeft = 0.0;
+      }
     }
     if (u.dmgReductionLeft > 0.0) {
       u.dmgReductionLeft -= dt;
@@ -1411,9 +1476,9 @@ export class CombatSim {
     const interval = 1.0 / this.speedOf(u);
     // The timer may hold up to one tick beyond the interval so the remainder of a shot is carried; no burst.
     u.attackTimer = Math.min(u.attackTimer + dt, interval + dt);
-    const cdr = 1.0 + u.stats.get(StatId.CooldownReduction);
+    const cdr = 1.0 + u.stats.get(StatId.CooldownReduction) + (this.cardsOn && !u.enemy && this.partyCards.has('overtime') ? N.overtimeCdr : 0.0);
     if (u.abilityId !== '') {
-      const cd = this.cooldownOf(u.abilityId);
+      const cd = this.cooldownOf(u.abilityId, u);
       u.abilityTimer = Math.min(u.abilityTimer + dt * cdr, cd);
     }
     for (const x of u.extraAbilities) {
@@ -1426,6 +1491,298 @@ export class CombatSim {
     }
   }
 
+
+  // ------------------------------------------------------------------ roguelite cards (branch roguelite-cards)
+  /** Gives a hero its cards (ids from cards.ts); an empty list clears them. Call again whenever a card is taken or a fight is built. */
+  setCards(id: UnitId, ids: readonly string[]): void {
+    const u = this.getUnit(id);
+    if (!u) return;
+    u.cards = new Set(ids);
+    this.refreshCards();
+  }
+  /** Party-wide cards (owner '*'): the gauge ones change the Miracle Gauge's numbers right away. */
+  setPartyCards(ids: readonly string[]): void {
+    this.partyCards = new Set(ids);
+    this.refreshCards();
+    const g = this.gauge.mutableConfig(), base = this.cfg.miracle;
+    const fill = this.partyCards.has('gauge_surge') ? 1.0 + N.surgeGauge : 1.0;
+    const cheap = this.partyCards.has('fortunes_edge') ? 1.0 - N.edgeDiscount : 1.0;
+    g.fillPerHit = base.fillPerHit * fill;
+    g.fillPerHeal = base.fillPerHeal * fill;
+    g.healingCost = base.healingCost * cheap;
+    g.shieldCost = base.shieldCost * cheap;
+    g.smiteCost = base.smiteCost * cheap;
+  }
+  private refreshCards(): void { this.cardsOn = this.partyCards.size > 0 || this.units.some((u) => u.cards.size > 0); }
+  private anyHas(id: string): boolean { return this.units.some((o) => !o.enemy && o.cards.has(id)); }
+  /** A new floor: once-per-floor card saves are ready again. */
+  cardNewFloor(): void { for (const u of this.units) u.floorSaveUsed = false; }
+  /** A room was won: Second Wind. */
+  cardRoomWon(): void {
+    if (!this.partyCards.has('second_wind')) return;
+    for (const u of this.units) if (!u.enemy && !u.summon && u.alive) u.hp = Math.min(this.maxHp(u), u.hp + N.windHeal * this.maxHp(u));
+  }
+  private later(seconds: number, run: () => void): void { this.delayed.push({ at: this.time + seconds, run }); }
+  private areaMult(u: Unit, abilityId: string): number {
+    if (!this.cardsOn) return 1.0;
+    if (abilityId === 'ArcaneBloom' && u.cards.has('wide_bloom')) return N.wideRadius;
+    if (abilityId === 'Cleave' && u.cards.has('steel_storm')) return N.steelStormRadius;
+    return 1.0;
+  }
+  private othersNear(from: Unit, skip: UnitId[], reach: number): Unit[] {
+    return this.units.filter((f) => f.enemy && f.alive && !f.removed && !skip.includes(f.id) && dist(from, f) <= reach)
+      .sort((a, b) => dist(from, a) - dist(from, b) || a.id - b.id);
+  }
+  private cardStun(t: Unit, seconds: number): void {
+    t.stunLeft = Math.max(t.stunLeft, t.boss ? seconds * 0.5 : seconds);
+    t.castKind = CastKind.None;
+    t.rushLeft = 0.0;
+  }
+  /** Damage that ignores defense and raises no events (poison, shockwaves, shield blasts). */
+  private cardRaw(srcId: UnitId, tgt: Unit, amount: number): void {
+    if (!tgt.alive || amount <= 0.0 || tgt.shieldLeft > 0.0 || tgt.lastStandLeft > 0.0) return;
+    const applied = Math.min(amount, tgt.hp);
+    tgt.hp -= applied;
+    tgt.damageTaken += applied;
+    const s = this.getUnit(srcId);
+    if (s) s.damageDone += applied;
+    if (tgt.hp <= 1e-9) this.kill(tgt, srcId);
+  }
+  private cardOut(src: Unit, tgt: Unit, dmg: number): number {
+    if (src.cards.size > 0) {
+      if (src.cards.has('glass_cannon')) dmg *= 1.0 + N.glassDamage;
+      if (src.cards.has('coup_de_grace') && this.damageAbility === 'Execute' && tgt.hp / this.maxHp(tgt) < N.coupThreshold) dmg *= N.coupMult;
+      if (src.cards.has('pack_hunters') && tgt.packLeft > 0.0) dmg *= 1.0 + N.packBonus;
+    }
+    if (this.damageAbility === 'ArcaneBloom' && tgt.pulledLeft > 0.0 && this.anyHas('pull_and_bloom')) dmg *= 1.0 + N.pullBloomBonus;
+    if (!src.enemy && tgt.boss && this.partyCards.has('boss_slayer')) dmg *= 1.0 + N.slayerBonus;
+    if (tgt.sunderStacks > 0) dmg *= 1.0 + N.sunderStep * tgt.sunderStacks;
+    return dmg;
+  }
+  private cardIn(tgt: Unit, dmg: number): number {
+    if (tgt.cards.has('bulwark_stance') && tgt.hp / this.maxHp(tgt) > N.bulwarkAbove) dmg *= 1.0 - N.bulwarkReduction;
+    if (!tgt.enemy && tgt.name === 'Warrior') {   // Spirit Link: a Greater Spirit takes a share of the Warrior's damage
+      const link = this.units.find((o) => !o.enemy && !o.summon && o.cards.has('spirit_link'));
+      const sp = link ? this.units.find((s) => s.summon && s.alive && s.greater && s.owner === link.id) : undefined;
+      if (sp) {
+        const share = dmg * N.linkShare;
+        dmg -= share;
+        sp.hp -= share;
+        if (sp.hp <= 1e-9) this.retireSummon(sp, 'is destroyed');
+      }
+    }
+    return dmg;
+  }
+  /** A fatal blow on a hero with a last-stand card: true (the blow leaves 1 health). */
+  private cardSurvive(tgt: Unit): boolean {
+    if (tgt.cards.has('bloodied_banner') && !tgt.lastStandUsed) {
+      tgt.lastStandUsed = true;
+      tgt.lastStandLeft = N.lastStandSeconds;
+      if (tgt.abilityId !== '') tgt.abilityTimer = this.cooldownOf(tgt.abilityId, tgt);
+      return true;
+    }
+    if (tgt.cards.has('undying_fury') && !tgt.floorSaveUsed) {
+      tgt.floorSaveUsed = true;
+      tgt.lastStandLeft = 1.0;
+      return true;
+    }
+    return false;
+  }
+  private cardThreat(u: Unit): number {
+    let m = 1.0;
+    if (u.cards.has('glass_cannon')) m *= N.glassThreat;
+    if (u.cards.has('bulwark_stance') && u.hp / this.maxHp(u) > N.bulwarkAbove) m *= N.bulwarkThreat;
+    return m;
+  }
+  private cardSpeed(u: Unit): number {
+    let m = 1.0;
+    if (u.surgeShots > 0) m *= 1.0 + N.surgeSpeed;
+    if (u.gripStacks > 0) m *= 1.0 + N.gripStep * u.gripStacks;
+    if (u.slowLeft > 0.0) m *= 1.0 - N.slowFraction;
+    return m;
+  }
+  private cardLaunch(u: Unit, targetId: UnitId): void {
+    if (u.cards.has('frenzied_grip')) {
+      u.gripStacks = u.gripTarget === targetId ? Math.min(N.gripMax, u.gripStacks + 1) : 0;
+      u.gripTarget = targetId;
+    }
+    if (u.surgeShots > 0) --u.surgeShots;
+  }
+  private cardAutoHeal(u: Unit, targetId: UnitId): void {
+    const t = this.getUnit(targetId);
+    if (t && u.cards.has('gentle_hands')) { t.dmgReduction = Math.max(t.dmgReduction, N.gentleReduction); t.dmgReductionLeft = Math.max(t.dmgReductionLeft, N.gentleSeconds); }
+  }
+  private cardOnHit(src: Unit, tgt: Unit, applied: number, tags: number, scale: number): void {
+    if (tags & DamageTag.Card) return;
+    const o = src.summon ? this.getUnit(src.owner) : src;
+    if (!o || o.enemy || o.cards.size === 0 || !tgt.enemy) return;
+    const c = o.cards;
+    const extra = (to: Unit, fraction: number): void => { this.dealDamage(src.id, to.id, scale * fraction, tags | DamageTag.Card); };
+    if (tags & DamageTag.Auto) {
+      if (c.has('shield_bash') && ++o.cardSwings % N.shieldBashEvery === 0 && tgt.alive) this.cardStun(tgt, N.shieldBashSeconds);
+      if (c.has('sundering_blows') && tgt.alive) { tgt.sunderStacks = Math.min(N.sunderMax, tgt.sunderStacks + 1); tgt.sunderLeft = N.sunderSeconds; }
+      if (c.has('piercing_bolt') || c.has('piercing_spirit_bolt')) { const n = this.othersNear(tgt, [tgt.id], N.pierceReach)[0]; if (n) extra(n, N.pierceFraction); }
+      if (c.has('chain_lightning') && ++o.cardSwings % N.chainBounceEvery === 0) { for (const n of this.othersNear(tgt, [tgt.id], 400).slice(0, N.chainBounceTargets)) extra(n, N.chainBounceFraction); }
+      if (c.has('searing_chain') && (tags & DamageTag.Smite)) { const n = this.othersNear(tgt, [tgt.id], 400)[0]; if (n) extra(n, 0.5); }
+      if (c.has('cleaving_swings')) { const n = this.othersNear(tgt, [tgt.id], 200)[0]; if (n) extra(n, N.cleaveFraction); }
+      if (c.has('quick_hands') && o.alive && this.rng.chance(N.quickChance)) o.attackTimer = 1.0 / Math.max(1e-6, this.speedOf(o));
+      if (c.has('poisoned_edges') && tgt.alive) {
+        tgt.poisonStacks = Math.min(N.poisonMax, tgt.poisonStacks + 1);
+        tgt.poisonDps = tgt.poisonStacks * N.poisonFraction * applied;
+        tgt.poisonLeft = N.poisonSeconds;
+        tgt.poisonSrc = o.id;
+      }
+    }
+    if (this.damageAbility === 'ArcaneBloom' && c.has('frozen_fury') && tgt.alive && tgt.pulledLeft > 0.0) tgt.slowLeft = N.slowSeconds;
+  }
+  private cardOnKill(victim: Unit, killer: UnitId): void {
+    const k = this.getUnit(killer);
+    const o = k && k.summon ? this.getUnit(k.owner) : k;
+    if (victim.enemy && o && !o.enemy && o.cards.size > 0) {
+      if (o.cards.has('soul_siphon')) o.hp = Math.min(this.maxHp(o), o.hp + N.siphonFraction * this.maxHp(o));
+      if (o.cards.has('ghost')) o.hideLeft = N.ghostSeconds;
+      if (o.cards.has('chain_rush') && this.damageAbility === 'Bloodrush') o.abilityTimer = Math.max(o.abilityTimer, this.cooldownOf(o.abilityId, o) - N.chainRushLeft);
+      if (o.cards.has('coup_de_grace') && this.damageAbility === 'Execute') o.abilityTimer = this.cooldownOf(o.abilityId, o);
+    }
+    if (!victim.enemy && !victim.summon) {   // Last Rites: the first hero to fall each floor is raised again
+      const pr = this.units.find((x) => !x.enemy && !x.summon && x.alive && x.id !== victim.id && x.cards.has('last_rites') && !x.floorSaveUsed);
+      if (pr) { pr.floorSaveUsed = true; this.reviveUnit(victim.id, N.lastRitesHp, 'Last Rites'); }
+    }
+  }
+  private cardOnCast(u: Unit, id: string): void {
+    if (u.enemy || u.summon) return;
+    const c = u.cards;
+    if (id === 'Taunt') {
+      for (const f of this.units) if (f.enemy && f.alive) f.pulledLeft = 4.0;
+      if (c.has('rallying_cry')) for (const a of this.allies(u)) if (a.id !== u.id) { a.dmgReduction = Math.max(a.dmgReduction, N.rallyingCryReduction); a.dmgReductionLeft = Math.max(a.dmgReductionLeft, 4.0); }
+      if (c.has('gravity_well')) {
+        for (const f of this.foes(u)) {
+          const d = dist(u, f);
+          if (d > N.gravityPullStop) { const k = (d - N.gravityPullStop) / d; f.x -= (f.x - u.x) * k; f.y -= (f.y - u.y) * k; this.clampToArena(f); }
+        }
+      }
+      if (c.has('iron_reprisal')) { u.reprisalOn = true; u.storedDamage = 0.0; }
+      if (c.has('shield_wall')) { u.mercyShield = Math.max(u.mercyShield, N.wallShield * this.maxHp(u)); u.mercyLeft = 10.0; }
+    } else if (id === 'GroupHeal') {
+      const eff = this.sortedEffects('GroupHeal')[0];
+      const base = (eff ? eff.Value : 1.0) * kHealBase * this.abilityPower('GroupHeal');
+      const allies = this.allies(u).filter((a) => !a.summon);
+      if (c.has('echoing_chorus')) this.later(N.echoDelay, () => { if (u.alive) for (const a of allies) this.applyHeal(u.id, a.id, base * N.echoFraction); });
+      if (c.has('radiant_ward')) for (const a of allies) { a.mercyShield = Math.max(a.mercyShield, N.wardShield * this.maxHp(a)); a.mercyLeft = N.wardSeconds; a.mercyOwner = u.id; }
+      if (c.has('litany')) { const n = allies.filter((a) => a.hp / this.maxHp(a) < 0.5).length; u.abilityTimer += n * N.litanySeconds; }
+      if (c.has('sanctified_steel')) for (const a of allies) if (a.behavior === Behavior.Melee || a.behavior === Behavior.Frontline) a.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, N.steelSpeed, ModSource.Buff, N.steelSeconds);
+    } else if (id === 'ArcaneBloom') {
+      const eff = this.sortedEffects('ArcaneBloom')[0];
+      const p = this.lastGround;
+      if (c.has('overcharged_momentum')) { u.momentumStacks = 0; u.momentumTarget = kNoUnit; }
+      if (c.has('mana_surge')) u.surgeShots = N.surgeShots;
+      if (!p || !eff) return;
+      const r = (eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius) * (c.has('wide_bloom') ? N.wideRadius : 1.0);
+      if (c.has('lingering_bloom')) this.fields.push({ x: p.x, y: p.y, r, left: N.lingerSeconds, acc: 0, src: u.id, scale: eff.Value * this.abilityPower('ArcaneBloom') * N.lingerFraction, heal: false });
+      if (c.has('mending_bloom')) this.fields.push({ x: p.x, y: p.y, r, left: N.mendingSeconds, acc: 0, src: u.id, scale: N.mendingFraction, heal: true });
+      if (c.has('twin_bloom')) {
+        const at = { x: p.x, y: p.y };
+        this.later(N.twinDelay, () => { if (!u.alive) return; const saved = this.groundPoint; this.groundPoint = at; this.applyEffect(u, eff); this.groundPoint = saved; });
+      }
+    }
+  }
+  private cardExecute(u: Unit, ids: UnitId[], value: number): void {
+    if (u.cards.has('shadowstep') && ids.length > 0) {
+      const t = this.getUnit(ids[0]);
+      if (t) {
+        const d = Math.max(1.0, dist(u, t));
+        u.x = t.x + ((t.x - u.x) / d) * 70.0;
+        u.y = t.y + ((t.y - u.y) / d) * 70.0;
+        this.clampToArena(u);
+        u.hideLeft = N.shadowHideSeconds;
+        for (const e of this.units) if (e.enemy && u.id < e.threat.length) e.threat[u.id] = 0.0;
+      }
+    }
+    if (u.cards.has('blade_dance')) {
+      const weakest = this.foes(u).sort((a, b) => a.hp - b.hp || a.id - b.id).slice(0, N.danceHits);
+      for (const f of weakest) this.dealDamage(u.id, f.id, N.danceScale, DamageTag.Ability);
+      return;
+    }
+    for (const id of ids) this.dealDamage(u.id, id, value, DamageTag.Ability);
+  }
+  private cardMercyExpire(u: Unit): void {
+    const o = this.getUnit(u.mercyOwner);
+    if (!o || !o.cards.has('martyrs_mercy')) return;
+    const near = this.closestOf(u, this.units.filter((f) => f.enemy && f.alive && !f.removed));
+    if (near) this.cardRaw(o.id, near, u.mercyShield);
+  }
+  private cardSpiritBurst(s: Unit): void {
+    const o = this.getUnit(s.owner);
+    if (!o || !o.cards.has('spirit_burst')) return;
+    for (const f of this.units) if (f.enemy && f.alive && !f.removed && dist(s, f) <= N.burstRadius) this.dealDamage(s.id, f.id, N.burstFraction, DamageTag.Ability | DamageTag.Summon | DamageTag.Card);
+  }
+  private cardWisp(s: Unit, owner: Unit): void {
+    const near = this.closestOf(s, this.foes(owner));
+    if (near) this.dealDamage(s.id, near.id, 0.5, DamageTag.Summon | DamageTag.Card);
+  }
+  private tickCards(u: Unit, dt: number): void {
+    if (u.stunLeft > 0.0) u.stunLeft = Math.max(0.0, u.stunLeft - dt);
+    if (u.slowLeft > 0.0) u.slowLeft = Math.max(0.0, u.slowLeft - dt);
+    if (u.hideLeft > 0.0) u.hideLeft = Math.max(0.0, u.hideLeft - dt);
+    if (u.pulledLeft > 0.0) u.pulledLeft = Math.max(0.0, u.pulledLeft - dt);
+    if (u.packLeft > 0.0) u.packLeft = Math.max(0.0, u.packLeft - dt);
+    if (u.lastStandLeft > 0.0) u.lastStandLeft = Math.max(0.0, u.lastStandLeft - dt);
+    if (u.furyForce > 0.0) u.furyForce = Math.max(0.0, u.furyForce - dt);
+    if (u.sunderLeft > 0.0) { u.sunderLeft -= dt; if (u.sunderLeft <= 0.0) { u.sunderLeft = 0.0; u.sunderStacks = 0; } }
+    if (u.poisonLeft > 0.0) {
+      u.poisonLeft -= dt;
+      this.cardRaw(u.poisonSrc, u, u.poisonDps * dt);
+      if (u.poisonLeft <= 0.0) { u.poisonLeft = 0.0; u.poisonStacks = 0; u.poisonDps = 0.0; }
+    }
+    if (u.reprisalOn && u.tauntEnemiesLeft <= 0.0) {   // Iron Reprisal: the aggro ended, so the stored damage goes back out
+      u.reprisalOn = false;
+      const stored = u.storedDamage;
+      u.storedDamage = 0.0;
+      if (stored > 0.0) for (const f of this.units) if (f.enemy && f.alive && !f.removed && dist(u, f) <= N.reprisalRadius) this.cardRaw(u.id, f, stored);
+    }
+    if (u.cards.has('eternal_guardian') && this.units.some((s) => s.summon && s.alive && s.greater && s.owner === u.id)) u.abilityTimer = 0.0;
+  }
+  private stepCards(): void {
+    if (this.delayed.length > 0) {
+      const due = this.delayed.filter((d) => d.at <= this.time + 1e-9);
+      if (due.length > 0) {
+        this.delayed = this.delayed.filter((d) => d.at > this.time + 1e-9);
+        for (const d of due) d.run();
+      }
+    }
+    if (this.fields.length === 0) return;
+    for (const f of this.fields) {
+      f.left -= this.cfg.dt;
+      f.acc += this.cfg.dt;
+      if (f.acc < 1.0 - 1e-9) continue;
+      f.acc -= 1.0;
+      const src = this.getUnit(f.src);
+      if (!src || !src.alive) continue;
+      if (f.heal) {
+        for (const a of this.units) if (!a.enemy && !a.summon && a.alive && hypot(a.x - f.x, a.y - f.y) <= f.r) this.applyHeal(f.src, a.id, f.scale * this.maxHp(a));
+      } else {
+        this.damageAbility = 'ArcaneBloom';
+        for (const e of this.units) if (e.enemy && e.alive && !e.removed && hypot(e.x - f.x, e.y - f.y) <= f.r) this.dealDamage(f.src, e.id, f.scale, DamageTag.Ability | DamageTag.Card);
+        this.damageAbility = '';
+      }
+    }
+    this.fields = this.fields.filter((f) => f.left > 0.0);
+  }
+  /** Fight start: Veteran Tactics and Mender's Instinct charge the cooldowns. */
+  private cardFightStart(): void {
+    this.fields = [];
+    this.delayed = [];
+    const vet = this.partyCards.has('veteran_tactics') ? N.veteranCharge : 0.0;
+    const mender = this.partyCards.has('menders_instinct');
+    for (const u of this.units) {
+      if (u.enemy || u.summon || !u.alive) continue;
+      u.lastStandUsed = false;
+      if (vet <= 0.0 && !mender) continue;
+      if (u.abilityId !== '') { const cd = this.cooldownOf(u.abilityId, u); u.abilityTimer = mender && u.healer ? cd : Math.max(u.abilityTimer, vet * cd); }
+      for (const x of u.extraAbilities) x.timer = Math.max(x.timer, vet * this.cooldownOf(x.id));
+    }
+  }
+
   // ------------------------------------------------------------------ geometry
   private clampToArena(p: { x: number; y: number }): void {
     p.x = Math.min(this.cfg.arenaW * 0.5, Math.max(-this.cfg.arenaW * 0.5, p.x));
@@ -1435,7 +1792,8 @@ export class CombatSim {
   /** Party -> living enemies; enemies -> living party units, summons only when no party unit is alive. */
   private foes(u: Unit): Unit[] {
     if (!u.enemy) return this.units.filter((o) => o.enemy && o.alive);
-    const out = this.units.filter((o) => !o.enemy && !o.summon && o.alive);
+    let out = this.units.filter((o) => !o.enemy && !o.summon && o.alive);
+    if (this.cardsOn) { const seen = out.filter((o) => o.hideLeft <= 0.0); if (seen.length) out = seen; }   // a hero a card has hidden is not targeted
     return out.length ? out : this.units.filter((o) => !o.enemy && o.summon && o.alive);
   }
   private allies(u: Unit): Unit[] {
@@ -1660,7 +2018,7 @@ export class CombatSim {
       }
     }
     if (!u.hasGoal) return;
-    const step = u.moveSpeed * this.cfg.dt;
+    const step = u.moveSpeed * this.cfg.dt * (u.slowLeft > 0.0 ? 1.0 - N.slowFraction : 1.0);
     const vx = u.goalX - u.x;
     const vy = u.goalY - u.y;
     const len = hypot(vx, vy);
@@ -1736,6 +2094,7 @@ export class CombatSim {
         const w = bound ? this.autoCastTime(u, true) : this.autoWindup(u);
         if (w > 0.0) { this.startCast(u, CastKind.AutoHeal, w, hurt.id, 0, healBase); return; }
         this.applyHeal(u.id, hurt.id, healBase);
+        if (this.cardsOn) this.cardAutoHeal(u, hurt.id);
         return;
       }
       tags |= DamageTag.Smite;
@@ -1776,6 +2135,7 @@ export class CombatSim {
     u.attackTimer -= interval;
     const scale = (u.greater ? this.cfg.greaterSpiritHealScale * this.abilityPower('GreaterSpirit') : this.cfg.spiritHealScale * this.abilityPower('SpiritHeal'));
     this.applyHeal(owner.id, hurt.id, kHealBase * scale + Math.max(0.0, owner.stats.get(StatId.SpiritDamage)));
+    if (this.cardsOn && owner.cards.has('healing_wisp')) this.cardWisp(u, owner);
   }
 
   /** A healing spirit with everyone at or above the Summoner's smite threshold (85%) strikes her target instead (else the closest enemy in her
@@ -1832,9 +2192,14 @@ export class CombatSim {
       const ab = this.data.findAbility(u.rushAbility);
       this.threatNow = ab?.ThreatMultiplier ?? 1.0;
       this.damageAbility = u.rushAbility;
-      this.dealDamage(u.id, t.id, u.rushValue, DamageTag.Ability);
+      if (this.cardsOn && u.cards.has('rampage')) { for (let h = 0; h < N.rampageHits && t.alive; ++h) this.dealDamage(u.id, t.id, N.rampageScale, DamageTag.Ability); }
+      else this.dealDamage(u.id, t.id, u.rushValue, DamageTag.Ability);
       this.threatNow = 1.0;
       this.damageAbility = '';
+      if (this.cardsOn) {
+        if (u.cards.has('dragged_under') && t.alive) this.cardStun(t, N.draggedSeconds);
+        if (t.alive && this.units.some((o) => !o.enemy && o.cards.has('pack_hunters'))) t.packLeft = N.packSeconds;
+      }
       this.endRush(u, false);
       return;
     }
@@ -1875,11 +2240,11 @@ export class CombatSim {
 
   /** Testing-menu multipliers (see CombatConfig). */
   private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(u.name) ?? 1.0; }
-  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(u.name) ?? 1.0); }
+  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(u.name) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : 1.0); }
   private abilityPower(name: string): number { return this.cfg.abilityPowerMult.get(name) ?? 1.0; }
   /** Boss phase 2's cooldown speed-up per ability (separate from the testing menu's abilityCooldownMult, which the HUD rewrites every frame). */
   private phaseCooldown = new Map<string, number>();
-  private cooldownOf(name: string): number { return (this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0) * (this.phaseCooldown.get(name) ?? 1.0); }
+  private cooldownOf(name: string, u?: Unit): number { return (this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0) * (this.phaseCooldown.get(name) ?? 1.0) + (u && this.cardsOn && name === 'ArcaneBloom' && u.cards.has('wide_bloom') ? N.wideCooldown : 0.0); }
 
   /** The unit's base auto cast time when it is cast-bound right now (listed in autoCastTimes and the time scale is on), else 0. */
   private autoCastBase(u: Unit): number {
@@ -1901,7 +2266,8 @@ export class CombatSim {
   /** An auto hit: a projectile when the unit is a projectile caster and flight time is on, else damage right now. */
   /** A passive that procs every Nth swing (Steel Arc): on the Nth swing the passive's effects land with it (nothing close by, nothing happens). */
   private passiveSwing(u: Unit): void {
-    const n = this.cfg.passiveSwingEvery.get(u.passiveId) ?? 0;
+    let n = this.cfg.passiveSwingEvery.get(u.passiveId) ?? 0;
+    if (n > 0 && u.cards.has('steel_storm')) n = N.steelStormEvery;
     if (n <= 0 || u.summon) return;
     if (++u.swingCount % n !== 0) return;
     const effects = this.sortedEffects(u.passiveId);
@@ -1915,22 +2281,32 @@ export class CombatSim {
 
   /** Primal Fury: while the hero is below the passive's health fraction its effect rows are re-applied just before they lapse (the rows' short Duration), so they never stack. */
   private updateLowHealthPassive(u: Unit, dt: number): void {
-    const below = this.cfg.lowHealthPassives.get(u.passiveId);
-    if (below === undefined) return;
+    const base = this.cfg.lowHealthPassives.get(u.passiveId);
+    if (base === undefined) return;
     if (u.furyLeft > 0.0) u.furyLeft = Math.max(0.0, u.furyLeft - dt);
-    if (u.hp / this.maxHp(u) >= below - 1e-9 || u.furyLeft > dt + 1e-9) return;
+    const price = u.cards.has('blood_price');
+    const below = price ? N.priceBelow : base;
+    const frac = u.hp / this.maxHp(u);
+    if (frac >= below - 1e-9 && !(u.furyForce > 0.0)) return;
+    if (price && frac < below) u.hp = Math.max(1.0, u.hp - N.priceDrain * this.maxHp(u) * dt);
+    if (u.cards.has('thick_skin')) { u.dmgReduction = Math.max(u.dmgReduction, N.thickReduction); u.dmgReductionLeft = Math.max(u.dmgReductionLeft, 0.6); }
+    if (u.furyLeft > dt + 1e-9) return;
     const effects = this.sortedEffects(u.passiveId);
     if (effects.length === 0) return;
+    this.effValueMult = u.cards.has('undying_fury') && frac < N.undyingBelow ? 2.0 : 1.0;
     for (const eff of effects) this.applyEffect(u, eff);
+    this.effValueMult = 1.0;
     u.furyLeft = Math.max(...effects.map((e) => e.Duration));
   }
 
   private launchAuto(u: Unit, targetId: UnitId, scale: number, tags: number): void {
+    if (this.cardsOn && u.cards.size > 0) this.cardLaunch(u, targetId);
     if (u.passiveId !== '') {
       this.passiveSwing(u);
       const m = this.cfg.momentum;
       if (m && u.passiveId === 'ArcaneMomentum') {   // Arcane Momentum: the same target again builds damage, a new one starts over
-        u.momentumStacks = u.momentumTarget === targetId ? Math.min(m.max, u.momentumStacks + 1) : 0;
+        const over = u.cards.has('overcharged_momentum');
+        u.momentumStacks = u.momentumTarget === targetId || (over && u.momentumTarget !== kNoUnit) ? Math.min(over ? N.overStacks : m.max, u.momentumStacks + 1) : 0;
         u.momentumTarget = targetId;
         scale *= 1.0 + m.perStack * u.momentumStacks;
       }
@@ -1994,6 +2370,7 @@ export class CombatSim {
     } else if (kind === CastKind.AutoHeal) {
       if (!targetOk || t!.hp >= this.maxHp(t!) - 1e-9) { u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt); return; }
       this.applyHeal(u.id, t!.id, u.castHeal);
+      if (this.cardsOn) this.cardAutoHeal(u, t!.id);
     } else if (kind === CastKind.Ability) {
       this.resolveAbilityCast(u);
     }
@@ -2049,7 +2426,7 @@ export class CombatSim {
     if (sel === 'AreaAtPoint') {
       // Arcane Bloom: every enemy within the radius (Duration column) of a point on the ground. The player picks the point (groundPoint); on Auto the caster
       // aims at the enemy in Range that has the most enemies around it.
-      const radius = eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius;
+      const radius = (eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius) * this.areaMult(u, eff.AbilityId);
       let p = this.groundPoint;
       if (!p) {
         let bestN = 0;
@@ -2066,7 +2443,7 @@ export class CombatSim {
     }
     if (sel === 'AreaAroundSelf') {
       // Warrior Cleave: every enemy within a radius of the CASTER (the effect row's Duration; <= 0 falls back to areaRadius).
-      const radius = eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius;
+      const radius = (eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius) * this.areaMult(u, eff.AbilityId);
       return foes.filter((f) => dist(u, f) <= radius);
     }
     if (sel === 'CurrentTarget') {
@@ -2217,7 +2594,7 @@ export class CombatSim {
     const ab = this.data.findAbility(abilityId);
     if (!ab || ab.EffectIds.length === 0) return false;
     if (!force) {
-      if (this.getTimer(u, slot) < this.cooldownOf(abilityId) - 1e-9) return false;
+      if (this.getTimer(u, slot) < this.cooldownOf(abilityId, u) - 1e-9) return false;
       if (!this.triggerAllows(u)) return false;
       if (abilityId === 'GreaterSpirit' && u.spiritHeals && !this.someoneNeedsHealing(u)) return false; // a healing spirit is only worth calling when someone is hurt
     }
@@ -2248,6 +2625,7 @@ export class CombatSim {
     if (first.TargetSelector === 'AreaAtPoint' && this.lastGround) {
       this.bus.raise('AbilityCast', { caster: u.id, abilityId, x: this.lastGround.x, y: this.lastGround.y, radius: first.Duration > 0 ? first.Duration : this.cfg.areaRadius });
     } else this.bus.raise('AbilityCast', { caster: u.id, abilityId });
+    if (this.cardsOn) this.cardOnCast(u, abilityId);
   }
 
   /** The cast bar filled: apply the effects to whoever is valid now; with nothing to hit it fizzles and the cooldown is refunded. */
@@ -2268,7 +2646,7 @@ export class CombatSim {
   /** The radius an area ability covers around its caster (the first effect's Duration column, else the shared area radius): the HUD draws it as a telegraph. */
   areaRadiusOf(abilityId: string): number {
     const e = this.sortedEffects(abilityId)[0];
-    return e && e.Duration > 0 ? e.Duration : this.cfg.areaRadius;
+    return (e && e.Duration > 0 ? e.Duration : this.cfg.areaRadius) * (this.cardsOn && abilityId === 'ArcaneBloom' && this.units.some((o) => !o.enemy && o.cards.has('wide_bloom')) ? N.wideRadius : 1.0);
   }
 
   // ------------------------------------------------------------------ boss phases (Goblin Champion)
@@ -2378,14 +2756,16 @@ export class CombatSim {
     const { duration } = r;
     const powerMult = this.abilityPower(eff.AbilityId);
     // Power scales damage, heals and buff strength; a Taunt's "value" is only a flag.
-    const value = eff.Type === 'ApplyModifier' && (eff.Stat === 'Taunt' || eff.Stat === 'ThreatMult') ? r.value : r.value * powerMult;
+    let value = eff.Type === 'ApplyModifier' && (eff.Stat === 'Taunt' || eff.Stat === 'ThreatMult') ? r.value : r.value * powerMult;
+    if (this.effValueMult !== 1.0 && eff.Type === 'ApplyModifier') value *= this.effValueMult;
     // Collect ids first: a target dying mid-loop must not break iteration.
     const ids = this.effectTargets(u, eff).map((t) => t.id);
     switch (eff.Type) {
       case 'Damage': {
         this.threatNow = this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
         this.damageAbility = eff.AbilityId;
-        for (const id of ids) this.dealDamage(u.id, id, value, DamageTag.Ability);
+        if (this.cardsOn && eff.AbilityId === 'Execute' && u.cards.size > 0) this.cardExecute(u, ids, value);
+        else for (const id of ids) this.dealDamage(u.id, id, value, DamageTag.Ability);
         this.threatNow = 1.0;
         this.damageAbility = '';
         break;
@@ -2440,7 +2820,7 @@ export class CombatSim {
             t.rageLifestealLeft = duration;
           } else if (eff.Stat === 'Taunt') {
             if (t.enemy) t.tauntLeft = duration; // Brute: the whole party must target it
-            else if (!t.summon) t.tauntEnemiesLeft = duration; // Warrior: every enemy must target it
+            else if (!t.summon) t.tauntEnemiesLeft = u.cards.has('gravity_well') ? Math.min(duration, N.gravityTauntSeconds) : duration; // Warrior: every enemy must target it
           } else {
             const st = CombatSim.statFromName(eff.Stat);
             if (st !== undefined) {
@@ -2463,18 +2843,19 @@ export class CombatSim {
         break;
       case 'SpawnSummon':
         this.spawnSpirit(u, duration, eff.Stat === 'Greater');
+        if (eff.Stat === 'Greater' && u.cards.has('twin_greaters')) this.spawnSpirit(u, duration, true, N.twinPower, false);
         break;
     }
   }
 
   /** Standard (capped at one: it is the weapon spirit) or greater spirit; a recast replaces the same kind. */
-  private spawnSpirit(owner: Unit, dataDuration: number, greater: boolean): void {
+  private spawnSpirit(owner: Unit, dataDuration: number, greater: boolean, power = 1.0, replace = true): void {
     if (!greater) {
       for (const o of this.units) {
         if (o.summon && o.alive && o.owner === owner.id && !o.greater) { this.note('Standard spirit already present: cast ignored'); return; }
       }
     }
-    for (const o of this.units) {
+    if (replace) for (const o of this.units) {
       if (o.summon && o.alive && o.owner === owner.id && o.greater === greater) this.retireSummon(o, 'is replaced by a new cast');
     }
     const cfg = this.cfg;
@@ -2486,13 +2867,14 @@ export class CombatSim {
     s.owner = owner.id;
     s.behavior = Behavior.Melee;
     s.spiritHeals = owner.spiritHeals;
-    s.stats.setBase(StatId.Health, greater ? cfg.greaterSpiritHp : cfg.spiritHp);
-    s.stats.setBase(StatId.Damage, ((greater ? cfg.greaterSpiritDamage : cfg.spiritDamage) + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * (greater && !owner.spiritHeals ? this.abilityPower('GreaterSpirit') : 1.0));
+    s.stats.setBase(StatId.Health, (greater ? cfg.greaterSpiritHp : cfg.spiritHp) * power);
+    s.stats.setBase(StatId.Damage, ((greater ? cfg.greaterSpiritDamage : cfg.spiritDamage) + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * (greater && !owner.spiritHeals ? this.abilityPower('GreaterSpirit') : 1.0) * power);
     s.stats.setBase(StatId.AttackSpeed, greater ? cfg.greaterSpiritAttackPerSec : cfg.spiritAttackPerSec);
     s.stats.setBase(StatId.Range, greater ? cfg.greaterSpiritRange : cfg.spiritRange);
     s.moveSpeed = greater ? cfg.greaterSpiritMoveSpeed : cfg.spiritMoveSpeed;
     s.lifeLeft = dataDuration + (greater ? Math.max(0.0, owner.stats.get(StatId.SpiritDuration)) : 0.0);
     if (s.lifeLeft <= 0.0) { this.note('WARNING: Spirit has no duration in data: not summoned'); return; }
+    if (greater && owner.cards.has('eternal_guardian')) s.lifeLeft = 1.0e18;
     this.finishUnit(s);
     s.x = owner.x + cfg.spiritSpawnOffset;
     s.y = owner.y + (greater ? cfg.spiritSpawnOffset : 0.0);
@@ -2512,7 +2894,7 @@ export class CombatSim {
     const o = this.getUnit(s.owner);
     if (!o || !o.alive) return;
     if (s.spiritHeals) { // a healing spirit moves by itself (moveHealSpirit); only the pulse rate follows the Summoner
-      s.stats.setBase(StatId.AttackSpeed, this.speedOf(o));
+      s.stats.setBase(StatId.AttackSpeed, this.speedOf(o) * (o.cards.has('bonded_spirit') ? 1.0 + N.bondShare : 1.0));
       // The smite it throws when nobody needs healing: the spirit's own Damage (CombatConfig spiritDamage, DRAFT 5) plus Spirit Damage.
       s.stats.setBase(StatId.Damage, this.cfg.spiritDamage + Math.max(0.0, o.stats.get(StatId.SpiritDamage)));
       s.stats.setBase(StatId.CritChance, o.stats.get(StatId.CritChance));
@@ -2520,20 +2902,21 @@ export class CombatSim {
       return;
     }
     s.stats.setBase(StatId.Damage, (o.stats.get(StatId.Damage) + Math.max(0.0, o.stats.get(StatId.SpiritDamage))) * this.autoPower(o));
-    s.stats.setBase(StatId.AttackSpeed, this.speedOf(o));
+    s.stats.setBase(StatId.AttackSpeed, this.speedOf(o) * (o.cards.has('bonded_spirit') ? 1.0 + N.bondShare : 1.0));
     s.stats.setBase(StatId.Range, o.stats.get(StatId.Range));
     s.stats.setBase(StatId.CritChance, o.stats.get(StatId.CritChance));
     s.stats.setBase(StatId.CritFactor, o.stats.get(StatId.CritFactor));
     s.x = o.x + this.cfg.spiritSpawnOffset;
-    s.y = o.y;
+    s.y = o.y + (s.second ? 90 : 0);
     this.clampToArena(s);
   }
-  private spawnWeaponSpirit(owner: Unit): void {
+  private spawnWeaponSpirit(owner: Unit, second = false): void {
     const s = new Unit();
     s.id = this.units.length;
     s.name = 'Spirit';
     s.summon = true;
     s.weapon = true;
+    s.second = second;
     s.spiritHeals = owner.spiritHeals;
     s.owner = owner.id;
     s.behavior = Behavior.Melee;
