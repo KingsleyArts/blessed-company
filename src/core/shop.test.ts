@@ -50,7 +50,7 @@ describe('the goblin\'s shop in a run', () => {
     expect(rm.shopOpen()).toBe(true);
     flow.getRun().gold = 500;
     const stock = rm.getShopStock();
-    expect(stock.map((s) => s.kind)).toEqual(['weapon', 'armor', 'essence', 'rareEssence', 'buff', 'buff']);
+    expect(stock.map((s) => s.kind)).toEqual(['weapon', 'armor', 'essence', 'rankUp', 'buff', 'buff']);
     expect(stock.map((s) => s.currency)).toEqual(['gold', 'gold', 'gems', 'gems', 'gems', 'gems']);
     flow.grantGems(100);
     expect(rm.buyShopItem(0)).toBe(true);

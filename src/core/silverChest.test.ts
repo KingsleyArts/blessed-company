@@ -37,7 +37,7 @@ describe('opening a chest', () => {
     for (let seed = 1; seed < 400; ++seed) {
       flow.start(seed, true, 1);
       flow.onFightFinished(FightResult.Won);
-      const n = flow.currentFloor().nodes.find((x) => x.type === RoomType.Treasure && (x.silver === true) === silver);
+      const n = flow.currentFloor().nodes.find((x) => x.type === RoomType.Treasure && (x.silver === true) === silver && x.copper !== true);
       if (!n) continue;
       flow.getRun().currentNode = n.next[0];
       flow.getRun().floor.nodes[n.next[0]].revealed = true;
@@ -53,6 +53,31 @@ describe('opening a chest', () => {
     expect(flow.openChest()).toBe(true);
     return { picks: flow.getDeck().pending - picks0, gear: flow.getPendingGear().length - gear0 };
   }
+  it('a copper chest gives a rank-up pick and no gear', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true, cards: true, gearChoice: true, permanentGear: true }));
+    rm.startRunWithFights(5);
+    const flow = rm.getFlow();
+    flow.setChestMode(true);
+    for (let seed = 1; seed < 400; ++seed) {
+      flow.start(seed, true, 1);
+      flow.onFightFinished(FightResult.Won);
+      const n = flow.currentFloor().nodes.find((x) => x.type === RoomType.Treasure && x.copper === true);
+      if (!n) continue;
+      expect(n.silver).not.toBe(true);
+      flow.getRun().currentNode = n.next[0];
+      flow.getRun().floor.nodes[n.next[0]].revealed = true;
+      const gear0 = flow.getPendingGear().length;
+      const e = flow.travel(n.id);
+      if (e.kind === EntryKind.Fight) flow.onFightFinished(FightResult.Won);
+      expect(flow.openChest()).toBe(true);
+      expect(flow.getPendingGear().length).toBe(gear0);
+      // nothing owned yet: the rank-up turns into a new Essence; once one is owned it ranks up
+      expect(flow.currentOffer().length).toBeGreaterThan(0);
+      expect(flow.getDeck().offerKind).toBe('new');
+      return;
+    }
+    throw new Error('no copper chest found');
+  });
   it('a silver chest gives an Essence pick and no gear', () => {
     const r = open(true);
     expect(r.picks).toBeGreaterThanOrEqual(1);

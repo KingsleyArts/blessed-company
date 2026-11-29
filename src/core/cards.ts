@@ -124,6 +124,14 @@ const byId = new Map<string, CardDef>(kCardPool.map((d) => [d.id, d]));
 export const cardDef = (id: string): CardDef | undefined => byId.get(id);
 
 export const cardKindLabel = (k: CardKind): string => (k === 'active' ? 'Ability' : k === 'passive' ? 'Passive' : k === 'basic' ? 'Attack' : k === 'synergy' ? 'Synergy' : 'Party');
+/** Essence ranks (director Nov 29): every essence is tuned at full power (Rank III) and split into three ranks that are earned during the run. */
+export const kMaxRank = 3;
+export const cardRankFactor = (rank: number): number => [0.5, 0.75, 1][Math.min(kMaxRank, Math.max(1, Math.round(rank))) - 1];
+/** Essences that are pure behaviours with no number worth splitting: one rank, never offered in a rank-up window. */
+const kUnranked = new Set(['gravity_well', 'eternal_guardian', 'legion']);
+export const cardRanked = (id: string): boolean => !kUnranked.has(id);
+export const cardRankLabel = (rank: number): string => ['I', 'II', 'III'][Math.min(kMaxRank, Math.max(1, rank)) - 1];
+
 export const cardRarityLabel = (r: CardRarity): string => (r === 'epic' ? 'Epic' : r === 'rare' ? 'Rare' : 'Common');
 
 /** Offer weights (DRAFT, rarity weights 70 / 25 / 5). */
@@ -132,12 +140,32 @@ const kRarityWeight: Record<CardRarity, number> = { common: 70, rare: 25, epic: 
 /** Cards taken in one run, by owner hero ('*' for party cards), plus the picks waiting and the offer on screen. */
 export class CardDeck {
   private taken = new Map<string, string[]>();
+  /** Rank (1..3) of each essence taken; an essence without an entry is full power. */
+  private ranks = new Map<string, number>();
+  /** What the offer on screen is: a new essence, or a rank-up among the ones already owned. */
+  offerKind: 'new' | 'rank' = 'new';
   /** Picks earned and not yet made (each opens one offer of 3). */
   pending = 0;
   /** The offer being shown (ids), empty when none. */
   offer: string[] = [];
 
-  reset(): void { this.taken.clear(); this.pending = 0; this.offer = []; }
+  reset(): void { this.taken.clear(); this.ranks.clear(); this.pending = 0; this.offer = []; this.offerKind = 'new'; }
+  rankOf(id: string): number { return this.ranks.get(id) ?? kMaxRank; }
+  /** The ranks of an owner's essences, for the combat sim. */
+  ranksOf(owner: string): Map<string, number> { return new Map(this.ownedBy(owner).map((id) => [id, this.rankOf(id)] as [string, number])); }
+  /** Owned essences that can still rank up for this party (the owner is in the party, or it is a party essence). */
+  rankCandidates(party: readonly string[]): string[] {
+    const out: string[] = [];
+    for (const [owner, ids] of this.taken) if (owner === '*' || party.includes(owner)) for (const id of ids) if (cardRanked(id) && this.rankOf(id) < kMaxRank) out.push(id);
+    return out;
+  }
+  /** Rolls a rank-up offer of up to `n` distinct owned essences (equal weights). */
+  rollRank(rng: Rng, party: readonly string[], n = 3): string[] {
+    const pool = this.rankCandidates(party);
+    const out: string[] = [];
+    while (out.length < n && pool.length > 0) { const k = Math.min(pool.length - 1, Math.floor(rng.nextDouble() * pool.length)); out.push(pool[k]); pool.splice(k, 1); }
+    return out;
+  }
   has(owner: string, id: string): boolean { return (this.taken.get(owner) ?? []).includes(id); }
   ownedBy(owner: string): readonly string[] { return this.taken.get(owner) ?? []; }
   all(): string[] { const out: string[] = []; for (const v of this.taken.values()) out.push(...v); return out; }
@@ -176,19 +204,27 @@ export class CardDeck {
     const id = this.offer[index];
     const d = id === undefined ? undefined : cardDef(id);
     if (!d) return '';
-    const list = this.taken.get(d.owner) ?? [];
-    list.push(d.id);
-    this.taken.set(d.owner, list);
+    if (this.offerKind === 'rank') {
+      this.ranks.set(d.id, Math.min(kMaxRank, this.rankOf(d.id) + 1));
+    } else {
+      const list = this.taken.get(d.owner) ?? [];
+      list.push(d.id);
+      this.taken.set(d.owner, list);
+      this.ranks.set(d.id, cardRanked(d.id) ? 1 : kMaxRank);   // a new essence starts at Rank I
+    }
     this.offer = [];
+    this.offerKind = 'new';
     if (this.pending > 0) --this.pending;
     return d.id;
   }
 
-  exportState(): { taken: [string, string[]][]; pending: number; offer: string[] } {
-    return { taken: [...this.taken.entries()].map(([k, v]) => [k, [...v]] as [string, string[]]), pending: this.pending, offer: [...this.offer] };
+  exportState(): { taken: [string, string[]][]; pending: number; offer: string[]; ranks: [string, number][]; offerKind: 'new' | 'rank' } {
+    return { taken: [...this.taken.entries()].map(([k, v]) => [k, [...v]] as [string, string[]]), pending: this.pending, offer: [...this.offer], ranks: [...this.ranks.entries()], offerKind: this.offerKind };
   }
-  importState(s: { taken: readonly (readonly [string, readonly string[]])[]; pending: number; offer: readonly string[] } | undefined): void {
+  importState(s: { taken: readonly (readonly [string, readonly string[]])[]; pending: number; offer: readonly string[]; ranks?: readonly (readonly [string, number])[]; offerKind?: 'new' | 'rank' } | undefined): void {
     this.taken = new Map((s?.taken ?? []).map(([k, v]) => [k, [...v]] as [string, string[]]));
+    this.ranks = new Map((s?.ranks ?? []).filter(([id, r]) => cardDef(id) !== undefined && Number.isInteger(r) && r >= 1 && r <= kMaxRank).map(([id, r]) => [id, r] as [string, number]));
+    this.offerKind = s?.offerKind === 'rank' ? 'rank' : 'new';
     this.pending = s?.pending ?? 0;
     this.offer = [...(s?.offer ?? [])];
   }

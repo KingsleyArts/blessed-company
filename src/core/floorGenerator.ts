@@ -46,6 +46,8 @@ export interface Node {
   isRescueRoom: boolean;
   /** A Treasure room whose chest is silver (an Essence pick) instead of gold (a weapon or armor upgrade); director Nov 29. */
   silver?: boolean;
+  /** A Treasure room whose chest is copper: it opens a rank-up window on Essences the party already owns (director Nov 29). */
+  copper?: boolean;
 }
 
 export interface Floor {
@@ -118,6 +120,8 @@ export interface Config {
   shopEvery: number;
   /** Share of Treasure rooms holding a silver chest (Essence); 0 = none (the default). Chosen from the floor seed without touching the map stream. */
   silverShare: number;
+  /** Share of the non-silver Treasure rooms holding a copper chest (rank-up). */
+  copperShare: number;
 }
 
 const INT_MAX = 2147483647;
@@ -152,6 +156,7 @@ export function defaultConfig(): Config {
     reinforcementSize: 2,
     shopEvery: 0,
     silverShare: 0,
+    copperShare: 0,
   };
 }
 
@@ -621,6 +626,10 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
       if (n.type !== RoomType.Treasure) continue;
       const h = Number(((BigInt(f.seed) * 2654435761n + BigInt(n.id + 1) * 40503n * 7919n) >> 5n) % 1000n) / 1000;
       if (h < cfg.silverShare) n.silver = true;
+      else if (cfg.copperShare > 0) {
+        const h2 = Number(((BigInt(f.seed) * 40503n + BigInt(n.id + 1) * 2654435761n * 31n) >> 9n) % 1000n) / 1000;
+        if (h2 < cfg.copperShare) n.copper = true;
+      }
     }
   }
 

@@ -96,7 +96,10 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
       if (!Array.isArray(t) || t.length !== 2 || !isStr(t[0]) || !Array.isArray(t[1]) || !t[1].every(isStr)) return undefined;
       taken.push([t[0], [...(t[1] as string[])]]);
     }
-    cards = { taken, bonus: [...(cj.bonus as number[])], since: cj.since, offer: [...(cj.offer as string[])], rng };
+    const ranks: [string, number][] = [];
+    if (Array.isArray(cj.ranks)) for (const r of cj.ranks as unknown[]) { if (!Array.isArray(r) || r.length !== 2 || !isStr(r[0]) || !isInt(r[1])) return undefined; ranks.push([r[0], r[1]]); }
+    const kinds = Array.isArray(cj.kinds) ? (cj.kinds as unknown[]).map((k) => (k === 'rank' ? 'rank' : 'new') as 'new' | 'rank') : undefined;
+    cards = { taken, bonus: [...(cj.bonus as number[])], since: cj.since, offer: [...(cj.offer as string[])], rng, ranks, ...(kinds ? { kinds } : {}), ...(cj.offerKind === 'rank' ? { offerKind: 'rank' as const } : {}) };
   }
   if (f.shopSold !== undefined && (!Array.isArray(f.shopSold) || !(f.shopSold as unknown[]).every(isInt))) return undefined;
   if (f.gems !== undefined && !isInt(f.gems)) return undefined;

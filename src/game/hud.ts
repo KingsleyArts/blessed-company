@@ -18,7 +18,7 @@ import { HudGraphics, type IconName, blueGem, goldGem, greyGem, icon, kHud, orna
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
 import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
-import { cardDef, cardKindLabel, cardRarityLabel, type CardRarity } from '../core/cards';
+import { cardDef, cardKindLabel, cardRankLabel, cardRanked, cardRarityLabel, kMaxRank, type CardRarity } from '../core/cards';
 import { heroLabel, skillOf, type HeroSkill } from '../core/heroSheet';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
@@ -709,7 +709,7 @@ export class Hud {
   }
 
   // ------------------------------------------------------------------------------------------ mini-map
-  private drawRoomIcon(type: RoomType, crystal: boolean, R: Rect, a: number, S: number, key: string, silver = false): void {
+  private drawRoomIcon(type: RoomType, crystal: boolean, R: Rect, a: number, S: number, key: string, silver = false, copper = false): void {
     const g = this.g;
     const cx = R.x + R.w / 2, cy = R.y + R.h / 2;
     const H = 0.3 * R.h;
@@ -724,7 +724,7 @@ export class Hud {
           g.fillStyle(lin(0.1, 0, 0), a).fillRect(cx - 0.5 * H, cy - 0.25 * H, 0.3 * H, 0.3 * H).fillRect(cx + 0.2 * H, cy - 0.25 * H, 0.3 * H, 0.3 * H);
           break;
         case RoomType.Treasure:
-          g.fillStyle(silver ? lin(0.78, 0.82, 0.9) : lin(0.95, 0.72, 0.18), a).fillRect(cx - H, cy - 0.6 * H, 2 * H, 1.3 * H);
+          g.fillStyle(silver ? lin(0.78, 0.82, 0.9) : copper ? lin(0.8, 0.45, 0.25) : lin(0.95, 0.72, 0.18), a).fillRect(cx - H, cy - 0.6 * H, 2 * H, 1.3 * H);
           g.fillStyle(lin(0.45, 0.25, 0.05), a).fillRect(cx - H, cy - 0.15 * H, 2 * H, 0.28 * H);
           g.fillStyle(silver ? lin(0.95, 0.97, 1) : lin(1, 0.95, 0.6), a).fillRect(cx - 0.18 * H, cy - 0.2 * H, 0.36 * H, 0.38 * H);
           break;
@@ -788,7 +788,7 @@ export class Hud {
       }
       box(this.g, Q, fill, fillA);
       outline(this.g, Q, edge, current ? 2 * th : th);
-      this.drawRoomIcon(r.type, r.crystalIcon, Q, iconA, S, `mm${r.id}`, r.silver);
+      this.drawRoomIcon(r.type, r.crystalIcon, Q, iconA, S, `mm${r.id}`, r.silver, r.copper);
       if (current) {
         const hh = Math.max(3 * S, 0.14 * G.pitch);
         this.triangle(Q.x + Q.w / 2, Q.y - 0.12 * G.pitch - hh / 2, hh, 2, lin(1, 0.95, 0.6));
@@ -1007,7 +1007,7 @@ export class Hud {
     const entries: { name: string; tag: string; text: string; cards: string[]; extra: string[] }[] = this.skillCache.list.map((s) => ({
       name: s.name, tag: s.kind === 'attack' ? 'Attack' : s.kind === 'ability' ? 'Ability' : 'Passive', text: s.text, cards: s.cards ?? [], extra: s.extra ?? [],
     }));
-    if (party.length > 0) entries.push({ name: 'Party cards', tag: 'Party', text: 'Taken by the whole party this run.', cards: party.map((id) => cardDef(id)?.name ?? id), extra: party.map((id) => cardDef(id)?.text ?? '') });
+    if (party.length > 0) entries.push({ name: 'Party cards', tag: 'Party', text: 'Taken by the whole party this run.', cards: party.map((id) => `${cardDef(id)?.name ?? id}${cardRanked(id) ? ' ' + cardRankLabel(this.rm.cardRank(id)) : ''}`), extra: party.map((id) => cardDef(id)?.text ?? '') });
     this.skillFirst = Math.max(0, Math.min(this.skillFirst, Math.max(0, entries.length - 1)));
 
     const vp = new Rect(E.portrait.x, E.portrait.bottom() + 8 * S, E.gearSlot.right() - E.portrait.x, L.essence.bottom() - 12 * S - (E.portrait.bottom() + 8 * S));
@@ -1063,7 +1063,7 @@ export class Hud {
     plate(this.g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const more = offer.waiting > 1 ? `  (${offer.waiting - 1} more waiting)` : '';
-    this.texts.centered('cp.title', `Choose a card${more}`, new Rect(r.x, r.y + 4 * S, r.w, 28 * S), kBaseFontPx * 1.5 * S, lin(1, 0.92, 0.6));
+    this.texts.centered('cp.title', `${offer.rankUp ? 'Rank up an Essence' : 'Choose an Essence'}${more}`, new Rect(r.x, r.y + 4 * S, r.w, 28 * S), kBaseFontPx * 1.5 * S, lin(1, 0.92, 0.6));
     const pad = 8 * S, cw = (r.w - pad * (n + 1)) / n, ch = r.h - 40 * S - pad;
     offer.ids.forEach((id, i) => {
       const d = cardDef(id);
@@ -1078,7 +1078,8 @@ export class Hud {
       else if (!this.face(`cp${i}`, d.owner, face, false)) this.texts.centered(`cp.f${i}`, d.owner.slice(0, 1), face, fs * 0.6, 0xffffff, 1, true);
       const tx = face.right() + 8 * S;
       this.texts.fit(`cp.n${i}`, d.name, new Rect(tx, b.y + 6 * S, b.right() - tx - 8 * S, fs * 0.55), kBaseFontPx * 1.45 * S, kTextLight);
-      this.texts.fit(`cp.k${i}`, `${cardRarityLabel(d.rarity)} · ${cardKindLabel(d.kind)} · ${d.owner === '*' ? 'Party' : heroLabel(d.owner)}`, new Rect(tx, b.y + 6 * S + fs * 0.55, b.right() - tx - 8 * S, fs * 0.45), kBaseFontPx * 1.0 * S, rc);
+      const rankTag = !cardRanked(id) ? '' : offer.rankUp ? ` · Rank ${cardRankLabel(this.rm.cardRank(id))} → ${cardRankLabel(Math.min(kMaxRank, this.rm.cardRank(id) + 1))}` : ' · Rank I';
+      this.texts.fit(`cp.k${i}`, `${cardRarityLabel(d.rarity)} · ${cardKindLabel(d.kind)} · ${d.owner === '*' ? 'Party' : heroLabel(d.owner)}${rankTag}`, new Rect(tx, b.y + 6 * S + fs * 0.55, b.right() - tx - 8 * S, fs * 0.45), kBaseFontPx * 1.0 * S, rc);
       this.wrap(`cp.t${i}`, d.text, b.x + 10 * S, b.y + fs + 18 * S, cw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
       if (d.needs.length > 0) this.texts.fit(`cp.s${i}`, `With ${d.needs.map(heroLabel).join(', ')}`, new Rect(b.x + 10 * S, b.bottom() - 24 * S, cw - 20 * S, 18 * S), kBaseFontPx * 1.0 * S, lin(0.7, 0.85, 1));
       else this.hideText(`cp.s${i}`);
@@ -1232,7 +1233,7 @@ export class Hud {
       const b = new Rect(r.x + pad + i * (bw + pad), r.y + 36 * S, bw, bh);
       const afford = (it.currency === 'gold' ? gold : gems) >= it.price && !it.sold;
       const hover = afford && b.contains(this.mouse.x, this.mouse.y);
-      const rc = it.kind === 'rareEssence' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : it.kind === 'buff' ? lin(0.55, 0.9, 0.55) : lin(0.95, 0.8, 0.4);
+      const rc = it.kind === 'rankUp' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : it.kind === 'buff' ? lin(0.55, 0.9, 0.55) : lin(0.95, 0.8, 0.4);
       plate(this.g, b, S, it.sold ? lin(0.06, 0.06, 0.08) : lin(0.1, 0.09, 0.2), { edge: hover ? kHud.goldLit : it.sold ? lin(0.25, 0.25, 0.3) : rc, radius: 5 * S, sheen: hover ? 0.12 : 0.04 });
       this.texts.fit(`sh.n${i}`, it.name, new Rect(b.x + 8 * S, b.y + 6 * S, b.w - 16 * S, 26 * S), kBaseFontPx * 1.45 * S, it.sold ? lin(0.5, 0.5, 0.55) : kTextLight);
       this.wrap(`sh.t${i}`, it.text, b.x + 10 * S, b.y + 40 * S, bw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);

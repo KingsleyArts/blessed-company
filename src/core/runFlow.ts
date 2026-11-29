@@ -87,7 +87,7 @@ export interface FlowCheckpoint {
   /** Gear found but not yet given to a hero (choice mode, director Nov 21); absent in older saves. */
   pendingGear?: PendingGear[];
   /** Roguelite cards (card mode only): the taken cards, picks waiting with their rare bonus, rooms since the last pick, the offer on screen and the offer stream. */
-  cards?: { taken: [string, string[]][]; bonus: number[]; since: number; offer: string[]; rng: bigint };
+  cards?: { taken: [string, string[]][]; bonus: number[]; kinds?: ('new' | 'rank')[]; ranks?: [string, number][]; offerKind?: 'new' | 'rank'; since: number; offer: string[]; rng: bigint };
   /** Shop stock already bought on this floor, by item index (absent in older saves). */
   shopSold?: number[];
   /** Gems in hand and the shop buffs running (rooms left each); absent in older saves. */
@@ -170,7 +170,7 @@ export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: num
 export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** Bought in the shop: the upgrade always lands. */ sure?: boolean }
 
 /** One thing the gold goblin sells. `kind` is what it gives: a weapon or armor upgrade (the player picks the hero), an Essence pick, or a better Essence pick. */
-export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rareEssence' | 'buff'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
+export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rankUp' | 'buff'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
 
 /** The shop's temporary buffs (director Nov 29): they last cfg.buffRooms combat rooms won. Strengths are DRAFT. */
 export const kShopBuffs: { id: string; name: string; text: string }[] = [
@@ -235,6 +235,8 @@ export class RunFlow {
   private deck = new CardDeck();
   private cardRng = new Rng(0);
   private pickBonus: number[] = [];
+  /** What each waiting pick is: a new Essence, or a rank-up among the ones owned (director Nov 29). */
+  private pickKinds: ('new' | 'rank')[] = [];
   private roomsSincePick = 0;
   private builtSize: FloorSize;
   private priestStart: boolean | undefined;   // undefined: the original rescue rules (soaks, parity, older saves)
@@ -281,6 +283,7 @@ export class RunFlow {
     this.gearRng = new Rng(s ^ GEAR_SEED_XOR);
     this.deck.reset();
     this.pickBonus = [];
+    this.pickKinds = [];
     this.roomsSincePick = 0;
     this.cardRng = new Rng(s ^ CARD_SEED_XOR);
     this.pendingFight = false;
@@ -294,6 +297,7 @@ export class RunFlow {
   setCardMode(on: boolean): void {
     this.cardMode = on;
     this.cfg.floor.silverShare = on ? 0.5 : 0;
+    this.cfg.floor.copperShare = on ? 0.5 : 0;
     if (on) {
       this.cfg.floor.tutorialFloor = 0;
       this.cfg.floor.weightTiers = [this.cfg.floor.weightTiers[this.cfg.floor.weightTiers.length - 1]];
@@ -302,17 +306,23 @@ export class RunFlow {
   cardsEnabled(): boolean { return this.cardMode; }
   getDeck(): CardDeck { return this.deck; }
   /** A pick is earned: it opens an offer of 3 cards. `rareBonus` pushes the offer toward Rare and Epic (chests, Elites, bosses). */
-  grantPick(rareBonus = 0): void {
+  grantPick(rareBonus = 0, kind: 'new' | 'rank' = 'new'): void {
     if (!this.cardMode) return;
     this.pickBonus.push(rareBonus);
+    this.pickKinds.push(kind);
     this.deck.pending = this.pickBonus.length;
   }
   /** The offer on screen (rolled when the first pick is waiting); empty when nothing is waiting or no card is left to offer. */
   currentOffer(): readonly string[] {
     if (!this.cardMode) return [];
     while (this.deck.offer.length === 0 && this.pickBonus.length > 0) {
-      this.deck.offer = this.deck.roll(this.cardRng, this.run.party, 3, this.pickBonus[0]);
-      if (this.deck.offer.length === 0) { this.pickBonus.shift(); this.deck.pending = this.pickBonus.length; }   // nothing left to offer: the pick is lost
+      this.deck.offerKind = 'new';
+      if (this.pickKinds[0] === 'rank') {
+        this.deck.offer = this.deck.rollRank(this.cardRng, this.run.party, 3);
+        if (this.deck.offer.length > 0) this.deck.offerKind = 'rank'; else this.pickKinds[0] = 'new';   // nothing to rank up yet: it becomes a new Essence
+      }
+      if (this.deck.offerKind === 'new') this.deck.offer = this.deck.roll(this.cardRng, this.run.party, 3, this.pickBonus[0]);
+      if (this.deck.offer.length === 0) { this.pickBonus.shift(); this.pickKinds.shift(); this.deck.pending = this.pickBonus.length; }   // nothing left to offer: the pick is lost
     }
     return this.deck.offer;
   }
@@ -322,19 +332,20 @@ export class RunFlow {
     const id = this.deck.take(index);
     if (id === '') return '';
     this.pickBonus.shift();
+    this.pickKinds.shift();
     this.deck.pending = this.pickBonus.length;
     return id;
   }
   private cardsCheckpoint(): FlowCheckpoint['cards'] {
     if (!this.cardMode) return undefined;
     const s = this.deck.exportState();
-    return { taken: s.taken, bonus: [...this.pickBonus], since: this.roomsSincePick, offer: s.offer, rng: this.cardRng.getState() };
+    return { taken: s.taken, bonus: [...this.pickBonus], kinds: [...this.pickKinds], ranks: s.ranks, ...(s.offerKind === 'rank' ? { offerKind: 'rank' as const } : {}), since: this.roomsSincePick, offer: s.offer, rng: this.cardRng.getState() };
   }
   private cardRoomWon(room: RoomType): void {
     if (!this.cardMode) return;
     if (room === RoomType.Boss) this.grantPick(0.3);
-    else if (room === RoomType.Elite) this.grantPick(0.15);
-    else if (++this.roomsSincePick >= kRoomsPerPick) { this.roomsSincePick = 0; this.grantPick(0); }
+    else if (room === RoomType.Elite) return;   // Elites pay gear only (director Nov 29)
+    else if (++this.roomsSincePick >= kRoomsPerPick) { this.roomsSincePick = 0; this.grantPick(0, 'rank'); }   // the combat rhythm is a rank-up
   }
 
   // ---- run saves ----
@@ -422,8 +433,9 @@ export class RunFlow {
     this.drops = [];
     this.pendingGear = (cp.pendingGear ?? []).map((p) => ({ ...p }));
     this.gearRng = new Rng(cp.gearRng);
-    this.deck.importState(cp.cards ? { taken: cp.cards.taken, pending: cp.cards.bonus.length, offer: cp.cards.offer } : undefined);
+    this.deck.importState(cp.cards ? { taken: cp.cards.taken, pending: cp.cards.bonus.length, offer: cp.cards.offer, ranks: cp.cards.ranks, offerKind: cp.cards.offerKind } : undefined);
     this.pickBonus = cp.cards ? [...cp.cards.bonus] : [];
+    this.pickKinds = this.pickBonus.map((_, i) => cp.cards?.kinds?.[i] === 'rank' ? 'rank' : 'new');
     this.roomsSincePick = cp.cards?.since ?? 0;
     this.cardRng = new Rng(cp.cards?.rng ?? (cp.seed ^ CARD_SEED_XOR));
     this.pendingFight = false;
@@ -541,7 +553,7 @@ export class RunFlow {
       { kind: 'weapon', name: 'Weapon upgrade', text: "One hero's weapon gets stronger.", price: gear, currency: 'gold' },
       { kind: 'armor', name: 'Armor upgrade', text: "One hero's armor gets stronger.", price: gear, currency: 'gold' },
       { kind: 'essence', name: 'Essence', text: 'Choose 1 of 3 ability-changing Essences.', price: ess, currency: 'gems' },
-      { kind: 'rareEssence', name: 'Rare Essence', text: 'Choose 1 of 3, leaning toward Rare and Epic.', price: rare, currency: 'gems' },
+      { kind: 'rankUp', name: 'Rank Up', text: 'Choose 1 of 3 of your Essences to raise a rank.', price: rare, currency: 'gems' },
       { kind: 'buff', name: b0.name, text: `${b0.text} Lasts ${this.cfg.buffRooms} rooms.`, price: buff, currency: 'gems', buff: b0.id },
       { kind: 'buff', name: b1.name, text: `${b1.text} Lasts ${this.cfg.buffRooms} rooms.`, price: buff, currency: 'gems', buff: b1.id },
     ];
@@ -563,7 +575,7 @@ export class RunFlow {
     const it = this.getShopStock()[index];
     if (!it || it.sold) return false;
     if (it.currency === 'gold' ? this.run.gold < it.price : this.gems < it.price) return false;
-    if (!this.cardMode && (it.kind === 'essence' || it.kind === 'rareEssence')) return false;
+    if (!this.cardMode && (it.kind === 'essence' || it.kind === 'rankUp')) return false;
     if (it.currency === 'gold') { this.run.gold -= it.price; this.unsavedGold -= it.price; } else this.gems -= it.price;
     this.shopSold.add(index);
     if (it.kind === 'weapon' || it.kind === 'armor') {
@@ -574,7 +586,7 @@ export class RunFlow {
     } else if (it.kind === 'buff' && it.buff) {
       this.buffs.set(it.buff, this.cfg.buffRooms);
     } else {
-      this.grantPick(it.kind === 'rareEssence' ? 0.3 : 0.1);
+      if (it.kind === 'rankUp') this.grantPick(0, 'rank'); else this.grantPick(0.1);
     }
     return true;
   }
@@ -592,7 +604,9 @@ export class RunFlow {
     this.markCleared(node);
     this.pay(RunFlow.scaled(this.cfg.goldTreasure, this.luck.goldPerRoom));
     if (this.shopMode) this.gems += this.cfg.gemsChest;
-    if (this.cardMode && this.run.floor.nodes[node]?.silver) this.grantPick(0.15);   // a silver chest holds an Essence pick; a gold one a weapon or armor upgrade
+    const nd = this.run.floor.nodes[node];
+    if (this.cardMode && nd?.silver) this.grantPick(0.15);   // silver: a new Essence; copper: a rank-up; gold: a weapon or armor upgrade
+    else if (this.cardMode && nd?.copper) this.grantPick(0, 'rank');
     else this.dropGear();
     return true;
   }

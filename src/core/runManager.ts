@@ -435,15 +435,17 @@ export class RunManager {
     const sim = this.sim;
     if (!sim || !this.flow.cardsEnabled()) return;
     const deck = this.flow.getDeck();
-    for (const u of sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) sim.setCards(u.id, deck.ownedBy(u.name));
-    sim.setPartyCards(deck.ownedBy('*'));
+    for (const u of sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) sim.setCards(u.id, deck.ownedBy(u.name), deck.ranksOf(u.name));
+    sim.setPartyCards(deck.ownedBy('*'), deck.ranksOf('*'));
   }
   cardsEnabled(): boolean { return this.flow.cardsEnabled(); }
   /** The 3 cards on offer now (empty when no pick is waiting) and how many picks are waiting in all. */
-  getCardOffer(): { ids: readonly string[]; waiting: number } {
+  getCardOffer(): { ids: readonly string[]; waiting: number; rankUp: boolean } {
     const ids = this.flow.currentOffer();
-    return { ids, waiting: this.flow.getDeck().pending };
+    return { ids, waiting: this.flow.getDeck().pending, rankUp: this.flow.getDeck().offerKind === 'rank' };
   }
+  /** Rank (1..3) of an owned Essence. */
+  cardRank(id: string): number { return this.flow.getDeck().rankOf(id); }
   pickCard(index: number): boolean {
     const id = this.flow.pickCard(index);
     if (id === '') return false;
@@ -705,12 +707,12 @@ export class RunManager {
     return { x: c.x + (i - (n - 1) / 2) * 190, y: c.y + 240 };
   }
   /** The chest to draw in the current room, or undefined when the room has none: `open` once the party has lifted the lid. */
-  chestInfo(): { x: number; y: number; open: boolean; silver: boolean; phase: 'none' | 'walk' | 'talk' | 'open' } | undefined {
+  chestInfo(): { x: number; y: number; open: boolean; silver: boolean; copper: boolean; phase: 'none' | 'walk' | 'talk' | 'open' } | undefined {
     if (!this.flow.chestEnabled() || !this.flow.active()) return undefined;
     const node = this.flow.currentFloor().nodes[this.flow.currentNode()];
     if (node.type !== RoomType.Treasure) return undefined;
     const c = this.chestSpot();
-    return { x: c.x, y: c.y, open: this.flow.isCleared(node.id) || this.chest?.phase === 'open', silver: node.silver === true, phase: this.chest?.phase ?? 'none' };
+    return { x: c.x, y: c.y, open: this.flow.isCleared(node.id) || this.chest?.phase === 'open', silver: node.silver === true, copper: node.copper === true, phase: this.chest?.phase ?? 'none' };
   }
   private startChestSequence(): void {
     if (this.chest || !this.flow.chestWaiting()) return;

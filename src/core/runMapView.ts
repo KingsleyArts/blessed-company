@@ -20,6 +20,8 @@ export interface RoomView {
   rescue: boolean;
   /** A Treasure room with a silver chest (Essence) rather than gold (gear). */
   silver: boolean;
+  /** A Treasure room with a copper chest (a rank-up). */
+  copper: boolean;
 }
 
 export interface MapView {
@@ -83,7 +85,7 @@ export function buildMapView(flow: RunFlow): MapView {
     v.rooms.push({
       id: n.id, gx: n.gx, gy: n.gy, type: n.type, visited: n.revealed, known: true, cleared: flow.isCleared(n.id),
       current: n.id === flow.currentNode(), doors, crystalIcon: flow.isCrystalFound() && n.id === f.crystalNode,
-      rescue: n.isRescueRoom, silver: n.silver === true,
+      rescue: n.isRescueRoom, silver: n.silver === true, copper: n.copper === true,
     });
   }
   return v;
