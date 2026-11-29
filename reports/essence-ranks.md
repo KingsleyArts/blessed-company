@@ -13,6 +13,13 @@ Director direction: every essence is tuned at full power and split into 3 ranks.
 
 Rank II numbers are rounded to keep them readable; the exact values come from 75% of the Rank III number.
 
+## Needs your eye
+
+- **U essences (3):** Gravity Well, Eternal Guardian, Legion. They never rank up. Say if you would rather give any of them a number to scale.
+- **Trade-off essences:** Wide Bloom, Glass Cannon and Blood Price carry a drawback. I scaled the drawback with the benefit so Rank I is a small trade, not a free hit.
+- **Epics (7):** Bloodied Banner, Last Rites, Glass Cannon, Ghost, Undying Fury, Legion and Overtime. All rank up except Legion. Say if Epics should skip ranks. By rarity the pool is 25 Common, 31 Rare and 7 Epic.
+- **Rank-up windows** only offer N and B essences below Rank III; with nothing left to rank up, the window turns into a new-essence pick.
+
 ## Warrior
 
 | Essence | Rarity | Type | Today (Rank III) | Rank I / II / III |
