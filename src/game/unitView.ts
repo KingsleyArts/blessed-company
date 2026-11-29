@@ -53,6 +53,7 @@ interface Visual {
 
 
 const kBloomSeconds = 0.8;
+const kGroupHealSeconds = 1.0;
 const kSlashSeconds = 0.32;
 
 export class UnitView {
@@ -80,6 +81,8 @@ export class UnitView {
   groundAim: { x: number; y: number; radius: number } | undefined;
   /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
   private blooms: { x: number; y: number; radius: number; age: number }[] = [];
+  /** Healing Chorus bursts (director Nov 29): one over the party, 8 frames of art played over kGroupHealSeconds. */
+  private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
   /** Assassins whose Execute was just cast and whose damage has not landed yet (unit id -> seconds waited). */
@@ -158,6 +161,14 @@ export class UnitView {
         const c = sim.getUnit(ev.caster);
         if (c) this.slashes.push({ kind: 'arc', x: c.x, y: c.y, radius: 170, flip: this.slashes.length % 2 === 0 ? 1 : -1, age: 0 });
       } else if (ev.abilityId === 'Execute') this.executePending.set(ev.caster, 0);
+      else if (ev.abilityId === 'GroupHeal') {
+        const party = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
+        if (party.length > 0) {
+          const xs = party.map((u) => u.x), ys = party.map((u) => u.y);
+          const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+          this.chorus.push({ x: cx, y: cy, w: Math.max(700, Math.max(...xs) - Math.min(...xs) + 520), age: 0 });
+        }
+      }
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
@@ -234,10 +245,29 @@ export class UnitView {
     if (!sim) { this.slashes = []; this.executePending.clear(); }
     this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
     if (!sim) this.blooms = [];
+    this.drawChorus(dt, !!sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
     this.drawShopNpc();
     this.drawCrystal();
+  }
+
+  /** The Healing Chorus burst: the 8-frame art over the party, scaled to the party's spread, fading out as the last frame plays. */
+  private drawChorus(dt: number, live: boolean): void {
+    for (const c of this.chorus) c.age += dt;
+    const done = (c: { age: number; img?: Phaser.GameObjects.Image }): boolean => c.age >= kGroupHealSeconds || !live;
+    for (const c of this.chorus) if (done(c)) c.img?.destroy();
+    this.chorus = this.chorus.filter((c) => !done(c));
+    if (!this.scene.textures.exists('fx_group_heal')) return;
+    for (const c of this.chorus) {
+      const foot = this.room.project(c.x, c.y, 0);
+      if (foot.depth <= 0) { c.img?.setVisible(false); continue; }
+      const side = this.room.project(c.x + 100, c.y, 0);
+      const pxPerUu = Math.abs(side.x - foot.x) / 100;
+      const p = Math.min(0.999, c.age / kGroupHealSeconds);
+      c.img ??= this.scene.add.image(0, 0, 'fx_group_heal', 0).setOrigin(0.5, 365 / 415).setBlendMode(Phaser.BlendModes.ADD);
+      c.img.setFrame(Math.floor(p * 8)).setVisible(true).setPosition(foot.x, foot.y).setScale((c.w * pxPerUu) / 384).setDepth(100 + (c.y + 5000) / 100 + 0.5);
+    }
   }
 
   /** The teleport crystal on its pedestal (director Nov 29): grey until the kill quota is met, lit once it is, and a bright beam while it charges. */
