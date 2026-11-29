@@ -53,6 +53,7 @@ interface Visual {
 
 
 const kBloomSeconds = 0.8;
+const kGroupHealSeconds = 1.0;
 const kSlashSeconds = 0.32;
 
 export class UnitView {
@@ -63,7 +64,10 @@ export class UnitView {
   private overlay: Phaser.GameObjects.Graphics;
   /** The treasure chest of the current room (closed, then open once the party has opened it). */
   private chestImg: Phaser.GameObjects.Image | undefined;
+  private crystalImg: Phaser.GameObjects.Image | undefined;
+  private crystalShadow: Phaser.GameObjects.Graphics | undefined;
   private chestShadow: Phaser.GameObjects.Graphics | undefined;
+  private shopImgs: { goblin?: Phaser.GameObjects.Image; anvil?: Phaser.GameObjects.Image; shadow?: Phaser.GameObjects.Graphics } = {};
   /** Recent hits, lunges and casts per sprite unit id (reset with each new fight's sim). */
   private fx = new Map<number, HeroFx>();
   /** The clock time each unit was last damaged (fewer health bars). */
@@ -76,7 +80,9 @@ export class UnitView {
   /** Set by the HUD while a hero's ground ability (Arcane Bloom) is armed and the pointer is over the room: the point and radius to ring. */
   groundAim: { x: number; y: number; radius: number } | undefined;
   /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
-  private blooms: { x: number; y: number; radius: number; age: number }[] = [];
+  private blooms: { x: number; y: number; radius: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
+  /** Healing Chorus bursts (director Nov 29): one over the party, 8 frames of art played over kGroupHealSeconds. */
+  private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
   /** Assassins whose Execute was just cast and whose damage has not landed yet (unit id -> seconds waited). */
@@ -155,6 +161,14 @@ export class UnitView {
         const c = sim.getUnit(ev.caster);
         if (c) this.slashes.push({ kind: 'arc', x: c.x, y: c.y, radius: 170, flip: this.slashes.length % 2 === 0 ? 1 : -1, age: 0 });
       } else if (ev.abilityId === 'Execute') this.executePending.set(ev.caster, 0);
+      else if (ev.abilityId === 'GroupHeal') {
+        const party = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
+        if (party.length > 0) {
+          const xs = party.map((u) => u.x), ys = party.map((u) => u.y);
+          const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+          this.chorus.push({ x: cx, y: cy, w: Math.max(700, Math.max(...xs) - Math.min(...xs) + 520), age: 0 });
+        }
+      }
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
@@ -229,10 +243,75 @@ export class UnitView {
     this.slashes = this.slashes.filter((s) => s.age < kSlashSeconds);
     for (const [id, w] of this.executePending) { if (w > 1.5) this.executePending.delete(id); else this.executePending.set(id, w + dt); }
     if (!sim) { this.slashes = []; this.executePending.clear(); }
+    for (const b of this.blooms) if (b.age >= kBloomSeconds || !sim) b.img?.destroy();
     this.blooms = this.blooms.filter((b) => b.age < kBloomSeconds);
     if (!sim) this.blooms = [];
+    this.drawChorus(dt, !!sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
+    this.drawShopNpc();
+    this.drawCrystal();
+  }
+
+  /** The Healing Chorus burst: the 8-frame art over the party, scaled to the party's spread, fading out as the last frame plays. */
+  private drawChorus(dt: number, live: boolean): void {
+    for (const c of this.chorus) c.age += dt;
+    const done = (c: { age: number; img?: Phaser.GameObjects.Image }): boolean => c.age >= kGroupHealSeconds || !live;
+    for (const c of this.chorus) if (done(c)) c.img?.destroy();
+    this.chorus = this.chorus.filter((c) => !done(c));
+    if (!this.scene.textures.exists('fx_group_heal')) return;
+    for (const c of this.chorus) {
+      const foot = this.room.project(c.x, c.y, 0);
+      if (foot.depth <= 0) { c.img?.setVisible(false); continue; }
+      const side = this.room.project(c.x + 100, c.y, 0);
+      const pxPerUu = Math.abs(side.x - foot.x) / 100;
+      const p = Math.min(0.999, c.age / kGroupHealSeconds);
+      c.img ??= this.scene.add.image(0, 0, 'fx_group_heal', 0).setOrigin(0.5, 365 / 415);
+      c.img.setFrame(Math.floor(p * 8)).setVisible(true).setPosition(foot.x, foot.y).setScale((c.w * pxPerUu) / 384).setDepth(100 + (c.y + 5000) / 100 + 0.5);
+    }
+  }
+
+  /** The teleport crystal on its pedestal (director Nov 29): grey until the kill quota is met, lit once it is, and a bright beam while it charges. */
+  private drawCrystal(): void {
+    const info = this.rm.crystalInfo();
+    this.crystalShadow?.clear();
+    const key = info ? `npc_crystal_${info.state === 'idle' ? 'idle' : info.state === 'ready' ? 'ready' : 'charge'}` : '';
+    if (!info || !this.scene.textures.exists(key)) { this.crystalImg?.setVisible(false); return; }
+    const o = this.room.isTransitioning() ? this.room.stagedOffset() : { x: 0, y: 0 };
+    const x = info.x + o.x, y = info.y + o.y;
+    const foot = this.room.project(x, y, 0);
+    if (foot.depth <= 0) { this.crystalImg?.setVisible(false); return; }
+    const side = this.room.project(x + 100, y, 0);
+    const pxPerUu = Math.abs(side.x - foot.x) / 100;
+    const img = (this.crystalImg ??= this.scene.add.image(0, 0, key).setOrigin(0.5, 1));
+    if (img.texture.key !== key) img.setTexture(key);
+    const pulse = info.state === 'charging' ? 1 + 0.03 * Math.sin(this.clock * 18) : 1;
+    img.setVisible(true).setPosition(foot.x, foot.y).setScale((330 * pxPerUu) / 430 * pulse).setDepth(100 + (y + 5000) / 100 - 0.5);
+    this.crystalShadow ??= this.scene.add.graphics();
+    this.crystalShadow.setDepth(100 + (y + 5000) / 100 - 0.6).fillStyle(0x000000, 0.3).fillEllipse(foot.x, foot.y, 250 * pxPerUu, 60 * pxPerUu);
+  }
+
+  /** The gold goblin and her anvil in a Shop room (director Nov 29). She is an NPC: no unit, no stats, never in a fight. */
+  private drawShopNpc(): void {
+    const info = this.rm.shopInfo();
+    const si = this.shopImgs;
+    si.shadow?.clear();
+    const ok = info !== undefined && this.scene.textures.exists('npc_goblin_shop') && this.scene.textures.exists('npc_anvil');
+    if (!ok) { si.goblin?.setVisible(false); si.anvil?.setVisible(false); return; }
+    const o = this.room.isTransitioning() ? this.room.stagedOffset() : { x: 0, y: 0 };
+    si.shadow ??= this.scene.add.graphics();
+    const place = (who: 'goblin' | 'anvil', key: string, at: { x: number; y: number }, heightUu: number, srcH: number, bob: number): void => {
+      const x = at.x + o.x, y = at.y + o.y;
+      const foot = this.room.project(x, y, 0);
+      if (foot.depth <= 0) { si[who]?.setVisible(false); return; }
+      const side = this.room.project(x + 100, y, 0);
+      const pxPerUu = Math.abs(side.x - foot.x) / 100;
+      const img = (si[who] ??= this.scene.add.image(0, 0, key).setOrigin(0.5, 1));
+      img.setVisible(true).setPosition(foot.x, foot.y - bob * pxPerUu).setScale((heightUu * pxPerUu) / srcH).setDepth(100 + (y + 5000) / 100 - 0.5);
+      si.shadow?.setDepth(100 + (y + 5000) / 100 - 0.6).fillStyle(0x000000, 0.3).fillEllipse(foot.x, foot.y, heightUu * 0.7 * pxPerUu, heightUu * 0.2 * pxPerUu);
+    };
+    place('anvil', 'npc_anvil', info.anvil, 250, 305, 0);
+    place('goblin', 'npc_goblin_shop', info.goblin, 330, 180, Math.max(0, Math.sin(this.clock * 3.2)) * 6);
   }
 
   /** The Treasure room's chest (director, Nov 28), standing in the room like an enemy would: in the next room while the party walks over. */
@@ -439,7 +518,7 @@ export class UnitView {
         g.lineStyle(border, 0xffffff, 0.6).strokeRect(left - border / 2, top - border / 2, barW + border, barH + border);
       }
       // Cast bar: amber over a unit that is casting or winding up (no bar for a sprite unit's melee swing).
-      if (u.castKind !== CastKind.None && u.castTotal > 0) {
+      if (u.castKind !== CastKind.None && u.castTotal > 0 && !sim.finished()) {
         const spriteMelee = u.castKind === CastKind.Auto && u.stats.get(StatId.Range) <= sim.config().tankMeleeFirstRange && u.enemy && u.name === 'Grunt' && this.hasGoblin;
         if (!spriteMelee) {
           const cw = barW;
@@ -576,8 +655,18 @@ export class UnitView {
         }
       }
     }
+    const bloomArt = this.scene.textures.exists('fx_arcane_bloom');
     for (const b of this.blooms) {
       const p = Math.min(1, b.age / kBloomSeconds);
+      if (bloomArt) {   // the 8-frame Arcane Bloom art (director Nov 29), its ring sized to the blast radius
+        const foot = this.room.project(b.x, b.y, 0);
+        if (foot.depth <= 0) { b.img?.setVisible(false); continue; }
+        const side = this.room.project(b.x + 100, b.y, 0);
+        const pxPerUu = Math.abs(side.x - foot.x) / 100;
+        b.img ??= this.scene.add.image(0, 0, 'fx_arcane_bloom', 0).setOrigin(0.5, 325 / 430);
+        b.img.setFrame(Math.min(7, Math.floor(p * 8))).setVisible(true).setPosition(foot.x, foot.y).setScale((b.radius * 2.3 * pxPerUu) / 384).setDepth(100 + (b.y + 5000) / 100 + 0.5);
+        continue;
+      }
       const open = 1 - (1 - p) * (1 - p);
       const fade = 1 - p;
       const petals = 8;

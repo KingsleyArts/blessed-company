@@ -57,7 +57,7 @@ export class RunScene extends Phaser.Scene {
     this.store = new SlotStore();
     this.store.migrateLegacy();
     if (this.params.reset) for (let i = 0; i < kSlotCount; ++i) this.store.erase(i);
-    this.rm = new RunManager(data, this.store, makeRunManagerOptions({ enemyMult: this.params.enemyMult, castTimes: this.params.castTimes, priestFromStart: true, gearChoice: true, permanentGear: true, treasureChest: true, cards: true }));
+    this.rm = new RunManager(data, this.store, makeRunManagerOptions({ enemyMult: this.params.enemyMult, castTimes: this.params.castTimes, priestFromStart: true, gearChoice: true, permanentGear: true, treasureChest: true, cards: true, shop: true }));
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());
     this.room = new RoomView(this.rm);
     this.rm.setTransitionHook(this.room);
@@ -66,7 +66,11 @@ export class RunScene extends Phaser.Scene {
     this.unitTexts = new TextPool(this, 450, this.dprNow);
     this.hudTexts = new TextPool(this, 600, this.dprNow);
     this.units = new UnitView(this, this.rm, this.room, this.unitTexts, createGoblinAnims(this));
-    this.hud = new Hud(this, this.rm, this.room, this.units, this.hudTexts, { testing: this.params.testing });
+    this.hud = new Hud(this, this.rm, this.room, this.units, this.hudTexts, {
+      testing: this.params.testing,
+      volume: { get: () => this.music.getVolume(), set: (v) => { this.music.setVolume(v); this.settings.volume = v; saveSettings(this.settings); } },
+      quit: () => { this.writeSlotInfo(); this.rm.leaveRun(); this.showTitle(); },   // the run save stays in its slot; Continue picks it up
+    });
     this.overlay = new Overlay(document.getElementById('ui-root')!);
     this.applyCamera();
     this.registry.events.on('changedata-dpr', () => this.applyCamera());

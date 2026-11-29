@@ -11,7 +11,6 @@ import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
 import { kNoUnit, type UnitId } from './eventBus';
-import { cardDef } from './cards';
 import { applyEssenceToSim, kEssenceAppliesToRunningFight } from './essenceApply';
 import { StatId } from './statResolver';
 import { shippedEssenceConfig, type EssenceStatDef } from './essenceConfig';
@@ -25,7 +24,7 @@ import { RosterResult, activeParty, kActiveSlots, rosterIsActive, rosterOwns, ro
 import { RunBot } from './runBot';
 import type { AutoMode } from './runAuto';
 import { RunStats, type DamageReport, type RoomDamage } from './runStats';
-import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults } from './runFlow';
+import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults, type ShopItem } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
@@ -191,9 +190,11 @@ export interface RunManagerOptions {
   treasureChest: boolean;
   /** Roguelite cards (branch roguelite-cards): in-run upgrades are card picks (1 of 3) instead of Essence stat ranks. Off keeps the Essence sidebar. */
   cards: boolean;
+  /** The gold goblin's Shop room on every other floor (director, Nov 29). Off keeps the generator's rooms as they were. */
+  shop: boolean;
 }
 
-export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, cards: false, ...over });
+export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, cards: false, shop: false, ...over });
 
 /** The test setup of the next playable run (one shot): start floor and the Priest already in the party (tol.NextRun). */
 export interface NextRunSetup { startFloor: number; priest: boolean }
@@ -232,6 +233,9 @@ export class RunManager {
   private listeners: ((c: RunChange) => void)[] = [];
   private clock = 0;   // unscaled seconds (world time for the timers)
   private stepTimer: Timer | undefined;
+  /** Seconds the teleport crystal charges between the Ascend button and the next floor (tuning menu; director Nov 29). */
+  teleportDelay = 0;   // headless runs and tests teleport at once; the HUD sets the shipped value
+  private teleporting: { t: number } | undefined;
   lastGearDropText = '';
   lastGearDropTime = -100;
 
@@ -333,7 +337,7 @@ export class RunManager {
     const gold = this.flow.consumeGoldDelta();
     if (this.debugRun) this.flow.consumePriestUnlock();   // a debug run pays nothing into the save: no Faith, no Priestess, no best floor, no permanent gear
     else if (gold !== 0) {
-      this.meta.gold = Math.min(kMetaMaxGold, this.meta.gold + gold);
+      this.meta.gold = Math.min(kMetaMaxGold, Math.max(0, this.meta.gold + gold));
       changed = true;
     }
     if (!this.debugRun && this.flow.consumePriestUnlock() && !this.meta.priestUnlocked) {
@@ -402,6 +406,7 @@ export class RunManager {
     this.flow.setGearChoice(this.opts.gearChoice);
     this.flow.setChestMode(this.opts.treasureChest);
     this.flow.setCardMode(this.opts.cards);
+    this.flow.setShopMode(this.opts.shop);
     if (this.floorSize) this.flow.setFloorSize(this.floorSize);
     this.ensureMetaLoaded();
     this.grantStartingPriest();
@@ -454,17 +459,8 @@ export class RunManager {
   }
   /** Ids of the cards a hero has ('*' for the party's own). */
   cardsOf(owner: string): readonly string[] { return this.flow.getDeck().ownedBy(owner); }
-  /** Auto takes the rarest card on offer (the first of equals). */
-  private autoPickCards(): void {
-    for (let guard = 0; guard < 8; ++guard) {
-      const offer = this.flow.currentOffer();
-      if (offer.length === 0) return;
-      const rank = (id: string): number => { const r = cardDef(id)?.rarity; return r === 'epic' ? 2 : r === 'rare' ? 1 : 0; };
-      let best = 0;
-      for (let i = 1; i < offer.length; ++i) if (rank(offer[i]) > rank(offer[best])) best = i;
-      if (!this.pickCard(best)) return;
-    }
-  }
+  /** A card pick is on screen (the HUD shows it over the room whenever an offer exists in a live run). */
+  private pickWaiting(): boolean { return this.flow.cardsEnabled() && this.flow.active() && this.flow.currentOffer().length > 0; }
 
   // ------------------------------------------------------------------------------------------ the combat manager part
   private combatConfig(): CombatConfig {
@@ -545,6 +541,7 @@ export class RunManager {
   private beginFight(): void {
     const sim = this.sim!;
     this.staged = false;
+    sim.partyBuff = this.flow.buffTotals();
     sim.startFight();
     this.trackStats(sim);
     this.heldShields.clear();   // held shields now tick down in this fight
@@ -649,6 +646,12 @@ export class RunManager {
       this.stepTimer = undefined;
       t.fn();
     }
+    if (this.pickWaiting()) return;   // director Nov 29: the game holds still while a card pick is open
+    if (this.flow.shopOpen()) return;   // the shop panel is open: nothing moves
+    if (this.teleporting) {
+      if (!this.paused) { this.teleporting.t += dt; if (this.teleporting.t >= this.teleportDelay) { this.teleporting = undefined; this.doTeleport(); } }
+      return;
+    }
     if (this.chest) this.tickChest(dt);
     const sim = this.sim;
     if (!sim || this.staged || sim.getState() !== FightState.Running) {
@@ -665,6 +668,33 @@ export class RunManager {
     }
     if (this.accumulator >= step) this.accumulator = 0;
     if (sim.finished()) this.finishFight();
+  }
+
+  // ------------------------------------------------------------------------------------------ the gold goblin's shop (director, Nov 29)
+  shopEnabled(): boolean { return this.flow.shopEnabled(); }
+  /** The shop panel is open in the current Shop room; the game holds still meanwhile, like a card pick. */
+  shopOpen(): boolean { return this.flow.shopOpen(); }
+  /** The party stands in a Shop room (panel open or not). */
+  inShop(): boolean { return this.flow.inShop(); }
+  getShopStock(): ShopItem[] { return this.flow.getShopStock(); }
+  buyShopItem(index: number): boolean {
+    if (!this.flow.buyShopItem(index)) return false;
+    this.syncMeta();
+    this.notify(RunChange.EssenceChanged);
+    this.takeRunSave(true);
+    return true;
+  }
+  openShop(): void { this.flow.openShop(); }
+  closeShop(): void {
+    this.flow.closeShop();
+    this.takeRunSave(true);
+    if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
+  }
+  /** Where the goblin and her anvil stand in the Shop room (north side, like the chest), or undefined outside a Shop. */
+  shopInfo(): { goblin: { x: number; y: number }; anvil: { x: number; y: number } } | undefined {
+    if (!this.flow.shopEnabled() || !this.flow.active() || !this.flow.inShop()) return undefined;
+    const h = this.sim?.config().arenaH ?? 1400;
+    return { goblin: { x: 120, y: -h * 0.14 }, anvil: { x: -190, y: -h * 0.12 } };
   }
 
   // ------------------------------------------------------------------------------------------ treasure chest (director, Nov 28)
@@ -781,6 +811,7 @@ export class RunManager {
     flow.setGearChoice(this.opts.gearChoice);
     flow.setChestMode(this.opts.treasureChest);
     flow.setCardMode(this.opts.cards);
+    flow.setShopMode(this.opts.shop);
     if (this.floorSize) flow.setFloorSize(this.floorSize);
     this.flow = flow;
     this.stats.reset();   // a resumed run starts its report afresh
@@ -827,10 +858,10 @@ export class RunManager {
     return true;
   }
 
-  private stopTimers(): void { this.stepTimer = undefined; this.chest = undefined; }
+  private stopTimers(): void { this.stepTimer = undefined; this.chest = undefined; this.teleporting = undefined; }
 
   private canMoveManually(): boolean {
-    if (!this.flow.active() || this.transitioning || this.flow.fightPending() || this.chest) return false;
+    if (!this.flow.active() || this.transitioning || this.flow.fightPending() || this.chest || this.teleporting) return false;
     if (this.auto) this.setAuto(false);   // manual movement overrides Auto
     return true;
   }
@@ -858,7 +889,35 @@ export class RunManager {
   teleportUp(): boolean {
     if (!this.canMoveManually()) return false;
     if (this.flow.teleportRefusal() !== '') return false;
-    return this.doTeleport();
+    return this.beginTeleport();
+  }
+
+  isTeleporting(): boolean { return this.teleporting !== undefined; }
+  /** Starts the crystal's charge; the floor changes when the delay is up (at once when it is 0). */
+  private beginTeleport(): boolean {
+    if (this.teleporting) return true;
+    if (this.teleportDelay <= 0) return this.doTeleport();
+    this.teleporting = { t: 0 };
+    return true;
+  }
+  /** The teleport crystal in the current room, or undefined in a room without one. idle: the quota is not met; ready: it is; charging: Ascend was pressed. */
+  crystalInfo(): { x: number; y: number; state: 'idle' | 'ready' | 'charging'; charge: number } | undefined {
+    if (!this.flow.active() || !this.flow.inCrystalRoom() || !this.flow.isCrystalFound()) return undefined;
+    const node = this.flow.currentFloor().nodes[this.flow.currentNode()];
+    const h = this.sim?.config().arenaH ?? 1400;
+    const state = this.teleporting ? 'charging' : this.flow.canTeleport() ? 'ready' : 'idle';
+    return { x: node.type === RoomType.Treasure || node.type === RoomType.Shop ? 380 : 0, y: -h * 0.16, state, charge: this.teleporting ? Math.min(1, this.teleporting.t / Math.max(0.01, this.teleportDelay)) : 0 };
+  }
+
+  /** Leaves the run without ending it (Quit on the pause menu): the run save already taken stays, and the next Continue picks it up. */
+  leaveRun(): void {
+    if (!this.flow.active()) return;
+    this.setAuto(false);
+    this.stopTimers();
+    this.cancelTransition();
+    this.flow = this.newFlow();
+    this.sim = undefined;
+    this.notify(RunChange.MapChanged);
   }
 
   abandonRun(): void {
@@ -901,17 +960,18 @@ export class RunManager {
 
   private advanceStep(): boolean {
     if (!this.auto || !this.flow.active() || !this.bot) return false;
-    if (this.transitioning || this.chest) return true;   // still walking in, or at a chest: look again after the next delay
+    if (this.transitioning || this.chest || this.teleporting) return true;   // still walking in, or at a chest: look again after the next delay
     if (this.flow.fightPending()) {
       this.startPendingFight();
       return false;
     }
-    if (this.flow.cardsEnabled()) this.autoPickCards();
+    if (this.pickWaiting() || this.flow.shopOpen()) return true;   // director Nov 29: Auto never chooses a card or buys; it waits for the player
     // Nov 14: the Auto button never spends Gold (buying upgrades stays the player's input); only the soak bot does.
     const choice = this.bot.choose(this.flow, this.sim ? partyHpFraction(this.sim) : 1.0, this.autoMode);
     if (choice.teleport) {
       // Unreal returns false here and waits for the new floor's start-room fight to schedule the next step. A start room with an
       // empty pack has no fight, so Unreal's Auto stalled there; keep stepping when no fight is pending (fix noted in the Stage 4 report).
+      if (this.teleportDelay > 0) return this.beginTeleport();
       return this.doTeleport() && this.flow.active() && !this.flow.fightPending();
     }
     if (choice.node < 0) {

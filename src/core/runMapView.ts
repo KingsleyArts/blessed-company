@@ -40,6 +40,9 @@ export interface MapView {
   fightPending: boolean;
   gold: number;
   essence: number;
+  /** The in-run currency (shop mode) and the shop buffs running. */
+  gems: number;
+  buffs: { id: string; name: string; rooms: number }[];
 }
 
 export function buildMapView(flow: RunFlow): MapView {
@@ -64,6 +67,8 @@ export function buildMapView(flow: RunFlow): MapView {
     fightPending: flow.fightPending(),
     gold: flow.getRun().gold,
     essence: flow.getRun().essence,
+    gems: flow.getGems(),
+    buffs: flow.getBuffs(),
   };
   for (const n of f.nodes) {
     if (!n.known && !n.revealed) continue;

@@ -10,6 +10,20 @@ export interface RunConfig {
   goldElite: number;
   goldBoss: number;
   goldTreasure: number;
+  /** The gold goblin's prices on floor 1 (DRAFT, director Nov 29); each later floor adds shopPriceGrowth of the base. */
+  shopGearPrice: number;
+  shopEssencePrice: number;
+  shopPriceGrowth: number;
+  /** Gems (the in-run currency, director Nov 29): earned per room won (and per chest), spent on Essence and buffs. DRAFT. */
+  gemsCombat: number;
+  gemsElite: number;
+  gemsBoss: number;
+  gemsChest: number;
+  shopGemEssence: number;
+  shopGemRareEssence: number;
+  shopGemBuff: number;
+  /** Rooms a shop buff lasts (combat rooms won). */
+  buffRooms: number;
   startParty: string[];
   rescueClass: string;
   rescueExtraEnemies: number;
@@ -34,6 +48,17 @@ export function defaultRunConfig(): RunConfig {
     goldElite: 25,
     goldBoss: 50,
     goldTreasure: 15,
+    shopGearPrice: 40,
+    shopEssencePrice: 70,
+    shopPriceGrowth: 0.1,
+    gemsCombat: 2,
+    gemsElite: 5,
+    gemsBoss: 10,
+    gemsChest: 4,
+    shopGemEssence: 12,
+    shopGemRareEssence: 20,
+    shopGemBuff: 8,
+    buffRooms: 5,
     startParty: ['Warrior', 'Mage'],
     rescueClass: 'Priest',
     rescueExtraEnemies: 1,
