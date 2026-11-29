@@ -509,6 +509,9 @@ const idiv = (a: number, b: number): number => Math.trunc(a / b);
 
 interface PendingLifesteal { source: UnitId; target: UnitId }
 
+/** Health the fallen come back with after a won fight. */
+export const kPostWinReviveFraction = 0.3;
+
 export class CombatSim {
   private readonly data: CombatData;
   private cfg: CombatConfig;
@@ -837,7 +840,7 @@ export class CombatSim {
   }
 
   // ---- lifecycle between fights ----
-  /** After a win: if a healer-role party unit lives, dead party units revive at 1 HP. Returns the count. */
+  /** After a win: if a healer-role party unit lives, dead party units revive at 30% health (director Nov 29: 1 HP meant dying at once in the next room). Returns the count. */
   postWinRevive(): number {
     if (this.state !== FightState.Won) return 0;
     let healerAlive = false;
@@ -846,7 +849,7 @@ export class CombatSim {
       this.note('No Priest alive: no post-fight revive');
       return 0;
     }
-    return this.reviveDeadParty('Post-fight revive');
+    return this.reviveDeadParty('Post-fight revive', kPostWinReviveFraction);
   }
   /** Rest room: living units heal restHealPct of max HP, dead units revive at 1 HP. */
   restRoom(): number {
@@ -1428,6 +1431,7 @@ export class CombatSim {
     this.projectiles = [];
     this.fields = [];
     this.delayed = [];
+    for (const u of this.units) if (!u.enemy) u.mercyShield = u.mercyLeft = 0.0;   // Mercy shields end with the fight (no soak carried into the next room, nothing left to show)
     for (const [caster, seq] of this.execSeqs) if (!seq.cancelled) this.bus.raise('ExecuteFx', { caster, phase: 'end', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: true, duration: 0 });
     this.execSeqs.clear();
     if (result === FightState.TimedOut) this.note('Fight hit the runaway guard (no one can win): TIMEOUT');
@@ -1435,14 +1439,14 @@ export class CombatSim {
     if (result === FightState.Wiped && this.firstDeath.valid) this.note(this.firstDeath.text);
   }
 
-  private reviveDeadParty(why: string): number {
+  private reviveDeadParty(why: string, fraction?: number): number {
     let n = 0;
     for (const u of this.units) {
       if (u.enemy || u.summon || u.alive) continue;
       u.alive = true;
-      u.hp = 1.0;
+      u.hp = fraction === undefined ? 1.0 : Math.max(1.0, fraction * this.maxHp(u));
       ++n;
-      this.note(`${why}: ${this.label(u)} back at 1 HP`);
+      this.note(`${why}: ${this.label(u)} back at ${fraction === undefined ? '1 HP' : `${Math.round(fraction * 100)}% health`}`);
     }
     return n;
   }

@@ -341,10 +341,10 @@ describe('run', () => {
       const f = new WonFight(0b011);
       CHECK(f.sim.getState() === FightState.Won && !f.Alive(f.w) && !f.Alive(f.m) && f.Alive(f.p));
       CHECK(f.sim.postWinRevive() === 2);
-      CHECK(f.Alive(f.w) && f.Alive(f.m) && Math.abs(f.Hp(f.w) - kReviveHp) < 1e-9 && Math.abs(f.Hp(f.m) - kReviveHp) < 1e-9);
+      CHECK(f.Alive(f.w) && f.Alive(f.m) && Math.abs(f.Hp(f.w) - 0.3 * f.sim.maxHp(f.sim.getUnit(f.w)!)) < 1e-9 && Math.abs(f.Hp(f.m) - 0.3 * f.sim.maxHp(f.sim.getUnit(f.m)!)) < 1e-9);
       const priestHp = f.Hp(f.p);
       CHECK(exitRoomRevive(f.sim) === 0);
-      CHECK(Math.abs(f.Hp(f.w) - kReviveHp) < 1e-9 && Math.abs(f.Hp(f.p) - priestHp) < 1e-9);
+      CHECK(Math.abs(f.Hp(f.w) - 0.3 * f.sim.maxHp(f.sim.getUnit(f.w)!)) < 1e-9 && Math.abs(f.Hp(f.p) - priestHp) < 1e-9);
     }
     {
       const f = new WonFight(0b110);
@@ -408,7 +408,7 @@ describe('run', () => {
     for (const room of [RoomType.Combat, RoomType.Elite]) {
       const a = new WonFight(0b011);
       CHECK(postFightRevive(a.sim, room) === 2);
-      CHECK(a.Alive(a.w) && a.Alive(a.m) && Math.abs(a.Hp(a.w) - kReviveHp) < 1e-9 && Math.abs(a.Hp(a.m) - kReviveHp) < 1e-9);
+      CHECK(a.Alive(a.w) && a.Alive(a.m) && Math.abs(a.Hp(a.w) - 0.3 * a.sim.maxHp(a.sim.getUnit(a.w)!)) < 1e-9 && Math.abs(a.Hp(a.m) - 0.3 * a.sim.maxHp(a.sim.getUnit(a.m)!)) < 1e-9);
       const b = new WonFight(0b110);
       CHECK(postFightRevive(b.sim, room) === 0 && !b.Alive(b.m) && !b.Alive(b.p));
     }
@@ -1091,10 +1091,10 @@ describe('run', () => {
     const native = [
       'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 19, avg gold 240, avg fights 17.9',
       '  floor reached: F1 x1 F2 x8 F3 x9 F4 x2',
-      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x10 Grunt x8',
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 412, avg fights 30.8',
+      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x9 Grunt x9',
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 407, avg fights 30.4',
       '  floor reached: F2 x1 F3 x13 F4 x6',
-      '  cause of death (enemy that killed the first party member to fall): Brute x8 Grunt x12',
+      '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x6 Grunt x13',
     ];
     const got = [...BotRunsOver20Seeds(false), ...BotRunsOver20Seeds(true)];
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);

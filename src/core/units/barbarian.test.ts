@@ -644,7 +644,7 @@ describe('units: Barbarian with and without a healer', () => {
       s.mutableUnit(b)!.hp = 0;
       CHECK(s.runToEnd() === FightState.Won);
       const revived = s.postWinRevive();
-      if (withPriest) { CHECK(revived === 1); CHECK(s.getUnit(b)!.alive && s.getUnit(b)!.hp === 1); }
+      if (withPriest) { CHECK(revived === 1); CHECK(s.getUnit(b)!.alive && Math.abs(s.getUnit(b)!.hp - 0.3 * s.maxHp(s.getUnit(b)!)) < 1e-9); }
       else { CHECK(revived === 0); CHECK(!s.getUnit(b)!.alive); }
     }
   });

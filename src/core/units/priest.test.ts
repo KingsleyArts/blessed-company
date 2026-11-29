@@ -521,7 +521,7 @@ describe('units: Priest revive, rest and joining', () => {
       CHECK(s.getState() === FightState.Won);
       CHECK(s.postWinRevive() === 1);
       CHECK(s.getUnit(sc.w)!.alive);
-      NEAR(s.getUnit(sc.w)!.hp, 1, 1e-9);
+      NEAR(s.getUnit(sc.w)!.hp, 0.3 * s.maxHp(s.getUnit(sc.w)!), 1e-9);
     }
     {
       const s = new CombatSim(data, 1);

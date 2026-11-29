@@ -523,7 +523,7 @@ describe('combat: lifecycle', () => {
       s.mutableUnit(m)!.hp = 0;
       CHECK(s.runToEnd() === FightState.Won);
       CHECK(s.postWinRevive() === 1);
-      CHECK(s.getUnit(m)!.alive && s.getUnit(m)!.hp === 1);
+      CHECK(s.getUnit(m)!.alive && Math.abs(s.getUnit(m)!.hp - 0.3 * s.maxHp(s.getUnit(m)!)) < 1e-9);
     }
     {
       const s = new CombatSim(data, 1);
@@ -800,5 +800,24 @@ describe('combat: soak', () => {
         CHECK(a.state === b.state && a.ticks === b.ticks);
       }
     }
+  });
+});
+
+describe('combat: end of fight', () => {
+  it('mercy_shields_end_with_the_fight_and_the_post_win_revive_is_30_percent', () => {
+    const s = new CombatSim(data, 1);
+    const p = s.addPartyUnit('Priest');
+    s.addPartyUnit('Barbarian');
+    const m = s.addPartyUnit('Mage');
+    s.addEnemy('Grunt', 1);
+    s.startFight();
+    s.mutableUnit(m)!.alive = false;
+    s.mutableUnit(m)!.hp = 0;
+    s.mutableUnit(p)!.mercyShield = 50;
+    s.mutableUnit(p)!.mercyLeft = 99;
+    CHECK(s.runToEnd() === FightState.Won);
+    CHECK(s.getUnit(p)!.mercyShield === 0 && s.getUnit(p)!.mercyLeft === 0);
+    CHECK(s.postWinRevive() === 1);
+    NEAR(s.getUnit(m)!.hp, 0.3 * s.maxHp(s.getUnit(m)!), 1e-9);
   });
 });

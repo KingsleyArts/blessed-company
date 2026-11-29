@@ -449,8 +449,8 @@ describe('essence', () => {
   const kNativeDistribution = [
     'bot 20 seeds, first run Warrior+Mage, no spending: wipes 20 wins 0, avg rooms cleared 16.95, avg ranks 0.0, avg essence spent 0; floors: F1 x1 F2 x8 F3 x9 F4 x2',
     'bot 20 seeds, first run Warrior+Mage, spending: wipes 20 wins 0, avg rooms cleared 21.35, avg ranks 94.3, avg essence spent 532; floors: F2 x7 F3 x8 F4 x3 F5 x2',
-    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 29.80, avg ranks 0.0, avg essence spent 0; floors: F2 x1 F3 x13 F4 x6',
-    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 31.90, avg ranks 155.8, avg essence spent 883; floors: F2 x1 F3 x12 F4 x7',
+    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 29.40, avg ranks 0.0, avg essence spent 0; floors: F2 x1 F3 x13 F4 x6',
+    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 32.55, avg ranks 158.9, avg essence spent 906; floors: F2 x1 F3 x11 F4 x8',
   ];
   it('bot_distribution_matches_native', () => {
     const lines: string[] = [];

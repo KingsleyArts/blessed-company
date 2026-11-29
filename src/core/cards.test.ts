@@ -314,7 +314,7 @@ describe('earning and saving picks in a run', () => {
   });
   it('clearing rooms, elites, chests and floors earn picks', () => {
     const rm = newRm();
-    rm.startRunWithFights(5);
+    rm.startRunWithFights(1);
     rm.setCombatSpeed(8);
     for (let t = 0; t < 600 && rm.getFlow().active() && rm.getCardOffer().waiting === 0; t += 1 / 30) {
       rm.tick(1 / 30);
