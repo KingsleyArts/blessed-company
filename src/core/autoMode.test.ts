@@ -32,6 +32,23 @@ function playFloor(seed: number, mode: AutoMode): { visited: RoomType[]; unvisit
 }
 
 describe('Auto modes', () => {
+  it('balanced never teleports past an unvisited Treasure room next door', () => {
+    for (let seed = 1; seed <= 30; ++seed) {
+      const flow = new RunFlow();
+      flow.start(seed, true);
+      for (let step = 0; step < 400 && flow.active() && flow.getRun().floorNumber === 1; ++step) {
+        if (flow.fightPending()) { win(flow); continue; }
+        const d = chooseAuto(flow, 1.0, defaultAutoParams(), 'balanced');
+        if (d.action === AutoAction.None) break;
+        if (d.action === AutoAction.Teleport) {
+          const nodes = flow.currentFloor().nodes;
+          expect(flow.adjacent().some((a) => nodes[a].type === RoomType.Treasure && !nodes[a].revealed)).toBe(false);
+          break;
+        }
+        flow.travel(d.step);
+      }
+    }
+  });
   it('safe takes no treasure detours (only rooms it must cross) and balanced takes more treasure', () => {
     let safe = 0, balanced = 0, greedy = 0;
     for (let seed = 1; seed <= 40; ++seed) {

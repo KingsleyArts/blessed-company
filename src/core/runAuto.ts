@@ -1,6 +1,6 @@
 // RunAuto port (Core/RunAuto.h): the Auto behaviour as a pure function (the bot and the UI's Auto button share it).
 // Looks only at what the player could know (fog). Rules, first that applies wins:
-//   1. teleport as soon as RunFlow.canTeleport
+//   1. teleport as soon as RunFlow.canTeleport (balanced mode first takes an unvisited adjacent Treasure room)
 //   2. quota not met and an unvisited Treasure next door: take it
 //   3. Priest rescue outstanding: the rescue room when known and reachable, else explore the cheapest unvisited room
 //   4. quota met: the crystal room when found; otherwise explore until found
@@ -18,7 +18,7 @@ export interface AutoParams {
 }
 /** What the Auto button optimizes (director, Nov 22); undefined keeps the original Unreal behaviour the parity soaks pin.
  *  safe: kill quota and the next floor above all else; never a treasure detour, never an optional Elite.
- *  balanced: quota first, Elites avoided, Treasure grabbed when no Elite fight is involved, then the next floor.
+ *  balanced: quota first, Elites avoided, Treasure grabbed when no Elite fight is involved (an adjacent one even before teleporting), then the next floor.
  *  greedy: clear the whole floor before leaving, nearest room first (adjacent rooms, then anything nearby), ties Treasure, Combat, Elite. */
 export type AutoMode = 'safe' | 'balanced' | 'greedy';
 export const kAutoModes: AutoMode[] = ['safe', 'balanced', 'greedy'];
@@ -125,6 +125,12 @@ export function chooseAuto(flow: RunFlow, _partyHpFraction: number, p: AutoParam
   if (mode === 'greedy') {
     const g = greedyChoice(flow);
     if (g) return g;   // nothing left to clear: fall through to the crystal and the teleport
+  }
+  if (mode === 'balanced' && flow.canTeleport()) {   // director Nov 29: an unvisited Treasure room next door comes before the teleport (the crystal waits)
+    for (const a of flow.adjacent()) {
+      const n = flow.currentFloor().nodes[a];
+      if (n.type === RoomType.Treasure && !n.revealed) return { action: AutoAction.Move, step: a, target: a, reason: AutoReason.Treasure };
+    }
   }
   if (flow.canTeleport()) {
     out.action = AutoAction.Teleport;
