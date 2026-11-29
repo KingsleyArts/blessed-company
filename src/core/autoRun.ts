@@ -17,7 +17,7 @@ import { shippedEssenceConfig, type EssenceStatDef } from './essenceConfig';
 import { RoomType } from './floorGenerator';
 import { applyGearToSim } from './gearApply';
 import { kMetaMaxGold, makeMeta, resetProgress, type MetaSave } from './metaSave';
-import { activeParty, kLegacySlots, rosterPriestClass, toggleActiveHero } from './roster';
+import { activeParty, kActiveSlots, rosterPriestClass, toggleActiveHero } from './roster';
 import { RunBot } from './runBot';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, type FightSpec, type RunResults } from './runFlow';
 import { exitRoomRevive, partyHpFraction } from './runSim';
@@ -153,7 +153,7 @@ export class AutoRunSession {
     if (gold !== 0) this.meta.gold = Math.min(kMetaMaxGold, this.meta.gold + gold);
     if (this.flow.consumePriestUnlock() && !this.meta.priestUnlocked) {
       this.meta.priestUnlocked = true;
-      if (activeParty(this.meta).length < kLegacySlots) toggleActiveHero(this.meta, rosterPriestClass());
+      if (activeParty(this.meta).length < kActiveSlots) toggleActiveHero(this.meta, rosterPriestClass());
     }
     const floor = this.flow.getRun().floorNumber;
     if (floor > this.meta.bestFloor) this.meta.bestFloor = floor;

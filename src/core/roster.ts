@@ -4,8 +4,6 @@
 import type { MetaSave } from './metaSave';
 
 export const kActiveSlots = 4;
-/** The Unreal-parity soak layer (autoRun) keeps the old three-slot party so its golden histograms stay valid. */
-export const kLegacySlots = 3;
 export const rosterPriestClass = (): string => 'Priest';
 
 export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'];

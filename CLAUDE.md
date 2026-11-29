@@ -99,19 +99,14 @@ Run from the repo root (Node 20+).
 npm install
 npm run dev     # CSV -> TS, then Vite dev server (http://localhost:5173)
 npm test        # CSV -> TS, then the full Vitest suite (about 2 min: floor-rule sweeps at the C++ seed counts)
-npm run test:fast  # everything except the floor-rule sweeps (seconds); golden parity still runs
+npm run test:fast  # everything except the floor-rule sweeps (seconds)
 npm run build   # CSV -> TS, typecheck, static bundle in dist/
 npm run lint
 npm run soak -- --runs 40 --mult 1.3   # headless tol.AutoRun soak (fresh save); add --nobuy, --temple, --cast-times 0, --seed N, --quiet, --json <file>
-npm run test:fast  # also skips autoRun.parity.test.ts (the 3164-run Unreal soak, ~35 s); npm test runs it
 npm run fight -- --seed 7 --party Warrior,Priest,Mage --enemies Grunt,Grunt,Brute --floor 2 --cast-times   # one headless fight, prints the log
 ```
 The Unreal build commands and native C++ tests live in the reference repo `C:/dev/tower-of-the-lost` (read-only).
 
-### Golden fixtures (rules parity with the Unreal build)
-`spec-tests/core/*.json` come from the real C++ `Core/` in `C:\dev\tower-of-the-lost` (read-only). Regenerate after a deliberate, director-approved rule change:
-`powershell -File tools\golden\build_golden.ps1` (needs VS 2022). `src/core/goldenFloor.ts` and `tools/golden/dump_golden.cpp` share the canonical floor format; change both together.
+### Unreal parity (retired Nov 28)
 
-`spec-tests/combat/*.json` (102 combat scenarios, hashed logs and unit state) come from the C++ `CombatSim.h`:
-`powershell -NoProfile -File tools\golden\build_combat_golden.ps1`. `src/core/combatScenario.ts` mirrors `Run()` in `tools/golden/dump_combat.cpp`; change both together.
-Positions use `src/core/fmath.ts` `hypot` (`sqrt(x*x+y*y)`, what MSVC x64 `std::hypot` returns); never `Math.hypot` in `src/core`, or parity breaks.
+The golden fixtures (`spec-tests/`), `tools/golden/` and the Unreal soak parity test were removed on branch `roguelite-cards` (director: ignore Unreal; a 3D build would start from this prototype). Rules may change freely; `src/core/goldenFloor.ts` stays as the floor serialiser used by `floorGenerator.test.ts`.
