@@ -8,7 +8,7 @@ import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
 import { kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey } from './executeFxAssets';
 import { kSearingStripByKey } from './executeFxAssets';
 import { kSearingVfx, searingCastFrame, searingImpactFrame, searingTravelFrame } from '../core/searingVfx';
-import { kTauntVfx, markFrame, tauntBurstEnd, tauntFrame } from '../core/tauntVfx';
+import { kTauntVfx, markFrame } from '../core/tauntVfx';
 import { kShieldNone, kShieldVfx, shieldFrame, stepShield, type ShieldState } from '../core/shieldVfx';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
@@ -26,7 +26,7 @@ const kWalkHoldSeconds = 0.15;
 /** Testing-only tuning values (the pause menu in Unreal): hurt frame time, hurt cooldown, sprite size (uu per frame pixel). */
 export const spriteTuning = { hurtSeconds: 0.3, hurtCooldown: 1.0, scale: 1.15 };
 /** Testing-only size multipliers for each sprite effect (tuning menu, tab 3). */
-export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1, tauntClang: 1, tauntShock: 1, tauntMark: 1, tauntMarkOffset: 0, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 0, searingCastY: 0, searingProjX: 0, searingProjY: 0, searingImpactY: 0 };
+export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1, tauntMark: 1, tauntMarkOffset: 0, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 0, searingCastY: 0, searingProjX: 0, searingProjY: 0, searingImpactY: 0 };
 
 const kLifeSeconds = 1.0;
 const kRisePx = 56;
@@ -108,8 +108,8 @@ export class UnitView {
   private shields = new Map<number, { st: ShieldState; img?: Phaser.GameObjects.Image }>();
   private shieldSim: CombatSim | undefined;
   private shieldT = 0;
-  /** Warrior Taunt sequences playing (Challenge Clang, Shockwave, a Taunted Mark per enemy pulled), timed on the sim clock. */
-  private taunts: { caster: number; t0: number; faceRight: boolean; clang?: Phaser.GameObjects.Image; shock?: Phaser.GameObjects.Image; marks: Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }> }[] = [];
+  /** Warrior Taunt sequences playing (a Taunted Mark per enemy pulled), timed on the sim clock. */
+  private taunts: { caster: number; t0: number; faceRight: boolean; marks: Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }> }[] = [];
   private tauntSim: CombatSim | undefined;
   /** Priestess Searing Light: a casting effect per Priestess, a fireball per projectile in flight, and impacts (sim time). */
   private searCast = new Map<number, Phaser.GameObjects.Image>();
@@ -402,13 +402,12 @@ export class UnitView {
     this.taunts = this.taunts.filter((q) => { if (q.caster !== casterId) return true; this.destroyTaunt(q); return false; });
   }
   private destroyTaunt(q: UnitView['taunts'][number]): void {
-    q.clang?.destroy(); q.shock?.destroy();
     for (const m of q.marks.values()) m.img?.destroy();
   }
   private clearTaunts(): void { for (const q of this.taunts) this.destroyTaunt(q); this.taunts = []; }
   private drawTaunts(sim: CombatSim | undefined): void {
     const exist = (k: string): boolean => this.scene.textures.exists(k);
-    if (!sim || !exist('fx_taunt_clang')) { this.clearTaunts(); return; }
+    if (!sim || !exist('fx_taunt_mark')) { this.clearTaunts(); return; }
     if (this.tauntSim !== sim) { this.clearTaunts(); this.tauntSim = sim; }
     if (sim.getState() !== FightState.Running) { this.clearTaunts(); return; }   // the fight ended: nothing carries over
     const t = sim.getTime(), c = kTauntVfx;
@@ -421,26 +420,8 @@ export class UnitView {
     };
     this.taunts = this.taunts.filter((q) => {
       const age = t - q.t0;
-      if (age >= tauntBurstEnd(c) && q.marks.size === 0) { this.destroyTaunt(q); return false; }
+      if (q.marks.size === 0) { this.destroyTaunt(q); return false; }
       const cu = sim.getUnit(q.caster);
-      if (cu) {
-        const p = this.worldPos(cu), pxPerUu = scaleAt(p.x, p.y);
-        const f = tauntFrame(age, c.clang);
-        if (f < 0) { q.clang?.destroy(); q.clang = undefined; }
-        else {
-          q.clang = strip('fx_taunt_clang', q.clang, f);
-          const foot = this.room.project(p.x + c.clang.offset.x, p.y + c.clang.offset.y, 0);
-          q.clang?.setPosition(foot.x, foot.y).setScale(c.clang.uuPerPx * vfxScale.tauntClang * pxPerUu).setFlipX(false).setDepth(100 + (p.y + 5000) / 100 + 0.8);
-        }
-        const g = tauntFrame(age, c.shock);
-        if (g < 0) { q.shock?.destroy(); q.shock = undefined; }
-        else {
-          q.shock = strip('fx_taunt_shock', q.shock, g);
-          const dir = q.faceRight ? 1 : -1;   // the direction at cast time, kept for the whole sequence
-          const at = this.room.project(p.x + dir * c.shock.offset.x, p.y, c.shock.offset.y);
-          q.shock?.setPosition(at.x, at.y).setScale(c.shock.uuPerPx * vfxScale.tauntShock * pxPerUu).setFlipX(!q.faceRight).setDepth(100 + (p.y + 5000) / 100 + 0.9);
-        }
-      }
       const holding = !!cu && cu.alive && cu.tauntEnemiesLeft > 0;   // the enemies are still forced onto the Warrior
       for (const [id, m] of q.marks) {
         const e = sim.getUnit(id);
@@ -509,9 +490,16 @@ export class UnitView {
       const faceRight = this.visuals.get(this.keyOf(u))?.faceRight ?? true, dir = faceRight ? 1 : -1;
       const img = this.searImage(cur, `fx_searing_${phase}`, frame);
       if (!img) continue;
+      // The release frames are a fireball: they already point along the shot (toward the target's core), so the fireball in flight takes over with no turn.
+      const tu = phase === 'release' ? sim.getUnit(u.target) : undefined, ta = tu && this.bodyScreen(tu, c.travelHeightShare);
       const k = phase === 'buildup' ? vfxScale.searingBuildup : phase === 'charge' ? vfxScale.searingCharge : vfxScale.searingRelease;
       img.setPosition(a.x + dir * (c.cast.x + vfxScale.searingCastX) * a.pxPerUu, a.y - vfxScale.searingCastY * a.pxPerUu)
         .setScale(c.uuPerPx[phase] * k * a.pxPerUu).setFlipX(phase === 'release' && !faceRight).setRotation(0).setDepth(depthOf(u, 0.6));
+      if (ta) {
+        const ddx = ta.x - img.x, ddy = ta.y - img.y, right = ddx >= 0;
+        img.setFlipX(!right);
+        if (Math.hypot(ddx, ddy) > 1) img.setRotation(right ? Math.atan2(ddy, ddx) : Math.atan2(-ddy, -ddx));
+      }
       this.searCast.set(u.id, img);
     }
     // Fireballs in flight
