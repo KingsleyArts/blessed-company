@@ -27,7 +27,9 @@ const kWalkHoldSeconds = 0.15;
 /** Testing-only tuning values (the pause menu in Unreal): hurt frame time, hurt cooldown, sprite size (uu per frame pixel). */
 export const spriteTuning = { hurtSeconds: 0.3, hurtCooldown: 1.0, scale: 1.15 };
 /** Testing-only size multipliers for each sprite effect (tuning menu, tab 3). */
-export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1, tauntMark: 1, tauntMarkOffset: 0, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 0, searingCastY: 0, searingProjX: 0, searingProjY: 0, searingImpactY: 0, arcaneCast: 1, arcaneProj: 1, arcaneImpact: 1, arcaneCastX: 0, arcaneCastY: 0, arcaneProjX: 0, arcaneProjY: 0, arcaneImpactY: 0, arcaneProjFps: kArcaneFps.proj, arcaneImpactFps: kArcaneFps.impact };
+export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1.85, execGround: 1, shield: 1.6, tauntMark: 1, tauntMarkOffset: 0, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 23, searingCastY: -80, searingProjX: 36, searingProjY: 0, searingImpactY: 0, arcaneCast: 1, arcaneProj: 1.2, arcaneImpact: 1, arcaneCastX: 32, arcaneCastY: -80, arcaneProjX: 32, arcaneProjY: -80, arcaneImpactY: 0, arcaneProjFps: kArcaneFps.proj, arcaneImpactFps: kArcaneFps.impact };
+/** The shipped effect sizes and offsets, kept apart because the testing menu overwrites vfxScale. */
+export const kVfxShipped: Readonly<typeof vfxScale> = { ...vfxScale };
 
 const kLifeSeconds = 1.0;
 const kRisePx = 56;

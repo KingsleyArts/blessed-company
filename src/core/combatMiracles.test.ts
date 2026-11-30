@@ -77,11 +77,11 @@ describe('combat: Miracle Gauge and miracles', () => {
     const g = new MiracleGauge(c);
     NEAR(g.value(), 0, 1e-9);
     CHECK(!g.canAfford(MiracleKind.DivineShield) && !g.spend(MiracleKind.DivineShield));
-    for (let i = 0; i < 200; ++i) g.addHit();
-    NEAR(g.value(), 200 * c.fillPerHit, 1e-9);
+    for (let i = 0; i < 120; ++i) g.addHit();   // 36 at 0.3 per hit: shield (30) yes, healing (50) no
+    NEAR(g.value(), 120 * c.fillPerHit, 1e-9);
     CHECK(g.canAfford(MiracleKind.DivineShield) && !g.canAfford(MiracleKind.DivineHealing));
     CHECK(g.spend(MiracleKind.DivineShield));
-    NEAR(g.value(), 200 * c.fillPerHit - c.shieldCost, 1e-9);
+    NEAR(g.value(), 120 * c.fillPerHit - c.shieldCost, 1e-9);
     for (let i = 0; i < 500; ++i) g.addHit();
     NEAR(g.value(), c.capacity, 1e-9);
     NEAR(g.fraction(), 1, 1e-9);

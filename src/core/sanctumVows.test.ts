@@ -47,10 +47,10 @@ describe('sanctum', () => {
     expect(rm2.getFlow().currentOffer().length).toBe(3);
   });
 
-  it('Rare and Epic Essences are never offered until bought; Commons always are', () => {
+  it('Epic Essences are never offered until bought; Commons always are', () => {
     const m = makeMeta();
     const locked = lockedEssences(m);
-    const rare = kCardPool.find((c) => c.rarity === 'rare')!;
+    const rare = kCardPool.find((c) => c.rarity === 'epic')!;   // Rares are free; only Epics start locked (director Nov 30)
     const common = kCardPool.find((c) => c.rarity === 'common')!;
     expect(locked.has(rare.id)).toBe(true);
     expect(locked.has(common.id)).toBe(false);
@@ -60,7 +60,7 @@ describe('sanctum', () => {
     for (let s = 1; s <= 40; ++s) for (const id of deck.roll(new Rng(BigInt(s)), party, 3, 0.5)) expect(locked.has(id), id).toBe(false);
     m.gold = 0;
     expect(buyEssenceUnlock(m, rare.id)).toBe(false);
-    m.gold = kEssenceUnlockCost.rare;
+    m.gold = kEssenceUnlockCost.epic;
     expect(buyEssenceUnlock(m, rare.id)).toBe(true);
     expect(essenceUnlocked(m, rare.id)).toBe(true);
     expect(lockedEssences(m).has(rare.id)).toBe(false);

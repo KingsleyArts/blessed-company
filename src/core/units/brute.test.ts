@@ -442,7 +442,7 @@ describe('units: Brute Crushing Blow (director Nov 22)', () => {
     const e = data.findEffect('CrushingBlow_1')!;
     CHECK(e.Value === 8 && e.TargetSelector === 'CurrentTarget');
   });
-  it('opens about 5 s in, telegraphs 1.5 s, then hits for 8x the Brute damage through defense', () => {
+  it('opens about 5 s in, telegraphs 1.8 s, then hits for 8x the Brute damage through defense', () => {
     const { s, w, blows } = setup(1);
     const hp0 = s.getUnit(w)!.hp;
     let castStart = -1;
@@ -453,7 +453,7 @@ describe('units: Brute Crushing Blow (director Nov 22)', () => {
     }
     CHECK(blows.length === 1);
     CHECK(castStart >= 4.9 && castStart <= 6.0, `cast began at ${castStart}`);
-    CHECK(blows[0].t - castStart >= 1.45 && blows[0].t - castStart <= 1.6);
+    CHECK(blows[0].t - castStart >= 1.75 && blows[0].t - castStart <= 1.9);
     const raw = 8 * Enemy('Brute').BaseStats.Damage, def = s.getUnit(w)!.stats.get(StatId.DefensePercent);
     NEAR(blows[0].amount, raw * (1 - def / 100), 1e-6);
     CHECK(s.getUnit(w)!.hp < hp0);

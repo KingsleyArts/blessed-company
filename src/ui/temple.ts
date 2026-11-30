@@ -613,7 +613,7 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
     };
     section('Expedition upgrades', 2);
     section('Stat unlocks: unlocked stats grow with hero level', 1);
-    section('Essences: Rare and Epic ones must be unlocked before they can be offered', 3);
+    section('Essences: Epic ones must be unlocked before they can be offered', 3);
     return grid;
   }
   if (v.tab === 'vows') {

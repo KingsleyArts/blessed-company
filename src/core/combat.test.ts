@@ -599,7 +599,7 @@ describe('combat: review fixes (G2 round 2)', () => {
       const e = data.findEffect(n);
       CHECK(e && e.Value >= 0, n);
     }
-    NEAR(EffectValue('Taunt_1'), 1, 1e-9);   // director Nov 20: highest threat +1
+    NEAR(EffectValue('Taunt_1'), 5, 1e-9);   // highest threat +5 (playtest tuning Nov 30; was +1)
     NEAR(EffectValue('Taunt_2'), 0.3, 1e-6);
     NEAR(EffectDuration('Taunt_2'), 4, 1e-9);
     NEAR(EffectValue('Rage_1'), 0.3, 1e-6);   // director Nov 21: +30% attack speed

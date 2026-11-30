@@ -24,7 +24,7 @@ export interface MiracleConfig {
 
 export const defaultMiracleConfig = (): MiracleConfig => ({
   capacity: 100,
-  fillPerHit: 0.2,
+  fillPerHit: 0.3,
   fillPerHeal: 0,
   healingCost: 50,
   healingFractionOfMax: 0.4,
@@ -32,7 +32,7 @@ export const defaultMiracleConfig = (): MiracleConfig => ({
   shieldSeconds: 5,
   smiteCost: 60,
   smiteFractionOfMax: 0.3,
-  smiteRadius: 300,
+  smiteRadius: 500,
 });
 
 export class MiracleGauge {

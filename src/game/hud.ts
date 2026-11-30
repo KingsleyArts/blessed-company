@@ -22,9 +22,9 @@ import { cardDef, cardKindLabel, cardRankLabel, cardRanked, cardRarityLabel, car
 import { heroLabel, skillOf, type HeroSkill } from '../core/heroSheet';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
-import { heroFaceKey, spriteSizes } from './heroMotion';
+import { heroFaceKey, kShippedUnitSizes, spriteSizes } from './heroMotion';
 import { loadTuning, saveTuning } from './localStore';
-import { spriteTuning, vfxScale, type UnitView } from './unitView';
+import { kVfxShipped, spriteTuning, vfxScale, type UnitView } from './unitView';
 
 export interface HudOptions {
   testing: boolean;
@@ -118,7 +118,7 @@ const kTune: TuneDef[] = [
   { id: 'show:rings', name: 'Rings under feet (gold party, red enemies)', step: 1, min: 0, max: 1, tab: 3 },
   // Appended after the positional rows. Searing Light heals while the most hurt ally is below this share of max HP.
   { id: 'smiteThreshold', name: 'Heals below (ally HP share; above it, she casts Searing Light)', step: 0.05, min: 0, max: 1, tab: 0, unit: 'Priest' },
-  { id: 'executeReach', name: 'Execute range (x melee range; shipped 1.4)', step: 0.05, min: 1, max: 3, tab: 0, unit: 'Assassin' },
+  { id: 'executeReach', name: 'Execute range (x melee range; shipped 1.6)', step: 0.05, min: 1, max: 3, tab: 0, unit: 'Assassin' },
   // Enemy growth per floor, health and damage apart (director Nov 22): each floor multiplies by this (shipped 1.25 for both).
   { id: 'floorHealth', name: 'Enemy health growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
   { id: 'floorDamage', name: 'Enemy damage growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
@@ -1434,12 +1434,10 @@ export class Hud {
         case 'hazeAlpha': return kHazeDefault.alpha;
         case 'pauseDim': return 0.6;
         case 'teleportDelay': return 1.5;
-        case 'vfx:tauntMarkOffset': case 'vfx:searingCastX': case 'vfx:searingCastY': case 'vfx:searingProjX': case 'vfx:searingProjY': case 'vfx:searingImpactY':
-        case 'vfx:arcaneCastX': case 'vfx:arcaneCastY': case 'vfx:arcaneProjX': case 'vfx:arcaneProjY': case 'vfx:arcaneImpactY': return 0;
-        case 'vfx:arcaneProjFps': return 15;
-        case 'vfx:arcaneImpactFps': return 20;
-        case 'executeReach': return 1.4;   // runManager combatConfig abilityReachMult
+        case 'executeReach': return 1.6;   // runManager combatConfig abilityReachMult
       }
+      if (d.id.startsWith('vfx:')) return kVfxShipped[d.id.slice(4) as keyof typeof kVfxShipped] ?? 1;
+      if (d.id.startsWith('size:')) return kShippedUnitSizes[d.id.slice(5)] ?? 1;
       return 1;
     });
   }

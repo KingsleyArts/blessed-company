@@ -62,7 +62,7 @@ describe('units: Assassin data and base stats', () => {
     NEAR(c.BaseStats.AttackPerSec, 1.4, 1e-6);
     NEAR(c.BaseStats.DefensePct, 0, 1e-6);
     const ex = data.findAbility('Execute');
-    CHECK(ex && Math.abs(ex.Cooldown - 8) < 1e-6);
+    CHECK(ex && Math.abs(ex.Cooldown - 10) < 1e-6);
   });
   it('AssassinIsFragileAndHardHitting', () => {
     const a = Cls('Assassin');

@@ -637,6 +637,8 @@ export class CombatSim {
     u.spiritHeals = u.hasWeaponSpirit && row.AutoActionId === 'SpiritBolt';
     if (row.SmiteThreshold > 0) u.smiteThreshold = Math.round(row.SmiteThreshold * 1e6) / 1e6; // float 0.85f -> 0.85
     else u.smiteThreshold = this.cfg.smiteThreshold;
+    // A party healer's own heal scale from data (Heal effect on its AutoActionId; none = x1).
+    for (const fx of this.data.effects) if (fx.Type === 'Heal' && row.AutoActionId !== '' && fx.AbilityId === row.AutoActionId && fx.Value >= 0) { u.autoHealScale = fx.Value; break; }
     u.allowedTargets = [...row.AllowedTargetTypes];
     u.allowedTriggers = [...row.AllowedTriggerModes];
     switch (row.RoleTag) {

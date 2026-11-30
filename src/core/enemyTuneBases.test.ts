@@ -16,7 +16,7 @@ describe('enemy timing bases', () => {
     expect(b.abilities.CrushingStrike.opener).toBe(5);
     expect(b.abilities.CrushingStrike.recovery).toBe(1.0);
     expect(b.abilities.SweepingCleave.recovery).toBe(0.8);
-    expect(b.abilities.CrushingBlow.cast).toBeCloseTo(1.5, 5);
+    expect(b.abilities.CrushingBlow.cast).toBeCloseTo(1.8, 5);
     expect(b.abilities.BruteTaunt.cooldown).toBe(12);
   });
 });

@@ -133,7 +133,7 @@ describe('Searing Light and Group Heal', () => {
     CHECK(heals.length >= 2);
     const cast = shipped().autoCastTimes.get('Priest')!;
     NEAR(heals[0].t, cast, 0.07, 'first heal');
-    NEAR(heals[0].amount, kHealBase * cast * data.findClassRow('Priest')!.BaseStats.AttackPerSec, 1e-6, 'heal');
+    NEAR(heals[0].amount, kHealBase * 1.5875 * cast * data.findClassRow('Priest')!.BaseStats.AttackPerSec, 1e-6, 'heal');
     CHECK(s.getProjectiles().length === 0 || true);
   });
   it('SmiteThresholdDecidesHealOrSmite', () => {

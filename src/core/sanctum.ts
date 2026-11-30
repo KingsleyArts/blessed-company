@@ -11,7 +11,7 @@ export const kSanctum: readonly SanctumUpgrade[] = [
 ];
 export const kGaugePerRank = 10;
 
-export const kEssenceUnlockCost: Readonly<Record<CardRarity, number>> = { common: 0, rare: 300, epic: 600 };
+export const kEssenceUnlockCost: Readonly<Record<CardRarity, number>> = { common: 0, rare: 0, epic: 600 };
 
 export const sanctumDef = (id: string): SanctumUpgrade | undefined => kSanctum.find((u) => u.id === id);
 export const sanctumRank = (m: MetaSave, id: string): number => m.sanctum.get(id) ?? 0;

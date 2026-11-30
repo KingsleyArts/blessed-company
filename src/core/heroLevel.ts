@@ -17,7 +17,7 @@ export const kLevelGrowth = { damage: 0.02, health: 0.03, attackSpeed: 0.005 };
 export const kStatRanksPerLevel = 3;
 
 /** Total XP a hero needs to stand at level `level` (level 1 needs none). */
-export const xpForLevel = (level: number): number => (level <= 1 ? 0 : Math.round(30 * Math.pow(level, 1.35)));
+export const xpForLevel = (level: number): number => (level <= 1 ? 0 : Math.round(60 * Math.pow(level, 1.35)));
 
 export function levelFromXp(xp: number, cap: number = kLevelCapBase): number {
   let l = 1;
