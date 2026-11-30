@@ -19,7 +19,8 @@ describe('hero sheets', () => {
     ]);
     expect(w.role).toBe('Tank');
     expect(w.skills.map((s) => s.name)).toEqual(['Sword Strike', 'Taunt', 'Steel Arc']);   // Steel Arc (the Cleave rows) is the passive since Nov 23
-    expect(heroes.filter((h) => h.owned).map((h) => h.className)).toEqual(['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner']);   // all six since Nov 21
+    expect(heroes.filter((h) => h.owned).map((h) => h.className)).toEqual(['Warrior', 'Mage', 'Assassin', 'Priest']);   // Barbarian and Summoner are locked until tuned (Nov 30)
+    expect(heroes.filter((h) => !h.owned).map((h) => h.note)).toEqual(['Locked: still being tuned', 'Locked: still being tuned']);
     expect(heroes.find((h) => h.className === 'Barbarian')!.role).toBe('Tank');
     expect(heroes.find((h) => h.className === 'Summoner')!.role).toBe('Healer');
   });
@@ -57,7 +58,8 @@ describe('hero sheets', () => {
     const rm = new RunManager(data, new MemoryMetaStore());
     expect(rm.setParty([])).toBe(false);
     expect(rm.setParty(['Warrior', 'Warrior'])).toBe(false);
-    expect(rm.setParty(['Warrior', 'Barbarian'])).toBe(true);
+    expect(rm.setParty(['Warrior', 'Barbarian'])).toBe(false);   // locked
+    expect(rm.setParty(['Warrior', 'Assassin'])).toBe(true);
     expect(rm.setParty(['Warrior', 'Mage', 'Assassin', 'Priest'])).toBe(true);   // four slots
     expect(rm.setParty(['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian'])).toBe(false);
     expect(rm.setParty(['Nobody'])).toBe(false);

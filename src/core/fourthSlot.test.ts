@@ -9,8 +9,8 @@ describe('the fourth party slot', () => {
   it('the roster allows four heroes and a saved party of four survives cleanup', () => {
     expect(kActiveSlots).toBe(4);
     const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true }));
-    rm.getMeta().activeParty = ['Warrior', 'Priest', 'Mage', 'Barbarian', 'Assassin'];
-    expect(activeParty(rm.getMeta())).toEqual(['Warrior', 'Priest', 'Mage', 'Barbarian']);
+    rm.getMeta().activeParty = ['Warrior', 'Priest', 'Mage', 'Assassin', 'Barbarian'];
+    expect(activeParty(rm.getMeta())).toEqual(['Warrior', 'Priest', 'Mage', 'Assassin']);
   });
   it('a run starts with four heroes and plays on, with cards', () => {
     const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true, treasureChest: true, cards: true }));
