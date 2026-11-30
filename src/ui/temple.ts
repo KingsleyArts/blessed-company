@@ -50,7 +50,7 @@ export interface TempleActions {
 }
 
 const kCss = `
-.tp-astra { position: fixed; left: 0; bottom: 0; height: 92vh; max-width: 48vw; object-fit: contain; object-position: left bottom; z-index: 9; pointer-events: none; user-select: none; }
+.tp-astra { position: fixed; left: 0; bottom: 0; height: 96vh; max-width: 44vw; object-fit: contain; object-position: left bottom; z-index: 9; pointer-events: none; user-select: none; }
 .tp-bg { position: fixed; inset: 0; z-index: 8; background: #160c26 center / cover no-repeat; pointer-events: none; }
 .tp-root { position: fixed; inset: 0; z-index: 10; color: #f3ecdf; font-family: Georgia, "Times New Roman", serif;
   background: transparent; display: grid; box-sizing: border-box; overflow: hidden;
