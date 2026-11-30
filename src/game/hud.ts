@@ -93,6 +93,16 @@ const kTune: TuneDef[] = [
   { id: 'vfx:tauntShock', name: 'Warrior - Taunt VFX: Shockwave scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
   { id: 'vfx:tauntMark', name: 'Warrior - Taunt VFX: Taunted Mark scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
   { id: 'vfx:tauntMarkOffset', name: 'Warrior - Taunt VFX: Taunted Mark vertical offset', step: 1, min: -50, max: 100, tab: 3 },
+  { id: 'vfx:searingBuildup', name: 'Priestess - Searing Light VFX: Cast Buildup scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
+  { id: 'vfx:searingCharge', name: 'Priestess - Searing Light VFX: Cast Charge scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
+  { id: 'vfx:searingRelease', name: 'Priestess - Searing Light VFX: Cast Release scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
+  { id: 'vfx:searingTravel', name: 'Priestess - Searing Light VFX: Projectile Travel scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
+  { id: 'vfx:searingImpact', name: 'Priestess - Searing Light VFX: Impact scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
+  { id: 'vfx:searingCastX', name: 'Priestess - Searing Light VFX: Casting horizontal offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:searingCastY', name: 'Priestess - Searing Light VFX: Casting vertical offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:searingProjX', name: 'Priestess - Searing Light VFX: Projectile horizontal offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:searingProjY', name: 'Priestess - Searing Light VFX: Projectile vertical offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:searingImpactY', name: 'Priestess - Searing Light VFX: Impact vertical offset', step: 1, min: -100, max: 100, tab: 3 },
   { id: 'vfx:execGround', name: 'Execute caster ground effect size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   // Readability switches (director, Nov 20: pile-ups): 1 on, 0 off; shown as On / Off.
   { id: 'show:merge', name: 'Merge combat numbers (one total per unit, heals to the side)', step: 1, min: 0, max: 1, tab: 3 },
@@ -1391,7 +1401,7 @@ export class Hud {
         case 'hazeAlpha': return kHazeDefault.alpha;
         case 'pauseDim': return 0.6;
         case 'teleportDelay': return 1.5;
-        case 'vfx:tauntMarkOffset': return 0;
+        case 'vfx:tauntMarkOffset': case 'vfx:searingCastX': case 'vfx:searingCastY': case 'vfx:searingProjX': case 'vfx:searingProjY': case 'vfx:searingImpactY': return 0;
         case 'executeReach': return 1.4;   // runManager combatConfig abilityReachMult
       }
       return 1;

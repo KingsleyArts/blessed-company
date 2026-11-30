@@ -19,3 +19,9 @@ export const kTauntStrips: readonly ExecuteStrip[] = [
   s('taunt_clang', 349, 193, 4, 174.5, 191), s('taunt_shock', 431, 212, 4, 100, 106), s('taunt_mark', 190, 169, 7, 95, 161),
 ];
 export const kTauntStripByKey = new Map(kTauntStrips.map((e) => [e.key, e] as const));
+
+// Priestess Searing Light strips (director Nov 29): every pivot is the white core of the star / fireball (the middle of the impact), so frames never jitter.
+export const kSearingStrips: readonly ExecuteStrip[] = [
+  s('searing_buildup', 211, 163, 4, 103, 87), s('searing_charge', 190, 155, 4, 94, 76), s('searing_release', 282, 134, 3, 202, 70), s('searing_travel', 254, 117, 4, 206, 59), s('searing_impact', 232, 182, 5, 116, 91),
+];
+export const kSearingStripByKey = new Map(kSearingStrips.map((e) => [e.key, e] as const));
