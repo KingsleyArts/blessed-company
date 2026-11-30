@@ -1,5 +1,5 @@
 // Roster port (Core/Roster.h): which heroes are owned and which go on the next expedition (draft rules, Nov 18).
-// All six heroes are owned (director, Nov 21: unlock them all for the prototype; how they are earned is decided later). The default party is
+// Four heroes are owned (director, Nov 21: unlock them all for the prototype; Barbarian and Summoner locked Nov 30 until tuned; how heroes are earned is decided later). The default party is
 // Warrior, Mage and Priestess (the Priestess joins it once granted; see runManager.grantStartingPriest). Up to kActiveSlots (four since Nov 28) active, at least one.
 import type { MetaSave } from './metaSave';
 
@@ -7,8 +7,11 @@ export const kActiveSlots = 4;
 export const rosterPriestClass = (): string => 'Priest';
 
 export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'];
+/** Heroes held back until they are tuned (director Nov 30): not pickable, not in Auto Party. How heroes are earned is revisited after the course. */
+export const kLockedHeroes: readonly string[] = ['Barbarian', 'Summoner'];
+export const heroLockNote = 'Locked: still being tuned';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the save is kept so ownership can become progress-based again later
-export function ownedHeroes(_m: MetaSave): string[] { return [...kAllHeroes]; }
+export function ownedHeroes(_m: MetaSave): string[] { return kAllHeroes.filter((h) => !kLockedHeroes.includes(h)); }
 
 export const rosterOwns = (m: MetaSave, hero: string): boolean => ownedHeroes(m).includes(hero);
 

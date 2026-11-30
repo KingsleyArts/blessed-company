@@ -115,12 +115,13 @@ describe('run', () => {
   // ---------------------------------------------------------------------------------------- roster (party picker)
   it('roster_defaults_and_ownership', () => {
     const m = makeMeta();
-    // All six heroes are owned (director, Nov 21); the default party stays Warrior + Mage until the Priestess is granted.
-    CHECK(eqArr(ownedHeroes(m), ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner']));
+    // Four heroes are owned; Barbarian and Summoner are locked until tuned (director, Nov 30). The default party stays Warrior + Mage until the Priestess is granted.
+    CHECK(eqArr(ownedHeroes(m), ['Warrior', 'Mage', 'Assassin', 'Priest']));
+    CHECK(!rosterOwns(m, 'Barbarian') && !rosterOwns(m, 'Summoner'));
     CHECK(eqArr(activeParty(m), ['Warrior', 'Mage']));
     CHECK(rosterOwns(m, 'Priest') && !rosterOwns(m, 'Nobody'));
     m.priestUnlocked = true;
-    CHECK(rosterOwns(m, 'Priest') && ownedHeroes(m).length === 6);
+    CHECK(rosterOwns(m, 'Priest') && ownedHeroes(m).length === 4);
     CHECK(eqArr(activeParty(m), ['Warrior', 'Mage', 'Priest']));
   });
 
@@ -131,21 +132,21 @@ describe('run', () => {
     CHECK(eqArr(activeParty(m), ['Warrior', 'Mage', 'Assassin']));
     m.priestUnlocked = true;
     CHECK(toggleActiveHero(m, 'Priest') === RosterResult.Added);   // the fourth slot (director, Nov 28)
-    CHECK(toggleActiveHero(m, 'Barbarian') === RosterResult.PartyFull);
+    CHECK(toggleActiveHero(m, 'Barbarian') === RosterResult.NotOwned);   // locked until tuned (director, Nov 30)
     CHECK(toggleActiveHero(m, 'Mage') === RosterResult.Removed);
-    CHECK(toggleActiveHero(m, 'Barbarian') === RosterResult.Added);
-    CHECK(eqArr(activeParty(m), ['Warrior', 'Assassin', 'Priest', 'Barbarian']));
+    CHECK(toggleActiveHero(m, 'Mage') === RosterResult.Added);
+    CHECK(eqArr(activeParty(m), ['Warrior', 'Assassin', 'Priest', 'Mage']));
     CHECK(toggleActiveHero(m, 'Warrior') === RosterResult.Removed);
     CHECK(toggleActiveHero(m, 'Assassin') === RosterResult.Removed);
     CHECK(toggleActiveHero(m, 'Priest') === RosterResult.Removed);
-    CHECK(toggleActiveHero(m, 'Barbarian') === RosterResult.LastHero);
+    CHECK(toggleActiveHero(m, 'Mage') === RosterResult.LastHero);
     CHECK(activeParty(m).length === 1);
   });
 
   it('roster_sanitises_a_bad_saved_party', () => {
     const m = makeMeta();
     m.activeParty = ['Priest', 'Mage', 'Mage', 'Barbarian', 'Warrior', 'Assassin'];
-    CHECK(eqArr(activeParty(m), ['Priest', 'Mage', 'Barbarian', 'Warrior']));   // four slots since Nov 28
+    CHECK(eqArr(activeParty(m), ['Priest', 'Mage', 'Warrior', 'Assassin']));   // four slots since Nov 28; a locked hero is dropped
     m.activeParty = ['Nobody'];
     CHECK(eqArr(activeParty(m), ['Warrior', 'Mage']));
   });
