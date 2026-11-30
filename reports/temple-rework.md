@@ -8,7 +8,7 @@ Status: proposal for director review. Nothing here is built except the Barbarian
 - **XP and hero levels** give the small stat increases and **replace the Blessings stat ranks**.
 - **Fire Emblem style class upgrade:** at some point a hero chooses one of two classes to become. A second hero of the same class can evolve differently.
 - **Vows are a difficulty trade-off** (harder run, bigger reward).
-- Still open: level caps, and when the class upgrade becomes available.
+- **Promotion rule (Nov 30): option C.** Promote at level 10, cap 20 after, with a Faith promotion fee (amount a draft, below).
 
 ## The new Temple
 
@@ -32,19 +32,16 @@ Begin Expedition stays visible on every tab. The Blessings tab is removed once i
 
 **What levels give.** Small flat growth per level (Damage, Health, a little Attack Speed), per class from `ClassData`, tuned so a level-capped hero without a promotion is roughly what Health +10 ranks give today. Class-specific stats from the old tier 1 list (Crit, Range, Heal Power, Spirit Damage and so on) arrive as part of the class upgrade, not as a shop.
 
-**XP curve (draft).** XP to reach level L: `30 x L^1.35`, rounded. Measure with the soak: a mid-run party should reach the promotion level in about 6 to 10 expeditions.
+**XP curve (draft).** XP to reach level L: `30 x L^1.35`, rounded. Measure with the soak: a mid-run party should reach the promotion level (10) in about 15 to 20 expeditions.
 
 ## Class upgrade (promotion)
 
-Open questions are the cap and the timing. Three options:
+**Decided: option C. Promotion is available at hero level 10 and the level cap is 20.** Faith pays a one-time promotion fee (draft 800, higher than the earlier 400 because the promotion now comes later in a hero's life; tune against the Faith a run earns). Until promoted a hero keeps levelling to 10 and then holds there with XP banked, so nothing is lost by waiting. Levels keep counting after promotion (not reset to 1, unlike Fire Emblem). Promotion gives a flat stat jump, one new passive and one rebalanced ability, and tilts which Essences the hero is offered.
 
-| Option | Rule | For | Against |
-|---|---|---|---|
-| A. Hard cap until promoted (Fire Emblem) | Level cap 5 until promoted; after promotion the cap is 15 | The choice cannot be skipped; early game stays tight; every hero meets the choice in the first session | Players can feel stalled at the cap if they delay the choice |
-| B. Soft gate | No cap, promotion offered at level 5, XP slows after 5 until promoted | No wall | The choice is easy to ignore, which weakens the "evolve differently" idea |
-| C. Late promotion | Promotion at level 10, cap 20 | More time with the base class | The first hours have no class decision; unlocks the main hook too late |
-
-**Recommendation: A, promote at level 5, cap 15 after.** Faith pays a promotion fee (draft 400) so Faith keeps a meaningful, one-time hero sink. Levels keep counting after promotion (not reset to 1, unlike Fire Emblem) so XP is never wasted. Promotion gives a flat stat jump, one new passive and one rebalanced ability, and tilts which Essences the hero is offered.
+Consequences to watch, since the choice now arrives late:
+- Levels 1 to 10 carry the whole early game, so the per-level growth must be a bit larger than the A plan, or the first hours feel flat. Measure with the soak.
+- Each hero needs a visible reason to look forward to level 10: show the two branches (names and one line each) on the Heroes tab from level 1, locked, so the choice is a goal.
+- Retune the XP curve so a mid-run party reaches level 10 in roughly 15 to 20 expeditions (draft; with the `30 x L^1.35` curve, level 10 needs about 670 XP total).
 
 **Branch examples (draft names, built on each hero's current kit):**
 
@@ -62,7 +59,7 @@ Each branch should (1) change one ability's behaviour, (2) add one passive, and 
 ## Sanctum (Faith sinks)
 
 Faith stops buying raw stats. It buys:
-- promotion fees (above);
+- promotion fees (above, draft 800);
 - unlocking Essences into the drop pool and into rank-up windows;
 - starting boons (pick 1 of 3 Essences at the start of a run);
 - miracle gauge capacity;
@@ -99,8 +96,8 @@ Multiplier draft: `1 + 0.15 x heat`, capped at 2.0 so Vows pay more without maki
 
 ## Open decisions for the director
 
-1. Option A, B or C for the cap and timing (recommended: A, promote at 5, cap 15).
-2. Promotion fee in Faith (draft 400) or free.
+1. ~~Cap and timing~~ decided: option C, promote at 10, cap 20.
+2. The promotion fee amount (a fee is decided; draft 800).
 3. Benched XP share (draft 25%).
 4. Whether Vow heat also multiplies XP (draft: yes).
 
