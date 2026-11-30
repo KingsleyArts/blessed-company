@@ -16,7 +16,7 @@ export interface SlotInfo {
   /** Last saved, ms since 1970. */
   savedAt: number;
   playSeconds: number;
-  /** "Temple" or "Goblin Cave - Floor 3". */
+  /** "Company Office" or "Goblin Cave - Floor 3". */
   location: string;
   /** Where the slot was saved, for the card picture. */
   place: 'temple' | 'cave';
@@ -56,7 +56,7 @@ function parseInfo(text: string | undefined, slot: number): SlotInfo | undefined
       name: typeof o.name === 'string' && o.name.trim() !== '' ? o.name.slice(0, 24) : defaultSlotName(slot),
       savedAt: typeof o.savedAt === 'number' ? o.savedAt : 0,
       playSeconds: typeof o.playSeconds === 'number' && o.playSeconds >= 0 ? o.playSeconds : 0,
-      location: typeof o.location === 'string' ? o.location : 'Temple',
+      location: typeof o.location === 'string' ? (o.location === 'Temple' ? 'Company Office' : o.location) : 'Company Office',
       place: o.place === 'cave' ? 'cave' : 'temple',
       party: Array.isArray(o.party) ? o.party.filter((p): p is string => typeof p === 'string').slice(0, 4) : [],
     };
@@ -87,7 +87,7 @@ export class SlotStore implements MetaStore {
   info(slot: number): SlotInfo | undefined {
     if (!this.used(slot)) return undefined;
     return parseInfo(get(key(slot, 'info')), slot) ?? {
-      name: defaultSlotName(slot), savedAt: 0, playSeconds: 0, location: 'Temple', place: 'temple', party: [],
+      name: defaultSlotName(slot), savedAt: 0, playSeconds: 0, location: 'Company Office', place: 'temple', party: [],
     };
   }
   setInfo(slot: number, info: SlotInfo): void { set(key(slot, 'info'), JSON.stringify(info)); }
@@ -115,7 +115,7 @@ export class SlotStore implements MetaStore {
     const old = get(kLegacyKey);
     if (old === undefined || this.used(0)) return;
     set(key(0, 'meta'), old);
-    this.setInfo(0, { name: defaultSlotName(0), savedAt: Date.now(), playSeconds: 0, location: 'Temple', place: 'temple', party: [] });
+    this.setInfo(0, { name: defaultSlotName(0), savedAt: Date.now(), playSeconds: 0, location: 'Company Office', place: 'temple', party: [] });
     if (get(key(0, 'meta')) === old) set(kLegacyKey, undefined);   // only removed once the copy is safely in place
   }
 }

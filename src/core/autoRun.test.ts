@@ -5,7 +5,7 @@ import { AutoRunSession, botVisitTemple, makeAutoRunParams, type AutoRunRecord }
 import { unrealTauntData as data } from './combatTestKit';   // exact Unreal soak numbers: the Unreal-era Taunt
 import { makeMeta } from './metaSave';
 import { RunOutcome } from './runFlow';
-import { GearSlot, gearTempleLevel, statTempleLevel } from './temple';
+import { GearSlot, gearTempleLevel } from './temple';
 
 const floors = (rs: AutoRunRecord[]): string => {
   const m = new Map<number, number>();
@@ -19,7 +19,7 @@ describe('autoRun soak bot', () => {
   it('nobuy_40_runs_floor_1_usually_fails', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, noBuy: true })).runAll();
     expect(rs.length).toBe(40);
-    expect(floors(rs)).toBe('F1 x12 F2 x18 F3 x10');
+    expect(floors(rs)).toBe('F1 x4 F2 x12 F3 x21 F4 x3');
     for (const r of rs) expect(r.results.outcome).toBe(RunOutcome.Wiped);
     expect(rs.map((r) => r.seed)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
   });
@@ -31,22 +31,23 @@ describe('autoRun soak bot', () => {
     expect(a).toEqual(b);
   });
 
-  it('runs_are_independent_without_the_temple', () => {
-    // Without Temple purchases nothing carries between runs (the Priest unlock is forced off each run), so run k of a soak from
-    // seed 1 is run 1 of a soak from seed k.
+  it('xp_carries_between_runs_even_without_the_temple', () => {
+    // Hero XP is earned win or lose, so run 1 is the same as a one-run soak from the same seed but later runs start with levelled heroes.
     const all = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 6 })).runAll();
+    const first = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 1 })).runAll();
+    expect(first[0].results).toEqual(all[0].results);
     const sixth = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 1, seed: 6 })).runAll();
-    expect(sixth[0].results).toEqual(all[5].results);
+    expect(sixth[0].results).not.toEqual(all[5].results);
   });
 
   it('temple_bot_buys_the_cheapest_item_first', () => {
     const m = makeMeta();
-    m.gold = 10;
+    m.gold = 160;
     const v = botVisitTemple(m);
-    // Damage ranks cost 3 Faith each at the Temple: the cheapest item, bought 100 ranks at a time (as many as affordable).
+    // Gear level 1 costs 150 Faith: the cheapest item (the stat blessings were removed Nov 30).
     expect(v.bought).toBe(1);
-    expect(statTempleLevel(m, 'Damage')).toBe(3);
-    expect(m.gold).toBe(1);
+    expect(gearTempleLevel(m, 'Warrior', GearSlot.Weapon) + gearTempleLevel(m, 'Warrior', GearSlot.Armor) + gearTempleLevel(m, 'Mage', GearSlot.Weapon) + gearTempleLevel(m, 'Mage', GearSlot.Armor)).toBe(1);
+    expect(m.gold).toBe(10);
     const rich = makeMeta();
     rich.gold = 0;
     expect(botVisitTemple(rich).bought).toBe(0);
@@ -55,7 +56,7 @@ describe('autoRun soak bot', () => {
 
   it('temple_soak_climbs', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, temple: true })).runAll();
-    expect(floors(rs)).toBe('F1 x3 F2 x2 F3 x2 F4 x2 F5 x4 F6 x5 F7 x10 F8 x5 F9 x7');
+    expect(floors(rs)).toBe('F1 x3 F2 x3 F3 x13 F4 x19 F5 x2');
     expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(6);
   });
 });

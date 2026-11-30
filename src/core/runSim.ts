@@ -101,7 +101,7 @@ export function simulateBotRun(data: CombatData, meta: MetaSave, opt: RunSimOpti
   let sim: CombatSim | undefined;
 
   bot.spendEssence = opt.botSpendsEssence;
-  flow.setEssenceContext(meta.unlockedStats, classAllowedStats(data));
+  flow.setEssenceContext([], classAllowedStats(data));
   flow.start(opt.seed, meta.priestUnlocked);
   const saveGold = (): void => {
     meta.gold += flow.consumeGoldDelta();

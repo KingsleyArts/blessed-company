@@ -5,9 +5,6 @@ import { data } from './combatTestKit';
 import { heroStatLines } from './heroSheet';
 import { MemoryMetaStore, RunManager } from './runManager';
 
-const value = (rm: RunManager, cls: string, key: string): string =>
-  rm.getHeroes().find((h) => h.className === cls)!.stats.find((s) => s.key === key)!.value;
-
 describe('hero sheets', () => {
   it('a new save shows the class base stats, crit stats locked, and who is owned', () => {
     const rm = new RunManager(data, new MemoryMetaStore());
@@ -25,29 +22,49 @@ describe('hero sheets', () => {
     expect(heroes.find((h) => h.className === 'Summoner')!.role).toBe('Healer');
   });
 
-  it('Crit Factor starts at 150% once unlocked (director, Nov 19)', () => {
+  it('hero levels: XP shows on the sheet and a level adds a little Damage, Health and Attack Speed', () => {
     const rm = new RunManager(data, new MemoryMetaStore());
-    rm.getMeta().gold = 1e9;
-    expect(rm.templeBuy('Stat:CritFactor')).toBe(true);
-    expect(value(rm, 'Warrior', 'CritFactor')).toBe('150%');
-    expect(rm.templeBuy('Level:CritFactor', 10)).toBe(true);
-    expect(value(rm, 'Warrior', 'CritFactor')).not.toBe('150%');
+    const w0 = rm.getHeroes().find((h) => h.className === 'Warrior')!;
+    expect(w0.level).toBe(1);
+    expect(w0.xp.have).toBe(0);
+    expect(w0.xp.need).toBeGreaterThan(0);
+    rm.getMeta().heroXp.set('Warrior', 100000);
+    const w1 = rm.getHeroes().find((h) => h.className === 'Warrior')!;
+    expect(w1.level).toBeGreaterThan(1);
+    const dmg = (h: typeof w0): number => parseFloat(h.stats.find((s) => s.key === 'Damage')!.value);
+    expect(dmg(w1)).toBeGreaterThan(dmg(w0));
   });
 
-  it('the sheet equals the hero at the start of a real fight, after blessings and gear', () => {
+  it('an unlocked stat is bought with Faith and grows with hero level', () => {
+    const rm = new RunManager(data, new MemoryMetaStore());
+    const crit = (): number => parseFloat(rm.getHeroes().find((h) => h.className === 'Warrior')!.stats.find((s) => s.key === 'CritChance')!.value);
+    rm.getMeta().gold = 300;
+    expect(rm.getTempleSnapshot().items.some((i) => i.id === 'Stat:CritChance')).toBe(true);
+    expect(rm.templeBuy('Stat:CritChance')).toBe(true);
+    expect(rm.getMeta().gold).toBe(0);
+    expect(rm.templeBuy('Stat:CritChance')).toBe(false);
+    expect(rm.getTempleSnapshot().items.some((i) => i.id === 'Stat:CritChance')).toBe(false);
+    const level1 = crit();
+    rm.getMeta().heroXp.set('Warrior', 100000);
+    expect(crit()).toBeGreaterThan(level1);
+    // a class that cannot use the stat gains nothing from it
+    const pCrit = (): string => rm.getHeroes().find((h) => h.className === 'Priest')!.stats.find((s) => s.key === 'CritChance')!.value;
+    const before = pCrit();
+    rm.getMeta().heroXp.set('Priest', 100000);
+    expect(pCrit()).toBe(before);
+  });
+
+  it('the sheet equals the hero at the start of a real fight, after levels and gear', () => {
     const rm = new RunManager(data, new MemoryMetaStore());
     rm.getMeta().gold = 1e9;
-    for (const id of ['Stat:CritChance', 'Stat:CritFactor', 'Stat:DefensePct']) expect(rm.templeBuy(id), id).toBe(true);
-    for (const id of ['Level:Damage', 'Level:Health', 'Level:AttackSpeed', 'Level:CritChance', 'Level:CritFactor', 'Level:DefensePct']) {
-      expect(rm.templeBuy(id, 7), id).toBe(true);
-    }
+    rm.getMeta().heroXp.set('Warrior', 400);
+    rm.getMeta().heroXp.set('Mage', 250);
     for (const id of ['Gear:Warrior:0', 'Gear:Warrior:1', 'Gear:Mage:0', 'Gear:Assassin:1']) expect(rm.templeBuy(id), id).toBe(true);
     expect(rm.setParty(['Warrior', 'Mage', 'Assassin'])).toBe(true);
     const sheets = rm.getHeroes();
-    expect(sheets[0].stats.find((s) => s.key === 'Damage')!.value).not.toBe('6');   // the purchases moved the numbers
     rm.startRunWithFights(4);
     const sim = rm.getSim()!;
-    const unlocked = (stat: string): boolean => rm.getMeta().unlockedStats.includes(stat);
+    const unlocked = (): boolean => false;
     for (const u of sim.getUnits().filter((x) => !x.enemy && !x.summon)) {
       const sheet = sheets.find((h) => h.className === u.name)!;
       expect(heroStatLines(u.stats, unlocked), u.name).toEqual(sheet.stats);

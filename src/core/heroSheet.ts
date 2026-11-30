@@ -1,7 +1,7 @@
 // The Heroes screen's hero sheets (director's mockup, Nov 19): every hero the game has, whether it is owned and in the party, and
-// the stats it would start a fight with: the class base plus Temple blessings plus Temple gear (in-run Essence is not included).
+// the stats it would start a fight with: the class base plus hero level plus Temple gear (in-run Essence is not included).
 // The numbers are read from a party unit built exactly as a fight builds it, so the screen cannot drift from combat. Hero levels
-// were cut for the prototype (orchestrator's recommendation, Nov 19). Pure rules code: no Phaser imports.
+// were cut on Nov 19 and came back on Nov 30 (heroLevel.ts). Pure rules code: no Phaser imports.
 import { cardDef, cardRankLabel, cardRanked, cardText } from './cards';
 import type { ClassDataRow } from './dataTypes';
 import { StatId, type StatResolver } from './statResolver';
@@ -35,6 +35,9 @@ export interface HeroSheet {
   active: boolean;
   /** Why it cannot be picked ("Not owned yet"), empty when owned. */
   note: string;
+  /** Hero level and XP progress (XP replaced the Temple's stat blessings, Nov 30): `have` of `need` XP into the level, none at the cap. */
+  level: number;
+  xp: { have: number; need: number; capped: boolean };
   stats: HeroStatLine[];
   skills: HeroSkill[];
 }

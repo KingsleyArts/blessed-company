@@ -10,7 +10,7 @@ import { kReportCss, reportDamageBody } from './reportView';
 import { amountLabel, formatCount } from '../core/uiText';
 import { buildFloorSizeDebug, type FloorSizeDebug } from './floorSizeDebug';
 
-export type TempleTab = 'blessings' | 'equipment' | 'heroes' | 'report' | 'settings';
+export type TempleTab = 'equipment' | 'heroes' | 'report' | 'settings';
 
 export interface TempleView {
   snapshot: TempleSnapshot;
@@ -50,7 +50,8 @@ export interface TempleActions {
 }
 
 const kCss = `
-.tp-bg { position: fixed; inset: 0; z-index: 9; background: #160c26 center / cover no-repeat; pointer-events: none; }
+.tp-astra { position: fixed; left: 0; bottom: 0; height: 96vh; max-width: 44vw; object-fit: contain; object-position: left bottom; z-index: 9; pointer-events: none; user-select: none; }
+.tp-bg { position: fixed; inset: 0; z-index: 8; background: #160c26 center / cover no-repeat; pointer-events: none; }
 .tp-root { position: fixed; inset: 0; z-index: 10; color: #f3ecdf; font-family: Georgia, "Times New Roman", serif;
   background: transparent; display: grid; box-sizing: border-box; overflow: hidden;
   --clear: 28vw; --nav: clamp(112px, 12vw, 200px); --head: clamp(54px, 17vh, 170px); --foot: clamp(46px, 13vh, 120px);
@@ -190,6 +191,9 @@ const kCss = `
 .hr-card { padding: 0.6em 0.8em; display: flex; flex-direction: column; gap: 0.25em; }
 .hr-card h2 { margin: 0; font-size: 1.5em; font-style: italic; color: #fbf3df; line-height: 1.1; }
 .hr-role { color: #e7d6ae; font-size: 0.9em; }
+.hr-xp { color: #fbf3df; font-size: 0.85em; margin-top: 0.15em; }
+.hr-xpbar { height: 0.55em; border: 1px solid var(--gold-dim); background: rgba(0, 0, 0, 0.45); border-radius: 2px; overflow: hidden; }
+.hr-xpfill { height: 100%; background: linear-gradient(180deg, #b78cf0, #6b3f9a); }
 .hr-cap { color: #b8a98f; font-size: 0.72em; border-bottom: 1px solid var(--gold-dim); padding-bottom: 0.3em; margin-bottom: 0.1em; }
 .hr-stat { display: grid; grid-template-columns: 1.3em minmax(0, 1fr) auto; align-items: center; gap: 0.5em; padding: 0.12em 0;
   border-bottom: 1px solid rgba(232, 200, 119, 0.14); }
@@ -304,10 +308,9 @@ function ensureStyle(): void {
 }
 
 const kTabs: { id: TempleTab; label: string; icon: string; title: string }[] = [
-  { id: 'blessings', label: 'Temple Blessings', icon: 'blessing', title: 'Temple Blessings' },
-  { id: 'report', label: 'Expedition Report', icon: 'report', title: 'Expedition Report' },
   { id: 'heroes', label: 'Heroes', icon: 'heroes', title: 'Heroes' },
   { id: 'equipment', label: 'Equipment', icon: 'equipment', title: 'Equipment' },
+  { id: 'report', label: 'Expedition Report', icon: 'report', title: 'Expedition Report' },
   { id: 'settings', label: 'Settings', icon: 'settings', title: 'Settings' },
 ];
 
@@ -356,10 +359,18 @@ export interface BuiltTemple {
 
 /** The Temple background on its own element. It stays in place while the page above it is rebuilt (tab, purchase), because a new
  *  element with the image flashes its dark fallback colour for a frame on iOS before the image paints (director, Nov 19). */
-export function buildTempleBackdrop(bg: string): HTMLElement {
+export function buildTempleBackdrop(bg: string, fallbackBg: string, astra: string): HTMLElement {
   ensureStyle();
   const back = el('div', 'tp-bg');
-  back.style.backgroundImage = `url("${bg}")`;
+  back.style.backgroundImage = `url("${bg}"), url("${fallbackBg}")`;   // the office; the old temple picture shows only if the office file is missing
+  // Astra stands to the left as her own transparent layer (director Nov 30), above the office and below the page.
+  const img = document.createElement('img');
+  img.className = 'tp-astra';
+  img.alt = '';
+  img.draggable = false;
+  img.src = astra;
+  img.onerror = () => img.remove();
+  back.appendChild(img);
   return back;
 }
 
@@ -375,7 +386,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   const bic = el('span', 'ic');
   bic.appendChild(icon('temple'));
   const words = el('div');
-  words.append(el('h1', '', 'Temple'), el('p', '', 'Prepare your next expedition with blessings and permanent upgrades.'));
+  words.append(el('h1', '', 'Hero Training Department'), el('p', '', 'Train your heroes and prepare your next expedition.'));
   brand.append(bic, words);
   const cur = el('div', 'tp-cur');
   const faith = el('div', 'tp-pill faith');
@@ -394,7 +405,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   const title = el('div', 'tp-ptitle');
   title.append(icon('blessing'), kTabs.find((t) => t.id === v.tab)?.title ?? '');
   panel.appendChild(title);
-  if (v.tab === 'blessings' || v.tab === 'equipment') {
+  if (v.tab === 'equipment') {
     const tools = el('div', 'tp-tools');
     for (let i = 0; i < 4; ++i) tools.appendChild(btn(`tp-amt${i === v.amountMode ? ' on' : ''}`, () => a.amount(i), amountLabel(i)));
     panel.appendChild(tools);
@@ -447,6 +458,15 @@ const kHeroTint: Record<string, string> = {
   Warrior: '#b8443c', Mage: '#4a62c9', Assassin: '#3f9a5c', Priest: '#c9ad3e', Barbarian: '#c0702e', Summoner: '#8a4fc0',
 };
 
+/** The hero's XP bar: full at the level cap. */
+function xpBar(h: { xp: { have: number; need: number; capped: boolean } }): HTMLElement {
+  const bar = el('div', 'hr-xpbar');
+  const fill = el('div', 'hr-xpfill');
+  fill.style.width = `${h.xp.capped ? 100 : Math.max(0, Math.min(100, (h.xp.have / Math.max(1, h.xp.need)) * 100))}%`;
+  bar.appendChild(fill);
+  return bar;
+}
+
 function token(h: { className: string; label: string }): HTMLElement {
   const t = el('span', 'hr-tok');
   t.style.background = `url("${heroArt(h.className, 'face')}") center / cover no-repeat, ${kHeroTint[h.className] ?? '#777'}`;
@@ -473,7 +493,7 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
   if (!h.owned) art.classList.add('locked');
 
   const card = el('div', 'hr-box hr-card');
-  card.append(el('h2', '', h.label), el('div', 'hr-role', h.role), el('div', 'hr-cap', 'Base stats with Temple blessings and gear'));
+  card.append(el('h2', '', h.label), el('div', 'hr-role', h.role), el('div', 'hr-xp', h.xp.capped ? `Level ${h.level} (max)` : `Level ${h.level}: ${h.xp.have} / ${h.xp.need} XP`), xpBar(h), el('div', 'hr-cap', 'Base stats with hero level and gear'));
   for (const s of h.stats) {
     const row = el('div', `hr-stat${s.locked ? ' locked' : ''}`);
     row.append(icon(kStatIcon[s.key] ?? 'blessing'), el('span', '', s.label), el('span', 'v', s.value));
@@ -546,17 +566,9 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
 
 function tabBody(v: TempleView, a: TempleActions): HTMLElement {
   const t = v.snapshot;
-  if (v.tab === 'blessings' || v.tab === 'equipment') {
+  if (v.tab === 'equipment') {
     const grid = el('div', 'tp-grid');
-    if (v.tab === 'equipment') {
-      for (const it of t.items.filter((i) => i.column === 0)) grid.appendChild(itemCard(it, a.buy));
-      return grid;
-    }
-    // Stats (unlock, then upgrade) and Party Luck, the mockup's middle and right columns.
-    grid.appendChild(el('h3', 'tp-sub', 'Stats: unlock, then upgrade'));
-    for (const it of t.items.filter((i) => i.column === 1)) grid.appendChild(itemCard(it, a.buy));
-    grid.appendChild(el('h3', 'tp-sub', 'Party Luck'));
-    for (const it of t.items.filter((i) => i.column === 2)) grid.appendChild(itemCard(it, a.buy));
+    for (const it of t.items.filter((i) => i.column === 0)) grid.appendChild(itemCard(it, a.buy));
     return grid;
   }
   if (v.tab === 'heroes') return heroesBody(v, a);

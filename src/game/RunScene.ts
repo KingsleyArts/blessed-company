@@ -182,7 +182,7 @@ export class RunScene extends Phaser.Scene {
   /** New Game in `slot` (empty, or just erased): fresh progress, then the Temple. */
   private startNewGame(slot: number): void {
     this.useSlot(slot);
-    const info: SlotInfo = { name: defaultSlotName(slot), savedAt: Date.now(), playSeconds: 0, location: 'Temple', place: 'temple', party: [] };
+    const info: SlotInfo = { name: defaultSlotName(slot), savedAt: Date.now(), playSeconds: 0, location: 'Company Office', place: 'temple', party: [] };
     this.store.setInfo(slot, info);
     this.showTemple();
     this.writeSlotInfo();
@@ -206,7 +206,7 @@ export class RunScene extends Phaser.Scene {
     const flow = this.rm.getFlow();
     const run = flow.getRun();
     const active = flow.active();
-    let location = 'Temple';
+    let location = 'Company Office';
     if (active) {
       const node = run.floor.nodes[run.currentNode];
       location = `Goblin Cave - Floor ${run.floorNumber}${node ? ` - ${roomTypeName(node.type)}` : ''}`;
@@ -225,7 +225,7 @@ export class RunScene extends Phaser.Scene {
     const r = this.rm.getRunResults();
     if (r.valid) {
       const report: ExpeditionReport = {
-        victory: r.victory, lines: formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor),
+        victory: r.victory, lines: formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp),
         damage: r.damage, rooms: r.rooms,
       };
       if (slot !== undefined) {
@@ -296,9 +296,9 @@ export class RunScene extends Phaser.Scene {
   private showResults(): void {
     const r = this.rm.getRunResults();
     if (!r.valid) return;
-    const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor);
+    const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp);
     this.overlay.showResults(r.victory, lines, [
-      { label: 'Temple', cls: 'blue', onClick: () => this.showTemple() },
+      { label: 'Company Office', cls: 'blue', onClick: () => this.showTemple() },
       { label: 'New Run', cls: 'go', onClick: () => this.newRun() },
     ]);
   }

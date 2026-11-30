@@ -13,7 +13,7 @@ export function buyRefusalText(r: BuyRefusal): string {
     case BuyRefusal.NoCharacter: return 'No such character';
     case BuyRefusal.UnknownStat: return 'Unknown stat';
     case BuyRefusal.NotAllowedForClass: return 'Not available for this class';
-    case BuyRefusal.StatLocked: return 'Locked: unlock it at the Temple first';
+    case BuyRefusal.StatLocked: return 'Locked: unlock it at the Company Office first';
     case BuyRefusal.MaxRank: return 'Max rank reached';
     case BuyRefusal.NotEnoughEssence: return 'Not enough Essence';
     case BuyRefusal.BadAmount: return 'Bad amount';

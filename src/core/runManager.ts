@@ -13,14 +13,13 @@ import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfi
 import { kNoUnit, type UnitId } from './eventBus';
 import { applyEssenceToSim, kEssenceAppliesToRunningFight } from './essenceApply';
 import { StatId } from './statResolver';
-import { shippedEssenceConfig, type EssenceStatDef } from './essenceConfig';
 import { normalizeFloorSize, type FloorSize } from './floorGenerator';
 import { BuyRefusal, type BuyResult } from './essenceSidebar';
 import { RoomType, type Dir } from './floorGenerator';
 import { applyGearToSim, gearLevel } from './gearApply';
 import { kMetaMaxGold, makeMeta, parseMeta, resetProgress, serializeMeta, type MetaSave } from './metaSave';
 import { MiracleKind, MiracleResult } from './miracleGauge';
-import { RosterResult, activeParty, heroLockNote, kActiveSlots, kLockedHeroes, rosterIsActive, rosterOwns, rosterPriestClass, toggleActiveHero } from './roster';
+import { RosterResult, activeParty, ownedHeroes, heroLockNote, kActiveSlots, kLockedHeroes, rosterIsActive, rosterOwns, rosterPriestClass, toggleActiveHero } from './roster';
 import { RunBot } from './runBot';
 import type { AutoMode } from './runAuto';
 import { RunStats, type DamageReport, type RoomDamage } from './runStats';
@@ -32,11 +31,10 @@ import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, partyHpFraction } from './runSim';
 import { ModKind, ModSource } from './statResolver';
-import {
-  GearSlot, buyGear, buyPartyLuck, buyStatRanks, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel,
-  kGearSlotCount, partyLuckBonus, partyLuckNextCost, partyLuckRank, statNextCost, statTempleLevel, statUnlocked,
-} from './temple';
-import { formatBonus, formatRawBonus, templeLuckLabel, templeStatLabel } from './uiText';
+import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, statUnlocked } from './temple';
+import { shippedEssenceConfig } from './essenceConfig';
+import { templeStatLabel } from './uiText';
+import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
 
 /** Why the run changed (ETolRunChange). Read the snapshots again after any of them. */
 export enum RunChange {
@@ -107,6 +105,8 @@ export interface RunResultsView {
   kills: number;
   roomsCleared: number;
   bestFloor: number;
+  /** Hero XP each hero on the expedition earned, and who levelled up. */
+  xp: { gained: number; levelUps: string[] };
   /** Expedition Report breakdowns (empty until a run has been fought). */
   damage: DamageReport;
   rooms: RoomDamage[];
@@ -155,7 +155,7 @@ export interface SidebarSnapshot {
   appliesToRunningFight: boolean;
 }
 
-/** FTolTempleItem. id: "Gear:<Class>:<0|1>", "Stat:<name>" (unlock), "Level:<name>" (ranks), "Luck:<name>". */
+/** FTolTempleItem. id: "Gear:<Class>:<0|1>" (the stat blessings were removed Nov 30). */
 export interface TempleItem {
   id: string;
   column: number;
@@ -202,7 +202,6 @@ export interface NextRunSetup { startFloor: number; priest: boolean }
 const kAutoFirstStepDelay = 0.25;   // seconds before the first Auto step after the button
 const kMaxStepsPerFrame = 128;
 const kTempleClasses = ['Warrior', 'Mage'];   // the classes the Temple sells gear for (as in Unreal)
-const kTempleLuck = ['EssencePerKill', 'EssencePerRoom', 'GoldPerRoom'];
 const kHeroes = kHeroOrder;
 
 interface Timer { at: number; fn: () => void }
@@ -370,13 +369,6 @@ export class RunManager {
   private applyMetaToFlow(flow: RunFlow = this.flow): void {
     flow.setPermanentGear(this.opts.permanentGear ? this.meta.gearLevels : undefined);
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
-    flow.setTempleLevels(this.meta.statLevels);
-    flow.setPartyLuck({
-      essencePerKill: partyLuckBonus(this.meta, 'EssencePerKill'),
-      essencePerRoom: partyLuckBonus(this.meta, 'EssencePerRoom'),
-      goldPerKill: partyLuckBonus(this.meta, 'GoldPerKill'),
-      goldPerRoom: partyLuckBonus(this.meta, 'GoldPerRoom'),
-    });
   }
 
   /** Testing builds: the size of floors built from now on (the current floor keeps its layout). */
@@ -395,6 +387,12 @@ export class RunManager {
     this.saveMeta();
   }
 
+  /** The best floor and the party when the run began (for the new-best XP bonus and who earns the XP). */
+  private bestAtStart = 0;
+  private runParty: string[] = [];
+  /** What the last expedition paid each hero (for the results card). */
+  private lastXp: { gained: number; levelUps: string[] } = { gained: 0, levelUps: [] };
+
   private flowStart(seed: number, testSetup: boolean): void {
     this.flow = this.newFlow();
     const debug = testSetup ? this.armedDebug : undefined;
@@ -412,7 +410,9 @@ export class RunManager {
     this.grantStartingPriest();
     if (this.opts.priestFromStart) this.flow.setPriestStart(this.meta.bestFloor < 2);
     this.applyMetaToFlow();
-    this.flow.setStartParty(activeParty(this.meta));
+    this.bestAtStart = this.meta.bestFloor;
+    this.runParty = activeParty(this.meta);
+    this.flow.setStartParty(this.runParty);
     this.flow.setPriestOwned(this.meta.priestUnlocked);
     const priest = testSetup && this.nextRun.priest;
     const startFloor = testSetup ? this.nextRun.startFloor : 1;
@@ -426,6 +426,7 @@ export class RunManager {
     if (!this.sim) return;
     applyEssenceToSim(this.sim, this.flow.getSidebar());
     applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear());
+    applyLevelsToSim(this.sim, this.meta);
     this.applyCardsToSim();
   }
 
@@ -1191,10 +1192,20 @@ export class RunManager {
     if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
   }
 
+  /** Every hero on the expedition earns the XP (the rescued Priestess too); benched owned heroes earn a share. */
+  private awardRunXp(r: RunResults): void {
+    const base = this.runParty.length > 0 ? this.runParty : activeParty(this.meta);
+    const party = r.priestRescued && !base.includes(rosterPriestClass()) ? [...base, rosterPriestClass()] : base;
+    const xp = expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart);
+    const a = awardXp(this.meta, party, ownedHeroes(this.meta), xp);
+    this.lastXp = { gained: Math.round(xp), levelUps: a.levelUps.map((l) => `${heroLabel(l.className)} reached level ${l.to}`) };
+  }
+
   private finishRun(): void {
     const r = this.flow.getResults();
     if (!this.debugRun) {
       if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
+      this.awardRunXp(r);
       this.saveMeta();
       this.runSaveText = undefined;   // an ended run has nothing to continue
       this.notify(RunChange.RunSaved);
@@ -1224,13 +1235,13 @@ export class RunManager {
     const r: RunResults = this.flow.getResults();
     const out: RunResultsView = {
       valid: false, victory: false, outcome: '', floorReached: 0, essenceEarned: 0, goldEarned: 0, seed: 0n, causeOfDeath: '', killerName: '',
-      priestRescued: false, kills: 0, roomsCleared: 0, bestFloor: 0, damage: { total: 0, heroes: [] }, rooms: [],
+      priestRescued: false, kills: 0, roomsCleared: 0, bestFloor: 0, xp: { gained: 0, levelUps: [] }, damage: { total: 0, heroes: [] }, rooms: [],
     };
     if (this.flow.active() || r.outcome === RunOutcome.InProgress) return out;
     return {
       valid: true, victory: r.outcome === RunOutcome.Victory, outcome: runOutcomeName(r.outcome), floorReached: r.floorReached,
       essenceEarned: r.essenceEarned, goldEarned: r.goldEarned, seed: BigInt(r.seed), causeOfDeath: r.causeOfDeath, killerName: r.killerName,
-      priestRescued: r.priestRescued, kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.meta.bestFloor,
+      priestRescued: r.priestRescued, kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.meta.bestFloor, xp: this.lastXp,
       damage: this.stats.damageReport(), rooms: this.stats.roomReport(),
     };
   }
@@ -1341,7 +1352,8 @@ export class RunManager {
   }
 
   // ------------------------------------------------------------------------------------------ Temple and party picker
-  getTempleSnapshot(amount = 1): TempleSnapshot {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the amount bar belonged to the stat blessings (removed Nov 30); kept for the callers
+  getTempleSnapshot(_amount = 1): TempleSnapshot {
     this.ensureMetaLoaded();
     const m = this.meta;
     const s: TempleSnapshot = { valid: false, essence: m.gold, items: [], roster: [] };
@@ -1376,45 +1388,18 @@ export class RunManager {
       }
     }
     for (const def of shippedEssenceConfig().stats) {
-      const unlocked = def.tier === 0 || statUnlocked(m, def.name);
-      const name = templeStatLabel(def.name);
-      if (!unlocked) {
-        s.items.push({
-          column: 1, id: `Stat:${def.name}`, label: `Unlock ${name}`, detail: `Then buyable with Essence for ${statClassesText(def)}`,
-          maxLevel: 1, level: 0, cost: cfg.statUnlockCost, maxed: false, canBuy: m.gold >= cfg.statUnlockCost,
-        });
-        continue;
-      }
-      const level = statTempleLevel(m, def.name);
-      const cost = statNextCost(def, level);
-      const per = def.unit === '' ? formatBonus(def.bonusPerRank).slice(1) : formatRawBonus(def.bonusPerRank, def.unit).slice(1);
-      const it: TempleItem = {
-        column: 1, id: `Level:${def.name}`, label: name, detail: `+${per} per rank, ${statClassesText(def)}`, level, maxLevel: def.maxRank,
-        maxed: cost < 0, cost: Math.max(0, cost), canBuy: cost >= 0 && m.gold >= cost,
-      };
-      if (it.canBuy && amount !== 1) {
-        let sum = 0;
-        let n = 0;
-        for (let rank = level; rank < def.maxRank && (amount < 0 || n < amount); ++rank, ++n) sum += statNextCost(def, rank);
-        if (amount > 0) {
-          it.cost = Math.min(sum, 2147483647);
-          it.canBuy = n > 0 && sum <= m.gold;
-        }
-      }
-      s.items.push(it);
-    }
-    for (const luck of kTempleLuck) {
-      const level = partyLuckRank(m, luck);
-      const cost = partyLuckNextCost(cfg, level);
+      if (def.tier < 1 || statUnlocked(m, def.name)) continue;
       s.items.push({
-        column: 2, id: `Luck:${luck}`, label: templeLuckLabel(luck), detail: `+${Math.round(cfg.partyLuckBonusPerRank * 100)}% per rank, up to +100%`,
-        level, maxLevel: cfg.partyLuckMaxRank, maxed: cost < 0, cost: Math.max(0, cost), canBuy: cost >= 0 && m.gold >= cost,
+        column: 1, id: `Stat:${def.name}`, label: `Unlock ${templeStatLabel(def.name)}`,
+        detail: `Grows with hero level for ${def.classes.length === 0 ? 'every class' : def.classes.join(', ')}`,
+        maxLevel: 1, level: 0, cost: cfg.statUnlockCost, maxed: false, canBuy: m.gold >= cfg.statUnlockCost,
       });
     }
     return s;
   }
 
-  templeBuy(itemId: string, amount = 1): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the amount only applied to the removed stat ranks
+  templeBuy(itemId: string, _amount = 1): boolean {
     if (this.flow.active()) return false;
     this.ensureMetaLoaded();
     const parts = itemId.split(':');
@@ -1423,16 +1408,11 @@ export class RunManager {
       const r = toggleActiveHero(this.meta, parts[1]);
       if (r !== RosterResult.Added && r !== RosterResult.Removed) return false;
       ok = true;
+    } else if (parts.length === 2 && parts[0] === 'Stat') {
+      ok = buyStatUnlock(this.meta, parts[1]).ok;
     } else if (parts.length === 3 && parts[0] === 'Gear') {
       if (this.opts.permanentGear) return false;
       ok = buyGear(this.meta, parts[1], parts[2] === '0' ? GearSlot.Weapon : GearSlot.Armor).ok;
-    } else if (parts.length === 2 && parts[0] === 'Stat') {
-      ok = buyStatUnlock(this.meta, parts[1]).ok;
-    } else if (parts.length === 2 && parts[0] === 'Level') {
-      const def = shippedEssenceConfig().find(parts[1]);
-      if (def && (def.tier === 0 || statUnlocked(this.meta, def.name))) ok = buyStatRanks(this.meta, def, amount).ok;
-    } else if (parts.length === 2 && parts[0] === 'Luck') {
-      ok = buyPartyLuck(this.meta, parts[1]).ok;
     }
     if (!ok) return false;
     this.saveMeta();
@@ -1477,6 +1457,7 @@ export class RunManager {
       side.reset([cls]);
       applyEssenceToSim(sim, side);
       applyGearToSim(sim, this.meta, new Map());
+      applyLevelsToSim(sim, this.meta);
       const u = sim.getUnit(id);
       if (!u) continue;
       const roster = cls === rosterPriestClass() || cls === 'Warrior' || cls === 'Mage' || cls === 'Assassin';
@@ -1484,6 +1465,7 @@ export class RunManager {
       out.push({
         className: cls, label: heroLabel(cls), role: roleLabel(row.RoleTag), owned, active: owned && rosterIsActive(this.meta, cls),
         note: owned ? '' : kLockedHeroes.includes(cls) ? heroLockNote : roster ? 'Not owned yet' : 'Cannot be recruited yet',
+        level: heroLevel(this.meta, cls), xp: (({ have, need, capped }) => ({ have, need, capped }))(heroXpProgress(this.meta, cls)),
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
       });
@@ -1550,10 +1532,6 @@ export class RunManager {
     }
     return false;
   }
-}
-
-function statClassesText(d: EssenceStatDef): string {
-  return d.classes.length === 0 ? 'every class' : d.classes.join(', ');
 }
 
 /** FMath::Rand-style seed for a new run (any positive integer below 2^53). */

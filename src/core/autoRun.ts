@@ -13,7 +13,6 @@ import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, type CombatConfig } from './combatSim';
 import { kNoUnit } from './eventBus';
 import { applyEssenceToSim } from './essenceApply';
-import { shippedEssenceConfig, type EssenceStatDef } from './essenceConfig';
 import { RoomType } from './floorGenerator';
 import { applyGearToSim } from './gearApply';
 import { kMetaMaxGold, makeMeta, resetProgress, type MetaSave } from './metaSave';
@@ -21,10 +20,9 @@ import { activeParty, kActiveSlots, rosterPriestClass, toggleActiveHero } from '
 import { RunBot } from './runBot';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, type FightSpec, type RunResults } from './runFlow';
 import { exitRoomRevive, partyHpFraction } from './runSim';
-import {
-  GearSlot, buyGear, buyStatRanks, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearSlotCount, partyLuckBonus,
-  statNextCost, statTempleLevel, statUnlocked,
-} from './temple';
+import { GearSlot, buyGear, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearSlotCount } from './temple';
+import { applyLevelsToSim, awardXp, expeditionXp } from './heroLevel';
+import { ownedHeroes } from './roster';
 
 export interface AutoRunParams {
   /** First run seed; each following run uses seed + 1 (0 is not random here: the caller picks). */
@@ -54,7 +52,6 @@ export interface TempleVisit {
   faithLeft: number;
   /** "Warrior 2/1 Mage 1/1 Priest 0/0" (weapon/armor Temple levels). */
   gear: string;
-  statsUnlocked: number;
 }
 
 export interface AutoRunRecord {
@@ -115,25 +112,24 @@ export class AutoRunSession {
     this.sim?.setPartyEntry(door);
   }
 
+  private bestAtStart = 0;
+  private runParty: string[] = [];
+
   private pushEssenceToSim(): void {
     if (!this.sim) return;
     applyEssenceToSim(this.sim, this.flow.getSidebar());
     applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear());
+    applyLevelsToSim(this.sim, this.meta);
   }
 
   // ---------------------------------------------------------------------------------------- run manager steps
   private flowStart(seed: number): void {
     this.flow = new RunFlow();
     this.meta.priestUnlocked = false;
-    this.flow.setEssenceContext(this.meta.unlockedStats, new Map());
-    this.flow.setTempleLevels(this.meta.statLevels);
-    this.flow.setPartyLuck({
-      essencePerKill: partyLuckBonus(this.meta, 'EssencePerKill'),
-      essencePerRoom: partyLuckBonus(this.meta, 'EssencePerRoom'),
-      goldPerKill: partyLuckBonus(this.meta, 'GoldPerKill'),
-      goldPerRoom: partyLuckBonus(this.meta, 'GoldPerRoom'),
-    });
-    this.flow.setStartParty(activeParty(this.meta));
+    this.flow.setEssenceContext([], new Map());
+    this.bestAtStart = this.meta.bestFloor;
+    this.runParty = activeParty(this.meta);
+    this.flow.setStartParty(this.runParty);
     this.flow.setPriestOwned(this.meta.priestUnlocked);
     this.flow.start(seed, false, 1);
   }
@@ -274,6 +270,8 @@ export class AutoRunSession {
   private finishRun(): void {
     const r = this.flow.getResults();
     if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
+    const party = r.priestRescued && !this.runParty.includes(rosterPriestClass()) ? [...this.runParty, rosterPriestClass()] : this.runParty;
+    awardXp(this.meta, party, ownedHeroes(this.meta), expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart));
     const rec: AutoRunRecord = {
       run: this.records.length + 1, seed: Number(r.seed), results: r, fights: this.fights, faithAfterRun: this.meta.gold,
     };
@@ -290,8 +288,8 @@ interface TempleItem {
   buy: () => boolean;
 }
 
-/** GetTempleSnapshot(1) without the luck column, in snapshot order: gear (Warrior W/A, Mage W/A), then every sidebar stat. */
-function templeItems(meta: MetaSave, stats: readonly EssenceStatDef[]): TempleItem[] {
+/** GetTempleSnapshot(1), in snapshot order: gear (Warrior W/A, Mage W/A). The stat blessings were removed (Nov 30). */
+function templeItems(meta: MetaSave): TempleItem[] {
   const cfg = defaultTempleConfig();
   const items: TempleItem[] = [];
   for (const cls of kTempleClasses) {
@@ -302,32 +300,21 @@ function templeItems(meta: MetaSave, stats: readonly EssenceStatDef[]): TempleIt
       items.push({ cost, buy: () => buyGear(meta, cls, s).ok });
     }
   }
-  for (const def of stats) {
-    if (def.tier === 0 || statUnlocked(meta, def.name)) {
-      const cost = statNextCost(def, statTempleLevel(meta, def.name));
-      if (cost < 0 || meta.gold < cost) continue;
-      items.push({ cost, buy: () => buyStatRanks(meta, def, 100).ok });
-    } else {
-      if (meta.gold < cfg.statUnlockCost) continue;
-      items.push({ cost: cfg.statUnlockCost, buy: () => buyStatUnlock(meta, def.name).ok });
-    }
-  }
   return items;
 }
 
 /** URunManager::BotVisitTemple: cheapest affordable item first (the first one wins a tie), until nothing is affordable. */
 export function botVisitTemple(meta: MetaSave): TempleVisit {
-  const stats = shippedEssenceConfig().stats;
   let bought = 0;
   for (let guard = 0; guard < 600; ++guard) {
     let pick: TempleItem | undefined;
-    for (const it of templeItems(meta, stats)) if (!pick || it.cost < pick.cost) pick = it;
+    for (const it of templeItems(meta)) if (!pick || it.cost < pick.cost) pick = it;
     if (!pick || !pick.buy()) break;
     ++bought;
   }
   const gear = ['Warrior', 'Mage', 'Priest']
     .map((c) => `${c} ${gearTempleLevel(meta, c, GearSlot.Weapon)}/${gearTempleLevel(meta, c, GearSlot.Armor)}`).join(' ');
-  return { bought, faithLeft: meta.gold, gear, statsUnlocked: meta.unlockedStats.length };
+  return { bought, faithLeft: meta.gold, gear };
 }
 
 export { RunOutcome };
