@@ -161,6 +161,8 @@ export class CardDeck {
   pending = 0;
   /** The offer being shown (ids), empty when none. */
   offer: string[] = [];
+  /** Essences the Sanctum has not unlocked yet: never offered as new picks (set by the run manager; survives reset). */
+  locked = new Set<string>();
 
   reset(): void { this.taken.clear(); this.ranks.clear(); this.pending = 0; this.offer = []; this.offerKind = 'new'; }
   rankOf(id: string): number { return this.ranks.get(id) ?? kMaxRank; }
@@ -189,7 +191,7 @@ export class CardDeck {
   eligible(d: CardDef, party: readonly string[]): boolean {
     if (d.owner !== '*' && !party.includes(d.owner)) return false;
     if (d.needs.some((n) => !party.includes(n))) return false;
-    if (this.has(d.owner, d.id)) return false;
+    if (this.has(d.owner, d.id) || this.locked.has(d.id)) return false;
     const mine = this.ownedBy(d.owner);
     if (d.vs.some((v) => mine.includes(v))) return false;
     if (d.rarity === 'epic' && mine.some((id) => cardDef(id)?.rarity === 'epic')) return false;   // one Epic per hero

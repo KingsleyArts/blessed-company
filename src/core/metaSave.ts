@@ -21,6 +21,10 @@ export interface MetaSave {
   unlockedStats: string[];
   /** Class -> promotion branch id (v3, see promotion.ts). */
   heroPath: Map<string, string>;
+  /** Sanctum upgrade ranks, unlocked Rare and Epic Essence ids, and the Vows chosen for the next expedition (v3). */
+  sanctum: Map<string, number>;
+  essenceUnlocks: string[];
+  vows: string[];
   activeParty: string[];
   masterVolume: number;
   defaultSpeed: number;
@@ -28,14 +32,14 @@ export interface MetaSave {
 
 export function makeMeta(): MetaSave {
   return {
-    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(),
+    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], masterVolume: 1.0, defaultSpeed: 1,
   };
 }
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
-    ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), activeParty: [...m.activeParty],
+    ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty],
   };
 }
 
@@ -50,6 +54,9 @@ export function resetProgress(m: MetaSave): void {
   m.heroXp = new Map();
   m.unlockedStats = [];
   m.heroPath = new Map();
+  m.sanctum = new Map();
+  m.essenceUnlocks = [];
+  m.vows = [];
 }
 
 /** std::map's order (byte-wise for ASCII keys). */
@@ -63,6 +70,7 @@ export function metaEquals(a: MetaSave, b: MetaSave): boolean {
   return a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor &&
     mapsEqual(a.gearLevels, b.gearLevels) && mapsEqual(a.heroXp, b.heroXp) && a.masterVolume === b.masterVolume && a.defaultSpeed === b.defaultSpeed &&
     arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
+    mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
     a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v);
 }
 
@@ -86,6 +94,11 @@ export function serializeMeta(m: MetaSave): string {
   };
   levels('gearLevels', m.gearLevels);
   levels('heroXp', m.heroXp);
+  levels('sanctum', m.sanctum);
+  out += `cardUnlocks=${m.essenceUnlocks.join('|')}
+`;
+  out += `vows=${m.vows.join('|')}
+`;
   out += `heroPath=${[...m.heroPath].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${v}`).join('|')}\n`;
   out += `unlockedStats=${m.unlockedStats.join('|')}
 `;
@@ -151,14 +164,18 @@ export function parseMeta(text: string): MetaParseResult {
       if (iv === undefined) { bad('bestFloor'); continue; }
       if (iv < 0 || iv > 100000) { r.warnings.push('bestFloor out of range, clamped'); iv = iv < 0 ? 0 : 100000; }
       r.meta.bestFloor = iv;
+    } else if (key === 'cardUnlocks') {
+      for (const t of cells(val)) if (t !== '' && !r.meta.essenceUnlocks.includes(t)) r.meta.essenceUnlocks.push(t);
+    } else if (key === 'vows') {
+      for (const t of cells(val)) if (t !== '' && !r.meta.vows.includes(t)) r.meta.vows.push(t);
     } else if (key === 'heroPath') {
       for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v); }
     } else if (key === 'unlockedStats') {
       for (const t of cells(val)) if (t !== '' && !r.meta.unlockedStats.includes(t)) r.meta.unlockedStats.push(t);
     } else if (key === 'activeParty') {
       for (const t of cells(val)) if (t !== '' && r.meta.activeParty.length < 8) r.meta.activeParty.push(t);
-    } else if (key === 'gearLevels' || key === 'heroXp' || key === 'partyLuck' || key === 'statLevels') {
-      const dst = key === 'gearLevels' ? r.meta.gearLevels : key === 'heroXp' ? r.meta.heroXp : key === 'partyLuck' ? legacy.partyLuck : legacy.statLevels;
+    } else if (key === 'gearLevels' || key === 'heroXp' || key === 'sanctum' || key === 'partyLuck' || key === 'statLevels') {
+      const dst = key === 'gearLevels' ? r.meta.gearLevels : key === 'heroXp' ? r.meta.heroXp : key === 'sanctum' ? r.meta.sanctum : key === 'partyLuck' ? legacy.partyLuck : legacy.statLevels;
       for (const t of cells(val)) {
         if (t === '') continue;
         const colon = t.lastIndexOf(':');

@@ -7,10 +7,10 @@ import { kActiveSlots } from '../core/roster';
 import type { TempleItem, TempleSnapshot } from '../core/runManager';
 import type { ExpeditionReport } from '../core/expeditionReport';
 import { kReportCss, reportDamageBody } from './reportView';
-import { amountLabel, formatCount } from '../core/uiText';
+import { formatCount } from '../core/uiText';
 import { buildFloorSizeDebug, type FloorSizeDebug } from './floorSizeDebug';
 
-export type TempleTab = 'equipment' | 'heroes' | 'report' | 'settings';
+export type TempleTab = 'equipment' | 'heroes' | 'sanctum' | 'vows' | 'report' | 'settings';
 
 export interface TempleView {
   snapshot: TempleSnapshot;
@@ -145,6 +145,8 @@ const kCss = `
 .tp-card .cost svg { width: 1.05em; height: 1.05em; color: #ffd36b; fill: #ffd36b; }
 .tp-card:not(.buy) .cost { color: #a39a90; } .tp-card:not(.buy) .cost svg { color: #8d8478; fill: #8d8478; }
 .tp-card.max .cost { color: #b9f0b0; }
+/* ON vows */
+.tp-card.on { border-color: #fbe3a0; background: rgba(120, 80, 170, 0.45); }
 .tp-card.gained { opacity: 1; } .tp-card.gained .cost { color: #b9f0b0; font-size: 1.15em; } .tp-card.gained:disabled { color: inherit; }
 .tp-rows { max-width: 34em; }
 .tp-row { display: flex; justify-content: space-between; gap: 24px; font-size: clamp(13px, 2.4vh, 21px); padding: 3px 0; color: #d6cbbd;
@@ -314,6 +316,8 @@ function ensureStyle(): void {
 const kTabs: { id: TempleTab; label: string; icon: string; title: string }[] = [
   { id: 'heroes', label: 'Heroes', icon: 'heroes', title: 'Heroes' },
   { id: 'equipment', label: 'Equipment', icon: 'equipment', title: 'Equipment' },
+  { id: 'sanctum', label: 'Sanctum', icon: 'blessing', title: 'Sanctum: spend Faith on how expeditions begin' },
+  { id: 'vows', label: 'Vows', icon: 'flame', title: 'Vows: a harder expedition pays more' },
   { id: 'report', label: 'Expedition Report', icon: 'report', title: 'Expedition Report' },
   { id: 'settings', label: 'Settings', icon: 'settings', title: 'Settings' },
 ];
@@ -321,6 +325,9 @@ const kTabs: { id: TempleTab; label: string; icon: string; title: string }[] = [
 function itemIcon(it: TempleItem): string {
   const l = it.label.toLowerCase();
   if (it.id.startsWith('Stat:')) return 'lock';
+  if (it.id.startsWith('Vow:')) return it.locked ? 'lock' : 'flame';
+  if (it.id.startsWith('Essence:')) return 'crystal';
+  if (it.id.startsWith('Sanctum:')) return 'blessing';
   if (l.includes('weapon')) return 'sword';
   if (l.includes('armor') || l.includes('defense')) return 'shield';
   if (l.includes('health') || l.includes('heal')) return 'heart';
@@ -340,12 +347,14 @@ function itemCard(it: TempleItem, buy: (id: string) => void): HTMLButtonElement 
   const ic = el('span', 'ic');
   ic.appendChild(icon(itemIcon(it)));
   const cost = el('span', 'cost');
-  if (it.gained) cost.textContent = `+${it.level}`;
+  if (it.on !== undefined) cost.textContent = it.locked ? it.locked : it.on ? 'ON' : 'OFF';
+  else if (it.gained) cost.textContent = `+${it.level}`;
   else if (it.maxed) cost.textContent = unlock ? 'Owned' : 'MAX';
   else cost.append(icon('faith'), formatCount(it.cost));
   b.title = `${it.label}: ${it.detail}`;   // the full text when the card cuts it short
   const side = el('span', 'side');
   side.append(el('span', 'lv', unlock || it.gained ? '' : `Lv ${it.level}/${it.maxLevel}`), cost);
+  if (it.on) b.classList.add('buy', 'on');
   b.append(ic, el('span', 'nm', it.label), el('span', 'ds', it.detail), side);
   if (it.canBuy) b.addEventListener('click', (ev) => { ev.stopPropagation(); buy(it.id); });
   else b.disabled = true;
@@ -409,11 +418,6 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   const title = el('div', 'tp-ptitle');
   title.append(icon('blessing'), kTabs.find((t) => t.id === v.tab)?.title ?? '');
   panel.appendChild(title);
-  if (v.tab === 'equipment') {
-    const tools = el('div', 'tp-tools');
-    for (let i = 0; i < 4; ++i) tools.appendChild(btn(`tp-amt${i === v.amountMode ? ' on' : ''}`, () => a.amount(i), amountLabel(i)));
-    panel.appendChild(tools);
-  }
   const scroller = el('div', `tp-scroll${wide ? ' heroes' : ''}`);
   scroller.appendChild(tabBody(v, a));
   panel.appendChild(scroller);
@@ -597,6 +601,25 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
   if (v.tab === 'equipment') {
     const grid = el('div', 'tp-grid');
     for (const it of t.items.filter((i) => i.column === 0)) grid.appendChild(itemCard(it, a.buy));
+    return grid;
+  }
+  if (v.tab === 'sanctum') {
+    const grid = el('div', 'tp-grid');
+    const section = (title: string, col: number): void => {
+      const rows = t.items.filter((i) => i.column === col);
+      if (rows.length === 0) return;
+      grid.appendChild(el('p', 'tp-sub', title));
+      for (const it of rows) grid.appendChild(itemCard(it, a.buy));
+    };
+    section('Expedition upgrades', 2);
+    section('Stat unlocks: unlocked stats grow with hero level', 1);
+    section('Essences: Rare and Epic ones must be unlocked before they can be offered', 3);
+    return grid;
+  }
+  if (v.tab === 'vows') {
+    const grid = el('div', 'tp-grid');
+    grid.appendChild(el('p', 'tp-sub', `${t.vowSummary ?? ''} Vows apply to the next expedition.`));
+    for (const it of t.items.filter((i) => i.column === 4)) grid.appendChild(itemCard(it, a.buy));
     return grid;
   }
   if (v.tab === 'heroes') return heroesBody(v, a);

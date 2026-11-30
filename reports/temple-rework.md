@@ -104,3 +104,8 @@ Multiplier draft: `1 + 0.15 x heat`, capped at 2.0 so Vows pay more without maki
 ## Done
 
 - Barbarian and Summoner locked (`kLockedHeroes` in `src/core/roster.ts`): not owned, not pickable, skipped by Auto Party; their tiles show "Locked: still being tuned". Their data, tuning rows and sim tests are untouched.
+- XP and levels, stat unlocks that grow with level, Company Office naming, office background and Astra layer (merged).
+- Promotion (`src/core/promotion.ts`): level 10, 800 Faith, two branches per playable hero, cap 20. Branch bonuses are stat blocks only; ability patches and Essence-pool bias are not built.
+- Sanctum (`src/core/sanctum.ts`): Deeper Gauge (+10 per rank, 5 ranks), Opening Blessing (free Essence picks, 2 ranks), Rare and Epic Essence unlocks (300 and 600 Faith). Draft costs.
+- Vows (`src/core/vows.ts`): Hasted Foes, Iron Hide, No Shop, Heavy Blows, Fragile Faith; multiplier 1 + 0.15 x heat, cap 2.0, applies to Faith and XP; unlocked by best floor.
+

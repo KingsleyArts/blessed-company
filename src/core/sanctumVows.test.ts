@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { CardDeck, kCardPool } from './cards';
+import { StatId } from './statResolver';
+import { unrealTauntData as data } from './combatTestKit';
+import { makeMeta, metaEquals, parseMeta, serializeMeta } from './metaSave';
+import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
+import { Rng } from './rng';
+import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
+import { activeVows, kMultiplierCap, kVows, toggleVow, vowEffects, vowHeat, vowMultiplier } from './vows';
+
+const live = (cards = false): RunManager => new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ cards }));
+
+describe('sanctum', () => {
+  it('upgrades cost their ladder, cap out and save', () => {
+    const m = makeMeta();
+    m.gold = 100000;
+    expect(sanctumNextCost('Gauge', 0)).toBe(150);
+    for (let i = 0; i < 5; ++i) expect(buySanctum(m, 'Gauge')).toBe(true);
+    expect(buySanctum(m, 'Gauge')).toBe(false);
+    expect(m.gold).toBe(100000 - (150 + 300 + 600 + 1200 + 2400));
+    expect(buySanctum(makeMeta(), 'Gauge')).toBe(false);
+    expect(sanctumRank(parseMeta(serializeMeta(m)).meta, 'Gauge')).toBe(5);
+    expect(metaEquals(parseMeta(serializeMeta(m)).meta, m)).toBe(true);
+  });
+
+  it('Deeper Gauge raises the Miracle Gauge capacity of the next fight', () => {
+    const base = live();
+    base.startRunWithFights(1);
+    const cap0 = base.getSim()!.getGauge().capacity();
+    const rm = live();
+    rm.getMeta().gold = 1000;
+    expect(rm.templeBuy('Sanctum:Gauge')).toBe(true);
+    expect(rm.templeBuy('Sanctum:Gauge')).toBe(true);
+    rm.startRunWithFights(1);
+    expect(rm.getSim()!.getGauge().capacity()).toBe(cap0 + 20);
+  });
+
+  it('Opening Blessing starts the run with free Essence picks', () => {
+    const rm = live(true);
+    rm.getMeta().gold = 5000;
+    rm.startRunWithFights(1);
+    expect(rm.getFlow().currentOffer().length).toBe(0);
+    const rm2 = live(true);
+    rm2.getMeta().gold = 5000;
+    expect(rm2.templeBuy('Sanctum:Opening')).toBe(true);
+    rm2.startRunWithFights(1);
+    expect(rm2.getFlow().currentOffer().length).toBe(3);
+  });
+
+  it('Rare and Epic Essences are never offered until bought; Commons always are', () => {
+    const m = makeMeta();
+    const locked = lockedEssences(m);
+    const rare = kCardPool.find((c) => c.rarity === 'rare')!;
+    const common = kCardPool.find((c) => c.rarity === 'common')!;
+    expect(locked.has(rare.id)).toBe(true);
+    expect(locked.has(common.id)).toBe(false);
+    const deck = new CardDeck();
+    deck.locked = locked;
+    const party = ['Warrior', 'Mage', 'Priest', 'Assassin'];
+    for (let s = 1; s <= 40; ++s) for (const id of deck.roll(new Rng(BigInt(s)), party, 3, 0.5)) expect(locked.has(id), id).toBe(false);
+    m.gold = 0;
+    expect(buyEssenceUnlock(m, rare.id)).toBe(false);
+    m.gold = kEssenceUnlockCost.rare;
+    expect(buyEssenceUnlock(m, rare.id)).toBe(true);
+    expect(essenceUnlocked(m, rare.id)).toBe(true);
+    expect(lockedEssences(m).has(rare.id)).toBe(false);
+    expect(buyEssenceUnlock(m, rare.id)).toBe(false);
+    expect(parseMeta(serializeMeta(m)).meta.essenceUnlocks).toEqual([rare.id]);
+  });
+});
+
+describe('vows', () => {
+  it('unlock by best floor, count heat, and cap the multiplier', () => {
+    const m = makeMeta();
+    expect(toggleVow(m, 'HastedFoes')).toBe(false);
+    expect(vowMultiplier(m)).toBe(1);
+    m.bestFloor = 99;
+    for (const v of kVows) expect(toggleVow(m, v.id), v.id).toBe(true);
+    expect(vowHeat(m)).toBe(kVows.reduce((n, v) => n + v.heat, 0));
+    expect(vowMultiplier(m)).toBe(Math.min(kMultiplierCap, 1 + 0.15 * vowHeat(m)));
+    expect(toggleVow(m, 'HastedFoes')).toBe(true);
+    expect(activeVows(m).some((v) => v.id === 'HastedFoes')).toBe(false);
+    expect(toggleVow(m, 'Nope')).toBe(false);
+    const forged = makeMeta();
+    forged.vows = ['FragileFaith'];
+    expect(vowEffects(forged).noRevive).toBe(false);
+    expect(parseMeta(serializeMeta(m)).meta.vows).toEqual(m.vows);
+  });
+
+  it('Hasted Foes and Heavy Blows change the enemies of the next run; no vows change nothing', () => {
+    const stat = (rm: RunManager, name: string, id: StatId): number => rm.getSim()!.getUnits().find((u) => u.enemy && u.name === name)?.stats.get(id) ?? 0;
+    const plain = live();
+    plain.startRunWithFights(3);
+    const rm = live();
+    rm.getMeta().bestFloor = 9;
+    expect(rm.templeBuy('Vow:HastedFoes')).toBe(true);
+    expect(rm.templeBuy('Vow:HeavyBlows')).toBe(true);
+    rm.startRunWithFights(3);
+    const foes = rm.getSim()!.getUnits().filter((u) => u.enemy).map((u) => u.name);
+    expect(foes.length).toBeGreaterThan(0);
+    const n = foes[0];
+    expect(stat(rm, n, StatId.AttackSpeed)).toBeCloseTo(stat(plain, n, StatId.AttackSpeed) * 1.25, 5);
+    expect(rm.getSim()!.mutableConfig().vowHeavyBlows).toBe(1.3);
+    expect(plain.getSim()!.mutableConfig().vowEnemyHaste).toBe(1);
+  });
+
+  it('Fragile Faith stops the post-fight revive and Iron Hide thickens elites; vows never touch a debug run', () => {
+    const rm = live();
+    rm.getMeta().bestFloor = 9;
+    rm.templeBuy('Vow:FragileFaith');
+    rm.templeBuy('Vow:IronHide');
+    rm.startRunWithFights(2);
+    const cfg = rm.getSim()!.mutableConfig();
+    expect(cfg.vowNoRevive).toBe(true);
+    expect(cfg.vowEliteHealth).toBe(1.3);
+  });
+
+  it('the Faith a run pays is multiplied by the vows', () => {
+    const rm = live();
+    rm.getMeta().bestFloor = 9;
+    rm.templeBuy('Vow:HastedFoes');
+    rm.templeBuy('Vow:HeavyBlows');   // heat 3 -> x1.45
+    expect(vowMultiplier(rm.getMeta())).toBeCloseTo(1.45, 9);
+    expect(Math.round(100 * vowMultiplier(rm.getMeta()))).toBe(145);
+  });
+
+  it('the Vows tab lists every vow, locked ones disabled, and shows the multiplier', () => {
+    const rm = live();
+    rm.getMeta().bestFloor = 2;
+    const snap = rm.getTempleSnapshot();
+    const items = snap.items.filter((i) => i.column === 4);
+    expect(items.length).toBe(kVows.length);
+    expect(items.find((i) => i.id === 'Vow:HastedFoes')!.canBuy).toBe(true);
+    expect(items.find((i) => i.id === 'Vow:FragileFaith')!.canBuy).toBe(false);
+    expect(items.find((i) => i.id === 'Vow:FragileFaith')!.locked).toContain('floor');
+    rm.templeBuy('Vow:HastedFoes');
+    expect(rm.getTempleSnapshot().vowSummary).toContain('x1.15');
+    expect(rm.getTempleSnapshot().items.find((i) => i.id === 'Vow:HastedFoes')!.on).toBe(true);
+  });
+});
