@@ -19,7 +19,7 @@ describe('autoRun soak bot', () => {
   it('nobuy_40_runs_floor_1_usually_fails', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, noBuy: true })).runAll();
     expect(rs.length).toBe(40);
-    expect(floors(rs)).toBe('F1 x12 F2 x18 F3 x10');
+    expect(floors(rs)).toBe('F1 x4 F2 x12 F3 x21 F4 x3');
     for (const r of rs) expect(r.results.outcome).toBe(RunOutcome.Wiped);
     expect(rs.map((r) => r.seed)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
   });
@@ -31,12 +31,13 @@ describe('autoRun soak bot', () => {
     expect(a).toEqual(b);
   });
 
-  it('runs_are_independent_without_the_temple', () => {
-    // Without Temple purchases nothing carries between runs (the Priest unlock is forced off each run), so run k of a soak from
-    // seed 1 is run 1 of a soak from seed k.
+  it('xp_carries_between_runs_even_without_the_temple', () => {
+    // Hero XP is earned win or lose, so run 1 is the same as a one-run soak from the same seed but later runs start with levelled heroes.
     const all = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 6 })).runAll();
+    const first = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 1 })).runAll();
+    expect(first[0].results).toEqual(all[0].results);
     const sixth = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 1, seed: 6 })).runAll();
-    expect(sixth[0].results).toEqual(all[5].results);
+    expect(sixth[0].results).not.toEqual(all[5].results);
   });
 
   it('temple_bot_buys_the_cheapest_item_first', () => {

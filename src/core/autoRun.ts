@@ -271,7 +271,7 @@ export class AutoRunSession {
     const r = this.flow.getResults();
     if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
     const party = r.priestRescued && !this.runParty.includes(rosterPriestClass()) ? [...this.runParty, rosterPriestClass()] : this.runParty;
-    if (this.params.temple) awardXp(this.meta, party, ownedHeroes(this.meta), expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart));
+    awardXp(this.meta, party, ownedHeroes(this.meta), expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart));
     const rec: AutoRunRecord = {
       run: this.records.length + 1, seed: Number(r.seed), results: r, fights: this.fights, faithAfterRun: this.meta.gold,
     };

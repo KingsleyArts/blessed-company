@@ -1658,10 +1658,11 @@ describe('run', () => {
     m.gearLevels.set('Warrior.Weapon', 3);
     m.gearLevels.set('Mage.Armor', 1);
     m.heroXp.set('Mage', 123);
+    m.unlockedStats = ['CritChance', 'Range'];
     const r = parseMeta(serializeMeta(m));
     CHECK(r.ok);
     CHECK(metaEquals(r.meta, m));
-    CHECK(r.meta.gearLevels.get('Warrior.Weapon') === 3 && r.meta.heroXp.get('Mage') === 123);
+    CHECK(r.meta.gearLevels.get('Warrior.Weapon') === 3 && r.meta.heroXp.get('Mage') === 123 && r.meta.unlockedStats.length === 2);
     const old = parseMeta('TolMeta=1\ngold=50\nbestFloor=3\n');
     CHECK(old.ok && old.meta.gearLevels.size === 0 && old.meta.heroXp.size === 0 && old.meta.gold === 50);
     const bad = parseMeta('TolMeta=3\ngearLevels=Warrior.Weapon:2|junk|Mage.Armor:x\nheroXp=Mage:99999999\n');
@@ -1669,7 +1670,7 @@ describe('run', () => {
     CHECK(bad.meta.heroXp.get('Mage') === 100000);
     const w = cloneMeta(m);
     resetProgress(w);
-    CHECK(w.gearLevels.size === 0 && w.heroXp.size === 0 && w.gold === 0);
+    CHECK(w.gearLevels.size === 0 && w.heroXp.size === 0 && w.unlockedStats.length === 0 && w.gold === 0);
   });
 
   it('temple_gear_purchases_cost_ramp_and_cap', () => {
@@ -1743,15 +1744,14 @@ describe('run', () => {
 
   it('old_stat_blessings_are_refunded_once_as_faith', () => {
     const legacy = makeLegacy();
-    legacy.unlockedStats = ['CritChance', 'Range'];
     legacy.statLevels.set('CritChance', 3);
     legacy.partyLuck.set('GoldPerRoom', 2);
     const refund = legacyRefund(legacy);
-    CHECK(refund > 600);
+    CHECK(refund > 0);
     const old = parseMeta('TolMeta=2\ngold=100\nunlockedStats=CritChance|Range\nstatLevels=CritChance:3\npartyLuck=GoldPerRoom:2\n');
-    CHECK(old.ok && old.meta.gold === 100 + refund && old.warnings.some((w) => w.includes('refunded')));
+    CHECK(old.ok && old.meta.gold === 100 + refund && old.meta.unlockedStats.join() === 'CritChance,Range' && old.warnings.some((w) => w.includes('refunded')));
     const text = serializeMeta(old.meta);
-    CHECK(text.startsWith('TolMeta=3') && !text.includes('statLevels'));
+    CHECK(text.startsWith('TolMeta=3') && !text.includes('statLevels') && text.includes('unlockedStats=CritChance|Range'));
     CHECK(parseMeta(text).meta.gold === old.meta.gold);
     CHECK(parseMeta('TolMeta=3\ngold=5\nstatLevels=Damage:50\n').meta.gold === 5);
   });

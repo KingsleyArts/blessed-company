@@ -1704,7 +1704,7 @@ ${text}`);
     const reset = new Rect(panel.x + pad, y + rowH * 1.1 + pad * 0.4, panel.w - 2 * pad, rowH * 1.1);
     const armedR = this.resetArmedLeft > 0;
     this.frame(reset, armedR ? lin(0.5, 0.05, 0.05) : lin(0.22, 0.05, 0.05), 0.97, reset.contains(this.mouse.x, this.mouse.y), armedR);
-    this.texts.centered('tu.reset', armedR ? 'Click again to ERASE all saved progress and restart' : 'Reset ALL progress (Faith, Gold, unlocks, Temple) - debug',
+    this.texts.centered('tu.reset', armedR ? 'Click again to ERASE all saved progress and restart' : 'Reset ALL progress (Faith, Gold, unlocks, Company Office) - debug',
       reset, kBaseFontPx * 1.1 * S, lin(1, 0.8, 0.8));
     this.hit(reset, 3, () => this.tuneClick('ResetAll'));
     const f10 = new Rect(panel.x + pad, reset.bottom() + pad * 0.4, panel.w - 2 * pad, rowH * 1.1);

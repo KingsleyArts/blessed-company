@@ -31,7 +31,9 @@ import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, partyHpFraction } from './runSim';
 import { ModKind, ModSource } from './statResolver';
-import { GearSlot, buyGear, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount } from './temple';
+import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, statUnlocked } from './temple';
+import { shippedEssenceConfig } from './essenceConfig';
+import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
 
 /** Why the run changed (ETolRunChange). Read the snapshots again after any of them. */
@@ -366,7 +368,7 @@ export class RunManager {
 
   private applyMetaToFlow(flow: RunFlow = this.flow): void {
     flow.setPermanentGear(this.opts.permanentGear ? this.meta.gearLevels : undefined);
-    flow.setEssenceContext([], new Map());
+    flow.setEssenceContext(this.meta.unlockedStats, new Map());
   }
 
   /** Testing builds: the size of floors built from now on (the current floor keeps its layout). */
@@ -1385,10 +1387,18 @@ export class RunManager {
         });
       }
     }
+    for (const def of shippedEssenceConfig().stats) {
+      if (def.tier < 1 || statUnlocked(m, def.name)) continue;
+      s.items.push({
+        column: 1, id: `Stat:${def.name}`, label: `Unlock ${templeStatLabel(def.name)}`,
+        detail: `Grows with hero level for ${def.classes.length === 0 ? 'every class' : def.classes.join(', ')}`,
+        maxLevel: 1, level: 0, cost: cfg.statUnlockCost, maxed: false, canBuy: m.gold >= cfg.statUnlockCost,
+      });
+    }
     return s;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only gear is bought here now
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the amount only applied to the removed stat ranks
   templeBuy(itemId: string, _amount = 1): boolean {
     if (this.flow.active()) return false;
     this.ensureMetaLoaded();
@@ -1398,6 +1408,8 @@ export class RunManager {
       const r = toggleActiveHero(this.meta, parts[1]);
       if (r !== RosterResult.Added && r !== RosterResult.Removed) return false;
       ok = true;
+    } else if (parts.length === 2 && parts[0] === 'Stat') {
+      ok = buyStatUnlock(this.meta, parts[1]).ok;
     } else if (parts.length === 3 && parts[0] === 'Gear') {
       if (this.opts.permanentGear) return false;
       ok = buyGear(this.meta, parts[1], parts[2] === '0' ? GearSlot.Weapon : GearSlot.Armor).ok;

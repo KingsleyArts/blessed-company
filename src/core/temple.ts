@@ -12,12 +12,16 @@ export const gearKey = (className: string, s: GearSlot): string => `${className}
 export interface TempleConfig {
   gearCosts: number[];
   gearBonusPerLevel: number;
+  statUnlockCost: number;
+  unlockableStats: string[];
 }
 
 export function defaultTempleConfig(): TempleConfig {
   return {
     gearCosts: [150, 300, 600, 1200, 2400],
     gearBonusPerLevel: 0.1,
+    statUnlockCost: 300,
+    unlockableStats: ['DefensePct', 'CritChance', 'CritFactor', 'HealthRegen', 'CooldownReduction', 'Range', 'HealPower', 'SpiritDamage', 'SpiritDuration'],
   };
 }
 
@@ -40,11 +44,23 @@ export function gearNextCost(c: TempleConfig, level: number): number {
   return level >= kGearMaxTempleLevel ? -1 : c.gearCosts[level];
 }
 
+export const statUnlocked = (m: MetaSave, stat: string): boolean => m.unlockedStats.includes(stat);
+
+/** Unlocks a tier 1 stat for good (director Nov 30): it then grows with each hero level of the classes that can use it. */
+export function buyStatUnlock(m: MetaSave, stat: string, c: TempleConfig = defaultTempleConfig()): TempleBuy {
+  if (!c.unlockableStats.includes(stat)) return refuse('that stat cannot be unlocked');
+  if (statUnlocked(m, stat)) return refuse('already unlocked');
+  if (m.gold < c.statUnlockCost) return refuse('not enough Faith');
+  m.gold -= c.statUnlockCost;
+  m.unlockedStats.push(stat);
+  return bought(c.statUnlockCost);
+}
+
 export function buyGear(m: MetaSave, className: string, s: GearSlot, c: TempleConfig = defaultTempleConfig()): TempleBuy {
   if (className === '') return refuse('no such class');
   const level = gearTempleLevel(m, className, s);
   const cost = gearNextCost(c, level);
-  if (cost < 0) return refuse('already at the highest Temple level');
+  if (cost < 0) return refuse('already at the highest gear level');
   if (m.gold < cost) return refuse('not enough Faith');
   m.gold -= cost;
   m.gearLevels.set(gearKey(className, s), level + 1);

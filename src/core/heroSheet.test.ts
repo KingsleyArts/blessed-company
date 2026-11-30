@@ -35,6 +35,25 @@ describe('hero sheets', () => {
     expect(dmg(w1)).toBeGreaterThan(dmg(w0));
   });
 
+  it('an unlocked stat is bought with Faith and grows with hero level', () => {
+    const rm = new RunManager(data, new MemoryMetaStore());
+    const crit = (): number => parseFloat(rm.getHeroes().find((h) => h.className === 'Warrior')!.stats.find((s) => s.key === 'CritChance')!.value);
+    rm.getMeta().gold = 300;
+    expect(rm.getTempleSnapshot().items.some((i) => i.id === 'Stat:CritChance')).toBe(true);
+    expect(rm.templeBuy('Stat:CritChance')).toBe(true);
+    expect(rm.getMeta().gold).toBe(0);
+    expect(rm.templeBuy('Stat:CritChance')).toBe(false);
+    expect(rm.getTempleSnapshot().items.some((i) => i.id === 'Stat:CritChance')).toBe(false);
+    const level1 = crit();
+    rm.getMeta().heroXp.set('Warrior', 100000);
+    expect(crit()).toBeGreaterThan(level1);
+    // a class that cannot use the stat gains nothing from it
+    const pCrit = (): string => rm.getHeroes().find((h) => h.className === 'Priest')!.stats.find((s) => s.key === 'CritChance')!.value;
+    const before = pCrit();
+    rm.getMeta().heroXp.set('Priest', 100000);
+    expect(pCrit()).toBe(before);
+  });
+
   it('the sheet equals the hero at the start of a real fight, after levels and gear', () => {
     const rm = new RunManager(data, new MemoryMetaStore());
     rm.getMeta().gold = 1e9;
