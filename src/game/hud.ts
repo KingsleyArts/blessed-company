@@ -89,8 +89,6 @@ const kTune: TuneDef[] = [
   { id: 'vfx:execReticle', name: 'Execute targeting reticle size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   { id: 'vfx:execSlash', name: 'Execute slash size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   { id: 'vfx:shield', name: 'Holy Shield size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
-  { id: 'vfx:tauntClang', name: 'Warrior - Taunt VFX: Challenge Clang scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
-  { id: 'vfx:tauntShock', name: 'Warrior - Taunt VFX: Shockwave scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
   { id: 'vfx:tauntMark', name: 'Warrior - Taunt VFX: Taunted Mark scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
   { id: 'vfx:tauntMarkOffset', name: 'Warrior - Taunt VFX: Taunted Mark vertical offset', step: 1, min: -50, max: 100, tab: 3 },
   { id: 'vfx:execGround', name: 'Execute caster ground effect size x', step: 0.05, min: 0.3, max: 3, tab: 3 },

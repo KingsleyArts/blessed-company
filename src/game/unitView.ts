@@ -6,7 +6,7 @@ import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatS
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
 import { kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey } from './executeFxAssets';
-import { kTauntVfx, markFrame, tauntBurstEnd, tauntFrame } from '../core/tauntVfx';
+import { kTauntVfx, markFrame } from '../core/tauntVfx';
 import { kShieldNone, kShieldVfx, shieldFrame, stepShield, type ShieldState } from '../core/shieldVfx';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
@@ -24,7 +24,7 @@ const kWalkHoldSeconds = 0.15;
 /** Testing-only tuning values (the pause menu in Unreal): hurt frame time, hurt cooldown, sprite size (uu per frame pixel). */
 export const spriteTuning = { hurtSeconds: 0.3, hurtCooldown: 1.0, scale: 1.15 };
 /** Testing-only size multipliers for each sprite effect (tuning menu, tab 3). */
-export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1, tauntClang: 1, tauntShock: 1, tauntMark: 1, tauntMarkOffset: 0 };
+export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1, tauntMark: 1, tauntMarkOffset: 0 };
 
 const kLifeSeconds = 1.0;
 const kRisePx = 56;
@@ -106,8 +106,8 @@ export class UnitView {
   private shields = new Map<number, { st: ShieldState; img?: Phaser.GameObjects.Image }>();
   private shieldSim: CombatSim | undefined;
   private shieldT = 0;
-  /** Warrior Taunt sequences playing (Challenge Clang, Shockwave, a Taunted Mark per enemy pulled), timed on the sim clock. */
-  private taunts: { caster: number; t0: number; faceRight: boolean; clang?: Phaser.GameObjects.Image; shock?: Phaser.GameObjects.Image; marks: Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }> }[] = [];
+  /** Warrior Taunt sequences playing (a Taunted Mark per enemy pulled), timed on the sim clock. */
+  private taunts: { caster: number; t0: number; faceRight: boolean; marks: Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }> }[] = [];
   private tauntSim: CombatSim | undefined;
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
@@ -393,13 +393,12 @@ export class UnitView {
     this.taunts = this.taunts.filter((q) => { if (q.caster !== casterId) return true; this.destroyTaunt(q); return false; });
   }
   private destroyTaunt(q: UnitView['taunts'][number]): void {
-    q.clang?.destroy(); q.shock?.destroy();
     for (const m of q.marks.values()) m.img?.destroy();
   }
   private clearTaunts(): void { for (const q of this.taunts) this.destroyTaunt(q); this.taunts = []; }
   private drawTaunts(sim: CombatSim | undefined): void {
     const exist = (k: string): boolean => this.scene.textures.exists(k);
-    if (!sim || !exist('fx_taunt_clang')) { this.clearTaunts(); return; }
+    if (!sim || !exist('fx_taunt_mark')) { this.clearTaunts(); return; }
     if (this.tauntSim !== sim) { this.clearTaunts(); this.tauntSim = sim; }
     if (sim.getState() !== FightState.Running) { this.clearTaunts(); return; }   // the fight ended: nothing carries over
     const t = sim.getTime(), c = kTauntVfx;
@@ -412,26 +411,8 @@ export class UnitView {
     };
     this.taunts = this.taunts.filter((q) => {
       const age = t - q.t0;
-      if (age >= tauntBurstEnd(c) && q.marks.size === 0) { this.destroyTaunt(q); return false; }
+      if (q.marks.size === 0) { this.destroyTaunt(q); return false; }
       const cu = sim.getUnit(q.caster);
-      if (cu) {
-        const p = this.worldPos(cu), pxPerUu = scaleAt(p.x, p.y);
-        const f = tauntFrame(age, c.clang);
-        if (f < 0) { q.clang?.destroy(); q.clang = undefined; }
-        else {
-          q.clang = strip('fx_taunt_clang', q.clang, f);
-          const foot = this.room.project(p.x + c.clang.offset.x, p.y + c.clang.offset.y, 0);
-          q.clang?.setPosition(foot.x, foot.y).setScale(c.clang.uuPerPx * vfxScale.tauntClang * pxPerUu).setFlipX(false).setDepth(100 + (p.y + 5000) / 100 + 0.8);
-        }
-        const g = tauntFrame(age, c.shock);
-        if (g < 0) { q.shock?.destroy(); q.shock = undefined; }
-        else {
-          q.shock = strip('fx_taunt_shock', q.shock, g);
-          const dir = q.faceRight ? 1 : -1;   // the direction at cast time, kept for the whole sequence
-          const at = this.room.project(p.x + dir * c.shock.offset.x, p.y, c.shock.offset.y);
-          q.shock?.setPosition(at.x, at.y).setScale(c.shock.uuPerPx * vfxScale.tauntShock * pxPerUu).setFlipX(!q.faceRight).setDepth(100 + (p.y + 5000) / 100 + 0.9);
-        }
-      }
       const holding = !!cu && cu.alive && cu.tauntEnemiesLeft > 0;   // the enemies are still forced onto the Warrior
       for (const [id, m] of q.marks) {
         const e = sim.getUnit(id);
