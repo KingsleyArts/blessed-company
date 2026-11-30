@@ -101,6 +101,16 @@ const kTune: TuneDef[] = [
   { id: 'vfx:searingProjX', name: 'Priestess - Searing Light VFX: Projectile horizontal offset', step: 1, min: -100, max: 100, tab: 3 },
   { id: 'vfx:searingProjY', name: 'Priestess - Searing Light VFX: Projectile vertical offset', step: 1, min: -100, max: 100, tab: 3 },
   { id: 'vfx:searingImpactY', name: 'Priestess - Searing Light VFX: Impact vertical offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:arcaneCast', name: 'Mage - Arcane Shot VFX: Casting scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
+  { id: 'vfx:arcaneProj', name: 'Mage - Arcane Shot VFX: Projectile scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
+  { id: 'vfx:arcaneImpact', name: 'Mage - Arcane Shot VFX: Impact scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
+  { id: 'vfx:arcaneCastX', name: 'Mage - Arcane Shot VFX: Casting horizontal offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:arcaneCastY', name: 'Mage - Arcane Shot VFX: Casting vertical offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:arcaneProjX', name: 'Mage - Arcane Shot VFX: Projectile horizontal offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:arcaneProjY', name: 'Mage - Arcane Shot VFX: Projectile vertical offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:arcaneImpactY', name: 'Mage - Arcane Shot VFX: Impact vertical offset', step: 1, min: -100, max: 100, tab: 3 },
+  { id: 'vfx:arcaneProjFps', name: 'Mage - Arcane Shot VFX: Projectile animation FPS', step: 1, min: 4, max: 40, tab: 3 },
+  { id: 'vfx:arcaneImpactFps', name: 'Mage - Arcane Shot VFX: Impact animation FPS', step: 1, min: 4, max: 40, tab: 3 },
   { id: 'vfx:execGround', name: 'Execute caster ground effect size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   // Readability switches (director, Nov 20: pile-ups): 1 on, 0 off; shown as On / Off.
   { id: 'show:merge', name: 'Merge combat numbers (one total per unit, heals to the side)', step: 1, min: 0, max: 1, tab: 3 },
@@ -195,6 +205,11 @@ export class Hud {
   private skillCache: { key: string; list: HeroSkill[] } = { key: '', list: [] };
   private essFor = -1;
   private essLayout: EssenceLayout | undefined;
+  /** Tuning menu scroll: the first row line shown, the layout last drawn (for the wheel), a press that may become a swipe, and a scrollbar thumb drag. */
+  private tuneFirst = 0;
+  private tuneLayout: { panel: Rect; first: number; maxFirst: number; vis: number; lineH: number; track?: Rect; thumb?: Rect } | undefined;
+  private tunePress: { y0: number; first0: number; moved: boolean; act?: () => void } | undefined;
+  private tuneThumb: { y0: number; first0: number } | undefined;
   private essPress: { stat: string | undefined; y0: number; scroll0: number; moved: boolean } | undefined;
   private flashAge = 9;
   private flashRefused = false;
@@ -311,6 +326,7 @@ export class Hud {
     this.drawMinimap(L, S);
     if (this.rm.cardsEnabled()) this.drawHeroPanel(L, S); else this.drawEssence(L, S);
     this.drawRoomControls(L, S);
+    this.tuneLayout = undefined;
     if (this.opts.testing && this.menuOpen() && this.menu.page === 'tuning') this.drawTune(L, S);
     this.drawPortraits(L, S);
     this.drawGearToast(L, S);
@@ -343,6 +359,16 @@ export class Hud {
   // ------------------------------------------------------------------------------------------ input
   pointerMove(x: number, y: number): void {
     this.mouse = { x, y };
+    const TL = this.tuneLayout;
+    if (TL && this.tuneThumb && TL.track && TL.thumb && TL.maxFirst > 0) {   // dragging the scrollbar thumb
+      const span = Math.max(1, TL.track.h - TL.thumb.h);
+      this.tuneFirst = Math.max(0, Math.min(TL.maxFirst, Math.round(this.tuneThumb.first0 + ((y - this.tuneThumb.y0) / span) * TL.maxFirst)));
+    }
+    const tp = this.tunePress;
+    if (TL && tp) {   // a swipe over the rows scrolls them with the finger; a press that never moved is a tap
+      if (!tp.moved && Math.abs(y - tp.y0) > 8 * this.scale && TL.maxFirst > 0) tp.moved = true;
+      if (tp.moved) this.tuneFirst = Math.max(0, Math.min(TL.maxFirst, Math.round(tp.first0 - (y - tp.y0) / Math.max(1, TL.lineH))));
+    }
     const p = this.essPress, E = this.essLayout;
     if (!p || !E) return;
     // A swipe on the Essence menu (finger or mouse) scrolls its rows with the finger; a press that never moved is a tap.
@@ -350,12 +376,21 @@ export class Hud {
     if (p.moved) this.essScroll = Math.max(0, Math.min(E.maxFirst, p.scroll0 - (y - p.y0) / Math.max(1, E.slotH)));
   }
   pointerUp(): void {
+    const tp = this.tunePress;
+    this.tunePress = undefined;
+    this.tuneThumb = undefined;
+    if (tp && !tp.moved) tp.act?.();   // tuning buttons act on release so a swipe that starts on one does not press it
     const p = this.essPress;
     this.essPress = undefined;
     if (p && !p.moved && p.stat !== undefined) this.buy(p.stat);   // buying waits for the release so a swipe over a button does not buy
   }
   /** The mouse wheel over the Essence menu scrolls its stat rows; true when it was used. */
   wheel(x: number, y: number, deltaY: number): boolean {
+    const TL = this.tuneLayout;
+    if (TL && TL.panel.contains(x, y)) {   // the tuning menu swallows the wheel over it, scrolling its rows when there are more than fit
+      if (TL.maxFirst > 0 && deltaY !== 0) this.tuneFirst = Math.max(0, Math.min(TL.maxFirst, TL.first + (deltaY > 0 ? 1 : -1)));
+      return true;
+    }
     if (this.rm.cardsEnabled()) {   // card mode: the hero panel scrolls skill by skill
       if (!this.skillPanel || !this.skillPanel.contains(x, y) || deltaY === 0) return false;
       this.skillFirst = Math.max(0, this.skillFirst + (deltaY > 0 ? 1 : -1));
@@ -1399,7 +1434,10 @@ export class Hud {
         case 'hazeAlpha': return kHazeDefault.alpha;
         case 'pauseDim': return 0.6;
         case 'teleportDelay': return 1.5;
-        case 'vfx:tauntMarkOffset': case 'vfx:searingCastX': case 'vfx:searingCastY': case 'vfx:searingProjX': case 'vfx:searingProjY': case 'vfx:searingImpactY': return 0;
+        case 'vfx:tauntMarkOffset': case 'vfx:searingCastX': case 'vfx:searingCastY': case 'vfx:searingProjX': case 'vfx:searingProjY': case 'vfx:searingImpactY':
+        case 'vfx:arcaneCastX': case 'vfx:arcaneCastY': case 'vfx:arcaneProjX': case 'vfx:arcaneProjY': case 'vfx:arcaneImpactY': return 0;
+        case 'vfx:arcaneProjFps': return 15;
+        case 'vfx:arcaneImpactFps': return 20;
         case 'executeReach': return 1.4;   // runManager combatConfig abilityReachMult
       }
       return 1;
@@ -1437,8 +1475,8 @@ export class Hud {
         if (which === 'KillAll') sim!.debugKill(id);
         else { const u = sim!.getUnit(id)!; u.hp = sim!.maxHp(u); }
       }
-    } else if (which.startsWith('Tab')) this.tuneTab = Number(which.slice(3));
-    else if (which.startsWith('Unit')) this.tuneUnit[this.tuneTab] = Number(which.slice(4));
+    } else if (which.startsWith('Tab')) { this.tuneTab = Number(which.slice(3)); this.tuneFirst = 0; }
+    else if (which.startsWith('Unit')) { this.tuneUnit[this.tuneTab] = Number(which.slice(4)); this.tuneFirst = 0; }
     else if (which === 'Copy') {
       const text = JSON.stringify(this.tuneChanged(), null, 1);
       void navigator.clipboard?.writeText(text).catch(() => undefined);
@@ -1601,12 +1639,26 @@ ${text}`);
       this.texts.centered('tu.head', `${displayName(unit ?? '')}${unit === kAllEnemies ? ' (every enemy)' : ''}`, head, kBaseFontPx * 1.3 * S, lin(1, 0.9, 0.5));
       top += rowH * 2.1;
     }
-    let y = top;
     const btn = rowH * 0.95;
-    const colW = (panel.w - 2 * pad - pad * (cols - 1)) / cols;
+    const lineH = rowH * 1.15;
+    // The rows scroll inside the frame when they do not all fit; the action buttons below them stay fixed at the panel's foot.
+    const footH = rowH * 4.2 + pad * 1.1;
+    const footTop = panel.bottom() - pad - footH;
+    const vis = Math.max(1, Math.floor((footTop - rowH * 0.2 - top) / lineH));
+    const scrolling = perCol > vis;
+    const shown = scrolling ? vis : perCol;
+    const maxFirst = Math.max(0, perCol - shown);
+    this.tuneFirst = Math.max(0, Math.min(maxFirst, this.tuneFirst));
+    const first = this.tuneFirst;
+    const sbw = scrolling ? pad * 0.9 : 0;
+    const colW = (panel.w - 2 * pad - sbw - pad * (cols - 1)) / cols;
+    const view = new Rect(panel.x + pad, top, panel.w - 2 * pad - sbw, shown * lineH);
+    this.hit(view, 2.5, () => { this.tunePress = { y0: this.mouse.y, first0: this.tuneFirst, moved: false }; });   // a swipe on the empty rows scrolls them
     rows.forEach(({ d, i }, n) => {
       const col = Math.floor(n / perCol);
-      const y = top + (n % perCol) * rowH * 1.15;
+      const line = n % perCol;
+      if (line < first || line >= first + shown) return;
+      const y = top + (line - first) * lineH;
       const left = panel.x + pad + col * (colW + pad);
       const right = left + colW;
       const plus = new Rect(right - btn, y, btn, rowH);
@@ -1619,10 +1671,24 @@ ${text}`);
       this.texts.centered(`tu.v${i}`, d.id.startsWith('show:') ? (this.tuneValue[i] > 0.5 ? 'On' : 'Off') : i === 5 ? this.tuneValue[i].toFixed(0) : this.tuneValue[i].toFixed(d.abs?.dec ?? 2), value, kBaseFontPx * 1.2 * S, lin(0.6, 1, 0.7));
       this.frame(plus, lin(0.07, 0.05, 0.07), 0.95, plus.contains(this.mouse.x, this.mouse.y), false);
       this.texts.centered(`tu.p${i}`, '+', plus, kBaseFontPx * 1.4 * S, kTextLight);
-      this.hit(minus, 3, () => this.tuneClick(`${i}:-`));
-      this.hit(plus, 3, () => this.tuneClick(`${i}:+`));
+      this.hit(minus, 3, () => { this.tunePress = { y0: this.mouse.y, first0: this.tuneFirst, moved: false, act: () => this.tuneClick(`${i}:-`) }; });
+      this.hit(plus, 3, () => { this.tunePress = { y0: this.mouse.y, first0: this.tuneFirst, moved: false, act: () => this.tuneClick(`${i}:+`) }; });
     });
-    y = top + perCol * rowH * 1.15 + rowH * 0.2;
+    let track: Rect | undefined, thumb: Rect | undefined;
+    if (scrolling) {   // scrollbar: drag the thumb, or click the track to jump
+      track = new Rect(panel.right() - pad - sbw * 0.7, top, sbw * 0.7, shown * lineH);
+      const th = Math.max(rowH, track.h * (shown / perCol));
+      thumb = new Rect(track.x, track.y + (track.h - th) * (first / Math.max(1, maxFirst)), track.w, th);
+      box(this.g, track, lin(0.08, 0.07, 0.12), 0.95);
+      box(this.g, thumb, this.tuneThumb || thumb.contains(this.mouse.x, this.mouse.y) ? lin(1, 0.82, 0.35) : lin(0.7, 0.55, 0.2), 1);
+      const tr = track, tb = thumb;
+      this.hit(track, 3, () => {
+        if (tb.contains(this.mouse.x, this.mouse.y)) this.tuneThumb = { y0: this.mouse.y, first0: this.tuneFirst };
+        else this.tuneFirst = Math.max(0, Math.min(maxFirst, Math.round(((this.mouse.y - tr.y - tb.h / 2) / Math.max(1, tr.h - tb.h)) * maxFirst)));
+      });
+    }
+    this.tuneLayout = { panel, first, maxFirst, vis: shown, lineH, track, thumb };
+    const y = scrolling ? footTop : top + perCol * lineH + rowH * 0.2;
     const aw = (panel.w - 2 * pad - pad) / 3;
     const copy = this.copiedLeft > 0 ? 'Copied (also in the console)' : 'Copy changed values';
     const labels = [[copy, 'Kill all enemies', 'Reset tuning'], ['Kill all enemies', 'Heal enemies to full', 'Reset tuning'],
