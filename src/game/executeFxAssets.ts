@@ -13,3 +13,15 @@ export const kShieldStrips: readonly ExecuteStrip[] = [
   s('shield_in', 215, 228, 6, 107.5, 212), s('shield_loop', 220, 238, 4, 110, 224), s('shield_out', 201, 223, 6, 100.5, 208),
 ];
 export const kShieldStripByKey = new Map(kShieldStrips.map((e) => [e.key, e] as const));
+
+// Warrior Taunt strips (director Nov 29): the Taunted Mark pivots at its bottom centre.
+export const kTauntStrips: readonly ExecuteStrip[] = [
+  s('taunt_mark', 190, 169, 7, 95, 161),
+];
+export const kTauntStripByKey = new Map(kTauntStrips.map((e) => [e.key, e] as const));
+
+// Priestess Searing Light strips (director Nov 29): every pivot is the white core of the star / fireball (the middle of the impact), so frames never jitter.
+export const kSearingStrips: readonly ExecuteStrip[] = [
+  s('searing_buildup', 211, 163, 4, 103, 87), s('searing_charge', 190, 155, 4, 94, 76), s('searing_release', 282, 134, 3, 202, 70), s('searing_travel', 254, 117, 4, 206, 59), s('searing_impact', 232, 182, 5, 116, 91),
+];
+export const kSearingStripByKey = new Map(kSearingStrips.map((e) => [e.key, e] as const));

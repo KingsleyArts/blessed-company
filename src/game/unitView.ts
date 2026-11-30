@@ -5,7 +5,10 @@ import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
-import { kExecuteStripByKey, kShieldStripByKey } from './executeFxAssets';
+import { kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey } from './executeFxAssets';
+import { kSearingStripByKey } from './executeFxAssets';
+import { kSearingVfx, searingCastFrame, searingImpactFrame, searingTravelFrame } from '../core/searingVfx';
+import { kTauntVfx, markFrame } from '../core/tauntVfx';
 import { kShieldNone, kShieldVfx, shieldFrame, stepShield, type ShieldState } from '../core/shieldVfx';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
@@ -23,7 +26,7 @@ const kWalkHoldSeconds = 0.15;
 /** Testing-only tuning values (the pause menu in Unreal): hurt frame time, hurt cooldown, sprite size (uu per frame pixel). */
 export const spriteTuning = { hurtSeconds: 0.3, hurtCooldown: 1.0, scale: 1.15 };
 /** Testing-only size multipliers for each sprite effect (tuning menu, tab 3). */
-export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1 };
+export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1, tauntMark: 1, tauntMarkOffset: 0, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 0, searingCastY: 0, searingProjX: 0, searingProjY: 0, searingImpactY: 0 };
 
 const kLifeSeconds = 1.0;
 const kRisePx = 56;
@@ -105,6 +108,14 @@ export class UnitView {
   private shields = new Map<number, { st: ShieldState; img?: Phaser.GameObjects.Image }>();
   private shieldSim: CombatSim | undefined;
   private shieldT = 0;
+  /** Warrior Taunt sequences playing (a Taunted Mark per enemy pulled), timed on the sim clock. */
+  private taunts: { caster: number; t0: number; faceRight: boolean; marks: Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }> }[] = [];
+  private tauntSim: CombatSim | undefined;
+  /** Priestess Searing Light: a casting effect per Priestess, a fireball per projectile in flight, and impacts (sim time). */
+  private searCast = new Map<number, Phaser.GameObjects.Image>();
+  private searProj = new Map<number, { img: Phaser.GameObjects.Image; x0: number; y0: number }>();
+  private searImpacts: { target: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
+  private searSim: CombatSim | undefined;
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
@@ -184,6 +195,7 @@ export class UnitView {
         const c = sim.getUnit(ev.caster);
         if (c) this.slashes.push({ kind: 'arc', x: c.x, y: c.y, radius: 170, flip: this.slashes.length % 2 === 0 ? 1 : -1, age: 0 });
       } else if (ev.abilityId === 'Execute') this.executePending.set(ev.caster, 0);
+      else if (ev.abilityId === 'Taunt') this.startTaunt(sim, ev.caster);
       else if (ev.abilityId === 'GroupHeal') {
         const party = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
         if (party.length > 0) {
@@ -194,6 +206,7 @@ export class UnitView {
       }
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
+    sim.getBus().subscribe('DamageDealt', (ev) => this.onSearingHit(sim, ev.source, ev.target));
     sim.getBus().subscribe('ExecuteFx', (ev) => this.onExecuteFx(sim, ev));
     sim.getBus().subscribe('FightEnded', () => { for (const q of this.execViews.values()) q.cutAt ??= this.clock; });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
@@ -276,6 +289,8 @@ export class UnitView {
     this.drawChorus(dt, !!sim);
     this.drawExecute(sim);
     this.drawShields(sim, dt);
+    this.drawTaunts(sim);
+    this.drawSearing(sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
     this.drawShopNpc();
@@ -373,6 +388,155 @@ export class UnitView {
     }
     // a hero who left the sim altogether
     for (const [id, e] of this.shields) if (!sim.getUnit(id)) { e.img?.destroy(); this.shields.delete(id); }
+  }
+  /** A Warrior's Taunt just landed (the sim applies it at once): start its sequence. A recast replaces that Warrior's earlier one. */
+  private startTaunt(sim: CombatSim, casterId: number): void {
+    const c = sim.getUnit(casterId);
+    if (!c || c.enemy || c.summon) return;
+    this.clearTauntFor(casterId);
+    const marks = new Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }>();
+    for (const e of sim.getUnits()) if (e.enemy && e.alive && !e.removed && this.rm.unitShown(e)) marks.set(e.id, {});
+    this.taunts.push({ caster: casterId, t0: sim.getTime(), faceRight: this.visuals.get(this.keyOf(c))?.faceRight ?? true, marks });
+  }
+  private clearTauntFor(casterId: number): void {
+    this.taunts = this.taunts.filter((q) => { if (q.caster !== casterId) return true; this.destroyTaunt(q); return false; });
+  }
+  private destroyTaunt(q: UnitView['taunts'][number]): void {
+    for (const m of q.marks.values()) m.img?.destroy();
+  }
+  private clearTaunts(): void { for (const q of this.taunts) this.destroyTaunt(q); this.taunts = []; }
+  private drawTaunts(sim: CombatSim | undefined): void {
+    const exist = (k: string): boolean => this.scene.textures.exists(k);
+    if (!sim || !exist('fx_taunt_mark')) { this.clearTaunts(); return; }
+    if (this.tauntSim !== sim) { this.clearTaunts(); this.tauntSim = sim; }
+    if (sim.getState() !== FightState.Running) { this.clearTaunts(); return; }   // the fight ended: nothing carries over
+    const t = sim.getTime(), c = kTauntVfx;
+    const scaleAt = (x: number, y: number): number => { const a = this.room.project(x, y, 0), b = this.room.project(x + 100, y, 0); return Math.abs(b.x - a.x) / 100; };
+    const strip = (key: string, img: Phaser.GameObjects.Image | undefined, frame: number): Phaser.GameObjects.Image | undefined => {
+      const st = kTauntStripByKey.get(key);
+      if (!st) return undefined;
+      img ??= this.scene.add.image(0, 0, key, 0).setOrigin(st.px / st.w, st.py / st.h);
+      return img.setFrame(frame);
+    };
+    this.taunts = this.taunts.filter((q) => {
+      const age = t - q.t0;
+      if (q.marks.size === 0) { this.destroyTaunt(q); return false; }
+      const cu = sim.getUnit(q.caster);
+      const holding = !!cu && cu.alive && cu.tauntEnemiesLeft > 0;   // the enemies are still forced onto the Warrior
+      for (const [id, m] of q.marks) {
+        const e = sim.getUnit(id);
+        if (!e || !e.alive || e.removed) { m.img?.destroy(); q.marks.delete(id); continue; }
+        if (!holding) m.outAt ??= age;
+        const mf = markFrame(age, m.outAt);
+        if (mf === -2) { m.img?.destroy(); q.marks.delete(id); continue; }
+        const v = this.visuals.get(this.keyOf(e));
+        const top = v && (v.sprite ?? v.hero)?.getTopCenter();
+        if (mf < 0 || !top) { m.img?.setVisible(false); continue; }
+        const p = this.worldPos(e), pxPerUu = scaleAt(p.x, p.y);
+        m.img = strip('fx_taunt_mark', m.img, mf);
+        m.img?.setVisible(true).setPosition(top.x, top.y - (c.mark.gap + vfxScale.tauntMarkOffset) * pxPerUu).setScale(c.mark.uuPerPx * vfxScale.tauntMark * pxPerUu).setDepth(100 + (p.y + 5000) / 100 + 1);
+      }
+      return true;
+    });
+  }
+  /** A screen point `share` of the way up a unit's sprite (its overhead is the top of the image) and the screen size of a world unit there. */
+  private bodyScreen(u: Unit, share: number): { x: number; y: number; pxPerUu: number; h: number } | undefined {
+    const p = this.worldPos(u), foot = this.room.project(p.x, p.y, 0);
+    if (foot.depth <= 0) return undefined;
+    const pxPerUu = Math.abs(this.room.project(p.x + 100, p.y, 0).x - foot.x) / 100;
+    const v = this.visuals.get(this.keyOf(u));
+    const top = v && (v.sprite ?? v.hero)?.getTopCenter();
+    const h = top ? Math.max(20, foot.y - top.y) : 200 * pxPerUu;
+    return { x: top ? top.x : foot.x, y: foot.y - h * share, pxPerUu, h };
+  }
+  /** A strip image on `key` showing `frame`, created on first use and pivoted on its core. */
+  private searImage(img: Phaser.GameObjects.Image | undefined, key: string, frame: number): Phaser.GameObjects.Image | undefined {
+    const st = kSearingStripByKey.get(key);
+    if (!st) return undefined;
+    if (img && img.texture.key !== key) img.setTexture(key);
+    img ??= this.scene.add.image(0, 0, key, 0);
+    return img.setOrigin(st.px / st.w, st.py / st.h).setFrame(frame);
+  }
+  /** The Searing Light fireball landed: the sim's DamageDealt is the hit, the matching projectile still in flight is the one that landed. */
+  private onSearingHit(sim: CombatSim, sourceId: number, targetId: number): void {
+    const src = sim.getUnit(sourceId);
+    if (!src || src.enemy || src.name !== 'Priest') return;
+    const p = sim.getProjectiles().find((q) => q.source === sourceId && q.target === targetId);
+    if (!p) return;   // a jump, a pulse or an explosion, not the fireball
+    this.searProj.get(p.id)?.img.destroy();
+    this.searProj.delete(p.id);
+    this.searImpacts.push({ target: targetId, t0: sim.getTime() });
+  }
+  private clearSearing(): void {
+    for (const i of this.searCast.values()) i.destroy();
+    for (const q of this.searProj.values()) q.img.destroy();
+    for (const q of this.searImpacts) q.img?.destroy();
+    this.searCast.clear(); this.searProj.clear(); this.searImpacts = [];
+  }
+  /** Searing Light (director Nov 29): the cast phases follow the real cast, the fireball follows the real projectile, the impact plays on the real hit. */
+  private drawSearing(sim: CombatSim | undefined): void {
+    if (!sim || !this.scene.textures.exists('fx_searing_travel')) { this.clearSearing(); return; }
+    if (this.searSim !== sim) { this.clearSearing(); this.searSim = sim; }
+    if (sim.getState() !== FightState.Running) { this.clearSearing(); return; }
+    const c = kSearingVfx, t = sim.getTime();
+    const depthOf = (u: Unit, bias: number): number => 100 + (this.worldPos(u).y + 5000) / 100 + bias;
+    // Casting effects: one per Priestess mid-cast
+    for (const u of sim.getUnits()) {
+      const cur = this.searCast.get(u.id);
+      const casting = !u.enemy && !u.summon && u.name === 'Priest' && u.alive && !u.removed && u.castKind === CastKind.Auto && u.castTotal > 0 && this.rm.unitShown(u);
+      const a = casting ? this.bodyScreen(u, c.cast.heightShare) : undefined;
+      if (!casting || !a) { cur?.destroy(); this.searCast.delete(u.id); continue; }
+      const { phase, frame } = searingCastFrame(1 - u.castLeft / u.castTotal, u.castTotal, c);
+      const faceRight = this.visuals.get(this.keyOf(u))?.faceRight ?? true, dir = faceRight ? 1 : -1;
+      const img = this.searImage(cur, `fx_searing_${phase}`, frame);
+      if (!img) continue;
+      // The release frames are a fireball: they already point along the shot (toward the target's core), so the fireball in flight takes over with no turn.
+      const tu = phase === 'release' ? sim.getUnit(u.target) : undefined, ta = tu && this.bodyScreen(tu, c.travelHeightShare);
+      const k = phase === 'buildup' ? vfxScale.searingBuildup : phase === 'charge' ? vfxScale.searingCharge : vfxScale.searingRelease;
+      img.setPosition(a.x + dir * (c.cast.x + vfxScale.searingCastX) * a.pxPerUu, a.y - vfxScale.searingCastY * a.pxPerUu)
+        .setScale(c.uuPerPx[phase] * k * a.pxPerUu).setFlipX(phase === 'release' && !faceRight).setRotation(0).setDepth(depthOf(u, 0.6));
+      if (ta) {
+        const ddx = ta.x - img.x, ddy = ta.y - img.y, right = ddx >= 0;
+        img.setFlipX(!right);
+        if (Math.hypot(ddx, ddy) > 1) img.setRotation(right ? Math.atan2(ddy, ddx) : Math.atan2(-ddy, -ddx));
+      }
+      this.searCast.set(u.id, img);
+    }
+    // Fireballs in flight
+    const live = new Set<number>();
+    for (const p of sim.getProjectiles()) {
+      const src = sim.getUnit(p.source), tgt = sim.getUnit(p.target);
+      if (!src || !tgt || src.enemy || src.name !== 'Priest') continue;
+      live.add(p.id);
+      const e = this.searProj.get(p.id);
+      const rec = e ?? { img: undefined as unknown as Phaser.GameObjects.Image, x0: p.x, y0: p.y };
+      const foot = this.room.project(p.x, p.y, 0);
+      const sa = this.bodyScreen(src, c.travelHeightShare), ta = this.bodyScreen(tgt, c.travelHeightShare);
+      if (!sa || !ta || foot.depth <= 0) { rec.img?.setVisible(false); continue; }
+      const total = Math.hypot(tgt.x - rec.x0, tgt.y - rec.y0) || 1, prog = Math.max(0, Math.min(1, 1 - Math.hypot(tgt.x - p.x, tgt.y - p.y) / total));
+      const lift = (sa.h + (ta.h - sa.h) * prog) * c.travelHeightShare;
+      const pxPerUu = ta.pxPerUu;
+      const cx = foot.x, cy = foot.y - lift;
+      const dx = ta.x - cx, dy = ta.y - cy;   // toward the target's core
+      const right = dx >= 0, len = Math.hypot(dx, dy);
+      const img = this.searImage(rec.img, 'fx_searing_travel', searingTravelFrame(t, c));
+      if (!img) continue;
+      img.setPosition(cx + (right ? 1 : -1) * vfxScale.searingProjX * pxPerUu, cy - vfxScale.searingProjY * pxPerUu).setScale(c.uuPerPx.travel * vfxScale.searingTravel * pxPerUu)
+        .setFlipX(!right).setVisible(true).setDepth(depthOf(src, 0.7));
+      if (len > 1) img.setRotation(right ? Math.atan2(dy, dx) : Math.atan2(-dy, -dx));   // flipped art faces left, so aim its nose along (dx, dy)
+      rec.img = img;
+      this.searProj.set(p.id, rec);
+    }
+    for (const [id, q] of this.searProj) if (!live.has(id)) { q.img.destroy(); this.searProj.delete(id); }   // landed (the impact is already queued) or lost
+    // Impacts
+    this.searImpacts = this.searImpacts.filter((q) => {
+      const u = sim.getUnit(q.target), frame = searingImpactFrame(t - q.t0, c);
+      const a = u && frame >= 0 ? this.bodyScreen(u, c.impactHeightShare) : undefined;
+      if (!u || !a) { q.img?.destroy(); return false; }
+      q.img = this.searImage(q.img, 'fx_searing_impact', frame);
+      q.img?.setPosition(a.x, a.y - vfxScale.searingImpactY * a.pxPerUu).setScale(c.uuPerPx.impact * vfxScale.searingImpact * a.pxPerUu).setFlipX(false).setRotation(0).setDepth(depthOf(u, 0.9));
+      return true;
+    });
   }
   private clearShields(): void {
     for (const e of this.shields.values()) e.img?.destroy();
@@ -644,6 +808,7 @@ export class UnitView {
       const tgt = sim.getUnit(p.target);
       if (!src || !tgt) continue;
       const holy = src.name === 'Priest', spirit = src.name === 'Summoner';
+      if (holy && this.scene.textures.exists('fx_searing_travel')) continue;   // the fireball sprite replaces the glow
       const glow = holy ? 0xffd86b : spirit ? 0x4fe08a : 0x9d6bff, core = holy ? 0xfff7d6 : spirit ? 0xdcffe9 : 0xe6d6ff;
       const here = this.room.project(p.x + off.x, p.y + off.y, 100);
       if (here.depth <= 0) continue;
