@@ -40,6 +40,18 @@ export interface HeroSheet {
   xp: { have: number; need: number; capped: boolean };
   stats: HeroStatLine[];
   skills: HeroSkill[];
+  /** Class upgrade: the two branches (shown locked from level 1 so the choice is a goal), the chosen one, and what it costs. */
+  promotion: HeroPromotion;
+}
+
+export interface HeroPromotion {
+  branches: { id: string; name: string; blurb: string }[];
+  /** Id of the chosen branch, '' before promotion. */
+  chosen: string;
+  /** Hero level needed, the Faith fee, and whether it can be bought right now (level reached, not promoted, enough Faith). */
+  atLevel: number;
+  fee: number;
+  canPromote: boolean;
 }
 
 export function heroLabel(className: string): string {

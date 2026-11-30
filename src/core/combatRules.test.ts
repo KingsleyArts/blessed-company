@@ -242,7 +242,7 @@ describe('combat: Warrior Steel Arc (passive, the Cleave rows)', () => {
 describe('combat: Warrior Taunt rework', () => {
   it('WarriorTauntRaisesThreatToEachEnemysHighestPlusOne (director, Nov 20)', () => {
     CHECK(data.findAbility('Taunt')!.EffectIds.includes('Taunt_1'), 'Taunt_1 is in the Taunt EffectIds');
-    NEAR(EffectValue('Taunt_1'), 1, 1e-9);
+    NEAR(EffectValue('Taunt_1'), 5, 1e-9);   // playtest tuning Nov 30 (was 1)
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
@@ -256,7 +256,7 @@ describe('combat: Warrior Taunt rework', () => {
     s.startFight();
     const before = g.map((x) => [s.threatOn(x, w), s.threatOn(x, m)]);
     CHECK(s.forceCastAbility(w));
-    g.forEach((x, i) => NEAR(s.threatOn(x, w), Math.max(before[i][0], before[i][1]) + 1, 1e-9, `enemy ${i}`));
+    g.forEach((x, i) => NEAR(s.threatOn(x, w), Math.max(before[i][0], before[i][1]) + EffectValue('Taunt_1'), 1e-9, `enemy ${i}`));
     g.forEach((x, i) => NEAR(s.threatOn(x, m), before[i][1], 1e-9, `mage threat on enemy ${i} unchanged`));
     // After the forced attack ends, the Warrior still leads every threat table, so the enemies stay on it.
     StepTicks(s, Math.trunc((EffectDuration('Taunt_3') + 0.5) / s.config().dt));

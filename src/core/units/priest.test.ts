@@ -41,12 +41,14 @@ function countHealsAndSmites(s: CombatSim, priest: UnitId, ticks: number) {
   return { heals, smites };
 }
 
+/** The Priest's heal scale from data (HealOrSmite_1, playtest tuning Nov 30). */
+const kPriestHealScale = 1.5875;
 describe('units: Priest data', () => {
   it('PriestBaseStatsComeFromDataAndMatchTheDesignNumbers', () => {
     const c = Cls('Priest');
     CHECK(c.RoleTag === 'Healer');
     NEAR(c.BaseStats.HP, 100, 1e-9);
-    NEAR(c.BaseStats.Damage, 3, 1e-9);
+    NEAR(c.BaseStats.Damage, 4.45, 1e-6);   // playtest tuning Nov 30: 5.34 per Searing Light hit at the 1.5 s cast
     NEAR(c.BaseStats.AttackPerSec, 0.8, 1e-6);
     NEAR(c.BaseStats.DefensePct, 0, 1e-9);
     NEAR(c.BaseThreat, 1, 1e-9);
@@ -141,7 +143,7 @@ describe('units: Priest heal-or-smite', () => {
     s.startFight();
     StepN(s, 45);
     CHECK(target === sc.p);
-    NEAR(amount, kHealBase, 1e-9);
+    NEAR(amount, kHealBase * kPriestHealScale, 1e-6);
   });
   it('AutoHealIsEightClampedToMissingHpAndRespectsAttackSpeed', () => {
     const s = new CombatSim(data, 1);
@@ -153,7 +155,7 @@ describe('units: Priest heal-or-smite', () => {
     StepN(s, 180);
     const interval = 1 / Cls('Priest').BaseStats.AttackPerSec;
     CHECK(amounts.length >= 4 && amounts.length <= 5);
-    for (const a of amounts) NEAR(a, kHealBase, 1e-9);
+    for (const a of amounts) NEAR(a, kHealBase * kPriestHealScale, 1e-6);
     if (times.length >= 2) NEAR(times[1] - times[0], interval, 0.05);
     const s2 = new CombatSim(data, 1);
     const sc2 = makeScene(s2);
@@ -174,7 +176,7 @@ describe('units: Priest heal-or-smite', () => {
     s.getBus().subscribe('HealApplied', (e) => { if (amount === 0) amount = e.effectiveAmount; });
     s.startFight();
     StepN(s, 45);
-    NEAR(amount, kHealBase * 1.5, 1e-9);
+    NEAR(amount, kHealBase * kPriestHealScale * 1.5, 1e-6);
   });
   it('DeadAlliesAreNotHealTargets', () => {
     const s = new CombatSim(data, 1);
@@ -367,7 +369,7 @@ describe('units: Priest Group Heal', () => {
     NEAR(s.getUnit(sc.p)!.hp, 50 + amount, 1e-9);
     CHECK(heals === 2);
     CHECK(!s.getUnit(m)!.alive && s.getUnit(m)!.hp === 0);
-    NEAR(amount, 9.6, 1e-6);
+    NEAR(amount, 13.6, 1e-6);   // Group Heal scale 1.7 (playtest tuning Nov 30) x base heal 8
   });
   it('GroupHealClampsToMissingHpAndScalesWithHealPower', () => {
     const s = new CombatSim(data, 1);

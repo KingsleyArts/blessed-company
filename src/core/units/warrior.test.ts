@@ -25,7 +25,7 @@ describe('units: Warrior', () => {
     CHECK(w.AllowedStats.length === 14);
     const t = data.findAbility('Taunt');
     CHECK(t && t.EffectIds.join('|') === 'Taunt_3|Taunt_1|Taunt_2');   // director Nov 20: threat to highest +1, then the forced attack
-    NEAR(EffectValue('Taunt_1'), 1, 1e-9);
+    NEAR(EffectValue('Taunt_1'), 5, 1e-9);   // playtest tuning Nov 30: highest threat +5
     CHECK(w.ExtraAbilityIds.length === 0 && w.PassiveId === 'Cleave');   // Nov 23: Cleave is the passive Steel Arc, not a second ability slot
     const forced = data.findEffect('Taunt_3');
     CHECK(forced && forced.Type === 'ApplyModifier' && forced.Stat === 'Taunt' && forced.Duration > 0);

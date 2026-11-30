@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { awardXp, expeditionXp, heroLevel, heroXpProgress, kLevelCapBase, levelBonus, levelFromXp, xpForLevel } from './heroLevel';
+import { awardXp, expeditionXp, heroLevel, heroXpProgress, kLevelCapBase, kXp, levelBonus, levelFromXp, xpForLevel } from './heroLevel';
 import { makeMeta } from './metaSave';
 
 describe('hero XP and levels', () => {
-  it('the curve: level 10 needs about 670 XP and the cap holds the level with XP banked', () => {
+  it('the curve: level 10 needs about 1340 XP and the cap holds the level with XP banked', () => {
     expect(xpForLevel(1)).toBe(0);
-    expect(xpForLevel(10)).toBeGreaterThan(650);
-    expect(xpForLevel(10)).toBeLessThan(700);
+    expect(xpForLevel(10)).toBeGreaterThan(1300);
+    expect(xpForLevel(10)).toBeLessThan(1400);
     expect(levelFromXp(0)).toBe(1);
     expect(levelFromXp(xpForLevel(10))).toBe(kLevelCapBase);
     expect(levelFromXp(1e6)).toBe(kLevelCapBase);
     expect(levelFromXp(1e6, 20)).toBe(20);
   });
   it('an expedition pays kills, rooms, finished boss floors and a new-best bonus', () => {
-    expect(expeditionXp({ kills: 10, roomsCleared: 4, floorReached: 1, victory: false }, false)).toBe(10 + 24);
-    expect(expeditionXp({ kills: 10, roomsCleared: 4, floorReached: 3, victory: false }, true)).toBe(10 + 24 + 50 + 20);
-    expect(expeditionXp({ kills: 0, roomsCleared: 0, floorReached: 10, victory: true }, false)).toBe(250);
+    expect(expeditionXp({ kills: 10, roomsCleared: 4, floorReached: 1, victory: false }, false)).toBe(10 * kXp.perKill + 4 * kXp.perRoom);
+    expect(expeditionXp({ kills: 10, roomsCleared: 4, floorReached: 3, victory: false }, true)).toBe(10 * kXp.perKill + 4 * kXp.perRoom + 2 * kXp.perBossFloor + kXp.newBestFloor);
+    expect(expeditionXp({ kills: 0, roomsCleared: 0, floorReached: 10, victory: true }, false)).toBe(10 * kXp.perBossFloor);
   });
   it('participants get all of it, benched owned heroes a quarter, and level-ups are reported', () => {
     const m = makeMeta();

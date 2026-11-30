@@ -1,8 +1,8 @@
 Name,AbilityId,Order,EffectType,TargetSelector,Stat,Value,Duration,Notes
 Taunt_3,Taunt,0,ApplyModifier,SelfIfEnemyInRange,Taunt,1,4,PLACEHOLDER draft (director Nov 12): every enemy (also ones that spawn while it lasts) must target the Warrior for Duration seconds; like the Brute taunt does to the party; Value unused; the cast waits for an enemy in the Warrior's range
-Taunt_1,Taunt,1,AddThreat,AllEnemies,,1,0,director Nov 20: back in the Taunt EffectIds with Value 1 (was 100 and unused since the Nov 12 rework): raise the Warrior to each enemy's current highest threat + Value
+Taunt_1,Taunt,1,AddThreat,AllEnemies,,5,0,director Nov 20: back in the Taunt EffectIds with Value 1 (was 100 and unused since the Nov 12 rework): raise the Warrior to each enemy's current highest threat + Value
 Taunt_2,Taunt,2,ApplyModifier,Self,DamageTakenReduction,0.3,4,PLACEHOLDER draft: 30% less damage taken for 4 s (spec: short damage reduction)
-GroupHeal_1,GroupHeal,0,Heal,AllAllies,,1.2,0,PLACEHOLDER draft: value = heal scale x base heal 8 (director Nov 17: lowered from 2 after the Priest plus miracles made every floor easy)
+GroupHeal_1,GroupHeal,0,Heal,AllAllies,,1.7,0,PLACEHOLDER draft: value = heal scale x base heal 8 (director Nov 17: lowered from 2 after the Priest plus miracles made every floor easy)
 Execute_1,Execute,0,Damage,WeakestEnemy,,3,0,PLACEHOLDER draft: value = damage scale (spec: big hit)
 Rage_1,Rage,0,ApplyModifier,SelfIfEnemyInRange,AttackSpeed,0.3,8,director Nov 21: +30% attack speed for 8 s
 Rage_2,Rage,1,ApplyModifier,SelfIfEnemyInRange,Lifesteal,0.2,8,director Nov 21: 20% lifesteal for 8 s
@@ -22,3 +22,4 @@ Bloodrush_1,Bloodrush,0,Rush,RushTarget,,1.8,0,director Nov 21: rush an enemy an
 CrushingBlow_1,CrushingBlow,0,Damage,CurrentTarget,,8,0,director Nov 22 PLACEHOLDER draft: Value = damage scale x the Brute's Damage (8x: about 29 on a floor 1 Warrior); CurrentTarget = the target locked when the cast began
 CrushingStrike_1,CrushingStrike,0,Damage,CurrentTarget,,7,0,PLACEHOLDER draft: Value = damage scale x the Champion Damage (7x); CurrentTarget = the target locked when the cast began
 SweepingCleave_1,SweepingCleave,0,Damage,AreaAroundSelf,,2.5,380,PLACEHOLDER draft: Value = damage scale x the Champion Damage (2.5x to EVERY hero in range); Duration column = area RADIUS around the Champion
+HealOrSmite_1,HealOrSmite,0,Heal,CurrentTarget,,1.5875,0,director Nov 30 playtest tuning: the Priest heal scale x base heal 8 x cast power (1.5 s x 0.8 = 1.2) = 15.24 per heal

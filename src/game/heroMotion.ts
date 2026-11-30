@@ -25,7 +25,9 @@ export const kHeroFootDropPx: Record<string, number> = { Warrior: 6 };
 
 /** Testing-only sprite sizes from the pause menu's tuning panel (Sprites tab): an overall multiplier for the party and for enemies, and
  *  one per unit name. 1 everywhere = the shipped sizes. Saved with the other tuning values until the director locks them in. */
-export const spriteSizes = { party: 1, enemy: 1, unit: {} as Record<string, number> };
+export const spriteSizes = { party: 1, enemy: 1, unit: { Warrior: 1.3, Mage: 1.05, Assassin: 1.1, Barbarian: 1.25, Grunt: 0.9 } as Record<string, number> };
+/** The shipped unit sizes (director Nov 30 playtest), kept apart because the testing menu overwrites spriteSizes.unit. */
+export const kShippedUnitSizes: Readonly<Record<string, number>> = { ...spriteSizes.unit };
 export const unitSpriteSize = (name: string): number => spriteSizes.unit[name] ?? 1;
 /** A boss stands this much larger than its sprite's normal size (the Goblin Champion). */
 export const kBossSpriteScale = 1.5;

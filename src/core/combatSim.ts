@@ -28,6 +28,11 @@ export interface CombatConfig {
   enrageBonusPerStep: number;
   runawayGuardSeconds: number;
   enemyStatMult: number;
+  /** Vows (director Nov 30): enemy attack speed, elite and boss health, Brute and Champion damage multipliers, and no revive after a won fight. */
+  vowEnemyHaste: number;
+  vowEliteHealth: number;
+  vowHeavyBlows: number;
+  vowNoRevive: boolean;
   floorScaling: number;
   /** Per-floor growth of enemy Health / Damage; a negative value means "same as floorScaling" (director Nov 22: tunable separately). */
   floorHealthScaling: number;
@@ -194,6 +199,10 @@ export function defaultCombatConfig(): CombatConfig {
     enrageBonusPerStep: 0.1,
     runawayGuardSeconds: 1800.0,
     enemyStatMult: 1.0,
+    vowEnemyHaste: 1.0,
+    vowEliteHealth: 1.0,
+    vowHeavyBlows: 1.0,
+    vowNoRevive: false,
     floorScaling: 1.25,
     floorHealthScaling: -1.0,
     floorDamageScaling: -1.0,
@@ -628,6 +637,8 @@ export class CombatSim {
     u.spiritHeals = u.hasWeaponSpirit && row.AutoActionId === 'SpiritBolt';
     if (row.SmiteThreshold > 0) u.smiteThreshold = Math.round(row.SmiteThreshold * 1e6) / 1e6; // float 0.85f -> 0.85
     else u.smiteThreshold = this.cfg.smiteThreshold;
+    // A party healer's own heal scale from data (Heal effect on its AutoActionId; none = x1).
+    for (const fx of this.data.effects) if (fx.Type === 'Heal' && row.AutoActionId !== '' && fx.AbilityId === row.AutoActionId && fx.Value >= 0) { u.autoHealScale = fx.Value; break; }
     u.allowedTargets = [...row.AllowedTargetTypes];
     u.allowedTriggers = [...row.AllowedTriggerModes];
     switch (row.RoleTag) {
@@ -687,6 +698,9 @@ export class CombatSim {
       u.stats.addModifier(StatId.Health, ModKind.Multiplier, hpScale, ModSource.FloorScaling);
       u.stats.addModifier(StatId.Damage, ModKind.Multiplier, scale, ModSource.FloorScaling);
     }
+    if (this.cfg.vowEnemyHaste !== 1.0) u.stats.addModifier(StatId.AttackSpeed, ModKind.Multiplier, this.cfg.vowEnemyHaste, ModSource.FloorScaling);
+    if (this.cfg.vowEliteHealth !== 1.0 && (row.IsElite || row.IsBoss)) u.stats.addModifier(StatId.Health, ModKind.Multiplier, this.cfg.vowEliteHealth, ModSource.FloorScaling);
+    if (this.cfg.vowHeavyBlows !== 1.0 && (enemyName === 'Brute' || enemyName === 'Champion')) u.stats.addModifier(StatId.Damage, ModKind.Multiplier, this.cfg.vowHeavyBlows, ModSource.FloorScaling);
     u.moveSpeed = row.MoveSpeed;
     u.prefMin = row.PreferredDistMin;
     u.prefMax = row.PreferredDistMax;
@@ -853,7 +867,7 @@ export class CombatSim {
   // ---- lifecycle between fights ----
   /** After a win: if a healer-role party unit lives, dead party units revive at 30% health (director Nov 29: 1 HP meant dying at once in the next room). Returns the count. */
   postWinRevive(): number {
-    if (this.state !== FightState.Won) return 0;
+    if (this.state !== FightState.Won || this.cfg.vowNoRevive) return 0;
     let healerAlive = false;
     for (const u of this.units) if (!u.enemy && !u.summon && u.alive && u.healer) healerAlive = true;
     if (!healerAlive) {

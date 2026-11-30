@@ -33,6 +33,10 @@ import { exitRoomRevive, partyHpFraction } from './runSim';
 import { ModKind, ModSource } from './statResolver';
 import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, statUnlocked } from './temple';
 import { shippedEssenceConfig } from './essenceConfig';
+import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
+import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
+import { kCardPool, cardRarityLabel } from './cards';
+import { branchesOf, isPromoted, kPromotionFee, kPromotionLevel, promote, promotedBranch } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
 
@@ -168,11 +172,14 @@ export interface TempleItem {
   canBuy: boolean;
   /** Information only (the Equipment tab in permanent gear mode): `level` is the levels gained. */
   gained?: boolean;
+  /** A Vow card: whether it is switched on, and why it is not yet available (empty when it is). */
+  on?: boolean;
+  locked?: string;
 }
 
 export interface RosterEntry { className: string; label: string; owned: boolean; active: boolean; note: string }
 
-export interface TempleSnapshot { valid: boolean; essence: number; items: TempleItem[]; roster: RosterEntry[] }
+export interface TempleSnapshot { valid: boolean; essence: number; items: TempleItem[]; roster: RosterEntry[]; /** The Vows tab's line: heat and the Faith and XP multiplier. */ vowSummary?: string }
 
 export interface RunManagerOptions {
   /** tol.EnemyMult (float cvar, shipped 1.3). */
@@ -336,7 +343,7 @@ export class RunManager {
     const gold = this.flow.consumeGoldDelta();
     if (this.debugRun) this.flow.consumePriestUnlock();   // a debug run pays nothing into the save: no Faith, no Priestess, no best floor, no permanent gear
     else if (gold !== 0) {
-      this.meta.gold = Math.min(kMetaMaxGold, Math.max(0, this.meta.gold + gold));
+      this.meta.gold = Math.min(kMetaMaxGold, Math.max(0, this.meta.gold + (gold > 0 ? Math.round(gold * vowMultiplier(this.meta)) : gold)));
       changed = true;
     }
     if (!this.debugRun && this.flow.consumePriestUnlock() && !this.meta.priestUnlocked) {
@@ -369,6 +376,7 @@ export class RunManager {
   private applyMetaToFlow(flow: RunFlow = this.flow): void {
     flow.setPermanentGear(this.opts.permanentGear ? this.meta.gearLevels : undefined);
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
+    flow.getDeck().locked = lockedEssences(this.meta);
   }
 
   /** Testing builds: the size of floors built from now on (the current floor keeps its layout). */
@@ -404,9 +412,9 @@ export class RunManager {
     this.flow.setGearChoice(this.opts.gearChoice);
     this.flow.setChestMode(this.opts.treasureChest);
     this.flow.setCardMode(this.opts.cards);
-    this.flow.setShopMode(this.opts.shop);
-    if (this.floorSize) this.flow.setFloorSize(this.floorSize);
     this.ensureMetaLoaded();
+    this.flow.setShopMode(this.opts.shop && (this.debugRun !== undefined || !vowEffects(this.meta).noShop));
+    if (this.floorSize) this.flow.setFloorSize(this.floorSize);
     this.grantStartingPriest();
     if (this.opts.priestFromStart) this.flow.setPriestStart(this.meta.bestFloor < 2);
     this.applyMetaToFlow();
@@ -469,6 +477,14 @@ export class RunManager {
   private combatConfig(): CombatConfig {
     const cfg = defaultCombatConfig();
     cfg.enemyStatMult = Math.fround(this.opts.enemyMult);
+    cfg.miracle.capacity += kGaugePerRank * sanctumRank(this.meta, 'Gauge');   // Sanctum: Deeper Gauge
+    if (!this.debugRun) {   // Vows (director Nov 30)
+      const vf = vowEffects(this.meta);
+      cfg.vowEnemyHaste = vf.enemyHaste;
+      cfg.vowEliteHealth = vf.eliteHealth;
+      cfg.vowHeavyBlows = vf.heavyBlows;
+      cfg.vowNoRevive = vf.noRevive;
+    }
     if (this.opts.castTimes) installShippedCastTimes(cfg);
     cfg.randomEnemySpawn = true;
     cfg.executeSequence = true;   // director Nov 29: Execute plays as a timed sequence (reticle, slashes, ground effect) with damage on the impact frames
@@ -476,7 +492,7 @@ export class RunManager {
     cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]);   // director Nov 29 (DRAFT: 60%): a Taunt in the first 0.9 s of the telegraph pulls the blow onto the tank
     cfg.swingBodyguard = new Map([['CrushingBlow', 600]]);   // director Nov 29 (DRAFT: 600 units): a tank near the marked hero takes the blow instead, highest threat first
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
-    cfg.abilityReachMult = new Map([['Execute', 1.4]]);   // director Nov 28: Execute reaches 40% past melee (DRAFT) so an Assassin chasing a target just out of reach still casts
+    cfg.abilityReachMult = new Map([['Execute', 1.6]]);   // director Nov 28: Execute reaches 40% past melee (DRAFT) so an Assassin chasing a target just out of reach still casts
     cfg.autoActives = this.auto;   // director Nov 23: heroes cast their actives by themselves only while Auto is on; otherwise the player taps them (castActives)
     cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);   // director Nov 23, Barbarian passive Primal Fury: +30% attack speed and 20% lifesteal below half health (effect rows PrimalFury_1/2)
     cfg.tauntCastRange = 450;   // director Nov 28: Taunt casts when an enemy is within 450 (draft), not only in melee reach, so it lands before enemies reach the squishies
@@ -777,6 +793,7 @@ export class RunManager {
     this.auto = false;
     this.despawnedParty.clear();
     this.heldShields.clear();
+    if (!this.debugRun && this.opts.cards) for (let i = 0; i < sanctumRank(this.meta, 'Opening'); ++i) this.flow.grantPick(0);   // Sanctum: Opening Blessing
     this.syncMeta();
     this.notify(RunChange.RunStarted);
     this.notify(RunChange.MapChanged);
@@ -817,7 +834,7 @@ export class RunManager {
     flow.setGearChoice(this.opts.gearChoice);
     flow.setChestMode(this.opts.treasureChest);
     flow.setCardMode(this.opts.cards);
-    flow.setShopMode(this.opts.shop);
+    flow.setShopMode(this.opts.shop && !vowEffects(this.meta).noShop);
     if (this.floorSize) flow.setFloorSize(this.floorSize);
     this.flow = flow;
     this.stats.reset();   // a resumed run starts its report afresh
@@ -1196,7 +1213,7 @@ export class RunManager {
   private awardRunXp(r: RunResults): void {
     const base = this.runParty.length > 0 ? this.runParty : activeParty(this.meta);
     const party = r.priestRescued && !base.includes(rosterPriestClass()) ? [...base, rosterPriestClass()] : base;
-    const xp = expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart);
+    const xp = expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart) * vowMultiplier(this.meta);
     const a = awardXp(this.meta, party, ownedHeroes(this.meta), xp);
     this.lastXp = { gained: Math.round(xp), levelUps: a.levelUps.map((l) => `${heroLabel(l.className)} reached level ${l.to}`) };
   }
@@ -1395,6 +1412,27 @@ export class RunManager {
         maxLevel: 1, level: 0, cost: cfg.statUnlockCost, maxed: false, canBuy: m.gold >= cfg.statUnlockCost,
       });
     }
+    for (const u of kSanctum) {
+      const rank = sanctumRank(m, u.id), cost = sanctumNextCost(u.id, rank);
+      s.items.push({ column: 2, id: `Sanctum:${u.id}`, label: u.name, detail: u.text, level: rank, maxLevel: u.maxRank, cost: Math.max(0, cost), maxed: cost < 0, canBuy: cost >= 0 && m.gold >= cost });
+    }
+    const owners = new Set(ownedHeroes(m));
+    for (const d of kCardPool) {
+      if ((d.owner !== '*' && !owners.has(d.owner)) || kEssenceUnlockCost[d.rarity] === 0) continue;
+      const open = essenceUnlocked(m, d.id), cost = kEssenceUnlockCost[d.rarity];
+      s.items.push({
+        column: 3, id: `Essence:${d.id}`, label: d.name, detail: `${cardRarityLabel(d.rarity)} Essence for ${d.owner === '*' ? 'the party' : heroLabel(d.owner)}: appears in offers once unlocked`,
+        level: open ? 1 : 0, maxLevel: 1, cost, maxed: open, canBuy: !open && m.gold >= cost,
+      });
+    }
+    for (const v of kVows) {
+      const open = vowUnlocked(m, v.id);
+      s.items.push({
+        column: 4, id: `Vow:${v.id}`, label: v.name, detail: `${v.text} Heat ${v.heat}.`, level: 0, maxLevel: 1, cost: 0, maxed: false, canBuy: open,
+        on: open && m.vows.includes(v.id), locked: open ? '' : `Reach floor ${v.unlockFloor}`,
+      });
+    }
+    s.vowSummary = vowHeat(m) === 0 ? 'No Vows: normal rewards.' : `Heat ${vowHeat(m)}: Faith and XP x${vowMultiplier(m).toFixed(2)}`;
     return s;
   }
 
@@ -1408,6 +1446,15 @@ export class RunManager {
       const r = toggleActiveHero(this.meta, parts[1]);
       if (r !== RosterResult.Added && r !== RosterResult.Removed) return false;
       ok = true;
+    } else if (parts.length === 3 && parts[0] === 'Promote') {
+      if (!rosterOwns(this.meta, parts[1])) return false;
+      ok = promote(this.meta, parts[1], parts[2], heroLevel(this.meta, parts[1])) === '';
+    } else if (parts.length === 2 && parts[0] === 'Sanctum') {
+      ok = buySanctum(this.meta, parts[1]);
+    } else if (parts.length === 2 && parts[0] === 'Essence') {
+      ok = buyEssenceUnlock(this.meta, parts[1]);
+    } else if (parts.length === 2 && parts[0] === 'Vow') {
+      ok = toggleVow(this.meta, parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Stat') {
       ok = buyStatUnlock(this.meta, parts[1]).ok;
     } else if (parts.length === 3 && parts[0] === 'Gear') {
@@ -1468,6 +1515,11 @@ export class RunManager {
         level: heroLevel(this.meta, cls), xp: (({ have, need, capped }) => ({ have, need, capped }))(heroXpProgress(this.meta, cls)),
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
+        promotion: {
+          branches: branchesOf(cls).map((b) => ({ id: b.id, name: b.name, blurb: b.blurb })), chosen: promotedBranch(this.meta, cls)?.id ?? '',
+          atLevel: kPromotionLevel, fee: kPromotionFee,
+          canPromote: owned && !isPromoted(this.meta, cls) && heroLevel(this.meta, cls) >= kPromotionLevel && this.meta.gold >= kPromotionFee && branchesOf(cls).length > 0,
+        },
       });
     }
     return out;
