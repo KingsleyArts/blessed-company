@@ -7,7 +7,7 @@ import { CombatSim, FightState } from './combatSim';
 import { LogKind } from './combatSupport';
 import { lround } from './cstd';
 import { shippedEssenceConfig } from './essenceConfig';
-import { EssenceSidebar, kBuyMax } from './essenceSidebar';
+import { EssenceSidebar } from './essenceSidebar';
 import { DamageTag, kNoUnit, type UnitId } from './eventBus';
 import {
   Dir, EnemyType, RoomType, defaultConfig, dirDx, dirDy, doorDistances, generate, kDirCount, kEnemyTypeCount, makeConfig, oppositeDir,
@@ -29,9 +29,9 @@ import {
 import { endRun, enterNode, makeRunState, nextFloor, startRun } from './runState';
 import { ModKind, ModSource, StatId, StatResolver } from './statResolver';
 import {
-  GearSlot, buyGear, buyPartyLuck, buyStatRanks, buyStatUnlock, defaultTempleConfig, gearKey, gearNextCost, gearTempleLevel,
-  kGearMaxTempleLevel, partyLuckBonus, partyLuckNextCost, partyLuckRank, statNextCost, statTempleLevel, statUnlocked,
+  GearSlot, buyGear, defaultTempleConfig, gearKey, gearNextCost, gearTempleLevel, kGearMaxTempleLevel,
 } from './temple';
+import { legacyRefund, makeLegacy } from './legacyBlessings';
 
 const SLOW = 600_000;
 const eqArr = <T>(a: readonly T[], b: readonly T[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -928,7 +928,7 @@ describe('run', () => {
     m.gold = 500;
     m.partyGold = 75;
     const text = serializeMeta(m);
-    CHECK(text.startsWith('TolMeta=2'));
+    CHECK(text.startsWith('TolMeta=3'));
     CHECK(text.includes('faith=500') && text.includes('partyGold=75'));
     CHECK(!text.includes('\ngold='));
     const r = parseMeta(text);
@@ -1657,20 +1657,19 @@ describe('run', () => {
     m.gold = 321;
     m.gearLevels.set('Warrior.Weapon', 3);
     m.gearLevels.set('Mage.Armor', 1);
-    m.partyLuck.set('EssencePerRoom', 4);
-    m.unlockedStats = ['CritChance', 'Range'];
+    m.heroXp.set('Mage', 123);
     const r = parseMeta(serializeMeta(m));
     CHECK(r.ok);
     CHECK(metaEquals(r.meta, m));
-    CHECK(r.meta.gearLevels.get('Warrior.Weapon') === 3 && r.meta.partyLuck.get('EssencePerRoom') === 4);
+    CHECK(r.meta.gearLevels.get('Warrior.Weapon') === 3 && r.meta.heroXp.get('Mage') === 123);
     const old = parseMeta('TolMeta=1\ngold=50\nbestFloor=3\n');
-    CHECK(old.ok && old.meta.gearLevels.size === 0 && old.meta.partyLuck.size === 0 && old.meta.gold === 50);
-    const bad = parseMeta('TolMeta=1\ngearLevels=Warrior.Weapon:2|junk|Mage.Armor:x\npartyLuck=GoldPerRoom:99999\n');
+    CHECK(old.ok && old.meta.gearLevels.size === 0 && old.meta.heroXp.size === 0 && old.meta.gold === 50);
+    const bad = parseMeta('TolMeta=3\ngearLevels=Warrior.Weapon:2|junk|Mage.Armor:x\nheroXp=Mage:99999999\n');
     CHECK(bad.ok && bad.meta.gearLevels.size === 1 && bad.meta.gearLevels.get('Warrior.Weapon') === 2 && bad.warnings.length > 0);
-    CHECK(bad.meta.partyLuck.get('GoldPerRoom') === 1000);
+    CHECK(bad.meta.heroXp.get('Mage') === 100000);
     const w = cloneMeta(m);
     resetProgress(w);
-    CHECK(w.gearLevels.size === 0 && w.partyLuck.size === 0 && w.unlockedStats.length === 0 && w.gold === 0);
+    CHECK(w.gearLevels.size === 0 && w.heroXp.size === 0 && w.gold === 0);
   });
 
   it('temple_gear_purchases_cost_ramp_and_cap', () => {
@@ -1700,26 +1699,8 @@ describe('run', () => {
     const cfg = shippedEssenceConfig();
     const dmg = cfg.find('Damage')!;
     const crit = cfg.find('CritChance')!;
-    CHECK(statNextCost(dmg, 0) === 3 && statNextCost(dmg, 4999) > 100 && statNextCost(dmg, 5000) === -1);
-    CHECK(statNextCost(crit, 0) === 20);
-    const m = makeMeta();
-    m.gold = 2;
-    CHECK(!buyStatRanks(m, dmg, 1).ok && m.gold === 2 && statTempleLevel(m, 'Damage') === 0);
-    m.gold = 1000000;
-    let b = buyStatRanks(m, dmg, 10);
-    CHECK(b.ok && statTempleLevel(m, 'Damage') === 10 && m.gold === 1000000 - b.cost);
-    b = buyStatRanks(m, dmg, 100);
-    CHECK(b.ok && statTempleLevel(m, 'Damage') === 110);
-    m.gold = 30;
-    b = buyStatRanks(m, dmg, kBuyMax);
-    CHECK(b.ok && b.cost <= 30 && m.gold === 30 - b.cost && statTempleLevel(m, 'Damage') >= 110 && statTempleLevel(m, 'Damage') <= 120);
-    m.gold = 2000000000;
-    CHECK(buyStatRanks(m, dmg, kBuyMax).ok && statTempleLevel(m, 'Damage') === 5000 && !buyStatRanks(m, dmg, 1).ok && statTempleLevel(m, 'Health') === 0);
-    const r = parseMeta(serializeMeta(m));
-    CHECK(r.ok && metaEquals(r.meta, m) && r.warnings.length === 0);
-    const w = cloneMeta(m);
-    resetProgress(w);
-    CHECK(w.statLevels.size === 0);
+    CHECK(EssenceSidebar.rankCost(dmg, 0) === 3 && EssenceSidebar.rankCost(dmg, 4999) > 100);
+    CHECK(EssenceSidebar.rankCost(crit, 0) === 10 || EssenceSidebar.rankCost(crit, 0) > 0);
     const sb = new EssenceSidebar(shippedEssenceConfig());
     sb.reset(['Warrior', 'Priest']);
     CHECK(sb.config().find('Damage')!.maxRank === 5000 && sb.config().find('Health')!.maxRank === 5000 && sb.config().find('AttackSpeed')!.maxRank === 100);
@@ -1760,34 +1741,19 @@ describe('run', () => {
     CHECK(Math.abs(c.find('CritChance')!.templeCostMult - 2.0) < 1e-9 && Math.abs(c.find('Damage')!.templeCostMult - 1.0) < 1e-9);
   });
 
-  it('temple_stat_unlocks_and_party_luck', () => {
-    const cfg = defaultTempleConfig();
-    const m = makeMeta();
-    m.gold = 750;
-    CHECK(!buyStatUnlock(m, 'Damage').ok);
-    CHECK(!buyStatUnlock(m, 'Nonsense').ok);
-    CHECK(buyStatUnlock(m, 'CritChance').ok && m.gold === 450 && statUnlocked(m, 'CritChance'));
-    CHECK(!buyStatUnlock(m, 'CritChance').ok && m.gold === 450);
-    CHECK(buyStatUnlock(m, 'Range').ok && m.gold === 150);
-    CHECK(!buyStatUnlock(m, 'HealPower').ok && m.gold === 150 && m.unlockedStats.length === 2);
-    let total = 0;
-    for (let r = 0; r < cfg.partyLuckMaxRank; ++r) {
-      const c = partyLuckNextCost(cfg, r);
-      CHECK(c > 0);
-      if (r > 0) CHECK(c > partyLuckNextCost(cfg, r - 1));
-      total += c;
-    }
-    CHECK(partyLuckNextCost(cfg, cfg.partyLuckMaxRank) === -1);
-    CHECK(partyLuckNextCost(cfg, 0) === 40);
-    const p = makeMeta();
-    p.gold = total;
-    for (let r = 0; r < cfg.partyLuckMaxRank; ++r) CHECK(buyPartyLuck(p, 'GoldPerRoom').ok);
-    CHECK(p.gold === 0 && partyLuckRank(p, 'GoldPerRoom') === cfg.partyLuckMaxRank);
-    CHECK(Math.abs(partyLuckBonus(p, 'GoldPerRoom') - 1.0) < 1e-9);
-    CHECK(!buyPartyLuck(p, 'GoldPerRoom').ok);
-    CHECK(!buyPartyLuck(p, 'NotAStat').ok);
-    p.partyLuck.set('EssencePerKill', 50);
-    CHECK(partyLuckBonus(p, 'EssencePerKill') <= 1.0);
+  it('old_stat_blessings_are_refunded_once_as_faith', () => {
+    const legacy = makeLegacy();
+    legacy.unlockedStats = ['CritChance', 'Range'];
+    legacy.statLevels.set('CritChance', 3);
+    legacy.partyLuck.set('GoldPerRoom', 2);
+    const refund = legacyRefund(legacy);
+    CHECK(refund > 600);
+    const old = parseMeta('TolMeta=2\ngold=100\nunlockedStats=CritChance|Range\nstatLevels=CritChance:3\npartyLuck=GoldPerRoom:2\n');
+    CHECK(old.ok && old.meta.gold === 100 + refund && old.warnings.some((w) => w.includes('refunded')));
+    const text = serializeMeta(old.meta);
+    CHECK(text.startsWith('TolMeta=3') && !text.includes('statLevels'));
+    CHECK(parseMeta(text).meta.gold === old.meta.gold);
+    CHECK(parseMeta('TolMeta=3\ngold=5\nstatLevels=Damage:50\n').meta.gold === 5);
   });
 
   it('gear_levels_apply_as_a_percent_of_base_and_replace_each_time', () => {

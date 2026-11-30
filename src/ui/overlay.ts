@@ -181,7 +181,7 @@ export class Overlay {
    *  The tab and the scroll position survive a redraw (a purchase redraws it). Reset progress needs a second tap within 4 s. */
   showTemple(t: TempleSnapshot, essence: number, amountMode: number, volume: number, report: TempleView['report'], h: TempleHandlers): void {
     if (this.kind !== 'temple') {
-      this.templeTab = 'blessings';
+      this.templeTab = 'heroes';
       this.heroDraft = undefined;
     }
     const sameTab = this.kind === 'temple' && this.shownTab === this.templeTab;
@@ -225,7 +225,7 @@ export class Overlay {
       },
     });
     if (!this.backdrop) {
-      this.backdrop = buildTempleBackdrop(`${import.meta.env.BASE_URL}assets/ui/temple_bg.webp`);
+      this.backdrop = buildTempleBackdrop(`${import.meta.env.BASE_URL}assets/ui/office_bg.webp`, `${import.meta.env.BASE_URL}assets/ui/temple_bg.webp`, `${import.meta.env.BASE_URL}assets/ui/astra.png`);
       this.root.appendChild(this.backdrop);
     }
     this.current?.remove();
@@ -351,7 +351,7 @@ export class Overlay {
   private newGameArmedUntil = 0;
   private newGameTimer = 0;
 
-  private templeTab: TempleTab = 'blessings';
+  private templeTab: TempleTab = 'heroes';
   /** Heroes tab: the hero in the stats card, and the party while it is empty after Clear Party (undefined = the saved party). */
   private heroPick = '';
   private heroDraft: string[] | undefined;

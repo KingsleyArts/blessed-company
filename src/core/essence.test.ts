@@ -10,7 +10,7 @@ import {
 } from './essenceConfig';
 import { BuyRefusal, EssenceSidebar, kBuyMax } from './essenceSidebar';
 import { fmtF } from './printf';
-import { makeMeta, metaEquals, parseMeta, resetProgress, serializeMeta } from './metaSave';
+import { makeMeta } from './metaSave';
 import { RunBot } from './runBot';
 import { defaultRunConfig, type RunConfig } from './runConfig';
 import { FightResult, RunFlow, RunOutcome } from './runFlow';
@@ -360,19 +360,11 @@ describe('essence', () => {
     CHECK(flow.getSidebar().characterCount() === 3);
   });
 
-  it('meta_unlocked_stats_round_trip_and_reset', () => {
-    const m = makeMeta();
-    CHECK(m.unlockedStats.length === 0);
-    m.unlockedStats = ['DefensePct', 'CritChance'];
-    const p = parseMeta(serializeMeta(m));
-    CHECK(p.ok && metaEquals(p.meta, m) && p.meta.unlockedStats.length === 2);
+  it('unlocked_stats_apply_to_the_sidebar', () => {
     const s = new EssenceSidebar(TestConfig());
     s.reset(['Warrior']);
-    s.setUnlockedStats(p.meta.unlockedStats);
+    s.setUnlockedStats(['DefensePct', 'CritChance']);
     CHECK(s.isUnlocked('DefensePct') && s.isUnlocked('Damage'));
-    resetProgress(m);
-    CHECK(m.unlockedStats.length === 0);
-    CHECK(parseMeta('TolMeta=1\ngold=5\n').meta.unlockedStats.length === 0);
   });
 
   it('tier1_stats_are_locked_until_unlocked_and_apply_flat_bonuses', () => {

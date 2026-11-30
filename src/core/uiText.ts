@@ -122,7 +122,7 @@ export interface ResultLine { label: string; value: string; wide: boolean }
 
 /** The lines of the run-over card (FormatResultLines). */
 export function formatResultLines(cause: string, killer: string, floorReached: number, roomsCleared: number, kills: number, essenceEarned: number,
-  goldEarned: number, bestFloor = -1): ResultLine[] {
+  goldEarned: number, bestFloor = -1, xp?: { gained: number; levelUps: readonly string[] }): ResultLine[] {
   const v: ResultLine[] = [];
   let c = cause === '' ? '-' : cause;
   if (killer !== '' && !c.includes(killer)) c += ` (killed by ${killer})`;
@@ -137,6 +137,10 @@ export function formatResultLines(cause: string, killer: string, floorReached: n
   v.push({ label: 'Essence Earned', value: formatCount(essenceEarned), wide: false });
   v.push({ label: 'Faith Earned', value: formatCount(goldEarned), wide: false });
   if (bestFloor >= 0) v.push({ label: 'Best Floor', value: String(bestFloor), wide: false });
+  if (xp && xp.gained > 0) {
+    v.push({ label: 'Hero XP', value: `+${formatCount(xp.gained)} each`, wide: false });
+    for (const l of xp.levelUps) v.push({ label: '', value: l, wide: true });
+  }
   return v;
 }
 

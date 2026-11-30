@@ -127,14 +127,14 @@ describe('RunManager (live)', () => {
   it('temple purchases and the party picker are saved and survive a reload', () => {
     const store = new MemoryMetaStore();
     const rm = new RunManager(data, store);
-    rm.getMeta().gold = 50;
+    rm.getMeta().gold = 200;
     expect(rm.getTempleSnapshot().valid).toBe(true);
-    expect(rm.templeBuy('Level:Damage', 1)).toBe(true);
-    expect(rm.templeBuy('Gear:Warrior:0')).toBe(false);   // too expensive for what is left, or refused
+    expect(rm.templeBuy('Gear:Warrior:0')).toBe(true);
+    expect(rm.templeBuy('Gear:Warrior:0')).toBe(false);   // too expensive for what is left
     const reloaded = new RunManager(data, store);
     const t = reloaded.getTempleSnapshot();
-    const dmg = t.items.find((i) => i.id === 'Level:Damage')!;
-    expect(dmg.level).toBe(1);
+    const gear = t.items.find((i) => i.id === 'Gear:Warrior:0')!;
+    expect(gear.level).toBe(1);
     expect(t.essence).toBe(rm.getMeta().gold);
     expect(t.roster.map((r) => `${r.label}:${r.owned ? 1 : 0}${r.active ? 1 : 0}`)).toEqual(['Warrior:11', 'Mage:11', 'Assassin:10', 'Priestess:10', 'Barbarian:00', 'Summoner:00']);
     expect(reloaded.templeBuy('Party:Assassin')).toBe(true);
@@ -144,7 +144,7 @@ describe('RunManager (live)', () => {
     third.startRunWithFights(5);
     expect(third.getFlow().getRun().party).toEqual(['Warrior', 'Mage', 'Assassin']);
     expect(third.getTempleSnapshot().valid).toBe(false);   // no Temple during a run
-    expect(third.templeBuy('Level:Damage')).toBe(false);
+    expect(third.templeBuy('Gear:Mage:0')).toBe(false);
   });
 
   it('a corrupt save starts fresh and is kept aside', () => {

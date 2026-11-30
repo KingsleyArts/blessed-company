@@ -225,7 +225,7 @@ export class RunScene extends Phaser.Scene {
     const r = this.rm.getRunResults();
     if (r.valid) {
       const report: ExpeditionReport = {
-        victory: r.victory, lines: formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor),
+        victory: r.victory, lines: formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp),
         damage: r.damage, rooms: r.rooms,
       };
       if (slot !== undefined) {
@@ -296,9 +296,9 @@ export class RunScene extends Phaser.Scene {
   private showResults(): void {
     const r = this.rm.getRunResults();
     if (!r.valid) return;
-    const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor);
+    const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp);
     this.overlay.showResults(r.victory, lines, [
-      { label: 'Temple', cls: 'blue', onClick: () => this.showTemple() },
+      { label: 'Hero Training', cls: 'blue', onClick: () => this.showTemple() },
       { label: 'New Run', cls: 'go', onClick: () => this.newRun() },
     ]);
   }
