@@ -6,7 +6,7 @@ import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatS
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
 import { kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey } from './executeFxAssets';
-import { kTauntVfx, tauntEnd, tauntFrame } from '../core/tauntVfx';
+import { kTauntVfx, markFrame, tauntBurstEnd, tauntFrame } from '../core/tauntVfx';
 import { kShieldNone, kShieldVfx, shieldFrame, stepShield, type ShieldState } from '../core/shieldVfx';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
@@ -107,7 +107,7 @@ export class UnitView {
   private shieldSim: CombatSim | undefined;
   private shieldT = 0;
   /** Warrior Taunt sequences playing (Challenge Clang, Shockwave, a Taunted Mark per enemy pulled), timed on the sim clock. */
-  private taunts: { caster: number; t0: number; faceRight: boolean; clang?: Phaser.GameObjects.Image; shock?: Phaser.GameObjects.Image; marks: Map<number, Phaser.GameObjects.Image> }[] = [];
+  private taunts: { caster: number; t0: number; faceRight: boolean; clang?: Phaser.GameObjects.Image; shock?: Phaser.GameObjects.Image; marks: Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }> }[] = [];
   private tauntSim: CombatSim | undefined;
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
@@ -385,8 +385,8 @@ export class UnitView {
     const c = sim.getUnit(casterId);
     if (!c || c.enemy || c.summon) return;
     this.clearTauntFor(casterId);
-    const marks = new Map<number, Phaser.GameObjects.Image>();
-    for (const e of sim.getUnits()) if (e.enemy && e.alive && !e.removed && this.rm.unitShown(e)) marks.set(e.id, undefined as unknown as Phaser.GameObjects.Image);
+    const marks = new Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }>();
+    for (const e of sim.getUnits()) if (e.enemy && e.alive && !e.removed && this.rm.unitShown(e)) marks.set(e.id, {});
     this.taunts.push({ caster: casterId, t0: sim.getTime(), faceRight: this.visuals.get(this.keyOf(c))?.faceRight ?? true, marks });
   }
   private clearTauntFor(casterId: number): void {
@@ -394,7 +394,7 @@ export class UnitView {
   }
   private destroyTaunt(q: UnitView['taunts'][number]): void {
     q.clang?.destroy(); q.shock?.destroy();
-    for (const m of q.marks.values()) m?.destroy();
+    for (const m of q.marks.values()) m.img?.destroy();
   }
   private clearTaunts(): void { for (const q of this.taunts) this.destroyTaunt(q); this.taunts = []; }
   private drawTaunts(sim: CombatSim | undefined): void {
@@ -412,7 +412,7 @@ export class UnitView {
     };
     this.taunts = this.taunts.filter((q) => {
       const age = t - q.t0;
-      if (age >= tauntEnd(c)) { this.destroyTaunt(q); return false; }
+      if (age >= tauntBurstEnd(c) && q.marks.size === 0) { this.destroyTaunt(q); return false; }
       const cu = sim.getUnit(q.caster);
       if (cu) {
         const p = this.worldPos(cu), pxPerUu = scaleAt(p.x, p.y);
@@ -432,16 +432,19 @@ export class UnitView {
           q.shock?.setPosition(at.x, at.y).setScale(c.shock.uuPerPx * vfxScale.tauntShock * pxPerUu).setFlipX(!q.faceRight).setDepth(100 + (p.y + 5000) / 100 + 0.9);
         }
       }
-      const mf = tauntFrame(age, c.mark);
-      for (const [id, img] of q.marks) {
+      const holding = !!cu && cu.alive && cu.tauntEnemiesLeft > 0;   // the enemies are still forced onto the Warrior
+      for (const [id, m] of q.marks) {
         const e = sim.getUnit(id);
-        const v = e && this.visuals.get(this.keyOf(e));
+        if (!e || !e.alive || e.removed) { m.img?.destroy(); q.marks.delete(id); continue; }
+        if (!holding) m.outAt ??= age;
+        const mf = markFrame(age, m.outAt);
+        if (mf === -2) { m.img?.destroy(); q.marks.delete(id); continue; }
+        const v = this.visuals.get(this.keyOf(e));
         const top = v && (v.sprite ?? v.hero)?.getTopCenter();
-        if (mf < 0 || !e || !e.alive || e.removed || !top) { if (mf >= 0 || !e || !e.alive || e.removed) { img?.destroy(); if (!e || !e.alive || e.removed) q.marks.delete(id); else q.marks.set(id, undefined as unknown as Phaser.GameObjects.Image); } continue; }
+        if (mf < 0 || !top) { m.img?.setVisible(false); continue; }
         const p = this.worldPos(e), pxPerUu = scaleAt(p.x, p.y);
-        const m = strip('fx_taunt_mark', img, mf);
-        q.marks.set(id, m as Phaser.GameObjects.Image);
-        m?.setPosition(top.x, top.y - (c.mark.gap + vfxScale.tauntMarkOffset) * pxPerUu).setScale(c.mark.uuPerPx * vfxScale.tauntMark * pxPerUu).setDepth(100 + (p.y + 5000) / 100 + 1);
+        m.img = strip('fx_taunt_mark', m.img, mf);
+        m.img?.setVisible(true).setPosition(top.x, top.y - (c.mark.gap + vfxScale.tauntMarkOffset) * pxPerUu).setScale(c.mark.uuPerPx * vfxScale.tauntMark * pxPerUu).setDepth(100 + (p.y + 5000) / 100 + 1);
       }
       return true;
     });

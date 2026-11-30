@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kTauntVfx, tauntEnd, tauntFrame } from './tauntVfx';
+import { kTauntVfx, markFrame, tauntBurstEnd, tauntFrame } from './tauntVfx';
 
 describe('Taunt VFX timing', () => {
   it('clang plays 0 to 0.2 s through all four frames', () => {
@@ -13,11 +13,17 @@ describe('Taunt VFX timing', () => {
     expect(tauntFrame(0.29, kTauntVfx.shock)).toBe(3);
     expect(tauntFrame(0.301, kTauntVfx.shock)).toBe(-1);
   });
-  it('marks appear at 0.2 s and finish at 0.76 s', () => {
-    expect(tauntFrame(0.19, kTauntVfx.mark)).toBe(-1);
-    expect(tauntFrame(0.2, kTauntVfx.mark)).toBe(0);
-    expect(tauntFrame(0.75, kTauntVfx.mark)).toBe(6);
-    expect(tauntFrame(0.761, kTauntVfx.mark)).toBe(-1);
-    expect(tauntEnd()).toBeCloseTo(0.76, 6);
+  it('marks appear at 0.2 s, loop while the Taunt holds, and outro when it ends', () => {
+    expect(markFrame(0.19, undefined)).toBe(-1);
+    expect(markFrame(0.2, undefined)).toBe(0);
+    for (const age of [0.5, 2, 3.9]) expect([2, 3, 4]).toContain(markFrame(age, undefined));
+    expect(markFrame(4.0, 4.0)).toBe(4);
+    expect(markFrame(4.1, 4.0)).toBe(5);
+    expect(markFrame(4.25, 4.0)).toBe(-2);
   });
+  it('a Taunt that ends before the mark appears still plays the outro', () => {
+    expect(markFrame(0.2, 0.1)).toBe(4);
+    expect(markFrame(0.5, 0.1)).toBe(-2);
+  });
+  it('clang and shockwave finish by 0.3 s', () => expect(tauntBurstEnd()).toBeCloseTo(0.3, 6));
 });
