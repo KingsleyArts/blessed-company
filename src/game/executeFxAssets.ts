@@ -13,3 +13,9 @@ export const kShieldStrips: readonly ExecuteStrip[] = [
   s('shield_in', 215, 228, 6, 107.5, 212), s('shield_loop', 220, 238, 4, 110, 224), s('shield_out', 201, 223, 6, 100.5, 208),
 ];
 export const kShieldStripByKey = new Map(kShieldStrips.map((e) => [e.key, e] as const));
+
+// Warrior Taunt strips (director Nov 29): the Challenge Clang pivots at the Warrior's feet, the Shockwave at its start (drawn facing right), the mark at its bottom centre.
+export const kTauntStrips: readonly ExecuteStrip[] = [
+  s('taunt_clang', 349, 193, 4, 174.5, 191), s('taunt_shock', 431, 212, 4, 100, 106), s('taunt_mark', 190, 169, 7, 95, 161),
+];
+export const kTauntStripByKey = new Map(kTauntStrips.map((e) => [e.key, e] as const));
