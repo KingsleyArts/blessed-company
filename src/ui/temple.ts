@@ -203,6 +203,10 @@ const kCss = `
 .hr-skill { font-size: 0.82em; line-height: 1.25; padding: 0.15em 0; }
 .hr-skill b { color: #fbf3df; font-weight: 700; } .hr-skill .k { color: #c9b27a; font-size: 0.85em; margin-left: 0.4em; }
 .hr-skill div { color: #d6cbbd; }
+.hr-promo { margin-top: 0.3em; display: flex; flex-direction: column; gap: 0.3em; }
+.hr-br { font-size: 0.82em; line-height: 1.25; padding: 0.35em 0.5em; border: 1px solid var(--gold-dim); border-radius: 3px; background: rgba(0, 0, 0, 0.3); text-align: left; color: #d6cbbd; }
+.hr-br b { color: #fbf3df; } .hr-br.chosen { border-color: #fbe3a0; background: rgba(120, 80, 170, 0.35); }
+.hr-br.locked { opacity: 0.7; } button.hr-br { cursor: pointer; } button.hr-br:hover:not(:disabled) { border-color: #fbe3a0; } button.hr-br:disabled { cursor: default; }
 .hr-act { align-self: stretch; margin-top: 0.5em; font-size: 1em; padding: 0.35em 0.8em; cursor: pointer; color: #2a1608; border: 1px solid #fbe3a0;
   border-radius: 3px; background: linear-gradient(180deg, #fff4cc, #ecc672 55%, #b98a35); }
 .hr-act.rem { color: #fbe9e4; background: #4f2a3a; border-color: #e0a0a0; }
@@ -506,6 +510,30 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
     top.append(el('b', '', sk.name), el('span', 'k', sk.kind === 'attack' ? 'Attack' : sk.kind === 'passive' ? 'Passive' : 'Ability'));
     row.append(top, el('div', '', sk.text));
     card.appendChild(row);
+  }
+  const pr = h.promotion;
+  if (pr.branches.length > 0) {
+    card.appendChild(el('h4', '', 'Class upgrade'));
+    const chosenBranch = pr.branches.find((b) => b.id === pr.chosen);
+    card.appendChild(el('div', 'hr-cap', chosenBranch ? `Promoted: ${chosenBranch.name}. Level cap 20.`
+      : h.level >= pr.atLevel ? `Choose one: ${formatCount(pr.fee)} Faith, level cap rises to 20.`
+        : `Unlocks at level ${pr.atLevel} for ${formatCount(pr.fee)} Faith. Pick one branch.`));
+    const box = el('div', 'hr-promo');
+    for (const b of pr.branches) {
+      const open = !chosenBranch && pr.canPromote;
+      const inner: (string | Node)[] = [el('b', '', b.name), ` ${b.blurb}`];
+      const cls = `hr-br${b.id === pr.chosen ? ' chosen' : ''}${!chosenBranch && !pr.canPromote ? ' locked' : ''}`;
+      if (!chosenBranch) {
+        const bb = btn(cls, () => { if (open) a.buy(`Promote:${h.className}:${b.id}`); }, ...inner);
+        bb.disabled = !open;
+        box.appendChild(bb);
+      } else {
+        const bb = btn(`${cls}${b.id === pr.chosen ? '' : ' locked'}`, () => undefined, ...inner);
+        bb.disabled = true;
+        box.appendChild(bb);
+      }
+    }
+    card.appendChild(box);
   }
   let label = 'Add to Party';
   let ok = true;

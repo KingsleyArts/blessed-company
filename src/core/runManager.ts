@@ -33,6 +33,7 @@ import { exitRoomRevive, partyHpFraction } from './runSim';
 import { ModKind, ModSource } from './statResolver';
 import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, statUnlocked } from './temple';
 import { shippedEssenceConfig } from './essenceConfig';
+import { branchesOf, isPromoted, kPromotionFee, kPromotionLevel, promote, promotedBranch } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
 
@@ -1408,6 +1409,9 @@ export class RunManager {
       const r = toggleActiveHero(this.meta, parts[1]);
       if (r !== RosterResult.Added && r !== RosterResult.Removed) return false;
       ok = true;
+    } else if (parts.length === 3 && parts[0] === 'Promote') {
+      if (!rosterOwns(this.meta, parts[1])) return false;
+      ok = promote(this.meta, parts[1], parts[2], heroLevel(this.meta, parts[1])) === '';
     } else if (parts.length === 2 && parts[0] === 'Stat') {
       ok = buyStatUnlock(this.meta, parts[1]).ok;
     } else if (parts.length === 3 && parts[0] === 'Gear') {
@@ -1468,6 +1472,11 @@ export class RunManager {
         level: heroLevel(this.meta, cls), xp: (({ have, need, capped }) => ({ have, need, capped }))(heroXpProgress(this.meta, cls)),
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
+        promotion: {
+          branches: branchesOf(cls).map((b) => ({ id: b.id, name: b.name, blurb: b.blurb })), chosen: promotedBranch(this.meta, cls)?.id ?? '',
+          atLevel: kPromotionLevel, fee: kPromotionFee,
+          canPromote: owned && !isPromoted(this.meta, cls) && heroLevel(this.meta, cls) >= kPromotionLevel && this.meta.gold >= kPromotionFee && branchesOf(cls).length > 0,
+        },
       });
     }
     return out;

@@ -4,6 +4,7 @@
 import type { CombatSim } from './combatSim';
 import { shippedEssenceConfig } from './essenceConfig';
 import type { MetaSave } from './metaSave';
+import { isPromoted, promotedBranch } from './promotion';
 import { ModKind, ModSource, StatId } from './statResolver';
 
 export const kLevelCapBase = 10;
@@ -25,9 +26,8 @@ export function levelFromXp(xp: number, cap: number = kLevelCapBase): number {
 }
 
 export const heroXp = (m: MetaSave, className: string): number => Math.max(0, m.heroXp.get(className) ?? 0);
-/** Promotion is not built yet, so every hero is on the base cap. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the signature is final: promotion will read the save
-export const heroLevelCap = (_m: MetaSave, _className: string): number => kLevelCapBase;
+/** Promotion (promotion.ts) lifts a hero's cap from 10 to 20. */
+export const heroLevelCap = (m: MetaSave, className: string): number => (isPromoted(m, className) ? kLevelCapPromoted : kLevelCapBase);
 export const heroLevel = (m: MetaSave, className: string): number => levelFromXp(heroXp(m, className), heroLevelCap(m, className));
 
 /** XP progress inside the current level: have, need (need is 0 at the cap). */
@@ -98,6 +98,7 @@ export function applyLevelsToSim(sim: CombatSim, meta: MetaSave): number {
     if (b.health > 0) u.stats.addModifier(StatId.Health, ModKind.Percent, b.health, ModSource.Level);
     if (b.attackSpeed > 0) u.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, b.attackSpeed, ModSource.Level);
     for (const sb of unlockedStatBonuses(meta.unlockedStats, u.name, heroLevel(meta, u.name))) u.stats.addModifier(sb.stat, ModKind.Flat, sb.value, ModSource.Level);
+    for (const bm of promotedBranch(meta, u.name)?.mods ?? []) u.stats.addModifier(bm.stat, bm.kind, bm.value, ModSource.Level);
     const after = sim.maxHp(u);
     if (after > before) {
       if (u.alive) u.hp += after - before;

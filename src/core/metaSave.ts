@@ -19,6 +19,8 @@ export interface MetaSave {
   heroXp: Map<string, number>;
   /** Tier 1 stats unlocked with Faith (kept in v3: they now grow with hero level). */
   unlockedStats: string[];
+  /** Class -> promotion branch id (v3, see promotion.ts). */
+  heroPath: Map<string, string>;
   activeParty: string[];
   masterVolume: number;
   defaultSpeed: number;
@@ -26,14 +28,14 @@ export interface MetaSave {
 
 export function makeMeta(): MetaSave {
   return {
-    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [],
+    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(),
     activeParty: [], masterVolume: 1.0, defaultSpeed: 1,
   };
 }
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
-    ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], activeParty: [...m.activeParty],
+    ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), activeParty: [...m.activeParty],
   };
 }
 
@@ -47,6 +49,7 @@ export function resetProgress(m: MetaSave): void {
   m.gearLevels = new Map();
   m.heroXp = new Map();
   m.unlockedStats = [];
+  m.heroPath = new Map();
 }
 
 /** std::map's order (byte-wise for ASCII keys). */
@@ -59,7 +62,8 @@ const arraysEqual = (a: readonly string[], b: readonly string[]): boolean => a.l
 export function metaEquals(a: MetaSave, b: MetaSave): boolean {
   return a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor &&
     mapsEqual(a.gearLevels, b.gearLevels) && mapsEqual(a.heroXp, b.heroXp) && a.masterVolume === b.masterVolume && a.defaultSpeed === b.defaultSpeed &&
-    arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.unlockedStats, b.unlockedStats);
+    arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
+    a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v);
 }
 
 export const kMetaVersion = 3;
@@ -82,6 +86,7 @@ export function serializeMeta(m: MetaSave): string {
   };
   levels('gearLevels', m.gearLevels);
   levels('heroXp', m.heroXp);
+  out += `heroPath=${[...m.heroPath].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${v}`).join('|')}\n`;
   out += `unlockedStats=${m.unlockedStats.join('|')}
 `;
   out += `masterVolume=${fmtF(m.masterVolume, 4)}\n`;
@@ -146,6 +151,8 @@ export function parseMeta(text: string): MetaParseResult {
       if (iv === undefined) { bad('bestFloor'); continue; }
       if (iv < 0 || iv > 100000) { r.warnings.push('bestFloor out of range, clamped'); iv = iv < 0 ? 0 : 100000; }
       r.meta.bestFloor = iv;
+    } else if (key === 'heroPath') {
+      for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v); }
     } else if (key === 'unlockedStats') {
       for (const t of cells(val)) if (t !== '' && !r.meta.unlockedStats.includes(t)) r.meta.unlockedStats.push(t);
     } else if (key === 'activeParty') {
