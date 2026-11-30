@@ -6,7 +6,8 @@ import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatS
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
 import { kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey } from './executeFxAssets';
-import { kSearingStripByKey } from './executeFxAssets';
+import { kArcaneStripByKey, kSearingStripByKey } from './executeFxAssets';
+import { arcaneCastFrame, arcaneImpactFrame, arcaneProjFrame, kArcaneFps, kArcaneVfx } from '../core/arcaneVfx';
 import { kSearingVfx, searingCastFrame, searingImpactFrame, searingTravelFrame } from '../core/searingVfx';
 import { kTauntVfx, markFrame } from '../core/tauntVfx';
 import { kShieldNone, kShieldVfx, shieldFrame, stepShield, type ShieldState } from '../core/shieldVfx';
@@ -26,7 +27,7 @@ const kWalkHoldSeconds = 0.15;
 /** Testing-only tuning values (the pause menu in Unreal): hurt frame time, hurt cooldown, sprite size (uu per frame pixel). */
 export const spriteTuning = { hurtSeconds: 0.3, hurtCooldown: 1.0, scale: 1.15 };
 /** Testing-only size multipliers for each sprite effect (tuning menu, tab 3). */
-export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1, tauntMark: 1, tauntMarkOffset: 0, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 0, searingCastY: 0, searingProjX: 0, searingProjY: 0, searingImpactY: 0 };
+export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1, execGround: 1, shield: 1, tauntMark: 1, tauntMarkOffset: 0, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 0, searingCastY: 0, searingProjX: 0, searingProjY: 0, searingImpactY: 0, arcaneCast: 1, arcaneProj: 1, arcaneImpact: 1, arcaneCastX: 0, arcaneCastY: 0, arcaneProjX: 0, arcaneProjY: 0, arcaneImpactY: 0, arcaneProjFps: kArcaneFps.proj, arcaneImpactFps: kArcaneFps.impact };
 
 const kLifeSeconds = 1.0;
 const kRisePx = 56;
@@ -116,6 +117,10 @@ export class UnitView {
   private searProj = new Map<number, { img: Phaser.GameObjects.Image; x0: number; y0: number }>();
   private searImpacts: { target: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
   private searSim: CombatSim | undefined;
+  /** Mage Arcane Shot: the same three layers as Searing Light, for the Mage. */
+  private arcCast = new Map<number, Phaser.GameObjects.Image>();
+  private arcProj = new Map<number, { img: Phaser.GameObjects.Image; x0: number; y0: number }>();
+  private arcImpacts: { target: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
@@ -291,6 +296,7 @@ export class UnitView {
     this.drawShields(sim, dt);
     this.drawTaunts(sim);
     this.drawSearing(sim);
+    this.drawArcane(sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
     this.drawShopNpc();
@@ -451,7 +457,7 @@ export class UnitView {
   }
   /** A strip image on `key` showing `frame`, created on first use and pivoted on its core. */
   private searImage(img: Phaser.GameObjects.Image | undefined, key: string, frame: number): Phaser.GameObjects.Image | undefined {
-    const st = kSearingStripByKey.get(key);
+    const st = kSearingStripByKey.get(key) ?? kArcaneStripByKey.get(key);
     if (!st) return undefined;
     if (img && img.texture.key !== key) img.setTexture(key);
     img ??= this.scene.add.image(0, 0, key, 0);
@@ -460,18 +466,74 @@ export class UnitView {
   /** The Searing Light fireball landed: the sim's DamageDealt is the hit, the matching projectile still in flight is the one that landed. */
   private onSearingHit(sim: CombatSim, sourceId: number, targetId: number): void {
     const src = sim.getUnit(sourceId);
-    if (!src || src.enemy || src.name !== 'Priest') return;
+    if (!src || src.enemy || (src.name !== 'Priest' && src.name !== 'Mage')) return;
     const p = sim.getProjectiles().find((q) => q.source === sourceId && q.target === targetId);
-    if (!p) return;   // a jump, a pulse or an explosion, not the fireball
-    this.searProj.get(p.id)?.img.destroy();
-    this.searProj.delete(p.id);
-    this.searImpacts.push({ target: targetId, t0: sim.getTime() });
+    if (!p) return;   // a jump, a pulse, a bounce or an explosion, not the shot itself
+    const mage = src.name === 'Mage', proj = mage ? this.arcProj : this.searProj;
+    proj.get(p.id)?.img.destroy();
+    proj.delete(p.id);
+    (mage ? this.arcImpacts : this.searImpacts).push({ target: targetId, t0: sim.getTime() });
   }
   private clearSearing(): void {
     for (const i of this.searCast.values()) i.destroy();
     for (const q of this.searProj.values()) q.img.destroy();
     for (const q of this.searImpacts) q.img?.destroy();
     this.searCast.clear(); this.searProj.clear(); this.searImpacts = [];
+  }
+  private clearArcane(): void {
+    for (const i of this.arcCast.values()) i.destroy();
+    for (const q of this.arcProj.values()) q.img.destroy();
+    for (const q of this.arcImpacts) q.img?.destroy();
+    this.arcCast.clear(); this.arcProj.clear(); this.arcImpacts = [];
+  }
+  /** Arcane Shot (director Nov 29): the cast frames follow the real cast, the bolt follows the real projectile, the impact plays on the real hit. */
+  private drawArcane(sim: CombatSim | undefined): void {
+    if (!sim || !this.scene.textures.exists('fx_arcane_proj')) { this.clearArcane(); return; }
+    if (this.searSim !== sim) this.clearArcane();
+    if (sim.getState() !== FightState.Running) { this.clearArcane(); return; }
+    const c = kArcaneVfx, t = sim.getTime();
+    const depthOf = (u: Unit, bias: number): number => 100 + (this.worldPos(u).y + 5000) / 100 + bias;
+    for (const u of sim.getUnits()) {
+      const cur = this.arcCast.get(u.id);
+      const casting = !u.enemy && !u.summon && u.name === 'Mage' && u.alive && !u.removed && u.castKind === CastKind.Auto && u.castTotal > 0 && this.rm.unitShown(u);
+      const a = casting ? this.bodyScreen(u, c.cast.heightShare) : undefined;
+      if (!casting || !a) { cur?.destroy(); this.arcCast.delete(u.id); continue; }
+      const dir = (this.visuals.get(this.keyOf(u))?.faceRight ?? true) ? 1 : -1;
+      const img = this.searImage(cur, 'fx_arcane_cast', arcaneCastFrame(1 - u.castLeft / u.castTotal, c));
+      if (!img) continue;
+      img.setPosition(a.x + dir * (c.cast.x + vfxScale.arcaneCastX) * a.pxPerUu, a.y - vfxScale.arcaneCastY * a.pxPerUu)
+        .setScale(c.uuPerPx.cast * vfxScale.arcaneCast * a.pxPerUu).setFlipX(false).setRotation(0).setDepth(depthOf(u, 0.6));
+      this.arcCast.set(u.id, img);
+    }
+    const live = new Set<number>();
+    for (const p of sim.getProjectiles()) {
+      const src = sim.getUnit(p.source), tgt = sim.getUnit(p.target);
+      if (!src || !tgt || src.enemy || src.name !== 'Mage') continue;
+      live.add(p.id);
+      const rec = this.arcProj.get(p.id) ?? { img: undefined as unknown as Phaser.GameObjects.Image, x0: p.x, y0: p.y };
+      const foot = this.room.project(p.x, p.y, 0);
+      const sa = this.bodyScreen(src, c.travelHeightShare), ta = this.bodyScreen(tgt, c.travelHeightShare);
+      if (!sa || !ta || foot.depth <= 0) { rec.img?.setVisible(false); continue; }
+      const total = Math.hypot(tgt.x - rec.x0, tgt.y - rec.y0) || 1, prog = Math.max(0, Math.min(1, 1 - Math.hypot(tgt.x - p.x, tgt.y - p.y) / total));
+      const lift = (sa.h + (ta.h - sa.h) * prog) * c.travelHeightShare;
+      const cx = foot.x, cy = foot.y - lift, dx = ta.x - cx, dy = ta.y - cy, right = dx >= 0;
+      const img = this.searImage(rec.img, 'fx_arcane_proj', arcaneProjFrame(t, vfxScale.arcaneProjFps, c));
+      if (!img) continue;
+      img.setPosition(cx + (right ? 1 : -1) * vfxScale.arcaneProjX * ta.pxPerUu, cy - vfxScale.arcaneProjY * ta.pxPerUu).setScale(c.uuPerPx.proj * vfxScale.arcaneProj * ta.pxPerUu)
+        .setFlipX(!right).setVisible(true).setDepth(depthOf(src, 0.7));
+      if (Math.hypot(dx, dy) > 1) img.setRotation(right ? Math.atan2(dy, dx) : Math.atan2(-dy, -dx));
+      rec.img = img;
+      this.arcProj.set(p.id, rec);
+    }
+    for (const [id, q] of this.arcProj) if (!live.has(id)) { q.img.destroy(); this.arcProj.delete(id); }
+    this.arcImpacts = this.arcImpacts.filter((q) => {
+      const u = sim.getUnit(q.target), frame = arcaneImpactFrame(t - q.t0, vfxScale.arcaneImpactFps, c);
+      const a = u && frame >= 0 ? this.bodyScreen(u, c.impactHeightShare) : undefined;
+      if (!u || !a) { q.img?.destroy(); return false; }
+      q.img = this.searImage(q.img, 'fx_arcane_impact', frame);
+      q.img?.setPosition(a.x, a.y - vfxScale.arcaneImpactY * a.pxPerUu).setScale(c.uuPerPx.impact * vfxScale.arcaneImpact * a.pxPerUu).setFlipX(false).setRotation(0).setDepth(depthOf(u, 0.9));
+      return true;
+    });
   }
   /** Searing Light (director Nov 29): the cast phases follow the real cast, the fireball follows the real projectile, the impact plays on the real hit. */
   private drawSearing(sim: CombatSim | undefined): void {
@@ -808,7 +870,8 @@ export class UnitView {
       const tgt = sim.getUnit(p.target);
       if (!src || !tgt) continue;
       const holy = src.name === 'Priest', spirit = src.name === 'Summoner';
-      if (holy && this.scene.textures.exists('fx_searing_travel')) continue;   // the fireball sprite replaces the glow
+      if (holy && this.scene.textures.exists('fx_searing_travel')) continue;
+      if (src.name === 'Mage' && !src.enemy && this.scene.textures.exists('fx_arcane_proj')) continue;   // the fireball sprite replaces the glow
       const glow = holy ? 0xffd86b : spirit ? 0x4fe08a : 0x9d6bff, core = holy ? 0xfff7d6 : spirit ? 0xdcffe9 : 0xe6d6ff;
       const here = this.room.project(p.x + off.x, p.y + off.y, 100);
       if (here.depth <= 0) continue;

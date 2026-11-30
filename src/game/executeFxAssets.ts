@@ -25,3 +25,9 @@ export const kSearingStrips: readonly ExecuteStrip[] = [
   s('searing_buildup', 211, 163, 4, 103, 87), s('searing_charge', 190, 155, 4, 94, 76), s('searing_release', 282, 134, 3, 202, 70), s('searing_travel', 254, 117, 4, 206, 59), s('searing_impact', 232, 182, 5, 116, 91),
 ];
 export const kSearingStripByKey = new Map(kSearingStrips.map((e) => [e.key, e] as const));
+
+// Mage Arcane Shot strips (director Nov 29): the cast pivots on the star's centre, the bolt on its leading white core, the impact on its middle.
+export const kArcaneStrips: readonly ExecuteStrip[] = [
+  s('arcane_cast', 273, 289, 6, 136, 132), s('arcane_proj', 259, 143, 6, 190, 72), s('arcane_impact', 242, 224, 6, 121, 112),
+];
+export const kArcaneStripByKey = new Map(kArcaneStrips.map((e) => [e.key, e] as const));
