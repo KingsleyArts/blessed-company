@@ -153,6 +153,19 @@ const kCss = `
   border-bottom: 1px solid rgba(232, 200, 119, 0.18); }
 .tp-row .v { color: #fbf3df; } .tp-wide { font-size: clamp(12px, 2.2vh, 19px); color: #fbf3df; padding: 1px 0 4px 12px; }
 .tp-result { font-size: clamp(18px, 4vh, 34px); font-style: italic; margin: 0 0 6px; } .tp-result.win { color: #b8f5b8; } .tp-result.lose { color: #ffb4a4; }
+/* Reward juice (director Dec 1): rows slide in one after another, numbers count up, level-ups burst. Calm when the player prefers reduced motion. */
+@keyframes tp-rowin { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes tp-titlein { 0% { opacity: 0; transform: scale(1.8); } 60% { opacity: 1; transform: scale(0.94); } 100% { transform: scale(1); } }
+@keyframes tp-numpop { 0% { transform: scale(1); } 40% { transform: scale(1.35); color: #fff2b0; } 100% { transform: scale(1); } }
+@keyframes tp-lvlin { 0% { opacity: 0; transform: scale(0.4); } 55% { opacity: 1; transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes tp-glow { 0%, 100% { box-shadow: 0 0 6px rgba(255, 226, 140, 0.35); } 50% { box-shadow: 0 0 18px rgba(255, 226, 140, 0.9); } }
+@keyframes tp-spark { 0% { opacity: 1; transform: translate(0, 0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); } }
+.tp-fx .tp-row, .tp-fx .tp-wide { animation: tp-rowin 0.35s ease-out backwards; animation-delay: var(--d, 0s); }
+.tp-fx .tp-result { animation: tp-titlein 0.55s ease-out; }
+.tp-row .v.pop { display: inline-block; animation: tp-numpop 0.35s ease-out; }
+.tp-wide.lvl { position: relative; display: inline-block; margin: 4px 0 8px 0; padding: 3px 14px; font-size: clamp(14px, 2.9vh, 24px); font-style: italic; color: #2a1608; background: linear-gradient(#fbe3a0, #e8c877); border: 1px solid #fff2b0; border-radius: 4px; animation: tp-lvlin 0.5s ease-out backwards, tp-glow 1.4s ease-in-out 0.5s infinite; animation-delay: var(--d, 0s), calc(var(--d, 0s) + 0.5s); }
+.tp-wide.lvl i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff2b0; pointer-events: none; opacity: 0; animation: tp-spark 0.9s ease-out; animation-delay: calc(var(--d, 0s) + 0.35s); animation-fill-mode: backwards; }
+@media (prefers-reduced-motion: reduce) { .tp-fx .tp-row, .tp-fx .tp-wide, .tp-fx .tp-result, .tp-row .v.pop, .tp-wide.lvl, .tp-wide.lvl i { animation: none; } }
 .tp-empty { font-size: clamp(13px, 2.5vh, 21px); color: #d6cbbd; }
 .tp-set { display: flex; flex-direction: column; gap: clamp(10px, 2.4vh, 22px); font-size: clamp(13px, 2.5vh, 21px); }
 .tp-set label { display: flex; align-items: center; gap: 12px; }
@@ -287,6 +300,30 @@ function icon(name: string): SVGSVGElement {
   p.setAttribute('d', kIcon[name] ?? kIcon.blessing);
   svg.appendChild(p);
   return svg;
+}
+
+/** The report that last played its reward animation (the tab can be rebuilt many times; the show runs once per report). */
+let lastPlayed = '';   // the report is rebuilt as a new object after every purchase, so it is matched by its content
+const kCalm = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
+/** Counts the number in a report value up from zero ("12", "+340 each", "1,204") over about a second, then gives it a pop. */
+function countUp(span: HTMLElement, text: string, delaySeconds: number): void {
+  const m = /^(\D*)([\d,]+)(\D*)$/.exec(text);
+  if (!m || kCalm) return;
+  const target = Number(m[2].replace(/,/g, ''));
+  if (!(target > 0)) return;
+  const grouped = m[2].includes(',');
+  const show = (n: number): string => m[1] + (grouped ? Math.round(n).toLocaleString('en-US') : String(Math.round(n))) + m[3];
+  span.textContent = show(0);
+  const start = performance.now() + delaySeconds * 1000, ms = Math.min(1400, 450 + target * 6);
+  const tick = (now: number): void => {
+    if (!span.isConnected && now > start + 50) return;
+    const k = Math.min(1, Math.max(0, (now - start) / ms));
+    span.textContent = show(target * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(tick);
+    else { span.textContent = text; span.classList.add('pop'); }
+  };
+  requestAnimationFrame(tick);
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
@@ -629,15 +666,37 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
       box.appendChild(el('p', 'tp-empty', 'No expedition yet. Begin one and its report will be kept here.'));
       return box;
     }
+    // A report plays its reward animation once; reopening the tab later shows it plain.
+    const reportKey = JSON.stringify([v.report.victory, v.report.lines]);
+    const fresh = reportKey !== lastPlayed;
+    lastPlayed = reportKey;
+    if (fresh) box.classList.add('tp-fx');
     box.appendChild(el('div', `tp-result ${v.report.victory ? 'win' : 'lose'}`, v.report.victory ? 'Victory' : 'Run Over'));
+    let step = 0;
     for (const l of v.report.lines) {
+      const delay = `${(0.35 + 0.12 * step++).toFixed(2)}s`;
       if (l.wide) {
-        box.appendChild(el('div', 'tp-wide', l.value));
+        const lvl = / reached level \d+/.test(l.value);
+        const w = el('div', lvl ? 'tp-wide lvl' : 'tp-wide', lvl ? `LEVEL UP!  ${l.value}` : l.value);
+        w.style.setProperty('--d', delay);
+        if (lvl && fresh) for (let k = 0; k < 10; ++k) {
+          const s = el('i');
+          const ang = (k / 10) * Math.PI * 2;
+          s.style.setProperty('--dx', `${Math.round(Math.cos(ang) * 70)}px`);
+          s.style.setProperty('--dy', `${Math.round(Math.sin(ang) * 28)}px`);
+          w.appendChild(s);
+        }
+        box.appendChild(w);
         continue;
       }
       const row = el('div', 'tp-row');
+      row.style.setProperty('--d', delay);
       row.appendChild(el('span', '', l.label));
-      if (l.value !== '') row.appendChild(el('span', 'v', l.value));
+      if (l.value !== '') {
+        const val = el('span', 'v', l.value);
+        row.appendChild(val);
+        if (fresh) countUp(val, l.value, 0.35 + 0.12 * (step - 1));
+      }
       box.appendChild(row);
     }
     box.appendChild(reportDamageBody(v.report.damage, v.report.rooms, v.debug));
