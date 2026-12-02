@@ -228,6 +228,12 @@ export class Hud {
   private copiedLeft = 0;
   private tuneTouched = false;
   private tuneInit = false;
+  /** Juice (director Dec 1): the gauge pulses while full and flashes the moment it fills; a fresh card offer pops in. Display only. */
+  private gaugeWasFull = false;
+  private gaugeFlashAt = -10;
+  private offerKey = '';
+  private offerAt = -10;
+  private readonly calm = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   private resetArmedLeft = 0;
   /** Set while a DOM overlay (results card, Temple) covers the room: the HUD skips the room-area hit boxes. */
   overlayOpen = false;
@@ -709,6 +715,16 @@ export class Hud {
       g.fillStyle(0xf1dc8c, 1).fillRoundedRect(G.x + inset, G.bottom() - inset - fh, iw, fh, iw / 2);
       g.fillStyle(0xffffff, 0.3).fillRoundedRect(G.x + inset, G.bottom() - inset - fh, iw * 0.42, fh, iw * 0.2);
     }
+    const nowS = performance.now() / 1000;
+    const full = f >= 0.999;
+    if (full && !this.gaugeWasFull) this.gaugeFlashAt = nowS;
+    this.gaugeWasFull = full;
+    if (full) {   // a pulsing halo while a miracle is ready at full charge, and an expanding ring the moment it fills
+      const p = this.calm ? 0.7 : 0.5 + 0.5 * Math.sin(nowS * 5);
+      g.lineStyle(Math.max(2, 3.5 * S), 0xfff2b0, 0.3 + 0.5 * p).strokeRoundedRect(G.x - 3 * S, G.y - 3 * S, G.w + 6 * S, G.h + 6 * S, G.w / 2 + 3 * S);
+      const age = nowS - this.gaugeFlashAt;
+      if (age < 0.6 && !this.calm) { const k = age / 0.6; g.lineStyle(Math.max(2, 4 * S) * (1 - k) + 1, 0xffffff, 1 - k).strokeRoundedRect(G.x - (3 + 34 * k) * S, G.y - (3 + 34 * k) * S, G.w + (6 + 68 * k) * S, G.h + (6 + 68 * k) * S, G.w / 2 + (3 + 34 * k) * S); }
+    }
     this.texts.centered('b.gauge', `${Math.trunc(gv)}`, L.gaugeCount, kBaseFontPx * 1.5 * S, kTextLight);
   }
 
@@ -1118,6 +1134,9 @@ export class Hud {
     this.hit(r, 2, () => undefined);
     const more = offer.waiting > 1 ? `  (${offer.waiting - 1} more waiting)` : '';
     this.texts.centered('cp.title', `${offer.rankUp ? 'Rank up an Essence' : 'Choose an Essence'}${more}`, new Rect(r.x, r.y + 4 * S, r.w, 28 * S), kBaseFontPx * 1.5 * S, lin(1, 0.92, 0.6));
+    const key = offer.ids.join('|');
+    if (key !== this.offerKey) { this.offerKey = key; this.offerAt = performance.now() / 1000; }
+    const offerAge = performance.now() / 1000 - this.offerAt;
     const pad = 8 * S, cw = (r.w - pad * (n + 1)) / n, ch = r.h - 40 * S - pad;
     offer.ids.forEach((id, i) => {
       const d = cardDef(id);
@@ -1126,6 +1145,11 @@ export class Hud {
       const hover = b.contains(this.mouse.x, this.mouse.y);
       const rc = Hud.kRarityColor[d.rarity];
       plate(this.g, b, S, lin(0.1, 0.09, 0.2), { edge: hover ? kHud.goldLit : rc, radius: 5 * S, sheen: hover ? 0.12 : 0.04 });
+      if (d.rarity !== 'common') {   // Rares glow softly; Epics glow harder and flash as the offer appears
+        const epic = d.rarity === 'epic', p = this.calm ? 0.7 : 0.5 + 0.5 * Math.sin(performance.now() / 1000 * (epic ? 4 : 2.5) + i);
+        this.g.lineStyle(Math.max(2, (epic ? 4 : 3) * S), rc, (epic ? 0.35 : 0.2) + (epic ? 0.45 : 0.3) * p).strokeRoundedRect(b.x - 2 * S, b.y - 2 * S, b.w + 4 * S, b.h + 4 * S, 7 * S);
+        if (epic && !this.calm && offerAge < 0.5) this.g.fillStyle(0xffffff, 0.45 * (1 - offerAge / 0.5)).fillRoundedRect(b.x, b.y, b.w, b.h, 5 * S);
+      }
       const fs = Math.min(40 * S, ch * 0.2);
       const face = new Rect(b.x + 8 * S, b.y + 8 * S, fs, fs);
       if (d.owner === '*') this.texts.centered(`cp.f${i}`, 'All', face, fs * 0.5, rc, 1, true);

@@ -1084,7 +1084,8 @@ export class UnitView {
       if (a.done) return;
       const s = this.room.project(e.x, e.y, 100);
       if (s.depth <= 0) return;
-      const px = kTextScaleBase * 18 * scale * e.size * a.scale;
+      const pop = e.kind === 'crit' && !this.reducedMotion ? 1 + 0.7 * Math.max(0, 1 - e.age / 0.18) : 1;   // a crit slams in large and settles
+      const px = kTextScaleBase * 18 * scale * e.size * a.scale * pop;
       const y = s.y - (kBarLiftPx + 10) * scale - a.rise;
       if (e.text === '') return;
       const x = s.x + (e.jitter + e.dx) * scale;
