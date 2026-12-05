@@ -14,7 +14,7 @@ import {
   fillFraction, portraitAt, type Layout,
 } from '../ui/hudLayout';
 import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight, lin, outline } from './draw';
-import { HudGraphics, type IconName, blueGem, goldGem, greyGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
+import { HudGraphics, type IconName, blueGem, faithStar, goldGem, greyGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
 import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
@@ -586,13 +586,13 @@ export class Hud {
       const q = new Rect(right - w, (B.h - h) / 2 - rule * 0.3, w, h);
       plate(g, q, S, kHud.well, { edge: kHud.gold, radius: h / 2, sheen: 0.05 });
       const gx = q.x + h * 0.56, gy = q.y + h / 2;
-      if (blue) blueGem(g, gx, gy, h * 0.27, h * 0.38); else goldGem(g, gx, gy, h * 0.27, h * 0.38);
+      if (key === 'tb.faith') faithStar(g, gx, gy, h * 0.42); else if (blue) blueGem(g, gx, gy, h * 0.27, h * 0.38); else goldGem(g, gx, gy, h * 0.27, h * 0.38);
       t.setPosition(q.x + h + 4 * S, gy);
       return q.x;
     };
     let edge = B.w - pad;
     if (this.rm.shopEnabled()) edge = pill('tb.gems', edge, 'Gems', this.snap.runActive ? this.snap.gems : 0, true) - 10 * S;
-    edge = (this.rm.cardsEnabled() ? pill('tb.ess', edge, 'Picks', this.rm.getCardOffer().waiting, false) : pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false)) - 10 * S;
+    if (!this.rm.cardsEnabled()) edge = pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false) - 10 * S;
     pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
   }
 

@@ -179,7 +179,7 @@ export class Overlay {
 
   /** The Temple home screen (director's mockup, Nov 19): full screen, tabs on the left, one scrolling panel, Begin Expedition.
    *  The tab and the scroll position survive a redraw (a purchase redraws it). Reset progress needs a second tap within 4 s. */
-  showTemple(t: TempleSnapshot, essence: number, amountMode: number, volume: number, report: TempleView['report'], h: TempleHandlers): void {
+  showTemple(t: TempleSnapshot, amountMode: number, volume: number, report: TempleView['report'], h: TempleHandlers): void {
     if (this.kind !== 'temple') {
       this.templeTab = 'heroes';
       this.heroDraft = undefined;
@@ -196,7 +196,7 @@ export class Overlay {
       this.onRerender?.();
     };
     const built = buildTemple({
-      floorSize: h.floorSize, debug: h.floorSize !== undefined, snapshot: t, essence, amountMode, volume, report, tab: this.templeTab, resetArmed: performance.now() < this.resetArmedUntil,
+      floorSize: h.floorSize, debug: h.floorSize !== undefined, snapshot: t, amountMode, volume, report, tab: this.templeTab, resetArmed: performance.now() < this.resetArmedUntil,
       heroes, heroPick: this.heroPick, party, wasWide: this.kind === 'temple' && this.shownTab === 'heroes',
     }, {
       buy: h.buy,

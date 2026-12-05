@@ -134,7 +134,6 @@ export function formatResultLines(cause: string, killer: string, floorReached: n
   v.push({ label: 'Floor Reached', value: String(floorReached), wide: false });
   v.push({ label: 'Rooms Cleared', value: String(roomsCleared), wide: false });
   v.push({ label: 'Kills', value: formatCount(kills), wide: false });
-  v.push({ label: 'Essence Earned', value: formatCount(essenceEarned), wide: false });
   v.push({ label: 'Faith Earned', value: formatCount(goldEarned), wide: false });
   if (bestFloor >= 0) v.push({ label: 'Best Floor', value: String(bestFloor), wide: false });
   if (xp && xp.gained > 0) {

@@ -243,7 +243,7 @@ export class RunScene extends Phaser.Scene {
     const t = this.rm.getTempleSnapshot(amountValue(this.hud.ui.amountMode));
     if (!t.valid) return;
     const report = this.currentReport();
-    this.overlay.showTemple(t, this.rm.getFlow().getRun().essence, this.hud.ui.amountMode, this.music.getVolume(), report, {
+    this.overlay.showTemple(t, this.hud.ui.amountMode, this.music.getVolume(), report, {
       buy: (id) => { this.rm.templeBuy(id, amountValue(this.hud.ui.amountMode)); },
       amount: (m) => { this.hud.ui.amountMode = m; this.showTemple(); },
       newRun: () => this.newRun(),
