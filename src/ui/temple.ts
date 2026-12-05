@@ -14,8 +14,6 @@ export type TempleTab = 'equipment' | 'heroes' | 'sanctum' | 'vows' | 'report' |
 
 export interface TempleView {
   snapshot: TempleSnapshot;
-  /** Essence carried by the current or last run (the top bar's Essence pill). */
-  essence: number;
   amountMode: number;
   volume: number;
   /** The last run's result lines, if there was a run. */
@@ -82,7 +80,7 @@ const kCss = `
   background: linear-gradient(180deg, rgba(42, 24, 58, 0.92), rgba(22, 12, 34, 0.92)); border: 1px solid var(--gold);
   border-radius: 999px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); white-space: nowrap; }
 .tp-pill svg { width: 1.25em; height: 1.25em; }
-.tp-pill.faith svg { color: #ffd36b; fill: #ffd36b; } .tp-pill.ess svg { color: #d9b8ff; fill: rgba(190, 150, 255, 0.55); }
+.tp-root svg.ic-faith { color: #ffd36b; fill: #ffd36b; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
 
 .tp-nav { grid-column: 2; grid-row: 2 / 4; display: flex; flex-direction: column; gap: clamp(4px, 1.1vh, 12px); padding-top: clamp(14px, 4vh, 40px);
   min-height: 0; overflow: auto; scrollbar-width: none; }
@@ -276,7 +274,6 @@ const kIcon: Record<string, string> = {
   equipment: 'M3 10h18v10H3zM3 10l2.5-5h13L21 10M10 13h4v3h-4z',
   settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
   faith: 'M12 2l2.3 7.7L22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3z',
-  essence: 'M12 2l6 7-6 13-6-13zM6 9h12M9.5 9L12 22l2.5-13',
   sword: 'M14.5 3H21v6.5L10 20.5 6.5 17 17.5 6M5 15l4 4M3 21l3-3',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   heart: 'M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10zM12 9v6M9 12h6',
@@ -296,6 +293,7 @@ function icon(name: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', `ic-${name}`);
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   p.setAttribute('d', kIcon[name] ?? kIcon.blessing);
   svg.appendChild(p);
@@ -441,9 +439,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   const cur = el('div', 'tp-cur');
   const faith = el('div', 'tp-pill faith');
   faith.append(icon('faith'), `Faith ${formatCount(v.snapshot.essence)}`);
-  const ess = el('div', 'tp-pill ess');
-  ess.append(icon('essence'), `Essence ${formatCount(v.essence)}`);
-  cur.append(faith, ess);
+  cur.append(faith);
   head.append(brand, cur);
 
   // Tabs.

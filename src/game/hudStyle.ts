@@ -143,6 +143,23 @@ export const blueGem = (g: G, cx: number, cy: number, rx: number, ry: number): v
 export const greyGem = (g: G, cx: number, cy: number, rx: number, ry: number): void => gem(g, cx, cy, rx, ry, 0xb4b4b9, 0x7c7c82, 0x4c4c52);
 export const goldGem = (g: G, cx: number, cy: number, rx: number, ry: number): void => gem(g, cx, cy, rx, ry, 0xfff0b0, 0xf2b53a, 0xb96f16);
 
+/** The Faith icon: the hub's four-point star, yellow with a white rim and heart. */
+export function faithStar(g: G, cx: number, cy: number, r: number): void {
+  const pts = (k: number): { x: number; y: number }[] => Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4, d = (i % 2 ? 0.33 : 1) * k;
+    return { x: cx + d * Math.sin(a), y: cy - d * Math.cos(a) };
+  });
+  // Concave, so filled as a fan from the centre (HudGraphics.fillPoints is convex only).
+  const star = (k: number, color: number): void => {
+    const p = pts(k);
+    g.fillStyle(color, 1);
+    p.forEach((a, i) => g.fillTriangle(cx, cy, a.x, a.y, p[(i + 1) % 8].x, p[(i + 1) % 8].y));
+  };
+  star(r, 0xffd36b);
+  g.lineStyle(Math.max(1, r * 0.13), 0xffffff, 1).strokePoints(pts(r), true, true);
+  star(r * 0.45, 0xffffff);
+}
+
 export type IconName = 'sword' | 'swords' | 'speed' | 'heart' | 'shield' | 'cooldown' | 'crit' | 'cross' | 'sun' | 'scales';
 
 function shieldShape(cx: number, cy: number, s: number): number[][] {
