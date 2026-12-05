@@ -91,6 +91,27 @@ export function saveSettings(s: Settings): void {
   }
 }
 
+const kTipsKey = 'blessed-company.tips';
+
+/** First-run tips already dismissed, shared by every save slot: a dismissed tip does not return. */
+export function loadDismissedTips(): string[] {
+  try {
+    const raw = window.localStorage.getItem(kTipsKey);
+    const list = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveDismissedTips(ids: readonly string[]): void {
+  try {
+    window.localStorage.setItem(kTipsKey, JSON.stringify(ids));
+  } catch {
+    /* kept for this session only */
+  }
+}
+
 /** Testing builds: the pause menu's tuning values (director, Nov 20: set them over several playtests, then lock them in at once). One
  *  key for the whole browser, shared by every save slot. Values are by tuning id; unknown ids are ignored when read back. */
 const kTuningKey = 'blessed-company.tuning';

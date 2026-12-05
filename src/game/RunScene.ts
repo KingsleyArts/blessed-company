@@ -13,7 +13,10 @@ import type { SlotCard } from '../ui/saves';
 import { classColor, hex } from './draw';
 import type { FloorSizeDebug } from '../ui/floorSizeDebug';
 import { parseReport, serializeReport, type ExpeditionReport } from '../core/expeditionReport';
-import { loadFloorSize, loadSettings, saveFloorSize, saveSettings, type Settings } from './localStore';
+import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
+import { TipTracker, type TipContext } from '../core/helpTips';
+import { HelpTipView } from '../ui/helpTipView';
+import { MiracleKind } from '../core/miracleGauge';
 import { SlotStore, defaultSlotName, kSlotCount, kSlotsPerPage, type SlotInfo } from './saveSlots';
 import { Music } from './music';
 import type { Params } from './params';
@@ -34,6 +37,7 @@ export class RunScene extends Phaser.Scene {
   private unitTexts!: TextPool;
   private hudTexts!: TextPool;
   private overlay!: Overlay;
+  private tips!: HelpTipView;
   private params!: Params;
   private store!: SlotStore;
   /** Play time not yet written to the slot card (seconds), and when it was last written. */
@@ -72,6 +76,7 @@ export class RunScene extends Phaser.Scene {
       quit: () => { this.writeSlotInfo(); this.rm.leaveRun(); this.showTitle(); },   // the run save stays in its slot; Continue picks it up
     });
     this.overlay = new Overlay(document.getElementById('ui-root')!);
+    this.tips = new HelpTipView(document.getElementById('ui-root')!, new TipTracker(loadDismissedTips()), saveDismissedTips);
     this.applyCamera();
     this.registry.events.on('changedata-dpr', () => this.applyCamera());
     this.scale.on('resize', () => this.applyCamera());
@@ -303,6 +308,16 @@ export class RunScene extends Phaser.Scene {
     ]);
   }
 
+  /** What the first-run tips can see: the party screen, or an unpaused expedition with nothing over it. */
+  private tipContext(): TipContext {
+    const inRun = this.overlay.kind === 'none' && this.rm.getFlow().active() && !this.hud.ui.paused;
+    return {
+      screen: this.overlay.onHeroesTab() ? 'heroes' : inRun ? 'run' : 'other',
+      essencePick: inRun && this.rm.cardsEnabled() && this.rm.getCardOffer().ids.length > 0,
+      miracleReady: inRun && [MiracleKind.DivineHealing, MiracleKind.DivineShield, MiracleKind.DivineSmite].some((k) => this.rm.miracleReady(k)),
+    };
+  }
+
   update(_time: number, deltaMs: number): void {
     const dt = Math.min(0.1, Math.max(0, deltaMs / 1000));
     const { w, h } = this.viewSize();
@@ -332,6 +347,7 @@ export class RunScene extends Phaser.Scene {
     if (!covered) this.units.update(dt, this.hud.scale, false);
     if (!covered) this.hud.draw();
     this.overlay.setArea(area);
+    this.tips.sync(this.tipContext());
     const run = this.rm.getFlow().getRun();
     this.music.update(this.rm.getFlow().active(), run.floorNumber);
     this.unitTexts.end();

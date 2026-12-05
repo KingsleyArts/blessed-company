@@ -3,6 +3,7 @@
 // The Heroes tab (director's mockup, Nov 19) is wider: the whole page slides left over the priestess, and a party bar replaces the
 // footer. Built with DOM calls only, never innerHTML with game text.
 import type { HeroSheet } from '../core/heroSheet';
+import { kHowToPlayLines } from '../core/helpTips';
 import { kActiveSlots } from '../core/roster';
 import type { TempleItem, TempleSnapshot } from '../core/runManager';
 import type { ExpeditionReport } from '../core/expeditionReport';
@@ -76,6 +77,9 @@ const kCss = `
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); padding-bottom: clamp(3px, 1vh, 10px);
   border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--gold-dim), var(--gold), rgba(232, 200, 119, 0)) 1; }
 .tp-cur { display: flex; gap: clamp(6px, 1vw, 16px); flex: 0 0 auto; }
+.tp-help { flex: 0 0 auto; margin: 0 0 0 auto; padding: 3px 10px; list-style: none; font-size: clamp(9px, 1.9vh, 16px); line-height: 1.2;
+  white-space: nowrap; color: #efe5d2; background: rgba(30, 15, 46, 0.88); border: 1px solid var(--gold-dim); border-radius: 4px; }
+@media (max-width: 900px) { .tp-brand p { display: none; } .tp-brand h1 { font-size: 18px; } }
 .tp-pill { display: flex; align-items: center; gap: 0.45em; font-size: clamp(13px, 2.7vh, 23px); padding: 0.22em 1.1em 0.22em 0.5em;
   background: linear-gradient(180deg, rgba(42, 24, 58, 0.92), rgba(22, 12, 34, 0.92)); border: 1px solid var(--gold);
   border-radius: 999px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); white-space: nowrap; }
@@ -440,7 +444,10 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   const faith = el('div', 'tp-pill faith');
   faith.append(icon('faith'), `Faith ${formatCount(v.snapshot.essence)}`);
   cur.append(faith);
-  head.append(brand, cur);
+  const help = el('ul', 'tp-help');
+  help.setAttribute('aria-label', 'How to play');
+  for (const line of kHowToPlayLines) help.appendChild(el('li', '', line));
+  head.append(brand, help, cur);
 
   // Tabs.
   const nav = el('nav', 'tp-nav');
