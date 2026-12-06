@@ -17,6 +17,8 @@ export const kHeroMotion = {
   weakFraction: 0.25,
   koSeconds: 0.3,
   victoryHopUu: 22, victoryHz: 1.6,
+  /** Dragoon Dragon Dive: how high she arcs above the floor at the middle of the leap. */
+  diveArcUu: 260,
 };
 
 /** Sprite pixels to sink a hero's picture below its foot point, for sprites whose feet are not at the bottom edge (the Warrior's sword
@@ -103,10 +105,10 @@ export const enemyKoTextureKey = (name: string): string => `enemy_ko_${name}`;
 export const kEnemyKoFacesLeft: Record<string, boolean> = { Archer: true, Shaman: true, Brute: false, Champion: false };
 
 /** The heroes that have a combat sprite (all six since the Barbarian and Summoner came online, Nov 21). */
-export const kHeroSpriteClasses = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'] as const;
+export const kHeroSpriteClasses = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'] as const;
 export const heroTextureKey = (cls: string): string => `hero_${cls}`;
 /** Heroes with a knocked-out sprite (the director's sheets, Nov 21): it replaces the code-only tip-over. Others still tip over. */
-export const kHeroKoClasses = ['Barbarian', 'Assassin', 'Summoner'] as const;
+export const kHeroKoClasses = ['Barbarian', 'Assassin', 'Summoner', 'Dragoon'] as const;
 export const heroKoTextureKey = (cls: string): string => `hero_ko_${cls}`;
 /** The Summoner's spirits: the standard (weapon) spirit and the greater spirit. */
 export const kSpiritTextures = ['standard', 'greater'] as const;

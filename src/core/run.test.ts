@@ -116,12 +116,12 @@ describe('run', () => {
   it('roster_defaults_and_ownership', () => {
     const m = makeMeta();
     // Four heroes are owned; Barbarian and Summoner are locked until tuned (director, Nov 30). The default party stays Warrior + Mage until the Priestess is granted.
-    CHECK(eqArr(ownedHeroes(m), ['Warrior', 'Mage', 'Assassin', 'Priest']));
+    CHECK(eqArr(ownedHeroes(m), ['Warrior', 'Mage', 'Assassin', 'Priest', 'Dragoon']));
     CHECK(!rosterOwns(m, 'Barbarian') && !rosterOwns(m, 'Summoner'));
     CHECK(eqArr(activeParty(m), ['Warrior', 'Mage']));
     CHECK(rosterOwns(m, 'Priest') && !rosterOwns(m, 'Nobody'));
     m.priestUnlocked = true;
-    CHECK(rosterOwns(m, 'Priest') && ownedHeroes(m).length === 4);
+    CHECK(rosterOwns(m, 'Priest') && ownedHeroes(m).length === 5);
     CHECK(eqArr(activeParty(m), ['Warrior', 'Mage', 'Priest']));
   });
 

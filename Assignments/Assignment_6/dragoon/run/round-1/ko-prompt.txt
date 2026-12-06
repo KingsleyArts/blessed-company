@@ -1,0 +1,9 @@
+Use your built-in image generation tool (do not write drawing code) to make one picture, and save it as ko_raw.png in the current directory.
+
+The first three attached images are shipped KO (knocked out) hero sprites from the game, enlarged 8x. The last attached image is the Dragoon's standing sprite source. Draw the SAME woman as in that last image: same face, hair, headgear, steel-blue light plate, deep blue accent and lance.
+
+Pose: knocked out, lying face down on her front like in the three KO references, head toward the right with her cheek turned to the viewer, eyes closed, body stretched to the left. The long lance lies flat beside her along the ground. A low, wide silhouette, roughly 1.7 times as wide as it is tall. Calm, as if asleep: no blood, no wounds.
+
+Style: match the KO references closely: detailed chibi pixel art with hard square pixels, large head, several shades per material, soft light from above, muted colours, dark tinted outline. It must stay readable when reduced to 74 pixels wide.
+
+Composition: exactly ONE figure filling most of the picture, whole figure and lance inside the frame, on a flat pure magenta (#FF00FF) background. No floor, no ground shadow, no glow, no text, no frame. Do not use magenta or pink on the figure.

@@ -23,3 +23,5 @@ CrushingBlow_1,CrushingBlow,0,Damage,CurrentTarget,,8,0,director Nov 22 PLACEHOL
 CrushingStrike_1,CrushingStrike,0,Damage,CurrentTarget,,7,0,PLACEHOLDER draft: Value = damage scale x the Champion Damage (7x); CurrentTarget = the target locked when the cast began
 SweepingCleave_1,SweepingCleave,0,Damage,AreaAroundSelf,,2.5,380,PLACEHOLDER draft: Value = damage scale x the Champion Damage (2.5x to EVERY hero in range); Duration column = area RADIUS around the Champion
 HealOrSmite_1,HealOrSmite,0,Heal,CurrentTarget,,1.5875,0,director Nov 30 playtest tuning: the Priest heal scale x base heal 8 x cast power (1.5 s x 0.8 = 1.2) = 15.24 per heal
+DragonDive_1,DragonDive,0,Damage,FarthestEnemy,,2.5,0,DRAFT: 250% of Damage on the farthest enemy; FarthestEnemy is a new selector
+DragonDive_2,DragonDive,1,Damage,AreaAroundDiveTarget,,1.0,200,DRAFT: 100% of Damage on the other enemies close by the dive target; AreaAroundDiveTarget is a new selector; Duration column = radius

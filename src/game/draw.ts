@@ -25,6 +25,7 @@ export function classColor(cls: string): [number, number, number] {
   if (cls === 'Warrior' || cls === 'Barbarian') return [0.8, 0.2, 0.2];
   if (cls === 'Priest') return [0.9, 0.9, 0.3];
   if (cls === 'Mage') return [0.3, 0.4, 0.9];
+  if (cls === 'Dragoon') return [0.35, 0.55, 0.78];
   return [0.3, 0.8, 0.4];
 }
 export const hex = (c: number): string => '#' + c.toString(16).padStart(6, '0');

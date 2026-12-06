@@ -1,0 +1,17 @@
+Use your built-in image generation tool (do not write drawing code) to make one picture, and save it as idle_raw.png in the current directory.
+
+The first three attached images are shipped hero sprites from the game, enlarged 8x. Match their STYLE closely (not their colours): detailed chibi pixel art with hard square pixels, several shades per material, soft light from above with darker undersides, muted colours, a dark outline tinted toward the neighbouring colour. The last attached image is the previous version of the new hero. Keep that woman's calm face, winged circlet, lance, proportions and pose, but fix her colours as below. The previous version was wrong: it read as a red-brown hero with mauve armour.
+
+Required colour changes:
+- Armour: clearly STEEL BLUE, not grey, not lavender, not mauve. In every armour shade blue must be plainly stronger than green, and green stronger than red. Use about #4A6C8C for shadow, #759BBD for the mid tone and #B4D0E4 for highlights.
+- Armour plates are large and clean (breastplate, shoulders, forearms, thigh and shin guards) so that steel blue is the largest colour area on the figure. Still light plate, not heavy full armour.
+- Accent: a deep cool royal blue, about #1F428F, on the scarf, tabard, ribbon and circlet gem. Not violet.
+- Hair: pale golden blonde, not red, not auburn, not brown. Much smaller than before: shoulder length, gathered in one short tail, so it does not cover the armour.
+- Clothing under the armour, boots and lance shaft: dark navy and slate, not brown or maroon. Keep only a little gold trim.
+- Outline: dark navy-tinted around blue parts.
+
+Subject: the Dragoon, a human woman with a calm face, a melee fighter in light plate. She holds a long lance with a clear pointed metal head, held diagonally. A small open winged circlet that leaves her face visible.
+
+Proportions: chibi, the head with hair and headgear is about 45% of the total height; short body and limbs, small hands and feet. Standing pose, three-quarter view turned slightly to the right, both feet on one baseline. It must stay readable when reduced to 72 pixels tall, so use chunky, clear pixel blocks like the references.
+
+Composition: exactly ONE figure filling most of the picture, whole figure and whole lance inside the frame, on a flat pure magenta (#FF00FF) background. No floor, no ground shadow, no glow, no text, no frame. Do not use magenta, pink or purple on the figure.

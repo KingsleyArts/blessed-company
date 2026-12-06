@@ -4,8 +4,8 @@ AttackSpeed,0,All,20,0.15,0,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
 Health,0,All,20,0.15,0,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
 Threat,0,Warrior|Barbarian,20,0.15,0,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
 DefensePct,1,All,20,0.15,100,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
-CritChance,1,Warrior|Assassin|Barbarian|Summoner|Mage,20,0.15,100,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
-CritFactor,1,Warrior|Assassin|Barbarian|Summoner|Mage,20,0.15,100,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
+CritChance,1,Warrior|Assassin|Barbarian|Summoner|Mage|Dragoon,20,0.15,100,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
+CritFactor,1,Warrior|Assassin|Barbarian|Summoner|Mage|Dragoon,20,0.15,100,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
 HealthRegen,1,All,20,0.15,100,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
 CooldownReduction,1,All,20,0.15,100,-1,-1,-1,false,PLACEHOLDER maxrank/bonus/cap
 Range,1,Priest|Summoner|Mage,20,0.15,100,12,25,300,false,Spec COMBAT-HOOKS 8b: +25 units per rank cap +300 (flat arena units); maxrank 12 derived
@@ -17,7 +17,7 @@ EssencePerRoom,1,PartyWide,20,0.15,100,10,10,100,false,Percent: +10 per rank cap
 GoldPerKill,1,PartyWide,20,0.15,100,10,10,100,false,Percent: +10 per rank cap +100 (about 10 ranks)
 GoldPerRoom,1,PartyWide,20,0.15,100,10,10,100,false,Percent: +10 per rank cap +100 (about 10 ranks)
 Fortitude,2,Warrior|Barbarian,-1,-1,-1,-1,-1,-1,true,Stretch; all numbers TBD
-Lifesteal,2,Assassin|Barbarian,-1,-1,-1,-1,-1,-1,true,Stretch; all numbers TBD
+Lifesteal,2,Assassin|Barbarian|Dragoon,-1,-1,-1,-1,-1,-1,true,Stretch; all numbers TBD
 MultiShotChance,2,Summoner|Mage,-1,-1,-1,-1,-1,-1,true,Stretch; all numbers TBD
 MultiShotTargets,2,Summoner|Mage,-1,-1,-1,-1,-1,-1,true,Stretch; all numbers TBD
 RapidFireChance,2,Assassin,-1,-1,-1,-1,-1,-1,true,Stretch; all numbers TBD

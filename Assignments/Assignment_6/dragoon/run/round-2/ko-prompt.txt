@@ -1,0 +1,15 @@
+Use your built-in image generation tool (do not write drawing code) to make one picture, and save it as ko_raw.png in the current directory.
+
+The attached images, in order: first three are shipped KO (knocked out) hero sprites from the game, enlarged 8x. The fourth is the Dragoon's standing sprite source. The last is a previous KO attempt, to be changed as described.
+
+Draw the SAME woman as in the standing sprite source (fourth image), with exactly its colours: pale golden blonde hair in one short tail, winged circlet, clearly steel-blue light plate (about #4A6C8C shadow, #759BBD mid, #B4D0E4 highlight; never grey, lavender or mauve), deep royal blue accent (about #1F428F), dark navy and slate underclothes, boots and lance shaft, only a little gold trim. Steel blue and royal blue are the largest colour areas. The last image has the wrong colours (red-brown hair, mauve armour): do not copy its colours.
+
+Changes from the previous KO attempt:
+- Eyes unmistakably CLOSED: each closed eye is one thick, long, very dark curved line, at least two pixel blocks thick, on clear skin. Keep the hair fringe short and above the eyes so no strand touches or covers either eye. These lines must survive when the picture is reduced to 74 pixels wide.
+- A much simpler, cleaner body shape that reads at a glance, like the Warrior KO: head on the right, then one clear shoulder and back plate, then hips, then legs and boots stretched to the left. Much shorter hair that does not drape over the body. No big bow and no loose ribbons; at most one plain royal blue tabard or short cape lying smoothly over the back.
+
+Pose: knocked out, lying face down on her front like in the three KO references, head toward the right with her face turned to the viewer. The head is large, as in the references. The long lance lies flat beside her along the ground with a clear pointed head. A low, wide silhouette, roughly 1.8 times as wide as it is tall. Calm, as if asleep: no blood, no wounds.
+
+Style: match the KO references closely: detailed chibi pixel art with large hard square pixel blocks, several shades per material, soft light from above, muted colours, dark tinted outline.
+
+Composition: exactly ONE figure filling most of the picture, whole figure and lance inside the frame, on a flat pure magenta (#FF00FF) background. No floor, no ground shadow, no glow, no text, no frame. Do not use magenta, pink or purple on the figure.

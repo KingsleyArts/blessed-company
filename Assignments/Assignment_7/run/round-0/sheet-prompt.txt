@@ -1,0 +1,18 @@
+Use the built-in image generation tool (never drawing code, scripts or SVG). Make ONE image, saved as sheet_raw.png in the current directory.
+
+Task: an anime character design sheet for a new fantasy game hero, the Dragoon.
+
+Attached images, in order:
+1. character-sheet-reference.webp: use ONLY its layout and its rendering style. Do NOT copy its outfit, its character, its colours or its body proportions.
+2. The pixel-art sprite of the Dragoon, enlarged: this is the character you must design. Same woman: blonde hair with a side-swept fringe and a long ponytail tied with a blue ribbon, a steel-blue winged headband with a deep blue gem, blue eyes, calm face, light steel-blue plate armour (shoulder plates, breastplate, gauntlets, short plate skirt, greaves) with deep blue accents and gold trim, a blue scarf at the neck, and a long lance with a blue shaft, a gold collar and a long steel spearhead.
+3-5. warrior_art.webp, priest_art.webp, mage_art.webp: portraits of heroes already in the game. Match their line weight, cel shading and finish.
+
+Layout (copy the reference sheet): a large waist-up view on the left; a full-body turnaround (front, side, back) in a row at the top; four face expressions on the right (calm, smiling, eyes closed, determined); 6-8 colour swatches; the lance and one accessory (her winged headband) drawn separately; a few detail crops (gauntlet, shoulder plate, scarf and ribbon). Plain WHITE sheet background.
+
+Rendering: clean anime cel shading, a thin dark line, soft two-tone shadows, gold trim details.
+
+Rules:
+- Same woman in every view, matching the sprite: blonde hair, winged blue headband, steel-blue light plate with deep blue accents, blue scarf, long lance with a blue shaft.
+- Teen-appropriate: the plate covers chest, shoulders and legs. No exposed cleavage or midriff, no exaggerated anatomy, no revealing cut-outs. Modest, practical proportions. The reference sheet's revealing outfit must NOT be copied.
+- Light plate armour and a lance (not heavy full armour, no helmet hiding the face).
+- No text, no labels, no frame or border, no floor or ground shadow, no watermark.

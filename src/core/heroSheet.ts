@@ -7,7 +7,7 @@ import type { ClassDataRow } from './dataTypes';
 import { StatId, type StatResolver } from './statResolver';
 
 /** Every hero on the Heroes screen, in display order. Barbarian and Summoner have no way to be obtained yet (shown locked). */
-export const kHeroOrder = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'] as const;
+export const kHeroOrder = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'] as const;
 
 export interface HeroStatLine {
   key: string;
@@ -104,6 +104,9 @@ const kSkillText: Record<string, [string, string]> = {
   StandingSpirit: ['Standing Spirit', 'A small spirit is always at her side, healing the most hurt ally.'],
   ArcaneMomentum: ['Arcane Momentum', 'Each Arcane Shot at the same target as the last deals more damage, up to a limit; a new target starts over.'],
   ArcaneBloom: ['Arcane Bloom', 'Aim at the ground: a bloom of arcane force strikes every enemy in the area.'],
+  LanceThrust: ['Lance Thrust', 'She thrusts her lance, reaching slightly farther than the other melee heroes.'],
+  PiercingReach: ['Piercing Reach', 'Each lance thrust also hits one enemy directly behind the target for 35% damage.'],
+  DragonDive: ['Dragon Dive', 'She leaps to the farthest enemy and lands for 250% damage on it and 100% on enemies close by. She cannot be targeted while in the air. The dive draws enemy attention as her other damage does.'],
 };
 
 export function skillOf(id: string, kind: HeroSkill['kind']): HeroSkill {

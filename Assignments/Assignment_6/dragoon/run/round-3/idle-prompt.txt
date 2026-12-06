@@ -1,0 +1,22 @@
+Use your built-in image generation tool (do not write drawing code) to make one picture, and save it as idle_raw.png in the current directory.
+
+The first three attached images are shipped hero sprites from the game, enlarged 8x. Match their STYLE closely (not their colours): detailed chibi pixel art with hard square pixels, several shades per material, soft light from above with darker undersides, muted colours, a dark outline tinted toward the neighbouring colour. The last attached image is the previous version of the new hero. Keep that woman's calm face, pale golden blonde hair, winged circlet, deep royal blue neck scarf, long trailing royal blue ribbon, lance, colour palette and facing, but change her OUTFIT. The previous version was wrong: she was in full plate from neck to feet and read as a heavy tank knight.
+
+Required outfit change. She is a LIGHT, agile fighter. The ONLY metal armour is:
+1. one fitted steel-blue breastplate,
+2. ONE shoulder plate, on one shoulder only (the other shoulder has no armour),
+3. a pair of steel-blue greaves on the shins, below the knee.
+Everything else is soft cloth or leather, with visible folds and stitching and no metal shine:
+- arms: dark navy cloth sleeves, with plain dark leather bracers and leather gloves (no metal arm plates, no gauntlets),
+- hips: no hip plates or armoured skirt; a leather belt, a short flowing cloth tunic skirt in slate blue and the royal blue cloth tabard,
+- thighs and knees: dark navy cloth leggings, no thigh plates and no knee plates,
+- feet: soft leather boots in dark slate below the greaves.
+Cloth and leather together must cover clearly more of her body than metal does. Her silhouette is slim.
+
+Colours: the metal is clearly steel blue (about #4A6C8C shadow, #759BBD mid, #B4D0E4 highlight), never grey, lavender or mauve. Accent deep royal blue (about #1F428F). Cloth and leather dark navy and slate, a little muted so they differ from the metal. Only a little gold trim.
+
+Subject: the Dragoon, a human woman with a calm face, a melee fighter in light plate. She holds a long lance with a clear pointed metal head, held diagonally. A small open winged circlet that leaves her face visible.
+
+Proportions: chibi, the head with hair and headgear is about 45% of the total height; short body and SHORT legs like the references, small hands and feet. Standing pose, three-quarter view turned slightly to the right, both feet on one baseline. It must stay readable when reduced to 72 pixels tall, so use chunky, clear pixel blocks like the references.
+
+Composition: exactly ONE figure filling most of the picture, whole figure and whole lance inside the frame, on a flat pure magenta (#FF00FF) background. No floor, no ground shadow, no glow, no text, no frame. Do not use magenta, pink or purple on the figure.

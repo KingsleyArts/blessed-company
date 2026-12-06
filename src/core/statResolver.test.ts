@@ -201,12 +201,12 @@ describe('class data and the threat model (decision Nov 12)', () => {
     expect(rows3[0].Name).toBe('Ok');
   });
 
-  it('the real data/ClassData.csv: 6 classes, spec values, via both the native reader and the generated record loader', () => {
+  it('the real data/ClassData.csv: 7 classes, spec values, via both the native reader and the generated record loader', () => {
     const text = readFileSync('data/ClassData.csv', 'utf8');
     const viaReader = parseClassDataCsv(text);
     const viaRecords = csvToRecords(text).map(classDataFromRecord);
-    expect(viaReader.length).toBe(6);
-    expect(viaRecords.length).toBe(6);
+    expect(viaReader.length).toBe(7);
+    expect(viaRecords.length).toBe(7);
     for (const rows of [viaReader, viaRecords]) {
       for (const c of rows) {
         near(c.BaseThreat, c.Name === 'Warrior' ? 1.5 : 1);

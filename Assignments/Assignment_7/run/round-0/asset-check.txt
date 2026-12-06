@@ -1,0 +1,5 @@
+public/assets/heroes/dragoon_sprite.png: 82x72, partly transparent 0, opaque colours 2360, magenta pixels 0
+public/assets/heroes/dragoon_ko.png: 74x41, partly transparent 0, opaque colours 1707, magenta pixels 0
+public/assets/heroes/dragoon_art.webp: 468x1024, partly transparent 19790, opaque colours 64620, magenta pixels 0
+public/assets/heroes/dragoon_face.webp: 256x256, partly transparent 0, opaque colours 26954, magenta pixels 0
+public/assets/fx/dragoon_dive_impact.png: 636x120, partly transparent 0, opaque colours 8, magenta pixels 0 strip cells 106x120x6: fits

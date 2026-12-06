@@ -1,0 +1,11 @@
+Use the built-in image generation tool (never drawing code, scripts or SVG). Make ONE image, saved as dive_raw.png in the current directory.
+
+Task: a game visual effect animation sheet, the landing impact of the Dragoon's "Dragon Dive" (she leaps down and lands a lance strike on an enemy). It appears at the landing spot and shows only the impact itself: no character, no lance, no enemy, no ground, no floor.
+
+Layout: ONE single row of exactly 6 animation frames, evenly spaced left to right in equal-width cells (the image is wide, about 6:1), each effect centred in its cell on the same centre point, with clear magenta space between cells so nothing touches a cell edge. Frame progression: 1 small bright core flash; 2 a pointed star-shaped burst growing; 3 the biggest burst, a spiky star with a thin shockwave ring around it; 4 the star breaking into separate curved shards and the ring widening; 5 shards drifting apart, ring thin; 6 a few small separate shard pieces only, nearly gone.
+
+Style (match the game's existing "Searing Light" impact: a bold cartoon star burst with a dark outline): hard, flat, clean shapes with a crisp dark outline, a few flat solid colours per frame (at most 8 colours total): deep navy outline, deep blue, steel blue, light steel blue, a white core, and one small gold highlight. No gradients, no blur, no glow, no haze, no smoke, no dust, no sparks or tiny particles, no dithering, no texture.
+
+Rules:
+- Background: flat pure magenta (#FF00FF), one single flat colour everywhere, no gradient, no floor, no shadow. No magenta in the effect.
+- No text, no labels, no frame, no cell borders.

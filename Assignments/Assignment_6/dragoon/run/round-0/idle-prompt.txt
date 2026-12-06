@@ -1,0 +1,9 @@
+Use your built-in image generation tool (do not write drawing code) to make one picture, and save it as idle_raw.png in the current directory.
+
+The attached images are three shipped hero sprites from the game, enlarged 8x. Match their style closely: detailed chibi pixel art with hard square pixels, several shades per material, soft light from above with darker undersides, muted warm colours, a dark outline tinted toward the neighbouring colour.
+
+Subject: a new hero, the Dragoon. A human woman with a calm face, a melee fighter in LIGHT plate armour of muted steel blue with a deep blue accent (short scarf or tabard and ribbon), not heavy full armour. She holds a long lance with a clear pointed metal head, held diagonally so it reads as a lance but does not make the figure much taller or wider. A small open winged helm or circlet that leaves her face visible, with hair showing, giving a distinct silhouette. Tidy fantasy gear.
+
+Proportions: chibi, the head with hair and headgear is about 45% of the total height; short body and limbs, small hands and feet. Standing pose, three-quarter view turned slightly to the right, both feet on one baseline. Design it to stay readable when reduced to 72 pixels tall, so use chunky, clear pixel blocks like the references.
+
+Composition: exactly ONE figure filling most of the picture, whole figure and whole lance inside the frame, on a flat pure magenta (#FF00FF) background. No floor, no ground shadow, no glow, no text, no frame. Do not use magenta or pink on the figure.

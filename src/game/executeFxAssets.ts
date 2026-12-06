@@ -31,3 +31,9 @@ export const kArcaneStrips: readonly ExecuteStrip[] = [
   s('arcane_cast', 273, 289, 6, 136, 132), s('arcane_proj', 259, 143, 6, 190, 72), s('arcane_impact', 242, 224, 6, 121, 112),
 ];
 export const kArcaneStripByKey = new Map(kArcaneStrips.map((e) => [e.key, e] as const));
+
+// Dragoon Dragon Dive strip (round 0): the landing burst pivots on the middle of the burst, at the dive target's feet.
+export const kDiveStrips: readonly ExecuteStrip[] = [
+  s('dragoon_dive_impact', 106, 120, 6, 53.0, 60.0),
+];
+export const kDiveStripByKey = new Map(kDiveStrips.map((e) => [e.key, e] as const));

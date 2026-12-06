@@ -1,0 +1,20 @@
+HEAD 6f84e209dfeedad64d47cf8a0c44c27ef514e350
+branch debug-builds
+ M .gitignore
+ M README.md
+ M docs/gdd.md
+ M package.json
+ M reports/assets/register.md
+ M src/game/RunScene.ts
+ M src/game/heroMotion.ts
+ M src/game/localStore.ts
+ M src/game/params.ts
+ M src/game/saveSlots.ts
+ M src/game/unitView.ts
+ M src/main.ts
+?? Assignments/
+?? public/assets/heroes/mage_ko.png
+?? public/assets/heroes/priest_ko.png
+?? public/assets/heroes/warrior_ko.png
+?? src/game/buildFlags.ts
+?? src/game/params.test.ts

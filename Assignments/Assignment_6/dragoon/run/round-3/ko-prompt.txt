@@ -1,0 +1,20 @@
+Use your built-in image generation tool (do not write drawing code) to make one picture, and save it as ko_raw.png in the current directory.
+
+The attached images, in order: first three are shipped KO (knocked out) hero sprites from the game, enlarged 8x. The fourth is the Dragoon's standing sprite source.
+
+Draw the SAME woman as in the standing sprite source (fourth image), with exactly the same gear and colours. Check each item against that image:
+- pale golden blonde hair tied in a tail, and the winged circlet with a blue gem;
+- the deep royal blue neck scarf (about #1F428F), clearly visible around her neck below her chin and bunched on her shoulder;
+- the long trailing royal blue ribbon from the bow in her hair, spread out on the ground and over her back toward the left, large and clearly visible (it is her main blue accent);
+- ONE steel-blue shoulder plate only, and the steel-blue breastplate (mostly hidden since she lies on her front);
+- steel-blue greaves on the shins only;
+- everything else is soft cloth and leather: dark navy cloth sleeves, dark brown leather bracers and gloves, slate blue cloth tunic skirt with the royal blue tabard, dark navy cloth leggings, dark slate boots, leather belt.
+No other armour: no arm plates, gauntlets, back plate, hip plates, thigh plates or knee plates. No shield and no shield-like panel anywhere. Do not add any item that is not in the standing sprite.
+
+Pose: knocked out, lying face down on her front like in the three KO references, head toward the right with her face turned to the viewer. The head is large, as in the references. Legs and boots stretched to the left, with the two legs readable as legs: give the dark cloth lighter highlights so they do not merge into one dark mass. The long lance with its clear pointed metal head lies flat beside her along the ground. A low, wide silhouette, roughly 1.7 times as wide as it is tall. Calm, as if asleep: no blood, no wounds.
+
+Eyes unmistakably CLOSED: each closed eye is one thick, long, very dark curved line, at least two pixel blocks thick, on clear skin. No strand of hair touches or covers either eye.
+
+Style: match the KO references closely: detailed chibi pixel art with large hard square pixel blocks, several shades per material, soft light from above, muted colours, dark tinted outline. It must read when reduced to 74 pixels wide.
+
+Composition: exactly ONE figure filling most of the picture, whole figure and lance inside the frame, on a flat pure magenta (#FF00FF) background. No floor, no ground shadow, no glow, no text, no frame. Do not use magenta, pink or purple on the figure.

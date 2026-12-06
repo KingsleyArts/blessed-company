@@ -1,0 +1,207 @@
+
+> blessed-company@0.0.0 fight
+> npm run data && tsx scripts/fight.ts --seed 7 --party Dragoon,Warrior,Priest,Mage --enemies Grunt,Grunt,Brute --floor 2
+
+
+> blessed-company@0.0.0 data
+> tsx scripts/csv-to-ts.ts
+
+csv-to-ts: 6 tables -> src\data\generated
+[  0.00s t00000] Dragoon#0 spawns: HP 130.0 Damage 15.0 at (-800, -375)
+[  0.00s t00000] Warrior#1 spawns: HP 250.0 Damage 6.0 at (-800, -125)
+[  0.00s t00000] Priest#2 spawns: HP 100.0 Damage 4.4 at (-800, 125)
+[  0.00s t00000] Mage#3 spawns: HP 80.0 Damage 16.0 at (-800, 375)
+[  0.00s t00000] Grunt#4 spawns: HP 137.5 Damage 10.0 at (800, -500)
+[  0.00s t00000] Grunt#5 spawns: HP 137.5 Damage 10.0 at (800, -250)
+[  0.00s t00000] Brute#6 spawns: HP 400.0 Damage 7.5 at (800, 0)
+[  0.00s t00000] Fight 1 begins
+[  0.00s t00000] FightStarted #1
+[  1.60s t00048] Mage#3 attacks Brute#6
+[  1.60s t00048] Mage#3 hits Brute#6 for 14.4
+[  2.30s t00069] Dragoon#0 attacks Grunt#5
+[  2.30s t00069] Dragoon#0 hits Grunt#5 for 15.0
+[  2.30s t00069] Dragoon#0 Piercing Reach: Grunt#4 is behind Grunt#5
+[  2.30s t00069] Dragoon#0 hits Grunt#4 for 5.2
+[  2.33s t00070] Grunt#5 attacks Dragoon#0
+[  2.33s t00070] Grunt#5 hits Dragoon#0 for 8.5
+[  2.43s t00073] Warrior#1 casts Taunt
+[  2.43s t00073] Warrior#1 attacks Grunt#5
+[  2.43s t00073] Warrior#1 hits Grunt#5 for 6.0
+[  2.87s t00086] Grunt#4 attacks Warrior#1
+[  2.87s t00086] Grunt#4 hits Warrior#1 for 4.2
+[  3.00s t00090] Mage#3 attacks Brute#6
+[  3.00s t00090] Mage#3 hits Brute#6 for 14.4
+[  3.27s t00098] Dragoon#0 attacks Grunt#5
+[  3.27s t00098] Dragoon#0 hits Grunt#5 for 15.0
+[  3.27s t00098] Dragoon#0 Piercing Reach: Grunt#4 is behind Grunt#5
+[  3.27s t00098] Dragoon#0 hits Grunt#4 for 5.2
+[  3.30s t00099] Grunt#5 attacks Warrior#1
+[  3.30s t00099] Grunt#5 hits Warrior#1 for 4.2
+[  3.40s t00102] Warrior#1 attacks Grunt#4
+[  3.40s t00102] Warrior#1 hits Grunt#4 for 6.0
+[  3.53s t00106] Brute#6 attacks Warrior#1
+[  3.53s t00106] Brute#6 hits Warrior#1 for 3.1
+[  3.67s t00110] Priest#2 attacks Brute#6
+[  3.67s t00110] Priest#2 hits Brute#6 for 4.0
+[  3.83s t00115] Grunt#4 attacks Warrior#1
+[  3.83s t00115] Grunt#4 hits Warrior#1 for 4.2
+[  4.27s t00128] Dragoon#0 attacks Grunt#5
+[  4.27s t00128] Dragoon#0 hits Grunt#5 for 15.0
+[  4.27s t00128] Dragoon#0 Piercing Reach: Grunt#4 is behind Grunt#5
+[  4.27s t00128] Dragoon#0 hits Grunt#4 for 5.2
+[  4.30s t00129] Grunt#5 attacks Warrior#1
+[  4.30s t00129] Grunt#5 hits Warrior#1 for 4.2
+[  4.40s t00132] Warrior#1 attacks Grunt#4
+[  4.40s t00132] Warrior#1 hits Grunt#4 for 6.0
+[  4.43s t00133] Mage#3 attacks Brute#6
+[  4.43s t00133] Mage#3 hits Brute#6 for 14.4
+[  4.83s t00145] Grunt#4 attacks Warrior#1
+[  4.83s t00145] Grunt#4 hits Warrior#1 for 4.2
+[  4.90s t00147] Priest#2 attacks Brute#6
+[  4.90s t00147] Priest#2 hits Brute#6 for 4.0
+[  5.17s t00155] Brute#6 attacks Warrior#1
+[  5.17s t00155] Brute#6 hits Warrior#1 for 3.1
+[  5.27s t00158] Dragoon#0 attacks Grunt#5
+[  5.27s t00158] Dragoon#0 hits Grunt#5 for 15.0
+[  5.27s t00158] Dragoon#0 Piercing Reach: Grunt#4 is behind Grunt#5
+[  5.27s t00158] Dragoon#0 hits Grunt#4 for 5.2
+[  5.30s t00159] Grunt#5 attacks Warrior#1
+[  5.30s t00159] Grunt#5 hits Warrior#1 for 4.2
+[  5.40s t00162] Warrior#1 attacks Brute#6
+[  5.40s t00162] Warrior#1 hits Brute#6 for 5.4
+[  5.83s t00175] Grunt#4 attacks Warrior#1
+[  5.83s t00175] Grunt#4 hits Warrior#1 for 4.2
+[  5.87s t00176] Mage#3 attacks Brute#6
+[  5.87s t00176] Mage#3 hits Brute#6 for 14.4
+[  6.13s t00184] Priest#2 attacks Brute#6
+[  6.13s t00184] Priest#2 hits Brute#6 for 4.0
+[  6.27s t00188] Dragoon#0 attacks Grunt#5
+[  6.27s t00188] Dragoon#0 hits Grunt#5 for 15.0
+[  6.27s t00188] Dragoon#0 Piercing Reach: Grunt#4 is behind Grunt#5
+[  6.27s t00188] Dragoon#0 hits Grunt#4 for 5.2
+[  6.30s t00189] Grunt#5 attacks Warrior#1
+[  6.30s t00189] Grunt#5 hits Warrior#1 for 4.2
+[  6.40s t00192] Warrior#1 attacks Brute#6
+[  6.40s t00192] Warrior#1 hits Brute#6 for 5.4
+[  6.83s t00205] Grunt#4 attacks Warrior#1
+[  6.83s t00205] Grunt#4 hits Warrior#1 for 6.0
+[  7.27s t00218] Dragoon#0 attacks Grunt#5
+[  7.27s t00218] Dragoon#0 hits Grunt#5 for 15.0
+[  7.27s t00218] Dragoon#0 Piercing Reach: Grunt#4 is behind Grunt#5
+[  7.27s t00218] Dragoon#0 hits Grunt#4 for 5.2
+[  7.30s t00219] Mage#3 attacks Brute#6
+[  7.30s t00219] Mage#3 hits Brute#6 for 14.4
+[  7.30s t00219] Grunt#5 attacks Dragoon#0
+[  7.30s t00219] Grunt#5 hits Dragoon#0 for 8.5
+[  7.40s t00222] Warrior#1 attacks Grunt#4
+[  7.40s t00222] Warrior#1 hits Grunt#4 for 6.0
+[  7.40s t00222] Priest#2 heals Warrior#1 for 12.7
+[  7.83s t00235] Grunt#4 attacks Warrior#1
+[  7.83s t00235] Grunt#4 hits Warrior#1 for 6.0
+[  8.27s t00248] Dragoon#0 attacks Grunt#5
+[  8.27s t00248] Dragoon#0 hits Grunt#5 for 15.0
+[  8.27s t00248] Dragoon#0 Piercing Reach: Grunt#4 is behind Grunt#5
+[  8.27s t00248] Dragoon#0 hits Grunt#4 for 5.2
+[  8.30s t00249] Grunt#5 attacks Dragoon#0
+[  8.30s t00249] Grunt#5 hits Dragoon#0 for 8.5
+[  8.40s t00252] Warrior#1 attacks Grunt#5
+[  8.40s t00252] Warrior#1 hits Grunt#5 for 6.0
+[  8.73s t00262] Mage#3 attacks Brute#6
+[  8.73s t00262] Mage#3 hits Brute#6 for 14.4
+[  9.00s t00270] Mage#3 casts ArcaneBloom
+[  9.00s t00270] Mage#3 hits Brute#6 for 43.2 [ability]
+[  9.27s t00278] Dragoon#0 attacks Grunt#5
+[  9.27s t00278] Dragoon#0 hits Grunt#5 for 15.0
+[  9.30s t00279] Grunt#5 attacks Dragoon#0
+[  9.30s t00279] Grunt#5 hits Dragoon#0 for 8.5
+[ 10.00s t00300] Dragoon#0 leaps at Brute#6
+[ 10.00s t00300] Priest#2 casts GroupHeal
+[ 10.00s t00300] Priest#2 heals Dragoon#0 for 13.6
+[ 10.00s t00300] Priest#2 heals Warrior#1 for 13.6
+[ 10.03s t00301] Priest#2 heals Dragoon#0 for 12.7
+[ 10.17s t00305] Mage#3 attacks Brute#6
+[ 10.17s t00305] Mage#3 hits Brute#6 for 14.4
+[ 11.00s t00330] Dragoon#0 casts DragonDive
+[ 11.00s t00330] Dragoon#0 hits Brute#6 for 33.8 [ability]
+[ 11.03s t00331] Dragoon#0 attacks Brute#6
+[ 11.03s t00331] Dragoon#0 hits Brute#6 for 13.5
+[ 11.27s t00338] Priest#2 attacks Grunt#4
+[ 11.27s t00338] Priest#2 hits Grunt#4 for 4.4
+[ 11.60s t00348] Mage#3 attacks Brute#6
+[ 11.60s t00348] Mage#3 hits Brute#6 for 14.4
+[ 12.00s t00360] Brute#6 casts BruteTaunt
+[ 12.47s t00374] Dragoon#0 attacks Brute#6
+[ 12.47s t00374] Dragoon#0 hits Brute#6 for 13.5
+[ 13.00s t00390] Mage#3 attacks Brute#6
+[ 13.00s t00390] Mage#3 hits Brute#6 for 14.4
+[ 13.03s t00391] Brute#6 attacks Mage#3
+[ 13.03s t00391] Brute#6 hits Mage#3 for 7.5
+[ 13.17s t00395] Warrior#1 casts Taunt
+[ 13.17s t00395] Warrior#1 attacks Brute#6
+[ 13.17s t00395] Warrior#1 hits Brute#6 for 5.4
+[ 13.47s t00404] Dragoon#0 attacks Brute#6
+[ 13.47s t00404] Dragoon#0 hits Brute#6 for 13.5
+[ 13.77s t00413] Grunt#4 attacks Warrior#1
+[ 13.77s t00413] Grunt#4 hits Warrior#1 for 4.2
+[ 14.13s t00424] Warrior#1 attacks Brute#6
+[ 14.13s t00424] Warrior#1 hits Brute#6 for 5.4
+[ 14.43s t00433] Dragoon#0 attacks Brute#6
+[ 14.43s t00433] Dragoon#0 hits Brute#6 for 13.5
+[ 14.43s t00433] Mage#3 attacks Brute#6
+[ 14.43s t00433] Mage#3 hits Brute#6 for 14.4
+[ 14.57s t00437] Priest#2 attacks Brute#6
+[ 14.57s t00437] Priest#2 hits Brute#6 for 4.0
+[ 14.67s t00440] Brute#6 attacks Warrior#1
+[ 14.67s t00440] Brute#6 hits Warrior#1 for 3.1
+[ 14.73s t00442] Grunt#4 attacks Warrior#1
+[ 14.73s t00442] Grunt#4 hits Warrior#1 for 4.2
+[ 14.97s t00449] Grunt#5 attacks Warrior#1
+[ 14.97s t00449] Grunt#5 hits Warrior#1 for 4.2
+[ 15.13s t00454] Warrior#1 attacks Grunt#4
+[ 15.13s t00454] Warrior#1 hits Grunt#4 for 6.0
+[ 15.43s t00463] Dragoon#0 attacks Grunt#5
+[ 15.43s t00463] Dragoon#0 hits Grunt#5 for 5.5
+[ 15.43s t00463] Grunt#5 dies (killed by Dragoon#0)
+[ 15.43s t00463] EnemyKilled: Grunt#5 (quota count 1)
+[ 15.73s t00472] Grunt#4 attacks Warrior#1
+[ 15.73s t00472] Grunt#4 hits Warrior#1 for 4.2
+[ 15.80s t00474] Priest#2 heals Warrior#1 for 12.7
+[ 15.87s t00476] Mage#3 attacks Brute#6
+[ 15.87s t00476] Mage#3 hits Brute#6 for 14.4
+[ 16.13s t00484] Warrior#1 attacks Grunt#4
+[ 16.13s t00484] Warrior#1 hits Grunt#4 for 6.0
+[ 16.33s t00490] Brute#6 attacks Warrior#1
+[ 16.33s t00490] Brute#6 hits Warrior#1 for 3.1
+[ 16.43s t00493] Dragoon#0 attacks Brute#6
+[ 16.43s t00493] Dragoon#0 hits Brute#6 for 13.5
+[ 16.73s t00502] Grunt#4 attacks Warrior#1
+[ 16.73s t00502] Grunt#4 hits Warrior#1 for 4.2
+[ 17.03s t00511] Priest#2 heals Warrior#1 for 12.7
+[ 17.13s t00514] Warrior#1 attacks Grunt#4
+[ 17.13s t00514] Warrior#1 hits Grunt#4 for 6.0
+[ 17.30s t00519] Mage#3 attacks Brute#6
+[ 17.30s t00519] Mage#3 hits Brute#6 for 14.4
+[ 17.43s t00523] Dragoon#0 attacks Brute#6
+[ 17.43s t00523] Dragoon#0 hits Brute#6 for 13.5
+[ 17.73s t00532] Grunt#4 attacks Warrior#1
+[ 17.73s t00532] Grunt#4 hits Warrior#1 for 6.0
+[ 18.00s t00540] Mage#3 casts ArcaneBloom
+[ 18.00s t00540] Mage#3 hits Grunt#4 for 48.0 [ability]
+[ 18.00s t00540] Mage#3 hits Brute#6 for 31.6 [ability]
+[ 18.00s t00540] Brute#6 dies (killed by Mage#3)
+[ 18.00s t00540] EnemyKilled: Brute#6 (quota count 2)
+[ 18.13s t00544] Warrior#1 attacks Grunt#4
+[ 18.13s t00544] Warrior#1 hits Grunt#4 for 6.0
+[ 18.43s t00553] Dragoon#0 attacks Grunt#4
+[ 18.43s t00553] Dragoon#0 hits Grunt#4 for 6.3
+[ 18.43s t00553] Grunt#4 dies (killed by Dragoon#0)
+[ 18.43s t00553] EnemyKilled: Grunt#4 (quota count 3)
+[ 18.43s t00553] FightEnded: WIN
+Dragoon#0    alive dmg 283.3  heal 0.0  taken 34.0  threat 283.3  kills 2  hp 122.3/130.0
+Warrior#1    alive dmg 75.6  heal 0.0  taken 85.2  threat 397.3  kills 0  hp 216.5/250.0
+Priest#2     alive dmg 20.5  heal 78.0  taken 0.0  threat 72.6  kills 0  hp 100.0/100.0
+Mage#3       alive dmg 295.6  heal 0.0  taken 7.5  threat 295.6  kills 1  hp 72.5/80.0
+Grunt#4      dead  dmg 51.6  heal 0.0  taken 137.5  threat 0.0  kills 0  hp 0.0/137.5
+Grunt#5      dead  dmg 55.0  heal 0.0  taken 137.5  threat 0.0  kills 0  hp 0.0/137.5
+Brute#6      dead  dmg 20.1  heal 0.0  taken 400.0  threat 0.0  kills 0  hp 0.0/400.0
+WIN in 18.43s (553 ticks), enemies killed 3, party alive 4 | seed 7 floor 2 party Dragoon+Warrior+Priest+Mage vs Grunt+Grunt+Brute

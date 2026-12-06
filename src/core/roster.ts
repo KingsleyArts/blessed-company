@@ -6,7 +6,7 @@ import type { MetaSave } from './metaSave';
 export const kActiveSlots = 4;
 export const rosterPriestClass = (): string => 'Priest';
 
-export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'];
+export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'];
 /** Heroes held back until they are tuned (director Nov 30): not pickable, not in Auto Party. How heroes are earned is revisited after the course. */
 export const kLockedHeroes: readonly string[] = ['Barbarian', 'Summoner'];
 export const heroLockNote = 'Locked: still being tuned';

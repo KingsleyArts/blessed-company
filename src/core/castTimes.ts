@@ -5,7 +5,7 @@ import type { CombatConfig } from './combatSim';
 export function installShippedCastTimes(cfg: CombatConfig): void {
   // Auto actions of the melee classes and enemies, by unit name: a short windup inside the attack-speed interval.
   cfg.autoWindups = new Map([
-    ['Warrior', 0.3], ['Barbarian', 0.3], ['Assassin', 0.15],
+    ['Warrior', 0.3], ['Barbarian', 0.3], ['Assassin', 0.15], ['Dragoon', 0.2],   // Lance Thrust (DRAFT 0.2 s, a little slower than the Assassin's blades)
     ['Grunt', 0.3], ['Brute', 0.5], ['Archer', 0.5], ['Shaman', 0.6], ['Champion', 0.4],
   ]);
   // Casters (director, Nov 21): Arcane Shot (Mage) and Searing Light (Priestess) have NO attack timer. They cast back to back and

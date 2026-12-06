@@ -1,0 +1,16 @@
+Use the built-in image generation tool (never drawing code, scripts or SVG). Make ONE image, saved as portrait_raw.png in the current directory.
+
+Task: a single waist-up anime portrait of the Dragoon, a game hero, for a hero-selection screen.
+
+Attached images, in order:
+1. sheet_raw.png: the approved character sheet of the Dragoon. Draw exactly this woman: blonde hair with a side-swept fringe and a long low ponytail with a deep blue ribbon, steel-blue winged headband with a blue gem, blue eyes, calm face, steel-blue light plate (shoulder plates, breastplate) over dark navy sleeves, brown leather gauntlets and belt with gold buckle, deep blue accents with gold trim, blue scarf at the neck. She holds her long lance (blue shaft, steel spearhead) upright at her side, partly in view.
+2-3. priest_art.webp, warrior_art.webp: portraits of heroes already in the game. Match their line weight, cel shading, finish and tall framing.
+
+Composition: waist up, from the top of the head including the winged headband down to the belt line. Nothing cut through the face, no legs. Tall portrait framing (roughly 1:2.2, width to height), body turned three-quarters, face looking toward the viewer or slightly to the right.
+
+Style: clean anime cel shading, thin dark line, soft two-tone shadows, gold trim details.
+
+Rules:
+- Background: flat pure magenta (#FF00FF), one single flat colour, filling the whole image behind her. Not white, no gradient, no floor, no shadow on the background. No magenta anywhere on the character.
+- No text, no labels, no frame or border, no watermark.
+- Teen-appropriate: plate covers chest, shoulders; no exposed cleavage or midriff, no exaggerated anatomy.

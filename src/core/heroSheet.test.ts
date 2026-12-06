@@ -9,14 +9,14 @@ describe('hero sheets', () => {
   it('a new save shows the class base stats, crit stats locked, and who is owned', () => {
     const rm = new RunManager(data, new MemoryMetaStore());
     const heroes = rm.getHeroes();
-    expect(heroes.map((h) => h.className)).toEqual(['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner']);
+    expect(heroes.map((h) => h.className)).toEqual(['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon']);
     const w = heroes[0];
     expect(w.stats.map((s) => [s.key, s.value])).toEqual([
       ['Health', '250'], ['Damage', '6'], ['AttackSpeed', '1.00/s'], ['DefensePct', '40%'], ['CritChance', 'Locked'], ['CritFactor', 'Locked'],
     ]);
     expect(w.role).toBe('Tank');
     expect(w.skills.map((s) => s.name)).toEqual(['Sword Strike', 'Taunt', 'Steel Arc']);   // Steel Arc (the Cleave rows) is the passive since Nov 23
-    expect(heroes.filter((h) => h.owned).map((h) => h.className)).toEqual(['Warrior', 'Mage', 'Assassin', 'Priest']);   // Barbarian and Summoner are locked until tuned (Nov 30)
+    expect(heroes.filter((h) => h.owned).map((h) => h.className)).toEqual(['Warrior', 'Mage', 'Assassin', 'Priest', 'Dragoon']);   // Barbarian and Summoner are locked until tuned (Nov 30)
     expect(heroes.filter((h) => !h.owned).map((h) => h.note)).toEqual(['Locked: still being tuned', 'Locked: still being tuned']);
     expect(heroes.find((h) => h.className === 'Barbarian')!.role).toBe('Tank');
     expect(heroes.find((h) => h.className === 'Summoner')!.role).toBe('Healer');

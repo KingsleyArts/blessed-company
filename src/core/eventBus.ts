@@ -13,6 +13,8 @@ export const DamageTag = {
   Smite: 1 << 4,
   /** A hit a roguelite card added on top of another hit (it never triggers card effects itself). */
   Card: 1 << 5,
+  /** The second hit of the Dragoon's Piercing Reach, on the enemy behind her thrust's target (it never triggers card effects). */
+  Pierce: 1 << 6,
 } as const;
 
 export interface FightStarted { fightIndex: number }
@@ -27,6 +29,9 @@ export interface AbilityCast { caster: UnitId; abilityId: string; x?: number; y?
 /** One Execute sequence (Assassin), announced by the sim for the view. 'start': the cast landed, `plan` is the enemy for each strike; 'slash': strike `index` begins on `target`;
  *  'impact': its damage landed on `target`; 'end': the sequence is over (`cancelled` when it was cut short). A strike whose enemy died arrives with a new `target`. */
 export interface ExecuteFx { caster: UnitId; phase: 'start' | 'slash' | 'impact' | 'end'; combo: boolean; index: number; target: UnitId; plan: UnitId[]; cancelled: boolean; /** Seconds the whole sequence lasts ('start' only). */ duration: number }
+/** The Dragoon's Dragon Dive, announced for the view. 'leap': she took off from (fromX, fromY) and lands at (x, y) after `seconds`; 'land': she came down, (x, y) is where the dive target stood
+ *  (its position when it fell, if it died). `target` is the enemy she dived on. */
+export interface DiveFx { caster: UnitId; phase: 'leap' | 'land'; fromX: number; fromY: number; x: number; y: number; seconds: number; target: UnitId }
 export interface UnitDied { unit: UnitId; killer: UnitId; wasEnemy: boolean }
 export interface EnemyKilled { enemy: UnitId; killer: UnitId }
 export interface EnrageTick { step: number; damageBonus: number }
@@ -40,6 +45,7 @@ export interface EventMap {
   HealApplied: HealApplied;
   AbilityCast: AbilityCast;
   ExecuteFx: ExecuteFx;
+  DiveFx: DiveFx;
   UnitDied: UnitDied;
   EnemyKilled: EnemyKilled;
   EnrageTick: EnrageTick;
@@ -56,6 +62,7 @@ export const eventDefaults: { [K in EventName]: EventMap[K] } = {
   HealApplied: { source: kNoUnit, target: kNoUnit, effectiveAmount: 0 },
   AbilityCast: { caster: kNoUnit, abilityId: '' },
   ExecuteFx: { caster: kNoUnit, phase: 'start', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: false, duration: 0 },
+  DiveFx: { caster: kNoUnit, phase: 'leap', fromX: 0, fromY: 0, x: 0, y: 0, seconds: 0, target: kNoUnit },
   UnitDied: { unit: kNoUnit, killer: kNoUnit, wasEnemy: false },
   EnemyKilled: { enemy: kNoUnit, killer: kNoUnit },
   EnrageTick: { step: 0, damageBonus: 0 },

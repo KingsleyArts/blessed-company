@@ -9,6 +9,7 @@ import type { AbilityEffectRow, TargetType, TriggerMode } from './dataTypes';
 import { DamageTag, EventBus, kNoUnit, type UnitId } from './eventBus';
 import { MiracleGauge, MiracleKind, MiracleResult, defaultMiracleConfig, miracleName, type MiracleConfig } from './miracleGauge';
 import { hypot } from './fmath';
+import { farthestFrom, pierceVictim } from './lance';
 import { CARD_NUM as N, cardRankFactor } from './cards';
 import { kExecuteBase, kExecuteCombo, distributeStrikes, type ExecuteSeqConfig } from './executeSeq';
 import { fmtF, padL } from './printf';
@@ -147,6 +148,11 @@ export interface CombatConfig {
   autoActives: boolean;
   /** Priest Mercy: healing beyond what an ally is missing becomes a damage-absorbing shield. fraction of the overheal, capped at capFraction of the ally's max HP, lasting seconds. Undefined = off. */
   mercy?: { fraction: number; capFraction: number; seconds: number };
+  /** Dragoon Piercing Reach (DRAFT): each Lance Thrust also hits the nearest enemy directly behind its target for `fraction` of the thrust. The line runs `length`
+   *  world units past the target and is `width` wide (half to each side). Undefined = off. */
+  piercing?: { fraction: number; length: number; width: number };
+  /** Dragoon Dragon Dive: seconds the leap lasts, during which she is untargetable and does nothing else. 0 = she lands at once. */
+  diveSeconds: number;
   /** Enemy swing abilities (Brute Crushing Blow): the first use is this many seconds into the fight, plus the stagger for each same-name enemy already on the field. */
   enemyOpenerSeconds: number;
   enemyOpenerStagger: number;
@@ -285,6 +291,8 @@ export function defaultCombatConfig(): CombatConfig {
     flankerBonus: 0,
     holdCooldowns: false,
     autoActives: true,
+    piercing: { fraction: 0.35, length: 250, width: 100 },   // docs/gdd.md: 35% to one enemy directly behind the target; length and width are DRAFT
+    diveSeconds: 1.0,   // docs/gdd.md: the leap takes 1 s
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
     abilityRecovery: new Map(),
@@ -316,6 +324,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     passiveSwingEvery: new Map(c.passiveSwingEvery),
     lowHealthPassives: new Map(c.lowHealthPassives),
     mercy: c.mercy ? { ...c.mercy } : undefined,
+    piercing: c.piercing ? { ...c.piercing } : undefined,
     abilityRecovery: new Map(c.abilityRecovery),
     abilityOpener: new Map(c.abilityOpener),
     bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
@@ -494,6 +503,17 @@ export class Unit {
   surgeShots = 0;
   furyForce = 0;
   mercyOwner: UnitId = kNoUnit;
+  /** Dragon Dive: true while she is in the air (untargetable, no other action); the seconds left and total, the enemy she dives on, the point she left from,
+   *  the dive target's position (kept where it fell if it dies), and the ability that started the dive. */
+  airborne = false;
+  diveLeft = 0;
+  diveTotal = 0;
+  diveTarget: UnitId = kNoUnit;
+  diveFromX = 0;
+  diveFromY = 0;
+  diveX = 0;
+  diveY = 0;
+  diveAbility = '';
   /** A second standing spirit (the Legion card). */
   second = false;
 }
@@ -563,6 +583,8 @@ export class CombatSim {
   private effValueMult = 1.0;
   private effDamageMult = 1.0;
   private lastGround: { x: number; y: number } | undefined;
+  /** The Dragoon whose Dragon Dive is landing right now (its effect selectors read her stored dive target); kNoUnit otherwise. */
+  private landingUnit: UnitId = kNoUnit;
   private forcingCast = false;
   /** True while castActives runs: the trigger mode (the Auto rules) does not gate a hand cast, the cooldown still does. */
   private manualCast = false;
@@ -837,6 +859,7 @@ export class CombatSim {
       const fixated = this.fixatedOn(u);
       if (fixated) u.target = fixated.id;
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
+      if (u.diveLeft > 0.0) { this.advanceDive(u); continue; } // so does a Dragon Dive: she does not move on her own or attack in the air
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
       else if ((!fixated || (u.swingRedirected && dist(u, fixated) > u.stats.get(StatId.Range))) && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
       if (u.castKind !== CastKind.None) {
@@ -909,6 +932,9 @@ export class CombatSim {
     u.rageThreatLeft = 0.0;
     u.rushTarget = kNoUnit;
     u.rushLeft = 0.0;
+    u.airborne = false;
+    u.diveLeft = u.diveTotal = 0.0;
+    u.diveTarget = kNoUnit;
     u.buffRefs = [];
     u.retreating = false;
     u.tauntForced = false;
@@ -1127,6 +1153,7 @@ export class CombatSim {
     const src = this.getUnit(sourceId);
     const tgt = this.getUnit(targetId);
     if (!src || !tgt || !tgt.alive) return 0.0;
+    if (tgt.airborne) return 0.0; // Dragon Dive: nothing lands on a hero in the air
     if (tgt.shieldLeft > 0.0) return 0.0; // Divine Shield: no damage, no events
     if (tgt.lastStandLeft > 0.0) return 0.0; // a card's last stand: nothing gets through
     let dmg = scale * src.stats.get(StatId.Damage);
@@ -1684,7 +1711,7 @@ export class CombatSim {
     if (t && u.cards.has('gentle_hands')) { t.dmgReduction = Math.max(t.dmgReduction, N.gentleReduction * this.rk(u, 'gentle_hands')); t.dmgReductionLeft = Math.max(t.dmgReductionLeft, N.gentleSeconds); }
   }
   private cardOnHit(src: Unit, tgt: Unit, applied: number, tags: number, scale: number): void {
-    if (tags & DamageTag.Card) return;
+    if (tags & (DamageTag.Card | DamageTag.Pierce)) return;
     const o = src.summon ? this.getUnit(src.owner) : src;
     if (!o || o.enemy || o.cards.size === 0 || !tgt.enemy) return;
     const c = o.cards;
@@ -1916,7 +1943,7 @@ export class CombatSim {
   /** Party -> living enemies; enemies -> living party units, summons only when no party unit is alive. */
   private foes(u: Unit): Unit[] {
     if (!u.enemy) return this.units.filter((o) => o.enemy && o.alive);
-    let out = this.units.filter((o) => !o.enemy && !o.summon && o.alive);
+    let out = this.units.filter((o) => !o.enemy && !o.summon && o.alive && !o.airborne);   // a hero in the air (Dragon Dive) cannot be targeted
     if (this.cardsOn) { const seen = out.filter((o) => o.hideLeft <= 0.0); if (seen.length) out = seen; }   // a hero a card has hidden is not targeted
     return out.length ? out : this.units.filter((o) => !o.enemy && o.summon && o.alive);
   }
@@ -2188,10 +2215,10 @@ export class CombatSim {
     const minD = this.cfg.separation;
     for (let i = 0; i < this.units.length; i++) {
       const a = this.units[i];
-      if (!a.alive || a.weapon) continue;
+      if (!a.alive || a.weapon || a.airborne) continue;   // a hero in the air (Dragon Dive) flies over the others
       for (let j = i + 1; j < this.units.length; j++) {
         const b = this.units[j];
-        if (!b.alive || b.weapon) continue;
+        if (!b.alive || b.weapon || b.airborne) continue;
         let vx = b.x - a.x;
         let vy = b.y - a.y;
         let d = hypot(vx, vy);
@@ -2466,6 +2493,7 @@ export class CombatSim {
       return;
     }
     this.dealDamage(u.id, targetId, scale, tags);
+    if (u.passiveId === 'PiercingReach') this.piercingHit(u, targetId, scale, tags);
   }
   private advanceProjectiles(): void {
     if (this.projectiles.length === 0) return;
@@ -2573,6 +2601,20 @@ export class CombatSim {
     if (sel === 'AllAllies') return this.allies(u);
     const foes = this.foes(u);
     if (sel === 'AllEnemies') return foes;
+    // Dragon Dive (director's design sheet): neither selector is limited by Range, so the dive reaches any living enemy on the field.
+    if (sel === 'FarthestEnemy') {
+      if (this.landingUnit === u.id) {   // landing: the enemy she chose at take-off, even though she now stands next to it
+        const t = this.getUnit(u.diveTarget);
+        return t && t.enemy && t.alive && !t.removed ? [t] : [];
+      }
+      const far = farthestFrom(u, foes.filter((f) => !f.removed));
+      return far ? [far] : [];
+    }
+    if (sel === 'AreaAroundDiveTarget') {   // centred on the stored dive target (where it fell, if it died); the target itself is not hit again
+      if (this.landingUnit !== u.id) return [];
+      const radius = (eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius) * this.areaMult(u, eff.AbilityId);
+      return foes.filter((f) => f.id !== u.diveTarget && !f.removed && hypot(f.x - u.diveX, f.y - u.diveY) <= radius);
+    }
     if (sel === 'AreaAtPoint') {
       // Arcane Bloom: every enemy within the radius (Duration column) of a point on the ground. The player picks the point (groundPoint); on Auto the caster
       // aims at the enemy in Range that has the most enemies around it.
@@ -2755,6 +2797,11 @@ export class CombatSim {
     if (lock !== kNoUnit) u.castTarget = lock;   // CurrentTarget effects read it: the swing's target, locked now
     if (this.effectTargets(u, effects[0]).length === 0) { this.forcingCast = false; return false; } // nothing to hit: keep it ready
     this.setTimer(u, slot, 0.0);
+    if (effects[0].TargetSelector === 'FarthestEnemy') {   // Dragon Dive: a leap, not an instant hit; the effects land when she does
+      this.forcingCast = false;
+      this.startDive(u, abilityId, effects[0]);
+      return true;
+    }
     // A party swing ability (Cleave) uses the weapon's windup; an enemy's (Crushing Blow) is a telegraph with its own cast time from the table.
     const own = this.abilityCastTime(u, ab.Name);
     const w = force ? 0.0 : asSwing ? (u.enemy && own > 0.0 ? own : this.autoWindup(u)) : own;
@@ -2777,6 +2824,85 @@ export class CombatSim {
       this.bus.raise('AbilityCast', { caster: u.id, abilityId, x: this.lastGround.x, y: this.lastGround.y, radius: first.Duration > 0 ? first.Duration : this.cfg.areaRadius });
     } else this.bus.raise('AbilityCast', { caster: u.id, abilityId });
     if (this.cardsOn) this.cardOnCast(u, abilityId);
+  }
+
+  // ------------------------------------------------------------------ Dragon Dive (Dragoon)
+  /** Where she lands on the dive target: a little short of it on the side she came from (inside separation, so the two stand close). */
+  private diveSpot(u: Unit): { x: number; y: number } {
+    let vx = u.diveFromX - u.diveX;
+    let vy = u.diveFromY - u.diveY;
+    let len = hypot(vx, vy);
+    if (len < 1.0) { vx = -1.0; vy = 0.0; len = 1.0; }
+    const off = Math.min(this.cfg.separation * 0.8, Math.max(0.0, hypot(u.diveFromX - u.diveX, u.diveFromY - u.diveY)));
+    const p = { x: u.diveX + (vx / len) * off, y: u.diveY + (vy / len) * off };
+    this.clampToArena(p);
+    return p;
+  }
+  /** Take-off: she picks the farthest enemy now, leaves the ground and cannot be targeted until she lands (advanceDive). */
+  private startDive(u: Unit, abilityId: string, first: AbilityEffectRow): void {
+    const t = this.effectTargets(u, first)[0];
+    if (!t) return;
+    u.diveTarget = t.id;
+    u.diveFromX = u.x;
+    u.diveFromY = u.y;
+    u.diveX = t.x;
+    u.diveY = t.y;
+    u.diveAbility = abilityId;
+    u.diveTotal = u.diveLeft = Math.max(0.0, this.cfg.diveSeconds);
+    u.hasGoal = false;
+    const spot = this.diveSpot(u);
+    this.note(`${this.label(u)} leaps at ${this.label(t)}`);
+    this.bus.raise('DiveFx', { caster: u.id, phase: 'leap', fromX: u.x, fromY: u.y, x: spot.x, y: spot.y, seconds: u.diveTotal, target: t.id });
+    if (u.diveLeft <= 0.0) this.landDive(u);
+    else u.airborne = true;
+  }
+  /** One tick of the leap: she flies from where she left towards the spot beside the target (which she follows; if it died, where it fell). */
+  private advanceDive(u: Unit): void {
+    const t = this.getUnit(u.diveTarget);
+    if (t) { u.diveX = t.x; u.diveY = t.y; }
+    u.diveLeft -= this.cfg.dt;
+    if (u.diveLeft > 1e-9) {
+      const p = 1.0 - u.diveLeft / u.diveTotal;
+      const spot = this.diveSpot(u);
+      u.x = u.diveFromX + (spot.x - u.diveFromX) * p;
+      u.y = u.diveFromY + (spot.y - u.diveFromY) * p;
+      return;
+    }
+    this.landDive(u);
+  }
+  /** Landing: she comes down beside the dive target, then the ability's effects strike (250% on the target, 100% on the rest close by). */
+  private landDive(u: Unit): void {
+    u.airborne = false;
+    u.diveLeft = 0.0;
+    const spot = this.diveSpot(u);
+    u.x = spot.x;
+    u.y = spot.y;
+    u.hasGoal = false;
+    u.goalTimer = 0.0;
+    const ab = this.data.findAbility(u.diveAbility);
+    const effects = this.sortedEffects(u.diveAbility);
+    if (ab && effects.length > 0) {
+      this.landingUnit = u.id;
+      this.bus.raise('AbilityCast', { caster: u.id, abilityId: ab.Name });   // no x, y or radius: the view would draw an Arcane Bloom; DiveFx carries the landing spot
+      if (this.cardsOn) this.cardOnCast(u, ab.Name);
+      for (const eff of effects) this.applyEffect(u, eff);
+      this.landingUnit = kNoUnit;
+    }
+    this.bus.raise('DiveFx', { caster: u.id, phase: 'land', fromX: u.diveFromX, fromY: u.diveFromY, x: u.diveX, y: u.diveY, seconds: u.diveTotal, target: u.diveTarget });
+    u.diveTarget = kNoUnit;
+  }
+
+  /** Piercing Reach: a Lance Thrust also hits the nearest enemy directly behind its target for the configured fraction (tagged Pierce so cards do not
+   *  react to it and it can be told apart). Uses where the target stood, so a thrust that killed it still reaches behind it. */
+  private piercingHit(u: Unit, targetId: UnitId, scale: number, tags: number): void {
+    const p = this.cfg.piercing;
+    if (!p || u.passiveId !== 'PiercingReach' || u.summon || u.enemy) return;
+    const t = this.getUnit(targetId);
+    if (!t) return;
+    const behind = pierceVictim(u, t, this.foes(u).filter((f) => f.id !== t.id && !f.removed), p.length, p.width);
+    if (!behind) return;
+    this.note(`${this.label(u)} Piercing Reach: ${this.label(behind)} is behind ${this.label(t)}`);
+    this.dealDamage(u.id, behind.id, scale * p.fraction, tags | DamageTag.Pierce);
   }
 
   /** The cast bar filled: apply the effects to whoever is valid now; with nothing to hit it fizzles and the cooldown is refunded. */
