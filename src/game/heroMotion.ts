@@ -107,8 +107,9 @@ export const kEnemyKoFacesLeft: Record<string, boolean> = { Archer: true, Shaman
 /** The heroes that have a combat sprite (all six since the Barbarian and Summoner came online, Nov 21). */
 export const kHeroSpriteClasses = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'] as const;
 export const heroTextureKey = (cls: string): string => `hero_${cls}`;
-/** Heroes with a knocked-out sprite (the director's sheets, Nov 21): it replaces the code-only tip-over. Others still tip over. */
-export const kHeroKoClasses = ['Barbarian', 'Assassin', 'Summoner', 'Dragoon'] as const;
+/** Heroes with a knocked-out sprite (the director's sheets, Nov 21; Warrior, Mage and Priest Dec 5): it replaces the code-only tip-over.
+ *  All are drawn facing right, as the standing sprites are. */
+export const kHeroKoClasses = ['Warrior', 'Mage', 'Priest', 'Barbarian', 'Assassin', 'Summoner', 'Dragoon'] as const;
 export const heroKoTextureKey = (cls: string): string => `hero_ko_${cls}`;
 /** The Summoner's spirits: the standard (weapon) spirit and the greater spirit. */
 export const kSpiritTextures = ['standard', 'greater'] as const;

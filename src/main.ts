@@ -3,6 +3,7 @@ import { BootScene } from './game/BootScene';
 import { RunScene } from './game/RunScene';
 import { FramePacer } from './game/framePacer';
 import { readParams } from './game/params';
+import { kDebugBuild } from './game/buildFlags';
 
 // The canvas is the window at device pixels (dpr capped at 2), shown at CSS size (zoom 1/dpr); the main camera zooms by dpr so the
 // scene works in CSS pixels. The HUD layout is computed at CSS size, as Unreal computes it at viewport size (with its 0.6 scale floor
@@ -29,7 +30,7 @@ const game = new Phaser.Game({
 game.registry.set('params', params);
 game.registry.set('dpr', d);
 game.registry.set('pacer', new FramePacer(game, activeFps));
-(window as unknown as { bcGame: Phaser.Game }).bcGame = game;   // console access while testing
+if (kDebugBuild) (window as unknown as { bcGame: Phaser.Game }).bcGame = game;   // console access while testing
 
 let pending = 0;
 const resize = (): void => {

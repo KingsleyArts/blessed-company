@@ -2,8 +2,9 @@
 // (private windows, blocked site data); the game then plays with progress kept for the session only.
 import { defaultFloorSize, normalizeFloorSize, type FloorSize } from '../core/floorGenerator';
 import type { MetaStore } from '../core/runManager';
+import { kStorePrefix } from './buildFlags';
 
-const kKey = 'blessed-company.meta';
+const kKey = `${kStorePrefix}.meta`;
 
 export class LocalMetaStore implements MetaStore {
   private memory: string | undefined;
@@ -43,7 +44,7 @@ export class LocalMetaStore implements MetaStore {
   }
 }
 
-const kFloorSizeKey = 'blessed-company.floorSize';
+const kFloorSizeKey = `${kStorePrefix}.floorSize`;
 
 /** Testing builds: the floor size from the Settings debug section, shared by every save slot. */
 export function loadFloorSize(): FloorSize {
@@ -67,7 +68,7 @@ export function saveFloorSize(s: FloorSize): void {
   }
 }
 
-const kSettingsKey = 'blessed-company.settings';
+const kSettingsKey = `${kStorePrefix}.settings`;
 export interface Settings { volume: number }
 
 export function loadSettings(): Settings {
@@ -93,7 +94,7 @@ export function saveSettings(s: Settings): void {
 
 /** Testing builds: the pause menu's tuning values (director, Nov 20: set them over several playtests, then lock them in at once). One
  *  key for the whole browser, shared by every save slot. Values are by tuning id; unknown ids are ignored when read back. */
-const kTuningKey = 'blessed-company.tuning';
+const kTuningKey = `${kStorePrefix}.tuning`;
 
 export function loadTuning(): Record<string, number> {
   try {

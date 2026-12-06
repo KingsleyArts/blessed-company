@@ -21,6 +21,7 @@ import { RoomView } from './roomView';
 import { RoomCanvas } from './roomCanvas';
 import { UnitView, createGoblinAnims } from './unitView';
 import { FramePacer } from './framePacer';
+import { kDebugBuild } from './buildFlags';
 
 /** Paused and untouched for this long: the frame rate drops to the idle pace. */
 const kIdleAfterMs = 1500;
@@ -106,7 +107,7 @@ export class RunScene extends Phaser.Scene {
     const flush = (): void => this.writeSlotInfo();
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
-    (window as unknown as { bc: unknown }).bc = { rm: this.rm, hud: this.hud, scene: this };   // console access while testing
+    if (kDebugBuild) (window as unknown as { bc: unknown }).bc = { rm: this.rm, hud: this.hud, scene: this };   // console access while testing
     // The title screen comes first (director, Nov 19); New Game and Continue lead to the Temple, the home screen (Nov 14).
     this.showTitle();
   }

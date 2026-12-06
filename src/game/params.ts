@@ -1,4 +1,6 @@
 // Query-string options for testing (the Unreal tol.* console variables): ?seed=N&floor=N&priest=1&boss=1&bossHp=1&bossDmg=1&mult=1.3&cast=0&test=1&reset=1&fps=30&dpr=1.5.
+import { kDebugBuild } from './buildFlags';
+
 export interface Params {
   seed: number;
   /** tol.NextRun start floor (1 = normal). */
@@ -11,7 +13,7 @@ export interface Params {
   bossDmg: number;
   enemyMult: number;
   castTimes: boolean;
-  /** Testing build: 10x speed step and the tuning menu while paused. On by default in the dev server. */
+  /** Testing build: 10x speed step and the tuning menu while paused. On by default in debug builds, never on in the public build. */
   testing: boolean;
   /** Wipe the saved progress on load. */
   reset: boolean;
@@ -21,8 +23,10 @@ export interface Params {
   dpr: number;
 }
 
-export function readParams(search: string, dev = import.meta.env.DEV): Params {
+/** `debug` false (the public build) reads only the performance caps, fps and dpr; everything else keeps its default. */
+export function readParams(search: string, debug = kDebugBuild): Params {
   const q = new URLSearchParams(search);
+  if (!debug) for (const k of [...q.keys()]) if (k !== 'fps' && k !== 'dpr') q.delete(k);
   const num = (k: string, def: number): number => {
     const v = Number(q.get(k));
     return q.has(k) && Number.isFinite(v) ? v : def;
@@ -37,7 +41,7 @@ export function readParams(search: string, dev = import.meta.env.DEV): Params {
     bossDmg: Math.max(0, num('bossDmg', 1)),
     enemyMult: Math.max(0.1, num('mult', 1.3)),
     castTimes: flag('cast', true),
-    testing: flag('test', dev),
+    testing: flag('test', debug),
     reset: flag('reset', false),
     fps: Math.trunc(num('fps', -1)),
     dpr: Math.max(0, num('dpr', 0)),

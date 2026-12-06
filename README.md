@@ -29,4 +29,7 @@ a reference for porting, not as folders that exist here. The `Core/` rules were 
 - `.claude/` - agent definitions (`agents/`) and slash commands (`commands/`)
 
 ## Develop
-`npm install`, then `npm run dev` / `npm test` / `npm run build`. See `CLAUDE.md`.
+`npm install`, then `npm run dev` / `npm test` / `npm run build`.
+
+Two web builds: `npm run build` makes the public one in `dist/` (no debug options; zip its contents for itch.io).
+`npm run build:debug` makes one in `dist-debug/` with the tuning menu, Settings > Debug and query-string cheats, and its own saves. See `CLAUDE.md`.

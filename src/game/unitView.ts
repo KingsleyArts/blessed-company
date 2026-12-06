@@ -879,7 +879,7 @@ export class UnitView {
     if (koSprite) pose.angle = 0;
     const down = Math.abs(pose.angle) > 1;
     img.setOrigin(0.5, down ? 0.5 : 1);
-    img.setPosition(lifted.x, down ? lifted.y - img.width * sc * 0.5 * Math.abs(Math.sin((pose.angle * Math.PI) / 180)) - (img.height * sc * 0.5) * Math.abs(Math.cos((pose.angle * Math.PI) / 180)) : lifted.y + (kHeroFootDropPx[u.name] ?? 0) * sc);
+    img.setPosition(lifted.x, down ? lifted.y - img.width * sc * 0.5 * Math.abs(Math.sin((pose.angle * Math.PI) / 180)) - (img.height * sc * 0.5) * Math.abs(Math.cos((pose.angle * Math.PI) / 180)) : lifted.y + (koSprite ? 0 : kHeroFootDropPx[u.name] ?? 0) * sc);   // the foot drop belongs to the standing art only
     img.setScale(sc, sc * pose.scaleY).setAngle(pose.angle).setAlpha(pose.alpha).setDepth(depth);
     img.setFlipX((koSprite && u.enemy ? kEnemyKoFacesLeft[u.name] === true : kSpriteFacesLeft) === v.faceRight);
     if (pose.flash) img.setTintFill(0xffffff);

@@ -3,13 +3,14 @@
 // saved, play time, where, party). Storage can be missing or throw (private windows, blocked site data); everything then lives in
 // memory for the session. A save from before slots existed becomes slot 1.
 import type { MetaStore } from '../core/runManager';
+import { kStorePrefix } from './buildFlags';
 
 export const kSlotCount = 9;
 export const kSlotsPerPage = 3;
 
-const kLegacyKey = 'blessed-company.meta';
-const kPrefix = 'blessed-company.slot';
-const kLastKey = 'blessed-company.lastSlot';
+const kLegacyKey = `${kStorePrefix}.meta`;
+const kPrefix = `${kStorePrefix}.slot`;
+const kLastKey = `${kStorePrefix}.lastSlot`;
 
 export interface SlotInfo {
   name: string;
