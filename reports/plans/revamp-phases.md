@@ -9,10 +9,9 @@ Route generator (built): a tree of rooms by depth, 8 deep by default (Rooms tab 
 - Crystal becomes cosmetic; the kill quota goes.
 - Mini-map removed.
 - Touches: `floorGenerator.ts`, `runManager.ts`, `runMapView.ts`, `RunScene.ts`, `data/` floor tables, the auto-run bot and tests.
-- Built: every floor has 8 main rooms (`kRoomsPerFloor`); side dead-end rooms come on top (a floor can have none). The kill quota is gone: Ascend needs every main room cleared (Elite, Shop and side rooms are optional) plus the crystal room. Doors stay sealed during a fight. The Dungeon Map is replaced by a Rooms panel (one pip per required room); movement is the arrow pad.
-- Not built yet: choosing between doors is still the old grid (up to four doors per room, backtracking allowed). A true one-way "choose the next room" route is a later step.
+- Built (HUD): the Rooms panel and the arrow pad are gone. A small "Room 3/8" plate sits under the top bar; moving is by the doorway markers or the arrow keys / WASD. The room fills the whole screen under the top bar with the HUD drawn over it, and Ascend is a button at the bottom centre.
 - Debug menu (dev server only; Title and Company Office settings): Rooms tab, rooms per floor 1-40.
-- Balance note: the first-run bot reaches floor 2 less often (floor 1 is now 8 full rooms, not 5-8 with a 40% kill quota); the bot-distribution test numbers were re-recorded.
+- Balance note: the first-run bot's floor distribution changed; the bot-distribution test numbers were re-recorded.
 - OPEN: room types offered per choice.
 
 ## Phase 2: Elites and recovery rooms
@@ -31,9 +30,10 @@ Route generator (built): a tree of rooms by depth, 8 deep by default (Rooms tab 
 - Healing potions: heal X when a party member drops below Y%, Z uses.
 - OPEN: price scale, potion numbers.
 
-## Phase 5: Healing and character info
+## Phase 5: Healing and character info (BUILT, awaiting director review)
 - Healing weaker (Group Heal cooldown); healer prioritises attacking more.
 - Character info window becomes compact portraits and ability icons, tap for full info.
+- Built: the right-hand Heroes panel is gone. The portrait strip (face, ability icon and cooldown bar, health) is the always-on hero info; tapping a portrait opens the full panel (skills, gear, cards or Essence stats) over the right of the room, closed by its X, a tap outside, the same portrait or Escape. Priest: Group Heal cooldown 10 s to 18 s, and she heals only when an ally is below 60% health (was 85%), so she smites more. Placeholder numbers pending playtest (data/AbilityData.csv, data/ClassData.csv).
 
 ## Phase 6: Roster and death model
 - Company roster with a last chance: a fallen hero is out for the rest of the run; returns injured and sits out one run if the party gets home; gone if the party wipes.

@@ -1074,12 +1074,12 @@ describe('run', () => {
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
     // Beta (a route of eight rooms a floor, no way back): the distribution changed from the native port; these are the beta numbers.
     const native = [
-      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 19, avg gold 234, avg fights 19.8',
-      '  floor reached: F1 x1 F2 x6 F3 x2 F4 x6 F5 x4 F6 x1',
-      '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x8 Grunt x11',
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 315, avg fights 26.9',
-      '  floor reached: F3 x3 F4 x8 F5 x8 F6 x1',
-      '  cause of death (enemy that killed the first party member to fall): Brute x13 Grunt x7',
+      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 19, avg gold 212, avg fights 17.8',
+      '  floor reached: F1 x1 F2 x6 F3 x4 F4 x7 F5 x2',
+      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x9 Grunt x9',
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 263, avg fights 22.8',
+      '  floor reached: F2 x1 F3 x7 F4 x9 F5 x3',
+      '  cause of death (enemy that killed the first party member to fall): Brute x14 Grunt x6',
     ];
     const got = [...BotRunsOver20Seeds(false), ...BotRunsOver20Seeds(true)];
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);
@@ -1106,7 +1106,7 @@ describe('run', () => {
     const cfg = defaultRunConfig();
     const line = `rescue fight Warrior+Priest+Mage (+${cfg.rescueExtraEnemies} ${enemyTypeName(cfg.rescueExtraType)} on the node's pack): ` +
       `carried HP 40-100% -> won ${fmtF(100 * rate, 0)}% of ${reached} | full HP ${fmtF(100 * full, 0)}% | carried HP 20-60% ${fmtF(100 * low, 0)}%`;
-    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 96% of 50 | full HP 100% | carried HP 20-60% 96%";
+    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 96% of 50 | full HP 96% | carried HP 20-60% 94%";
     CHECK(line === native, `${line}\n  !=\n${native}`);
     CHECK(reached === 50);
     CHECK(rate >= 0.7);

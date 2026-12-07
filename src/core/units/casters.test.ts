@@ -156,7 +156,7 @@ describe('Searing Light and Group Heal', () => {
   it('GroupHealIsInstantAndNeverStartsDuringACast', () => {
     const { s, p, w } = priestScene();
     s.mutableUnit(w)!.hp = 0.3 * s.maxHp(s.getUnit(w)!);
-    s.mutableUnit(p)!.abilityTimer = 10; // GroupHeal ready
+    s.mutableUnit(p)!.abilityTimer = 18; // GroupHeal ready
     const events: string[] = [];
     s.getBus().subscribe('AbilityCast', (e) => { if (e.caster === p) events.push(`ability@${s.getUnit(p)!.castKind}`); });
     for (let i = 0; i < 20; ++i) s.step();

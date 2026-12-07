@@ -36,6 +36,8 @@ export interface MapView {
   quota: number;
   quotaMet: boolean;
   /** Main rooms cleared and required on this floor (Elite and Shop rooms are optional). */
+  /** The room the party is in, counted from 1 along the route ("Room 3/8"). */
+  roomNumber: number;
   roomsCleared: number;
   roomsRequired: number;
   crystalFound: boolean;
@@ -68,6 +70,7 @@ export function buildMapView(flow: RunFlow): MapView {
     currentRoom: flow.currentNode(),
     kills: flow.getFloorKills(),
     quota: flow.quota(),
+    roomNumber: flow.getRun().active ? (f.nodes[flow.currentNode()]?.depth ?? 0) : 0,
     roomsCleared: flow.roomsClearedOnFloor(),
     roomsRequired: flow.roomsRequired(),
     quotaMet: flow.quotaMet(),

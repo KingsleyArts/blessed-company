@@ -230,7 +230,7 @@ describe('class data and the threat model (decision Nov 12)', () => {
     const priest = findClass(viaRecords, 'Priest')!;
     expect(priest.RoleTag).toBe('Healer');
     expect(priest.AllowedStats).toContain('HealPower');
-    near(priest.SmiteThreshold, 0.85, 1e-6);
+    near(priest.SmiteThreshold, 0.6, 1e-6);
     expect(findClass(viaRecords, 'Warrior')!.AllowedTargetTypes).toEqual([]);
   });
 });

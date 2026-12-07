@@ -265,7 +265,7 @@ describe('combat: cast times and windups', () => {
     Freeze(s, p); Freeze(s, w); Freeze(s, g);
     s.mutableUnit(w)!.hp = 1;
     s.startFight();
-    s.mutableUnit(p)!.abilityTimer = 10;
+    s.mutableUnit(p)!.abilityTimer = 18;
     s.step();
     CHECK(s.getUnit(p)!.castKind === CastKind.Ability);
     CHECK(s.getUnit(p)!.abilityTimer < 1);

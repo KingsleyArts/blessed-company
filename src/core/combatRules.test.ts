@@ -119,13 +119,13 @@ describe('combat: shared-core pass', () => {
     CHECK(s2.setTargetPriorities(m2, ['Closest']));
   });
   it('SmiteThresholdComesFromTheClassDataRow', () => {
-    NEAR(Cls('Priest').SmiteThreshold, 0.85, 1e-6);
+    NEAR(Cls('Priest').SmiteThreshold, 0.6, 1e-6);
     const a = new CombatSim(data, 1);
-    NEAR(a.getUnit(a.addPartyUnit('Priest'))!.smiteThreshold, 0.85, 1e-12);
+    NEAR(a.getUnit(a.addPartyUnit('Priest'))!.smiteThreshold, 0.6, 1e-12);
     const d2 = cloneData();
-    for (const r of d2.classes) if (r.Name === 'Priest') r.SmiteThreshold = Math.fround(0.6);
+    for (const r of d2.classes) if (r.Name === 'Priest') r.SmiteThreshold = Math.fround(0.5);
     const b = new CombatSim(d2, 1);
-    NEAR(b.getUnit(b.addPartyUnit('Priest'))!.smiteThreshold, 0.6, 1e-6);
+    NEAR(b.getUnit(b.addPartyUnit('Priest'))!.smiteThreshold, 0.5, 1e-6);
     for (const r of d2.classes) if (r.Name === 'Priest') r.SmiteThreshold = -1;
     const c = new CombatSim(d2, 1);
     NEAR(c.getUnit(c.addPartyUnit('Priest'))!.smiteThreshold, defaultCombatConfig().smiteThreshold, 1e-12);

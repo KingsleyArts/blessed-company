@@ -25,10 +25,14 @@ export interface Layout {
   /** The miracle column over the room's bottom-left corner: three buttons stacked, the vertical gauge beside them and the cast count under it. */
   healBtn: Rect; shieldBtn: Rect; smiteBtn: Rect;
   gauge: Rect; gaugeCount: Rect;
-  minimap: Rect;
+  /** The hero info panel: it opens over the right side of the room when a portrait is tapped. */
   essence: Rect;
+  /** The room fills the whole screen under the top bar; the HUD is drawn over it. */
   roomArea: Rect;
-  controlBand: Rect;
+  /** The Ascend button, bottom centre. */
+  ascend: Rect;
+  /** "Room 3/8": a small plate under the top bar, centred. */
+  roomIndicator: Rect;
   portraitStrip: Rect;
   /** Right edge of the strip with the reserved fourth slot filled: the Teleport button keeps clear of it so a new hero never overlaps it. */
   reservedRight: number;
@@ -44,8 +48,7 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const colX = 0.715 * w;
   const colW = 0.275 * w;
   const gap = 0.012 * h;
-  const minimap = new Rect(colX, topH + gap, colW, 0.34 * h);
-  const essence = new Rect(colX, minimap.bottom() + gap, colW, 0.985 * h - (minimap.bottom() + gap));
+  const essence = new Rect(colX, topH + gap, colW, 0.985 * h - (topH + gap));
   const bh = 0.05 * h;
   const by = topH + gap;
   const bx = 0.012 * w;
@@ -81,15 +84,18 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   }
   const reservedRight = x0 + Math.max(kReservedPortraits, slotCount) * (sw + sgap) - sgap;
   const portraitStrip = new Rect(x0, stripTop, slotCount > 0 ? slotCount * (sw + sgap) - sgap : 0, h - margin - stripTop);
-  const roomTop = by + bh + 0.01 * h;
-  const roomBottom = h - (chrome + 0.105 * h);
-  const roomArea = new Rect(0.005 * w, roomTop, colX - 0.01 * w, roomBottom - roomTop);
-  const controlBand = new Rect(roomArea.x, roomBottom, roomArea.w, Math.max(0, h - margin - roomBottom));
+  const roomTop = topH;
+  const roomBottom = h - 0.03 * h;
+  const roomArea = new Rect(0, roomTop, w, roomBottom - roomTop);
+  const aw = Math.min(0.2 * w, 4.4 * bh), ah = 0.8 * bh;
+  const ascend = new Rect(Math.max(reservedRight + 0.02 * w, (w - aw) / 2), h - margin - ah, aw, ah);
+  const iw2 = Math.min(0.16 * w, 3.6 * bh);
+  const roomIndicator = new Rect((w - iw2) / 2, topH + gap, iw2, bh * 0.8);
   // The miracle column sits in the room's bottom-left corner, just above the portraits: three stacked buttons, then the vertical gauge.
   const mw = bh * 1.9, mh = bh * 0.95, mgap = bgap * 0.8;
   const stackH = 3 * mh + 2 * mgap;
   const countH = bh * 0.55;
-  const stackTop = roomBottom - 0.01 * h - countH - stackH;
+  const stackTop = stripTop - 0.012 * h - countH - stackH;
   const mx = roomArea.x + 0.02 * w;
   const healBtn = new Rect(mx, stackTop, mw, mh);
   const shieldBtn = new Rect(mx, stackTop + mh + mgap, mw, mh);
@@ -97,7 +103,7 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const gw = bh * 0.34;
   const gauge = new Rect(mx + mw + bgap * 2.2, stackTop + bh * 0.3, gw, stackH - bh * 0.3);
   const gaugeCount = new Rect(gauge.x - bh * 0.3, gauge.bottom() + bgap * 0.4, gw + bh * 0.6, countH);
-  return { topBar, pause, speed, autoBtn, autoOpts, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, minimap, essence, roomArea, controlBand, portraitStrip, reservedRight, slots, slotCount };
+  return { topBar, pause, speed, autoBtn, autoOpts, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, essence, roomArea, ascend, roomIndicator, portraitStrip, reservedRight, slots, slotCount };
 }
 
 export function portraitAt(L: Layout, px: number, py: number): number {
@@ -165,48 +171,6 @@ export function floatAnimAt(age: number, duration: number, riseMax: number): Flo
     scale: t < 0.15 ? 1 + 0.3 * (1 - t / 0.15) : 1,
     done: false,
   };
-}
-
-// ---------------------------------------------------------------- arrows, Teleport, mini-map (TolMapLayout.h)
-export interface RoomControls { up: Rect; left: Rect; right: Rect; down: Rect; teleport: Rect }
-
-export function computeRoomControls(L: Layout): RoomControls {
-  const band = L.controlBand;
-  const s = 0.44 * band.h;
-  const g = 0.1 * s;
-  const padW = 3 * s + 2 * g;
-  const padH = 2 * s + g;
-  const x0 = band.right() - padW;
-  const y0 = band.y + (band.h - padH) * 0.5;
-  const up = new Rect(x0 + s + g, y0, s, s);
-  const left = new Rect(x0, y0 + s + g, s, s);
-  const down = new Rect(x0 + s + g, y0 + s + g, s, s);
-  const right = new Rect(x0 + 2 * (s + g), y0 + s + g, s, s);
-  const stripRight = L.reservedRight;
-  const gap = 0.5 * s;
-  const avail = x0 - gap - (stripRight + gap);
-  const tw = Math.max(0, Math.min(avail, 0.22 * band.w));
-  const th = 0.8 * s;
-  const teleport = new Rect(x0 - gap - tw, band.y + (band.h - th) * 0.5, tw, th);
-  return { up, left, right, down, teleport };
-}
-
-export const arrowRect = (C: RoomControls, d: number): Rect => [C.up, C.right, C.down, C.left][d];
-
-export interface MinimapRegions { quota: Rect; map: Rect }
-
-export function computeMinimapRegions(panel: Rect, scale: number): MinimapRegions {
-  const t = Math.max(2, 2 * scale);
-  const inset = 4 * scale + t;
-  const pad = inset + 6 * scale;
-  const ruleY = panel.y + inset + 6 * scale + 22 * scale;
-  // Quota: a column at the left holding two framed icons, kills (crossed swords) above the crystal; the map takes the rest.
-  const top = ruleY + 3 * scale;
-  const bottom = panel.bottom() - inset - 4 * scale;
-  const box = Math.max(0, Math.min(30 * scale, (bottom - top - 4 * scale) / 2));
-  const quota = new Rect(panel.x + pad, top, box, 2 * box + 4 * scale);
-  const mapX = quota.right() + 5 * scale;
-  return { quota, map: new Rect(mapX, top, Math.max(0, panel.right() - pad - mapX), Math.max(0, bottom - top)) };
 }
 
 export class MapGeometry {

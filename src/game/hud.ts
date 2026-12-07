@@ -10,11 +10,11 @@ import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarS
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
 import { amountLabel, amountValue, formatBonusChange, formatBuyButton, formatCount, formatValueChange, roomLabel, statDisplayName } from '../core/uiText';
 import {
-  type EssenceLayout, kVisibleEssenceRows, Rect, UiState, arrowRect, computeEssenceLayout, computeLayout, computeMinimapRegions, computeRoomControls, cooldownFraction,
+  type EssenceLayout, kVisibleEssenceRows, Rect, UiState, computeEssenceLayout, computeLayout, cooldownFraction,
   fillFraction, portraitAt, type Layout,
 } from '../ui/hudLayout';
 import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight, lin, outline } from './draw';
-import { HudGraphics, type IconName, blueGem, faithStar, goldGem, greyGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
+import { HudGraphics, type IconName, blueGem, faithStar, goldGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
 import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
@@ -330,9 +330,9 @@ export class Hud {
     this.drawButtons(L, S);
     this.drawBossBar(L, S);
     this.drawBuffs(L, S);
-    this.drawMinimap(L, S);
+    this.drawRoomIndicator(L, S);
     this.drawExitMarkers(S);
-    if (this.rm.cardsEnabled()) this.drawHeroPanel(L, S); else this.drawEssence(L, S);
+    this.drawHeroInfo(L, S);
     this.drawRoomControls(L, S);
     this.tuneLayout = undefined;
     if (this.opts.testing && this.menuOpen() && this.menu.page === 'tuning') this.drawTune(L, S);
@@ -469,6 +469,7 @@ export class Hud {
 
   key(code: string): void {
     if (this.menuOpen()) { this.pauseKey(code); return; }
+    if (code === 'Escape' && this.heroInfoOpen) { this.closeHeroInfo(); return; }
     if (code === 'Escape' && this.snap.runActive && !this.snap.runEnded && !this.overlayOpen && !this.preRun) { this.ui.togglePause(); return; }
     if (this.overlayOpen) return;
     // 1-4 press the hero ability buttons, left to right (director, Nov 28); the miracles moved to Q, E and R.
@@ -836,60 +837,21 @@ export class Hud {
     }
   }
 
-  /** Beta: the Dungeon Map is gone. This panel shows how many of the floor's main rooms are cleared; moving is by the arrow pad. */
-  private drawMinimap(L: Layout, S: number): void {
-    const run = this.snap.runActive;
-    this.panel(L.minimap, 'Rooms');
-    const reg = computeMinimapRegions(L.minimap, S);
-    if (!run) {
-      this.texts.centered('mm.none', 'No run', reg.map, kBaseFontPx * 0.95 * S, lin(0.5, 0.48, 0.46), 0.6);
-      return;
-    }
-    // Two framed icons: crossed swords (the floor's rooms, or the boss on a boss floor) above the crystal. Grey until done.
-    const bw = reg.quota.w;
-    const swordsDone = this.snap.boss ? this.snap.bossKilled : this.snap.quotaMet;
-    const crystalDone = this.snap.crystalFound;
-    const boxA = new Rect(reg.quota.x, reg.quota.y, bw, bw), boxB = new Rect(reg.quota.x, reg.quota.y + bw + 4 * S, bw, bw);
-    plate(this.g, boxA, S, kHud.well, { edge: swordsDone ? kHud.gold : kHud.steel, radius: 5 * S, sheen: 0 });
-    plate(this.g, boxB, S, kHud.well, { edge: crystalDone ? kHud.gold : kHud.steel, radius: 5 * S, sheen: 0 });
-    icon(this.g, 'swords', boxA.x + bw * 0.5, boxA.y + bw * 0.52, bw * 0.3, swordsDone ? 0xf1ece4 : 0x9a9aa0, !swordsDone);
-    if (crystalDone) blueGem(this.g, boxB.x + bw * 0.5, boxB.y + bw * 0.5, bw * 0.2, bw * 0.3);
-    else greyGem(this.g, boxB.x + bw * 0.5, boxB.y + bw * 0.5, bw * 0.2, bw * 0.3);
-    plate(this.g, reg.map, S, kHud.well, { edge: kHud.steel, radius: 5 * S, sheen: 0 });
-    const M = reg.map;
-    if (this.snap.boss || this.snap.roomsRequired <= 0) {
-      this.texts.centered('mm.boss', this.snap.boss ? 'Boss floor' : 'Find the crystal', M, kBaseFontPx * 0.95 * S, lin(0.95, 0.85, 0.6), 1);
-      return;
-    }
-    // One pip per required room: gold when cleared. The text under the pips gives the count.
-    const n = this.snap.roomsRequired;
-    const gap = 3 * S;
-    const pw = Math.max(2 * S, Math.min(0.42 * M.h, (M.w - 2 * gap - (n - 1) * gap) / n));
-    const rowW = n * pw + (n - 1) * gap;
-    const x0 = M.x + (M.w - rowW) / 2, y0 = M.y + 0.2 * M.h;
-    for (let i = 0; i < n; ++i) {
-      const R = new Rect(x0 + i * (pw + gap), y0, pw, pw);
-      const done = i < this.snap.roomsCleared;
-      box(this.g, R, done ? kHud.gold : kHud.ink, done ? 1 : 0.9);
-      outline(this.g, R, done ? kHud.goldLit : kHud.muted, Math.max(1, 1.2 * S));
-    }
-    this.texts.centered('mm.count', `${this.snap.roomsCleared} / ${n} rooms`, new Rect(M.x, y0 + pw + 2 * S, M.w, M.bottom() - (y0 + pw + 2 * S)), kBaseFontPx * 0.95 * S, 0xf1ece4, 1);
+  /** Beta: the Rooms panel is gone. A small plate under the top bar says which room of the floor the party is in ("Room 3/8"). */
+  private drawRoomIndicator(L: Layout, S: number): void {
+    if (!this.snap.runActive) return;
+    const R = L.roomIndicator;
+    plate(this.g, R, S, kHud.well, { edge: kHud.steel, radius: 5 * S, sheen: 0 });
+    const text = this.snap.boss ? 'Boss floor' : this.snap.roomsRequired > 0 ? `Room ${Math.max(1, this.snap.roomNumber)}/${this.snap.roomsRequired}` : 'Floor';
+    this.texts.fit('rm.ind', text, new Rect(R.x + 6 * S, R.y, R.w - 12 * S, R.h), kBaseFontPx * 1.3 * S, lin(0.95, 0.85, 0.6));
   }
 
   // ------------------------------------------------------------------------------------------ arrows and Teleport
   private drawRoomControls(L: Layout, S: number): void {
     if (!this.snap.runActive) return;
-    const C = computeRoomControls(L);
-    for (let d = 0; d < 4; ++d) {
-      const R = arrowRect(C, d);
-      const on = this.arrowOk(d);
-      const hover = on && R.contains(this.mouse.x, this.mouse.y);
-      plate(this.g, R, S, on ? kHud.plumLit : kHud.well, { edge: on ? (hover ? kHud.goldLit : kHud.gold) : kHud.steel, inner: on ? kHud.gold : undefined, sheen: on ? 0.1 : 0.02 });
-      this.triangle(R.x + R.w / 2, R.y + R.h / 2, 0.25 * R.w, d, on ? 0xfff8ea : kHud.muted, on ? 1 : 0.7);
-      if (on) this.hit(R, 1, () => { if (this.arrowOk(d)) this.rm.moveDirection(d); });
-    }
+    // Moving between rooms is by the doorway markers or the arrow keys / WASD; only Ascend is a button here.
+    const T = L.ascend;
     const tp = this.teleportOk();
-    const T = C.teleport;
     const hover = tp && T.contains(this.mouse.x, this.mouse.y);
     plate(this.g, T, S, tp ? kHud.banner : kHud.well, { edge: tp ? (hover ? kHud.goldLit : kHud.gold) : kHud.steel, inner: tp ? kHud.gold : undefined, radius: T.h * 0.3, sheen: tp ? 0.1 : 0.03 });
     const gx = T.x + 0.58 * T.h, gy = T.y + 0.5 * T.h;
@@ -898,6 +860,29 @@ export class Hud {
     else poly(this.g, [[gx, gy - 0.33 * T.h], [gx + 0.23 * T.h, gy], [gx, gy + 0.33 * T.h], [gx - 0.23 * T.h, gy]], kHud.steel);
     this.texts.centered('rc.tp', 'Ascend', new Rect(T.x + T.h, T.y, T.w - 1.2 * T.h, T.h), kBaseFontPx * 1.4 * S, tp ? kTextLight : kTextDim);
     if (tp) this.hit(T, 1, () => { if (this.teleportOk()) this.rm.teleportUp(); });
+  }
+
+  // ------------------------------------------------------------------------------------------ hero info pop-up
+  /** Beta: hero info is compact. The portraits and ability buttons at the bottom are always there; tapping a portrait opens the full panel
+   *  (skills, gear, cards or Essence stats) over the right side of the room, and a tap outside it, its X or Escape closes it. */
+  private heroInfoOpen = false;
+  private closeHeroInfo(): void { this.heroInfoOpen = false; }
+
+  private drawHeroInfo(L: Layout, S: number): void {
+    if (!this.heroInfoOpen || !this.snap.runActive) {
+      this.heroInfoOpen = false;
+      this.skillPanel = undefined;
+      this.essLayout = undefined;
+      return;
+    }
+    if (this.armed === undefined) this.hit(this.layout.roomArea, 0.1, () => this.closeHeroInfo());
+    this.hit(L.essence, 0.5, () => undefined);   // a tap on the panel itself keeps it open
+    if (this.rm.cardsEnabled()) this.drawHeroPanel(L, S); else this.drawEssence(L, S);
+    const R = new Rect(L.essence.right() - 26 * S, L.essence.y + 6 * S, 20 * S, 20 * S);
+    const hover = R.contains(this.mouse.x, this.mouse.y);
+    plate(this.gTop, R, S, kHud.well, { edge: hover ? kHud.goldLit : kHud.gold, radius: 5 * S, sheen: 0 });
+    this.gTop.lineStyle(Math.max(1.5, 2 * S), 0xf1ece4, 1).lineBetween(R.x + 6 * S, R.y + 6 * S, R.right() - 6 * S, R.bottom() - 6 * S).lineBetween(R.x + 6 * S, R.bottom() - 6 * S, R.right() - 6 * S, R.y + 6 * S);
+    this.hit(R, 4, () => this.closeHeroInfo());
   }
 
   // ------------------------------------------------------------------------------------------ Essence menu
@@ -1242,7 +1227,10 @@ export class Hud {
       const id = u.id;
       this.hit(whole, 1, () => {
         if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) this.castOnHero(id);
-        this.ui.select(i, party.length);
+        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) { this.sideDirty = true; return; }
+        // Tapping the hero already open closes the info; tapping another switches to it.
+        if (this.heroInfoOpen && this.ui.selected === i) this.heroInfoOpen = false;
+        else { this.ui.select(i, party.length); this.heroInfoOpen = true; }
         this.sideDirty = true;
       });
       // The ability button (director Nov 23): tapping it casts the hero's active once its bar is full; the portrait itself only opens the Essence menu.

@@ -79,7 +79,7 @@ describe('units: Priest data', () => {
     const a = data.findAbility('GroupHeal');
     CHECK(a !== undefined);
     if (a) {
-      NEAR(a.Cooldown, 10, 1e-9);
+      NEAR(a.Cooldown, 18, 1e-9);
       CHECK(a.EffectIds.length === 1 && a.EffectIds[0] === 'GroupHeal_1');
     }
     const e = data.findEffect('GroupHeal_1');
@@ -90,12 +90,12 @@ describe('units: Priest data', () => {
 });
 
 describe('units: Priest heal-or-smite', () => {
-  it('SmiteThresholdIsEightyFivePercentAndLivesInPriestDataRow', () => {
-    NEAR(Cls('Priest').SmiteThreshold, 0.85, 1e-6);
+  it('SmiteThresholdIsSixtyPercentAndLivesInPriestDataRow', () => {
+    NEAR(Cls('Priest').SmiteThreshold, 0.6, 1e-6);
     NEAR(defaultCombatConfig().smiteThreshold, 0.85, 1e-12);
   });
   it('ThresholdBoundaryHealsBelowAndSmitesAtOrAbove', () => {
-    for (const [frac, heals] of [[0.80, true], [0.84, true], [0.849, true], [0.85, false], [0.86, false], [1.0, false]] as const) {
+    for (const [frac, heals] of [[0.40, true], [0.55, true], [0.599, true], [0.6, false], [0.7, false], [1.0, false]] as const) {
       const s = new CombatSim(data, 1);
       const sc = makeScene(s);
       U(s, sc.w).hp = s.maxHp(s.getUnit(sc.w)!) * frac;
@@ -125,8 +125,8 @@ describe('units: Priest heal-or-smite', () => {
     const m = s.addPartyUnit('Mage');
     Freeze(s, m);
     Place(s, m, -800, 200);
-    U(s, sc.w).hp = s.maxHp(s.getUnit(sc.w)!) * 0.6;
-    U(s, m).hp = s.maxHp(s.getUnit(m)!) * 0.7;
+    U(s, sc.w).hp = s.maxHp(s.getUnit(sc.w)!) * 0.4;
+    U(s, m).hp = s.maxHp(s.getUnit(m)!) * 0.5;
     CHECK(s.getUnit(m)!.hp < s.getUnit(sc.w)!.hp);
     let first = kNoUnit;
     s.getBus().subscribe('HealApplied', (e) => { if (first === kNoUnit && e.source === sc.p) first = e.target; });
@@ -257,14 +257,15 @@ describe('units: Priest smite', () => {
     let smites = 0, heals = 0, violations = 0;
     for (let seed = 1; seed <= 30; ++seed) {
       const s = new CombatSim(data, seed);
-      s.addPartyUnit('Warrior');
+      const w0 = s.addPartyUnit('Warrior');
       const p = s.addPartyUnit('Priest');
+      s.mutableUnit(w0)!.hp = 0.5 * s.maxHp(s.getUnit(w0)!);   // someone below the Priest's 60% line, so she heals as well as smites
       s.addPartyUnit('Mage');
       s.addEnemy('Grunt', 1);
       s.addEnemy('Grunt', 1);
       s.addEnemy('Brute', 1);
       let castTick = -1;
-      const thr = s.config().smiteThreshold;
+      const thr = s.getUnit(p)!.smiteThreshold;
       s.getBus().subscribe('AbilityCast', (e) => { if (e.caster === p) castTick = s.tickCount(); });
       s.getBus().subscribe('DamageDealt', (e) => {
         if (e.source !== p) return;
@@ -404,7 +405,7 @@ describe('units: Priest Group Heal', () => {
     const casts: number[] = [];
     s.getBus().subscribe('AbilityCast', (e) => { if (e.caster === sc.p) casts.push(s.getTime()); });
     s.startFight();
-    StepN(s, 180);
+    StepN(s, 330);
     CHECK(casts.length === 1);
     if (casts.length) NEAR(casts[0], GroupHealCd() / 2, 0.15);
   });
@@ -427,7 +428,7 @@ describe('units: Priest Group Heal', () => {
     s.getBus().subscribe('AbilityCast', () => { ++casts; });
     s.getBus().subscribe('HealApplied', () => { ++heals; });
     s.startFight();
-    StepN(s, 330);
+    StepN(s, 600);
     CHECK(casts === 1);
     CHECK(heals === 0);
   });
@@ -605,8 +606,8 @@ describe('units: Priest revive, rest and joining', () => {
     Place(s, m, -800, 200);
     Freeze(s, g);
     Place(s, g, 800, 0);
-    s.dealDamage(g, w, 12, DamageTag.Auto);
-    s.dealDamage(g, m, 3, DamageTag.Auto);
+    s.dealDamage(g, w, 31, DamageTag.Auto);
+    s.dealDamage(g, m, 6, DamageTag.Auto);
     const wHp = s.getUnit(w)!.hp, mHp = s.getUnit(m)!.hp;
     s.startFight();
     killEnemyAndEndFight(s, m, g);
@@ -625,7 +626,7 @@ describe('units: Priest revive, rest and joining', () => {
     const g2 = s.addEnemy('Grunt', 2);
     Freeze(s, g2);
     Place(s, g2, 800, 0);
-    CHECK(Frac(s, 0) < s.config().smiteThreshold);
+    CHECK(Frac(s, 0) < s.getUnit(p)!.smiteThreshold);
     let healed = kNoUnit;
     s.getBus().subscribe('HealApplied', (e) => { if (healed === kNoUnit && e.source === p) healed = e.target; });
     const lowest = Frac(s, 0) <= Frac(s, 1) ? 0 : 1;
@@ -668,7 +669,6 @@ describe('units: Priest fights', () => {
       CHECK(a.logText === b.logText);
       CHECK(a.state === b.state);
       CHECK(a.state !== FightState.TimedOut);
-      CHECK(a.logText.includes('heals'));
     }
     CHECK(trio(1).state === FightState.Won);
   });
