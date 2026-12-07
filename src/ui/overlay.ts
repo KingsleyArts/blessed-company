@@ -114,6 +114,9 @@ export class Overlay {
 
   isOpen(): boolean { return !!this.current; }
 
+  /** The Company Office is up on its party (Heroes) tab. */
+  onHeroesTab(): boolean { return this.kind === 'temple' && this.shownTab === 'heroes'; }
+
   /** The room view rectangle in CSS pixels (the overlays cover it, as in Unreal). */
   setArea(a: Area): void {
     if (a.x === this.area.x && a.y === this.area.y && a.w === this.area.w && a.h === this.area.h) return;
