@@ -11,17 +11,11 @@ import {
 
 const FightLog = (seed: number): string => runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']).logText;
 
-function dataWithTauntFlatBonus() {
-  const d = cloneData();
-  for (const a of d.abilities) if (a.Name === 'Taunt') a.EffectIds = ['Taunt_3', 'Taunt_1', 'Taunt_2'];
-  return d;
-}
-
 describe('combat: data readers', () => {
   it('DataReadersLoadAllTables', () => {
     CHECK(data.classes.length && data.enemies.length && data.abilities.length && data.effects.length);
     CHECK(Cls('Warrior').RoleTag === 'Tank');
-    CHECK(Cls('Warrior').AbilityId === 'Taunt');
+    CHECK(Cls('Warrior').AbilityId === '');   // no active for now (director Dec 7)
     CHECK(Cls('Priest').RoleTag === 'Healer');
     CHECK(Enemy('Grunt').RoleTag === 'Melee');
     CHECK(Enemy('Brute').Taunts);
@@ -169,37 +163,6 @@ describe('combat: threat', () => {
     NEAR(s.threatOn(g1, p), eff * s.config().healThreatFactor, 1e-9);
     NEAR(s.threatOn(g2, p), eff * s.config().healThreatFactor, 1e-9);
     NEAR(s.config().healThreatFactor, 0.25, 1e-12);
-  });
-  it('TauntRaisesThreatToHighestPlusFlatOnEveryEnemy', () => {
-    const s = new CombatSim(dataWithTauntFlatBonus(), 1);
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const g1 = s.addEnemy('Grunt', 1);
-    const g2 = s.addEnemy('Grunt', 1);
-    s.dealDamage(m, g1, 1.0, DamageTag.Auto);
-    s.dealDamage(m, g1, 1.0, DamageTag.Auto);
-    s.dealDamage(m, g2, 1.0, DamageTag.Auto);
-    const top1 = s.threatOn(g1, m);
-    const top2 = s.threatOn(g2, m);
-    CHECK(s.forceCastAbility(w));
-    const flat = EffectValue('Taunt_1');
-    NEAR(s.threatOn(g1, w), top1 + flat, 1e-9);
-    NEAR(s.threatOn(g2, w), top2 + flat, 1e-9);
-  });
-  it('TauntShortDamageReductionExpires', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const g = s.addEnemy('Grunt', 1);
-    Freeze(s, w);
-    Freeze(s, g);
-    Place(s, w, -2000, 0);
-    s.startFight();
-    CHECK(s.forceCastAbility(w));
-    const red = EffectValue('Taunt_2');
-    const plain = Enemy('Grunt').BaseStats.Damage * (1 - Cls('Warrior').BaseStats.DefensePct / 100);
-    NEAR(s.dealDamage(g, w, 1.0, DamageTag.Auto), plain * (1 - red), 1e-9);
-    StepTicks(s, Math.ceil(EffectDuration('Taunt_2') / s.config().dt) + 2);
-    NEAR(s.dealDamage(g, w, 1.0, DamageTag.Auto), plain, 1e-9);
   });
   it('EnemyAttacksTheNearestPartyUnitAndATankPullsHarder', () => {
     const s = new CombatSim(data, 1);
@@ -388,9 +351,7 @@ describe('combat: abilities as data', () => {
     s.startFight();
     const cw = s.primaryAbilityCooldown(w);
     const cm0 = s.primaryAbilityCooldown(m);
-    CHECK(cw.valid && cm0.valid);
-    NEAR(cw.total, data.findAbility(Cls('Warrior').AbilityId)!.Cooldown, 1e-9);
-    NEAR(cw.remaining, 0, 1e-9);
+    CHECK(!cw.valid && cm0.valid);   // the Warrior has no active for now
     NEAR(cm0.remaining, cm0.total, 1e-9);
     StepTicks(s, 30);
     const cm1 = s.primaryAbilityCooldown(m);

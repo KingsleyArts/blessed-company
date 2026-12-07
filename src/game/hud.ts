@@ -60,8 +60,7 @@ const kCastBound = ['Mage', 'Priest', 'Summoner'];
 /** [AbilityData id, shown name, owner hero, has a cast time, what its strength row measures] for every hero ability. */
 const kTuneEnemyNames = ['Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'];
 const kEnemyAbilityNames: Record<string, string> = { BruteTaunt: 'Brute Taunt', CrushingBlow: 'Crushing Blow', CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave' };
-const kTuneAbilities: [string, string, string, boolean, string][] = [['SpiritHeal', 'Spirit healing', 'Summoner', false, 'healing per pulse (HP)'], ['Taunt', 'Taunt', 'Warrior', false, 'threat bonus above the top threat'],
-  ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['ArcaneBloom', 'Arcane Bloom', 'Mage', false, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
+const kTuneAbilities: [string, string, string, boolean, string][] = [['SpiritHeal', 'Spirit healing', 'Summoner', false, 'healing per pulse (HP)'], ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['ArcaneBloom', 'Arcane Bloom', 'Mage', false, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
   ['GroupHeal', 'Healing Chorus', 'Priest', false, 'heal per ally (HP)'], ['PrimalFury', 'Primal Fury', 'Barbarian', false, 'attack speed bonus below half health (0.30 = +30%; lifesteal scales with it)'],
   ['Bloodrush', 'Bloodrush', 'Barbarian', false, 'damage'], ['GreaterSpirit', 'Greater Spirit', 'Summoner', true, 'healing per pulse (HP)'],
   ['DragonDive', 'Dragon Dive', 'Dragoon', false, 'damage on the dive target']];

@@ -39,11 +39,11 @@ function makeSim(party: string[], enemies: string[], seed = 7): { sim: CombatSim
 const allClasses = ['Warrior', 'Priest', 'Mage', 'Assassin', 'Barbarian', 'Summoner'];
 
 describe('the card pool', () => {
-  it('has 63 cards, 8 for each hero (the Warrior 7: Gravity Well is a synergy), 9 synergy and 7 party', () => {
-    expect(kCardPool.length).toBe(63);
-    expect(new Set(kCardPool.map((d) => d.id)).size).toBe(63);
-    for (const h of allClasses) expect(kCardPool.filter((d) => d.owner === h && d.kind !== 'synergy').length, h).toBe(h === 'Warrior' ? 7 : 8);
-    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(9);
+  it('has 59 cards: 8 for each hero but the Warrior (5, its Taunt cards are out), 7 synergy and 7 party', () => {
+    expect(kCardPool.length).toBe(59);
+    expect(new Set(kCardPool.map((d) => d.id)).size).toBe(59);
+    for (const h of allClasses) expect(kCardPool.filter((d) => d.owner === h && d.kind !== 'synergy').length, h).toBe(h === 'Warrior' ? 5 : 8);
+    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(7);
     expect(kCardPool.filter((d) => d.kind === 'party').length).toBe(7);
   });
   it('is consistent: exclusive pairs exist both ways and each card changes a skill its hero really has', () => {
@@ -113,7 +113,7 @@ describe('the deck', () => {
   });
   it('exports and imports its state', () => {
     const deck = new CardDeck();
-    deck.offer = ['rallying_cry'];
+    deck.offer = ['steel_storm'];
     deck.pending = 1;
     deck.take(0);
     deck.offer = ['second_wind'];
@@ -121,7 +121,7 @@ describe('the deck', () => {
     const copy = new CardDeck();
     copy.importState(JSON.parse(JSON.stringify(deck.exportState())));
     expect(copy.exportState()).toEqual(deck.exportState());
-    expect(copy.has('Warrior', 'rallying_cry')).toBe(true);
+    expect(copy.has('Warrior', 'steel_storm')).toBe(true);
   });
 });
 
@@ -154,19 +154,6 @@ describe('every card in a real fight', () => {
 });
 
 describe('what the cards do', () => {
-  it('Gravity Well pulls the enemies in and shortens the aggro to 3 s', () => {
-    const { sim, ids } = makeSim(['Warrior', 'Mage'], []);
-    const far = [Dummy(sim, 'Grunt', 700, 0), Dummy(sim, 'Grunt', 650, 120)];
-    const w = sim.mutableUnit(ids.Warrior)!;
-    w.x = 0; w.y = 0; w.moveSpeed = 0;
-    sim.setCards(ids.Warrior, ['gravity_well']);
-    sim.forceCastAbility(ids.Warrior, 'Taunt');
-    for (const f of far) {
-      const e = sim.getUnit(f)!;
-      expect(Math.hypot(e.x - w.x, e.y - w.y)).toBeLessThan(CARD_NUM.gravityPullStop + 5);
-    }
-    expect(w.tauntEnemiesLeft).toBeLessThanOrEqual(CARD_NUM.gravityTauntSeconds + 1e-9);
-  });
   it('Shield Bash stuns on every 4th strike', () => {
     const { sim, ids } = makeSim(['Warrior'], []);
     const dummy = Dummy(sim, 'Grunt', 60, 0);
@@ -277,10 +264,7 @@ describe('the hero sheet explains a skill with its cards', () => {
     const row = data.findClassRow('Warrior')!;
     const plain = heroSkillsWithCards(row, []);
     expect(plain.every((s) => s.cards === undefined)).toBe(true);
-    const skills = heroSkillsWithCards(row, ['gravity_well', 'steel_storm']);
-    const taunt = skills.find((s) => s.id === 'Taunt')!;
-    expect(taunt.cards).toEqual(['Gravity Well']);
-    expect(taunt.extra![0]).toContain('drags every enemy');
+    const skills = heroSkillsWithCards(row, ['steel_storm']);
     expect(skills.find((s) => s.id === 'Cleave')!.cards).toEqual(['Steel Storm']);
     expect(skills.find((s) => s.id === 'MeleeStrike')!.cards).toBeUndefined();
   });
@@ -346,11 +330,10 @@ describe('earning and saving picks in a run', () => {
 
 describe('essence text and Shadowstep', () => {
   it('rank numbers read a / b / c with no rank, the value of one rank with a rank, and from to to for a rank-up', () => {
-    expect(cardText('rallying_cry')).toContain('5% / 7.5% / 10%');
-    expect(cardText('rallying_cry', 1)).toContain('5%');
-    expect(cardText('rallying_cry', 2)).toContain('7.5%');
-    expect(cardText('rallying_cry', 1, 2)).toContain('5% → 7.5%');
-    expect(cardText('gravity_well')).not.toContain('{');
+    expect(cardText('shield_bash')).toContain('0.5 s / 0.75 s / 1 s');
+    expect(cardText('shield_bash', 1)).toContain('0.5 s');
+    expect(cardText('shield_bash', 2)).toContain('0.75 s');
+    expect(cardText('shield_bash', 1, 2)).toContain('0.5 s → 0.75 s');
     for (const d of kCardPool) expect(cardText(d.id), d.id).not.toMatch(/[{}]/);
   });
   it('Shadowstep: Execute makes no threat and cuts existing threat by 10% / 20% / 30% by rank', () => {

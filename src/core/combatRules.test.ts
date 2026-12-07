@@ -1,19 +1,12 @@
 ﻿// Port of tests/combat/tests.cpp, part 2 (shared-core pass, setters, Cleave, Taunt rework, rally and placement).
 import { describe, it } from 'vitest';
 import { CombatSim, FightState, defaultCombatConfig, runFightHeadless } from './combatSim';
-import { DamageTag, kNoUnit } from './eventBus';
-import { hypot } from './fmath';
+import { DamageTag } from './eventBus';
 import { ModSource, StatId } from './statResolver';
 import {
-  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, Tough, cloneData, data, oldAbilityData } from './combatTestKit';
+  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, cloneData, data, oldAbilityData } from './combatTestKit';
 
 const lround = (v: number): number => (v < 0 ? -Math.round(-v) : Math.round(v));
-/** Data with the Nov 12 Taunt (forced attack only, no threat raise), for tests of the forced-attack mechanism by itself. */
-const forcedOnlyTaunt = () => {
-  const d = cloneData();
-  d.findAbility('Taunt')!.EffectIds = ['Taunt_3', 'Taunt_2'];
-  return d;
-};
 
 describe('combat: shared-core pass', () => {
   it('AttackRateEqualsAttackPerSecWithoutDroppingTheRemainder', () => {
@@ -173,7 +166,7 @@ describe('combat: Warrior Steel Arc (passive, the Cleave rows)', () => {
   it('SteelArcIsTheWarriorsPassiveAndItsRowsAreInData', () => {
     CHECK(Cls('Warrior').PassiveId === 'Cleave');
     CHECK(Cls('Warrior').ExtraAbilityIds.length === 0);   // director Nov 23: a passive, not a second cooldown ability
-    CHECK(Cls('Warrior').AbilityId === 'Taunt');
+    CHECK(Cls('Warrior').AbilityId === '');
     const c = data.findAbility('Cleave');
     CHECK(c && c.EffectIds.length);
     const e = data.findEffect('Cleave_1');
@@ -236,161 +229,6 @@ describe('combat: Warrior Steel Arc (passive, the Cleave rows)', () => {
       CHECK(a.logText.includes('casts Cleave'));
     }
     CHECK(!runFightHeadless(data, 1, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']).logText.includes('casts Cleave'));
-  });
-});
-
-describe('combat: Warrior Taunt rework', () => {
-  it('WarriorTauntRaisesThreatToEachEnemysHighestPlusOne (director, Nov 20)', () => {
-    CHECK(data.findAbility('Taunt')!.EffectIds.includes('Taunt_1'), 'Taunt_1 is in the Taunt EffectIds');
-    NEAR(EffectValue('Taunt_1'), 5, 1e-9);   // playtest tuning Nov 30 (was 1)
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const g = [s.addEnemy('Grunt', 1), s.addEnemy('Grunt', 1), s.addEnemy('Grunt', 1)];
-    Freeze(s, w); Freeze(s, m);
-    g.forEach((x, i) => { Freeze(s, x); Tough(s, x); s.dealDamage(m, x, 1.0 * (i + 1), DamageTag.Auto); });
-    s.dealDamage(w, g[2], 1.0, DamageTag.Auto);
-    // Nobody can reach anybody: the threat only moves by the Taunt.
-    Place(s, w, -3000, 0); Place(s, m, -3000, 600);
-    g.forEach((x, i) => Place(s, x, 3000, 300 * i));
-    s.startFight();
-    const before = g.map((x) => [s.threatOn(x, w), s.threatOn(x, m)]);
-    CHECK(s.forceCastAbility(w));
-    g.forEach((x, i) => NEAR(s.threatOn(x, w), Math.max(before[i][0], before[i][1]) + EffectValue('Taunt_1'), 1e-9, `enemy ${i}`));
-    g.forEach((x, i) => NEAR(s.threatOn(x, m), before[i][1], 1e-9, `mage threat on enemy ${i} unchanged`));
-    // After the forced attack ends, the Warrior still leads every threat table, so the enemies stay on it.
-    StepTicks(s, Math.trunc((EffectDuration('Taunt_3') + 0.5) / s.config().dt));
-    NEAR(s.getUnit(w)!.tauntEnemiesLeft, 0, 1e-9);
-    for (const x of g) CHECK(s.getUnit(x)!.target === w);
-  });
-  it('WarriorTauntForcesEveryEnemyAndEndsAfterItsDuration', () => {
-    // The forced attack alone (the Nov 12 Taunt): without the threat raise, the enemies go back to the Mage when it ends.
-    const s = new CombatSim(forcedOnlyTaunt(), 1);
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const g = [s.addEnemy('Grunt', 1), s.addEnemy('Grunt', 1), s.addEnemy('Grunt', 1)];
-    Freeze(s, w); Freeze(s, m);
-    for (const x of g) { Freeze(s, x); s.dealDamage(m, x, 1.0, DamageTag.Auto); }
-    Place(s, w, -900, 0); Place(s, m, -300, 0);
-    g.forEach((x, i) => Place(s, x, 100 + 50 * i, 0));
-    s.startFight();
-    s.step();
-    for (const x of g) CHECK(s.getUnit(x)!.target === m);
-    CHECK(s.forceCastAbility(w));
-    NEAR(s.getUnit(w)!.tauntEnemiesLeft, EffectDuration('Taunt_3'), 1e-9);
-    s.step();
-    for (const x of g) CHECK(s.getUnit(x)!.target === w);
-    StepTicks(s, Math.trunc((EffectDuration('Taunt_3') - 0.4) / s.config().dt));
-    for (const x of g) CHECK(s.getUnit(x)!.target === w);
-    StepTicks(s, Math.trunc(0.8 / s.config().dt));
-    NEAR(s.getUnit(w)!.tauntEnemiesLeft, 0, 1e-9);
-    for (const x of g) CHECK(s.getUnit(x)!.target === m);
-  });
-  it('WarriorTauntAlsoForcesEnemiesThatSpawnWhileItLasts', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const g = s.addEnemy('Grunt', 1);
-    Freeze(s, w); Freeze(s, m); Freeze(s, g);
-    Place(s, w, 0, 0); Place(s, m, -300, 0); Place(s, g, 100, 0);
-    s.dealDamage(m, g, 1.0, DamageTag.Auto);
-    const dur = EffectDuration('Taunt_3');
-    s.scheduleWave(1, ['Grunt', 'Grunt'], 1);
-    s.scheduleWave(dur + 2, ['Grunt'], 1);
-    s.startFight();
-    CHECK(s.forceCastAbility(w));
-    StepTicks(s, Math.trunc(1.5 / s.config().dt));
-    let forced = 0;
-    for (const u of s.getUnits()) if (u.enemy && u.alive) { ++forced; CHECK(u.target === w); }
-    CHECK(forced === 3);
-    StepTicks(s, Math.trunc((dur + 2.5 - 1.5) / s.config().dt));
-    CHECK(s.getUnit(w)!.tauntEnemiesLeft === 0);
-    let late = 0;
-    for (const u of s.getUnits()) {
-      if (!u.enemy || !u.alive || u.id <= g) continue;
-      ++late;
-      CHECK(u.target === kNoUnit || u.target === w || u.target === m);
-    }
-    CHECK(late === 3);
-  });
-  it('WarriorTauntKeepsEnemyMovementAndRangeRules', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const g = s.addEnemy('Grunt', 1);
-    Freeze(s, w); Freeze(s, m);
-    Place(s, w, -800, 0); Place(s, m, -800, 400); Place(s, g, 800, 0);
-    s.startFight();
-    CHECK(s.forceCastAbility(w));
-    const W = s.getUnit(w)!;
-    const gu = s.getUnit(g)!;
-    const d0 = hypot(gu.x - W.x, gu.y - W.y);
-    StepTicks(s, 30);
-    CHECK(gu.target === w);
-    CHECK(hypot(gu.x - W.x, gu.y - W.y) < d0 - 1);
-    CHECK(Math.abs(gu.x - 800) <= Enemy('Grunt').MoveSpeed * 1.05);
-    NEAR(W.hp, s.maxHp(W), 1e-9);
-  });
-  it('WarriorTauntFirstCastNeedsAnEnemyInRangeThenWaitsForItsCooldown', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const g = s.addEnemy('Grunt', 1);
-    s.mutableUnit(g)!.stats.setBase(StatId.Health, 1e9);
-    s.mutableUnit(g)!.hp = 1e9;
-    Freeze(s, w); Freeze(s, g);
-    Place(s, w, -1000, 0); Place(s, g, 1000, 0);
-    const ticks: number[] = [];
-    s.getBus().subscribe('AbilityCast', (a) => { if (a.abilityId === 'Taunt') ticks.push(s.tickCount()); });
-    s.startFight();
-    StepTicks(s, 90);
-    CHECK(ticks.length === 0);
-    Place(s, g, -1000 + Cls('Warrior').AttackRange - 20, 0);
-    StepTicks(s, 2);
-    CHECK(ticks.length === 1);
-    const cd = data.findAbility('Taunt')!.Cooldown;
-    StepTicks(s, Math.trunc((cd - 0.5) / s.config().dt));
-    CHECK(ticks.length === 1);
-    while (ticks.length === 1 && s.tickCount() < 3000) s.step();
-    CHECK(ticks.length === 2);
-    CHECK((ticks[1] - ticks[0]) * s.config().dt >= cd - 0.05);
-    CHECK(cd >= EffectDuration('Taunt_3'));
-  });
-  it('WarriorTauntIsReadyAgainAfterPrepareNextFightAndEndsWithTheFight', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    s.addEnemy('Grunt', 1);
-    s.startFight();
-    CHECK(s.forceCastAbility(w));
-    CHECK(s.getUnit(w)!.tauntEnemiesLeft > 0);
-    s.prepareNextFight();
-    CHECK(s.getUnit(w)!.tauntEnemiesLeft === 0);
-    NEAR(s.getUnit(w)!.abilityTimer, data.findAbility('Taunt')!.Cooldown, 1e-9);
-  });
-  it('WarriorTauntFightsKeepTheMageUntouchedAndAreDeterministic', () => {
-    let onMage = 0, onWar = 0;
-    for (let seed = 1; seed <= 20; ++seed) {
-      const s = new CombatSim(data, seed);
-      const w = s.addPartyUnit('Warrior');
-      const m = s.addPartyUnit('Mage');
-      for (let i = 0; i < 3; ++i) s.addEnemy('Grunt', 1);
-      s.getBus().subscribe('AttackStarted', (a) => {
-        const at = s.getUnit(a.attacker);
-        if (!at || !at.enemy || s.getTime() > 10) return;
-        if (a.target === m) ++onMage;
-        else if (a.target === w) ++onWar;
-      });
-      s.startFight();
-      s.runToEnd();
-      CHECK(s.getState() === FightState.Won, `seed ${seed}`);
-    }
-    CHECK(onWar > 0);
-    CHECK(onMage === 0);
-    for (const seed of [2, 11]) {
-      const a = runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']);
-      const b = runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']);
-      CHECK(a.logText === b.logText);
-      CHECK(a.logText.includes('casts Taunt'));
-    }
   });
 });
 

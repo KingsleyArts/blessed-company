@@ -15,7 +15,7 @@ describe('hero sheets', () => {
       ['Health', '300'], ['Damage', '6'], ['AttackSpeed', '1.00/s'], ['DefensePct', '40%'], ['CritChance', 'Locked'], ['CritFactor', 'Locked'],
     ]);
     expect(w.role).toBe('Tank');
-    expect(w.skills.map((s) => s.name)).toEqual(['Sword Strike', 'Taunt', 'Steel Arc']);   // Steel Arc (the Cleave rows) is the passive since Nov 23
+    expect(w.skills.map((s) => s.name)).toEqual(['Sword Strike', 'Steel Arc']);   // Steel Arc (the Cleave rows) is the passive since Nov 23
     expect(heroes.filter((h) => h.owned).map((h) => h.className)).toEqual(['Warrior', 'Mage', 'Assassin', 'Priest', 'Dragoon']);   // Barbarian and Summoner are locked until tuned (Nov 30)
     expect(heroes.filter((h) => !h.owned).map((h) => h.note)).toEqual(['Locked: still being tuned', 'Locked: still being tuned']);
     expect(heroes.find((h) => h.className === 'Barbarian')!.role).toBe('Tank');

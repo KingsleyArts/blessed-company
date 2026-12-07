@@ -48,11 +48,9 @@ export const CARD_NUM = {
 
 export const kCardPool: readonly CardDef[] = [
   // ---- Warrior
-  c('rallying_cry', 'Rallying Cry', 'Warrior', 'active', 'common', 'Taunt', 'While Taunt lasts, every ally takes {5%|7.5%|10%} less damage.', ['iron_reprisal']),
-  c('iron_reprisal', 'Iron Reprisal', 'Warrior', 'active', 'rare', 'Taunt', 'Damage the Warrior takes during Taunt is stored. When Taunt ends, a shockwave hits every enemy close by for {50%|75%|100%} of the stored damage.', ['rallying_cry']),
   c('steel_storm', 'Steel Storm', 'Warrior', 'passive', 'rare', 'Cleave', 'Steel Arc (the Warrior\'s sweep that hits every enemy close by) covers a circle {25%|37.5%|50%} wider. At Rank III it also triggers every 2nd swing instead of every 3rd.'),
   c('bulwark_stance', 'Bulwark Stance', 'Warrior', 'passive', 'common', 'Cleave', 'While above 70% health the Warrior takes {5%|7.5%|10%} less damage and draws {10%|15%|20%} more enemy attention.'),
-  c('bloodied_banner', 'Bloodied Banner', 'Warrior', 'passive', 'epic', 'Cleave', 'Once per fight, when the Warrior would fall he stays up at 1 health for {2.5 s|3.75 s|5 s}. From Rank II, Taunt is also ready again.'),
+  c('bloodied_banner', 'Bloodied Banner', 'Warrior', 'passive', 'epic', 'Cleave', 'Once per fight, when the Warrior would fall he stays up at 1 health for {2.5 s|3.75 s|5 s}.'),
   c('shield_bash', 'Shield Bash', 'Warrior', 'basic', 'common', 'MeleeStrike', 'Every 4th strike stuns the target for {0.5 s|0.75 s|1 s}.'),
   c('sundering_blows', 'Sundering Blows', 'Warrior', 'basic', 'rare', 'MeleeStrike', 'Each strike makes the target take {2.5%|3.75%|5%} more damage from everyone, stacking up to 5 times, for 6 s.'),
   // ---- Priestess
@@ -101,10 +99,8 @@ export const kCardPool: readonly CardDef[] = [
   c('piercing_spirit_bolt', 'Piercing Spirit Bolt', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Spirit Bolt also hits a second enemy for {30%|45%|60%} damage.'),
   c('soul_siphon', 'Soul Siphon', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Enemies the Summoner or her spirits kill restore {2.5%|3.75%|5%} of her health.'),
   // ---- Synergy
-  c('gravity_well', 'Gravity Well', 'Warrior', 'synergy', 'rare', 'Taunt', 'Taunt drags every enemy in toward the Warrior and packs them tight, ready for Arcane Bloom; the forced aggro lasts 3 s instead of 4. (One rank: it does not rank up.)', [], ['Mage']),
   c('pull_and_bloom', 'Pull and Bloom', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Enemies the Warrior has taunted take {12.5%|19%|25%} more damage from Arcane Bloom.', [], ['Warrior']),
   c('frozen_fury', 'Frozen Fury', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Arcane Bloom slows enemies the Warrior has taunted by {15%|22.5%|30%} for 3 s.', [], ['Warrior']),
-  c('shield_wall', 'Shield Wall', 'Warrior', 'synergy', 'rare', 'Taunt', 'Taunt gives the Warrior a Mercy shield worth {15%|22.5%|30%} of his max health.', [], ['Priest']),
   c('sanctified_steel', 'Sanctified Steel', 'Priest', 'synergy', 'common', 'GroupHeal', 'Healing Chorus gives melee allies {10%|15%|20%} attack speed for 5 s.'),
   c('mending_bloom', 'Mending Bloom', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Allies standing in Arcane Bloom\'s area are healed {1.5%|2.25%|3%} of their max health each second for 3 s.', [], ['Priest']),
   c('pack_hunters', 'Pack Hunters', 'Assassin', 'synergy', 'rare', 'Execute', 'An enemy hit by Bloodrush takes {20%|30%|40%} more damage from the Assassin for 5 s.', [], ['Barbarian']),

@@ -49,7 +49,7 @@ export enum RunChange {
 
 /** Where the saved meta lives (FTolMetaStore). */
 /** [AbilityData id, owner hero] of every hero ability the testing menu tunes. */
-export const kTuneAbilityOwners: [string, string][] = [['SpiritHeal', 'Summoner'], ['Taunt', 'Warrior'], ['Cleave', 'Warrior'], ['ArcaneBloom', 'Mage'], ['Execute', 'Assassin'],
+export const kTuneAbilityOwners: [string, string][] = [['SpiritHeal', 'Summoner'], ['Cleave', 'Warrior'], ['ArcaneBloom', 'Mage'], ['Execute', 'Assassin'],
   ['GroupHeal', 'Priest'], ['PrimalFury', 'Barbarian'], ['Bloodrush', 'Barbarian'], ['GreaterSpirit', 'Summoner'], ['DragonDive', 'Dragoon']];
 /** [AbilityData id, owner enemy] for the enemy abilities the testing menu can time. */
 export const kTuneEnemyAbilities: [string, string][] = [['BruteTaunt', 'Brute'], ['CrushingBlow', 'Brute'], ['CrushingStrike', 'Champion'], ['SweepingCleave', 'Champion']];

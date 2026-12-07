@@ -186,23 +186,6 @@ describe('units: Brute movement and attacks', () => {
     s.step();
     CHECK(s.getUnit(b)!.target === w, 'a tank in range pulls harder');
   });
-  it('WarriorTauntPullsTheBrute', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const b = s.addEnemy('Brute', 1);
-    Freeze(s, w); Freeze(s, m); Freeze(s, b);
-    Place(s, w, -900, 0); Place(s, m, -300, 0); Place(s, b, 300, 0);
-    s.startFight();
-    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
-    s.step();
-    CHECK(s.getUnit(b)!.target === m);
-    CHECK(s.forceCastAbility(w));
-    s.step();
-    CHECK(s.getUnit(b)!.target === w);
-    StepTicks(s, 180);
-    CHECK(s.getUnit(b)!.target === m);
-  });
   it('BruteTauntFlagDoesNotChangeThreatTables', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
