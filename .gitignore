@@ -25,7 +25,6 @@ Content/Developers/
 Content/Collections/
 node_modules/
 dist/
-dist-debug/
 src/data/generated/
 *.tsbuildinfo
 public/assets/vendor/

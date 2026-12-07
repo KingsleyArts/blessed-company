@@ -31,5 +31,4 @@ a reference for porting, not as folders that exist here. The `Core/` rules were 
 ## Develop
 `npm install`, then `npm run dev` / `npm test` / `npm run build`.
 
-Two web builds: `npm run build` makes the public one in `dist/` (no debug options; zip its contents for itch.io).
-`npm run build:debug` makes one in `dist-debug/` with the tuning menu, Settings > Debug and query-string cheats, and its own saves. See `CLAUDE.md`.
+`npm run build` makes the web build in `dist/` (zip its contents for itch.io). There is one build; debug options exist only under `npm run dev`.
