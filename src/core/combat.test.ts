@@ -201,18 +201,24 @@ describe('combat: threat', () => {
     StepTicks(s, Math.ceil(EffectDuration('Taunt_2') / s.config().dt) + 2);
     NEAR(s.dealDamage(g, w, 1.0, DamageTag.Auto), plain, 1e-9);
   });
-  it('EnemyAttacksHighestThreatPartyUnit', () => {
+  it('EnemyAttacksTheNearestPartyUnitAndATankPullsHarder', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
     const g = s.addEnemy('Grunt', 1);
-    s.dealDamage(m, g, 1.0, DamageTag.Auto);
+    Freeze(s, w); Freeze(s, m); Freeze(s, g);
+    Place(s, g, 0, 0); Place(s, w, 600, 0); Place(s, m, 200, 0);
     s.startFight();
+    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
+    s.step();
+    CHECK(s.getUnit(g)!.target === m, 'the nearer hero is picked');
+    // damage no longer decides: the Mage hitting it changes nothing, and a tank at 1.5x the pull wins at similar range
+    s.dealDamage(w, g, 1.0, DamageTag.Auto);
     s.step();
     CHECK(s.getUnit(g)!.target === m);
-    s.forceCastAbility(w);
+    Place(s, w, 220, 0);
     s.step();
-    CHECK(s.getUnit(g)!.target === w);
+    CHECK(s.getUnit(g)!.target === w, 'tank pull 1.5/220 beats 1/200 by more than the retarget margin');
   });
   it('TankTargetsEnemyItHasLowestThreatOn', () => {
     const s = new CombatSim(data, 1);

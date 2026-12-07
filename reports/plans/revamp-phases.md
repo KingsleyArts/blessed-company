@@ -35,6 +35,11 @@ Route generator (built): a tree of rooms by depth, 8 deep by default (Rooms tab 
 - Character info window becomes compact portraits and ability icons, tap for full info.
 - Built: the right-hand Heroes panel is gone. The portrait strip (face, ability icon and cooldown bar, health) is the always-on hero info; tapping a portrait opens the full panel (skills, gear, cards or Essence stats) over the right of the room, closed by its X, a tap outside, the same portrait or Escape. Priest: Group Heal cooldown 10 s to 18 s, and she heals only when an ally is below 60% health (was 85%), so she smites more. Placeholder numbers pending playtest (data/AbilityData.csv, data/ClassData.csv).
 
+## Health and targeting rebalance (Dec 7, auto-battler direction)
+- Built: hero health closer to a Team Fight Tactics spread: Warrior 300, Barbarian 270, Dragoon 200, Priest 150, Assassin and Summoner 140, Mage 130 (placeholders; enemy health untouched).
+- Built: enemies pick a target by position and unit type, not by damage threat. Pull = Threat stat x class multiplier (a tank is 1.5) divided by distance; a ranged enemy pulls toward heroes who are not frontline by 1.5; an enemy keeps its target while it is within 15% of the best (`rangedBacklinePull` and `retargetMargin` in CombatConfig). Taunt still overrides. The damage threat table is still filled (the hero tank rule and the Bodyguard read it).
+- Removed: the Priest rescue fight (floor 2 rescue room, mid-fight join, rescue config). The Priestess is in the party from the start, which is how the game already ran.
+
 ## Phase 6: Roster and death model
 - Company roster with a last chance: a fallen hero is out for the rest of the run; returns injured and sits out one run if the party gets home; gone if the party wipes.
 - OPEN: free and paid recruits, roster size, promotion level.

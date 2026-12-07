@@ -259,11 +259,11 @@ describe('units: Priest smite', () => {
       const s = new CombatSim(data, seed);
       const w0 = s.addPartyUnit('Warrior');
       const p = s.addPartyUnit('Priest');
-      s.mutableUnit(w0)!.hp = 0.5 * s.maxHp(s.getUnit(w0)!);   // someone below the Priest's 60% line, so she heals as well as smites
+      s.mutableUnit(w0)!.hp = (seed % 2 ? 0.55 : 1.0) * s.maxHp(s.getUnit(w0)!);   // odd seeds: someone below the Priest's 60% line so she heals; even seeds: everyone high so she smites first
       s.addPartyUnit('Mage');
       s.addEnemy('Grunt', 1);
       s.addEnemy('Grunt', 1);
-      s.addEnemy('Brute', 1);
+      if (seed % 2) s.addEnemy('Brute', 1);   // even seeds: a lighter pack, so the party stays above her line long enough for her to smite
       let castTick = -1;
       const thr = s.getUnit(p)!.smiteThreshold;
       s.getBus().subscribe('AbilityCast', (e) => { if (e.caster === p) castTick = s.tickCount(); });

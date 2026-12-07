@@ -216,8 +216,8 @@ describe('units: Archer attack and positioning', () => {
     Place(s, w, -400, 0);
     Place(s, m, 0, 0);
     Place(s, a, 300, 0);
-    s.dealDamage(w, a, 5.0, DamageTag.Auto);
     s.startFight();
+    s.mutableUnit(w)!.tauntEnemiesLeft = 60;   // a taunt holds the Archer on the Warrior while the Mage stands nearer
     StepN(s, 1);
     CHECK(s.getUnit(a)!.target === w);
     const before = dist(s, a, m);
@@ -263,33 +263,34 @@ describe('units: Archer attack and positioning', () => {
 });
 
 describe('units: Archer targeting', () => {
-  it('TargetsHighestThreatNotClosest', () => {
+  it('PrefersTheNearerBacklineHeroOverAFarTank', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
     const p = s.addPartyUnit('Priest');
     const a = s.addEnemy('Archer', 1);
     for (const id of [w, m, p]) { Freeze(s, id); Tough(s, id); }
-    Place(s, w, -100, 0);
-    Place(s, m, -300, 200);
-    Place(s, p, -300, -200);
+    Place(s, w, -600, 0);
+    Place(s, m, -300, 100);
+    Place(s, p, -300, -300);
     Place(s, a, 400, 0);
     Tough(s, a);
     s.startFight();
-    s.dealDamage(m, a, 1.0, DamageTag.Auto);
+    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
     StepN(s, 1);
-    CHECK(s.threatOn(a, m) > 0 && s.threatOn(a, w) === 0);
-    CHECK(s.getUnit(a)!.target === m);
+    CHECK(s.getUnit(a)!.target === m, 'the nearest back-liner, not the far tank');
     s.dealDamage(w, a, 20.0, DamageTag.Auto);
-    CHECK(s.threatOn(a, w) > s.threatOn(a, m));
     StepN(s, 1);
-    CHECK(s.getUnit(a)!.target === w);
+    CHECK(s.getUnit(a)!.target === m, 'damage threat no longer decides');
+    Place(s, w, -150, 0);
+    StepN(s, 1);
+    CHECK(s.getUnit(a)!.target === w, 'a tank standing close enough pulls harder');
     let onTarget = 0, offTarget = 0;
     s.getBus().subscribe('DamageDealt', (e) => { if (e.source === a) { if (e.target === w) ++onTarget; else ++offTarget; } });
     StepN(s, Ticks(s, 6));
     CHECK(onTarget >= 3 && offTarget === 0);
   });
-  it('HealingThreatCanPullTheArcher', () => {
+  it('HealingNoLongerPullsTheArcher', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const p = s.addPartyUnit('Priest');
@@ -299,12 +300,13 @@ describe('units: Archer targeting', () => {
     Place(s, p, -300, 100);
     Place(s, a, 500, 0);
     s.startFight();
+    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
     s.mutableUnit(w)!.hp -= 50;
     const healed = s.applyHeal(p, w, 8.0);
     CHECK(healed > 0);
-    NEAR(s.threatOn(a, p), healed * s.config().healThreatFactor, 1e-9);
+    NEAR(s.threatOn(a, p), healed * s.config().healThreatFactor, 1e-9);   // the table still fills (the Bodyguard and tank rules read it)
     StepN(s, 1);
-    CHECK(s.getUnit(a)!.target === p);
+    CHECK(s.getUnit(a)!.target === w, 'the nearer tank keeps the Archer');
   });
   it('NoThreatMeansDeterministicTieBreakAmongLivingParty', () => {
     for (const seed of [1, 9, 123]) {
@@ -325,7 +327,7 @@ describe('units: Archer targeting', () => {
       CHECK(picks[0] === picks[1]);
     }
   });
-  it('RetargetsToNextThreatWhenTargetDies', () => {
+  it('RetargetsToTheNextBestHeroWhenTheTargetDies', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
@@ -337,17 +339,16 @@ describe('units: Archer targeting', () => {
     Place(s, p, -300, -150);
     Place(s, a, 400, 0);
     s.startFight();
-    s.dealDamage(m, a, 3.0, DamageTag.Auto);
-    s.dealDamage(p, a, 1.0, DamageTag.Auto);
+    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
+    StepN(s, 1);
+    CHECK(s.getUnit(a)!.target === w);
+    s.dealDamage(a, w, 1e6, DamageTag.Auto);
+    CHECK(!s.getUnit(w)!.alive);
     StepN(s, 1);
     CHECK(s.getUnit(a)!.target === m);
     s.dealDamage(a, m, 1000, DamageTag.Auto);
-    CHECK(!s.getUnit(m)!.alive);
     StepN(s, 1);
     CHECK(s.getUnit(a)!.target === p);
-    s.dealDamage(a, p, 1000, DamageTag.Auto);
-    StepN(s, 1);
-    CHECK(s.getUnit(a)!.target === w);
   });
   it('ArcherDoesNotHealAllies', () => {
     const s = new CombatSim(data, 1);

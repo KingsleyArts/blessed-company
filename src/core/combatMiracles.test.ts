@@ -347,7 +347,7 @@ describe('combat: tank target rules', () => {
     const m = s.addPartyUnit('Mage');
     const a = s.addEnemy('Archer', 1);
     const g = s.addEnemy('Grunt', 1);
-    Place(s, w, 0, 0); Place(s, m, -300, 0); Place(s, a, 900, 0); Place(s, g, 500, 0);
+    Place(s, w, 0, 0); Place(s, m, -300, 0); Place(s, a, -700, 0); Place(s, g, 500, 0);
     s.dealDamage(w, g, 1.0, DamageTag.Auto);
     s.dealDamage(m, a, 5.0, DamageTag.Auto);
     s.startFight();

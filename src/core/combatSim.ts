@@ -86,6 +86,10 @@ export interface CombatConfig {
   autoHealSpeedMult: Map<string, number>;
   eliteWindupFactor: number;
   tankMeleeFirstRange: number;
+  /** Enemy targeting (director Dec 7, closer to an auto-battler): an enemy picks the hero with the best pull, which is nearness divided by the hero's role weight: Threat stat x class ThreatMultiplier (a tank pulls about half again as hard), and a ranged enemy pulls toward heroes who are not frontline by this factor. Damage threat no longer decides. */
+  rangedBacklinePull: number;
+  /** An enemy keeps its current target while that hero's pull is within this factor of the best (stops flip-flopping). */
+  retargetMargin: number;
   castTimeScale: number;
   partyHealMult: number;
   randomEnemySpawn: boolean;
@@ -247,6 +251,8 @@ export function defaultCombatConfig(): CombatConfig {
     autoHealSpeedMult: new Map(),
     eliteWindupFactor: 1.5,
     tankMeleeFirstRange: 300.0,
+    rangedBacklinePull: 1.5,
+    retargetMargin: 1.15,
     castTimeScale: 1.0,
     partyHealMult: 1.0,
     randomEnemySpawn: false,
@@ -1984,6 +1990,14 @@ export class CombatSim {
     u.swingRedirected = true;
     this.note(`${this.label(u)}: ${u.castAbility} taken by ${this.label(to)} (${why})`);
   }
+  /** How hard a hero pulls an enemy's attention: the Threat stat x the class multiplier (x Rage, x cards), and a ranged enemy favours heroes who are not frontline. */
+  private targetPull(enemy: Unit, f: Unit): number {
+    let w = Math.max(0.1, f.stats.get(StatId.Threat) * f.threatMult);
+    if (f.rageThreatLeft > 0.0) w *= f.rageThreatMult;
+    if (this.cardsOn) w *= this.cardThreat(f);
+    if (enemy.stats.get(StatId.Range) > this.cfg.tankMeleeFirstRange && f.behavior !== Behavior.Frontline) w *= this.cfg.rangedBacklinePull;
+    return w;
+  }
   private updateTarget(u: Unit): void {
     const foes = this.foes(u);
     if (foes.length === 0) { u.target = kNoUnit; return; }
@@ -1991,12 +2005,14 @@ export class CombatSim {
       // Warrior Taunt: while a party unit's taunt is active, every enemy must target it (closest of several).
       const taunters = foes.filter((f) => f.tauntEnemiesLeft > 0.0);
       if (taunters.length) { u.target = this.closestOf(u, taunters)!.id; return; }
-      // Highest threat; ties broken by the combat stream; keep the current target while it is still tied-best.
+      // Position and unit type decide; the tank threat multiplier only bends it. Pull = role weight / distance; keep the current target while it is close to best.
+      const pull = (f: Unit): number => this.targetPull(u, f) / Math.max(1.0, dist(u, f));
       let best = -1.0;
-      for (const f of foes) best = Math.max(best, this.threatValue(u, f.id));
-      const tied = foes.filter((f) => this.threatValue(u, f.id) >= best - 1e-9);
-      for (const f of tied) if (f.id === u.target) return;
-      u.target = tied[this.rng.nextInt(tied.length)].id;
+      for (const f of foes) best = Math.max(best, pull(f));
+      const cur = foes.find((f) => f.id === u.target);
+      if (cur && pull(cur) * this.cfg.retargetMargin >= best - 1e-12) return;
+      const tied = foes.filter((f) => pull(f) >= best * (1.0 - 1e-9));
+      u.target = tied.length === 1 ? tied[0].id : tied[this.rng.nextInt(tied.length)].id;
       return;
     }
     // Enemy taunt: every party unit (summons keep their own rules) must target a taunting enemy (closest of several).

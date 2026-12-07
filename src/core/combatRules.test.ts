@@ -271,7 +271,7 @@ describe('combat: Warrior Taunt rework', () => {
     const g = [s.addEnemy('Grunt', 1), s.addEnemy('Grunt', 1), s.addEnemy('Grunt', 1)];
     Freeze(s, w); Freeze(s, m);
     for (const x of g) { Freeze(s, x); s.dealDamage(m, x, 1.0, DamageTag.Auto); }
-    Place(s, w, -600, 0); Place(s, m, -300, 0);
+    Place(s, w, -900, 0); Place(s, m, -300, 0);
     g.forEach((x, i) => Place(s, x, 100 + 50 * i, 0));
     s.startFight();
     s.step();

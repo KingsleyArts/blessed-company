@@ -19,7 +19,7 @@ describe('autoRun soak bot', () => {
   it('nobuy_40_runs_floor_1_usually_fails', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, noBuy: true })).runAll();
     expect(rs.length).toBe(40);
-    expect(floors(rs)).toBe('F2 x8 F3 x23 F4 x6 F5 x3');
+    expect(floors(rs)).toBe('F2 x5 F3 x24 F4 x7 F5 x4');
     for (const r of rs) expect(r.results.outcome).toBe(RunOutcome.Wiped);
     expect(rs.map((r) => r.seed)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
   });
@@ -56,7 +56,7 @@ describe('autoRun soak bot', () => {
 
   it('temple_soak_climbs', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, temple: true })).runAll();
-    expect(floors(rs)).toBe('F3 x7 F4 x13 F5 x15 F6 x5');
+    expect(floors(rs)).toBe('F3 x13 F4 x16 F5 x8 F6 x3');
     expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(1);
   });
 });

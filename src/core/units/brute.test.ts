@@ -168,26 +168,33 @@ describe('units: Brute movement and attacks', () => {
     NEAR(dealt, Cls('Mage').BaseStats.Damage * (1 - Enemy('Brute').BaseStats.DefensePct / 100), 1e-9);
     NEAR(s.getUnit(b)!.hp, Enemy('Brute').BaseStats.HP - dealt, 1e-9);
   });
-  it('BruteAttacksTheHighestThreatPartyUnit', () => {
+  it('BruteAttacksTheNearestPartyUnitAndATankPullsHarder', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
     const b = s.addEnemy('Brute', 1);
-    s.dealDamage(m, b, 1.0, DamageTag.Auto);
+    Freeze(s, w); Freeze(s, m); Freeze(s, b);
+    Place(s, w, -900, 0); Place(s, m, -300, 0); Place(s, b, 300, 0);
     s.startFight();
+    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
     s.step();
-    CHECK(s.getUnit(b)!.target === m);
-    CHECK(w !== m);
+    CHECK(s.getUnit(b)!.target === m, 'the nearer Mage');
+    s.dealDamage(m, b, 1.0, DamageTag.Auto);
+    s.step();
+    CHECK(s.getUnit(b)!.target === m, 'damage threat no longer decides');
+    Place(s, w, -100, 0);
+    s.step();
+    CHECK(s.getUnit(b)!.target === w, 'a tank in range pulls harder');
   });
   it('WarriorTauntPullsTheBrute', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
     const b = s.addEnemy('Brute', 1);
-    s.dealDamage(m, b, 1.0, DamageTag.Auto);
     Freeze(s, w); Freeze(s, m); Freeze(s, b);
-    Place(s, w, -600, 0); Place(s, m, -300, 0); Place(s, b, 300, 0);
+    Place(s, w, -900, 0); Place(s, m, -300, 0); Place(s, b, 300, 0);
     s.startFight();
+    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
     s.step();
     CHECK(s.getUnit(b)!.target === m);
     CHECK(s.forceCastAbility(w));
@@ -477,17 +484,16 @@ describe('units: Brute Crushing Blow (director Nov 22)', () => {
     StepSeconds(s, 2);
     CHECK(blows.length === 0);
   });
-  it('fixates its target for the whole cast: a threat swap mid-telegraph neither retargets nor cancels it', () => {
+  it('fixates its target for the whole cast: a nearer hero mid-telegraph neither retargets nor cancels it', () => {
     const { s, w, ids, blows } = setup(1);
     const m = s.addPartyUnit('Mage'); Freeze(s, m); Place(s, m, 60, 300);
     const b = ids[0];
     while (!(s.getUnit(b)!.castKind === CastKind.Ability && s.getUnit(b)!.castAbility === "CrushingBlow")) s.step();
-    s.dealDamage(m, b, 2.0, DamageTag.Auto);   // the Mage now outranks the Warrior on threat
+    Place(s, m, s.getUnit(b)!.x - 40, s.getUnit(b)!.y);   // the Mage now stands nearer than the Warrior
     StepSeconds(s, 0.5);
     CHECK(s.getUnit(b)!.castKind === CastKind.Ability, `kind ${s.getUnit(b)!.castKind}`); CHECK(s.getUnit(b)!.target === w, `target ${s.getUnit(b)!.target} w${w} m${m}`);
     StepSeconds(s, 1.5);
     CHECK(blows.length === 1);
-    CHECK(s.getUnit(b)!.target === m, 'after the blow it moves to the higher threat');
   });
   it('is off without the config flag (the Unreal parity data): Brutes just swing', () => {
     const s = new CombatSim(data, 1);
