@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType } from '../core/floorGenerator';
+import { StatId } from '../core/statResolver';
 import { kAutoModes } from '../core/runAuto';
 import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
@@ -50,8 +51,8 @@ const heroBase = (cls: string): TuneBases['heroes'][string] | undefined => tuneB
 const enemyBase = (name: string): TuneBases['enemies'][string] | undefined => tuneBase?.enemies[name];
 const abilityBase = (id: string): TuneBases['abilities'][string] | undefined => tuneBase?.abilities[id];
 /** Tabs: heroes and enemies show one unit's block at a time (pick the unit under the tabs); the rest hold the shared rows. */
-const kTuneTabs = ['Heroes', 'Enemies', 'Party and miracles', 'Room and readability'];
-const kTuneUnits: string[][] = [['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'], ['All enemies', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion']];
+const kTuneTabs = ['Heroes', 'Enemies', 'Party and miracles', 'Room and readability', 'Warrior'];
+const kTuneUnits: string[][] = [['Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'], ['All enemies', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion']];
 const kAllEnemies = 'All enemies';
 /** [class, basic attack name] for every hero (heroSheet kHeroOrder); the unit names the sim keys its multipliers by. */
 const kTuneHeroes: [string, string][] = [['Warrior', 'Sword Strike'], ['Mage', 'Arcane Shot'], ['Assassin', 'Twin Blades'], ['Priest', 'Searing Light'],
@@ -118,6 +119,11 @@ const kTune: TuneDef[] = [
   { id: 'show:rings', name: 'Rings under feet (gold party, red enemies)', step: 1, min: 0, max: 1, tab: 3 },
   // Appended after the positional rows. Searing Light heals while the most hurt ally is below this share of max HP.
   { id: 'smiteThreshold', name: 'Heals below (ally HP share; above it, she casts Searing Light)', step: 0.05, min: 0, max: 1, tab: 0, unit: 'Priest' },
+  // The Warrior tab (director Dec 7): his base stats. Damage, swing time, size and Steel Arc rows are moved here below.
+  { id: 'warHp', name: 'Health', step: 10, min: 1, max: 5000, tab: 4, abs: { base: () => heroBase('Warrior')?.health ?? 1, dec: 0 } },
+  { id: 'warDef', name: 'Defense (%)', step: 1, min: 0, max: 90, tab: 4, abs: { base: () => heroBase('Warrior')?.defensePct ?? 0, dec: 0 } },
+  { id: 'warThreat', name: 'Threat stat', step: 0.1, min: 0.1, max: 10, tab: 4, abs: { base: () => heroBase('Warrior')?.threat ?? 1, dec: 2 } },
+  { id: 'warThreatMult', name: 'Threat multiplier (enemy targeting pull)', step: 0.05, min: 0.1, max: 5, tab: 4, abs: { base: () => heroBase('Warrior')?.threatMult ?? 1, dec: 2 } },
   { id: 'executeReach', name: 'Execute range (x melee range; shipped 1.6)', step: 0.05, min: 1, max: 3, tab: 0, unit: 'Assassin' },
   // Enemy growth per floor, health and damage apart (director Nov 22): each floor multiplies by this (shipped 1.25 for both).
   { id: 'floorHealth', name: 'Enemy health growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
@@ -156,9 +162,15 @@ const kTune: TuneDef[] = [
   { id: 'rcEvery', name: 'Reinforcements also every (s, 0 = health marks only)', step: 1, min: 0, max: 120, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().intervalSeconds, dec: 0 } },
   { id: 'enrageEvery', name: 'Phase 3 enrage step every (s)', step: 0.5, min: 1, max: 60, tab: 1, unit: 'Champion', abs: { base: () => shippedPhases().enrageEverySeconds, dec: 1 } },
 ];
+// The Warrior has a tab of his own: every row of his block moves there.
+for (const d of kTune) if (d.unit === 'Warrior') { d.tab = 4; d.unit = undefined; }
 /** Where a row sits in its unit's block: attack, then abilities in list order, then size. */
 const tuneOrder = (d: TuneDef): number => {
   const [kind, key] = d.id.split(':');
+  if (d.id === 'warHp') return 5.1;
+  if (d.id === 'warDef') return 5.2;
+  if (d.id === 'warThreat') return 5.3;
+  if (d.id === 'warThreatMult') return 5.4;
   if (kind === 'atkDmg') return 0;
   if (kind === 'healAmt') return 2;
   if (kind === 'healCast') return 3;
@@ -1404,6 +1416,17 @@ export class Hud {
     c.miracle.smiteRadius = this.tuneValue[5];
     const threshold = this.tuneValue[tuneRow('smiteThreshold')];
     for (const u of sim.getUnits()) if (u.healer && !u.enemy && !u.summon) u.smiteThreshold = threshold;
+    for (const u of sim.getUnits()) {
+      if (u.enemy || u.summon || u.name !== 'Warrior') continue;
+      const setStat = (stat: StatId, v: number): void => { if (Math.abs(u.stats.getBase(stat) - v) > 1e-9) u.stats.setBase(stat, v); };
+      const hp0 = sim.maxHp(u);
+      setStat(StatId.Health, this.tuneValue[tuneRow('warHp')]);
+      const hp1 = sim.maxHp(u);
+      if (hp1 !== hp0 && hp0 > 0) u.hp = Math.min(hp1, u.hp * (hp1 / hp0));   // a change of Health scales what he has left
+      setStat(StatId.DefensePercent, this.tuneValue[tuneRow('warDef')]);
+      setStat(StatId.Threat, this.tuneValue[tuneRow('warThreat')]);
+      u.threatMult = this.tuneValue[tuneRow('warThreatMult')];
+    }
     c.abilityReachMult.set('Execute', this.tuneValue[tuneRow('executeReach')]);
     kTune.forEach((d, i) => {
       const [kind, key] = d.id.split(':');
@@ -1704,8 +1727,8 @@ ${text}`);
     const aw = (panel.w - 2 * pad - pad) / 3;
     const copy = this.copiedLeft > 0 ? 'Copied (also in the console)' : 'Copy changed values';
     const labels = [[copy, 'Kill all enemies', 'Reset tuning'], ['Kill all enemies', 'Heal enemies to full', 'Reset tuning'],
-      ['Fill miracle gauge', 'Heal party to full', 'Reset tuning'], [copy, 'Kill all enemies', 'Reset tuning']][this.tuneTab];
-    const boxes = [['Copy', 'KillAll', 'Reset'], ['KillAll', 'HealFoes', 'Reset'], ['Fill', 'Heal', 'Reset'], ['Copy', 'KillAll', 'Reset']][this.tuneTab];
+      ['Fill miracle gauge', 'Heal party to full', 'Reset tuning'], [copy, 'Kill all enemies', 'Reset tuning'], [copy, 'Kill all enemies', 'Reset tuning']][this.tuneTab];
+    const boxes = [['Copy', 'KillAll', 'Reset'], ['KillAll', 'HealFoes', 'Reset'], ['Fill', 'Heal', 'Reset'], ['Copy', 'KillAll', 'Reset'], ['Copy', 'KillAll', 'Reset']][this.tuneTab];
     for (let k = 0; k < 3; ++k) {
       const r = new Rect(panel.x + pad + k * (aw + pad * 0.5), y, aw, rowH * 1.1);
       this.frame(r, lin(0.1, 0.09, 0.2), 0.95, r.contains(this.mouse.x, this.mouse.y), false);

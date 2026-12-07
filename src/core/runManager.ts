@@ -55,7 +55,7 @@ export const kTuneAbilityOwners: [string, string][] = [['SpiritHeal', 'Summoner'
 export const kTuneEnemyAbilities: [string, string][] = [['BruteTaunt', 'Brute'], ['CrushingBlow', 'Brute'], ['CrushingStrike', 'Champion'], ['SweepingCleave', 'Champion']];
 /** See RunManager.tuneBases. */
 export interface TuneBases {
-  heroes: Record<string, { rawDamage: number; damage: number; swing: number; cast: number; heal: number }>;
+  heroes: Record<string, { rawDamage: number; damage: number; swing: number; cast: number; heal: number; health: number; defensePct: number; threat: number; threatMult: number }>;
   /** Enemy name -> its swing seconds (1 / BaseAttackPerSec). */
   enemies: Record<string, { swing: number }>;
   /** opener: seconds into a fight of an enemy swing ability's first use; recovery: seconds it cannot swing again after it lands (0 = none). */
@@ -515,7 +515,8 @@ export class RunManager {
       const damage = u.stats.get(StatId.Damage), as = Math.max(1e-6, u.stats.get(StatId.AttackSpeed));
       const cast = cfg.castTimeScale > 0 ? cfg.autoCastTimes.get(cls) ?? 0 : 0;   // > 0: cast-bound, no swing timer
       const power = cast > 0 ? cast * as : 1;   // a longer cast hits (and heals) harder, so DPS stays what ClassData says
-      heroes[cls] = { rawDamage: damage, damage: damage * power, swing: cast > 0 ? cast : 1 / as, cast, heal: kHealBase * u.autoHealScale * u.healFloorMult * power };
+      heroes[cls] = { rawDamage: damage, damage: damage * power, swing: cast > 0 ? cast : 1 / as, cast, heal: kHealBase * u.autoHealScale * u.healFloorMult * power,
+        health: u.stats.get(StatId.Health), defensePct: u.stats.get(StatId.DefensePercent), threat: u.stats.get(StatId.Threat), threatMult: u.threatMult };
     }
     const abilities: TuneBases['abilities'] = {};
     for (const [id, owner] of kTuneAbilityOwners) {
