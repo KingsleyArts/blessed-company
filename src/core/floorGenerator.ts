@@ -48,6 +48,8 @@ export interface Node {
   /** The room this one is entered from (-1 for the start). Its door is locked behind the party. */
   parent: number;
   /** The first door (Dir) the party can come in by, a wall once inside; -1 for the start room. */
+  /** True once the room can no longer be reached (a branch the party did not take): its data is dropped and it is left out of `Floor.live`. */
+  pruned?: boolean;
   entryDir: number;
   /** Every room one step shallower with a door into this one (a room can be reached from two doors of the layer before it). */
   parents: number[];
@@ -77,6 +79,8 @@ export interface Floor {
   isTutorial: boolean;
   /** Rooms on every route, start to the last room (the crystal room). */
   routeLength: number;
+  /** Ids of the rooms that can still matter (visited, or reachable from the party's room); set by pruneFloor, absent until then. */
+  live?: number[];
 }
 
 export const kShapeCount = 13;
@@ -275,6 +279,43 @@ export function revealNode(floor: Floor, nodeId: number): void {
   n.known = true;
   revealNeighbors(floor, nodeId);
 }
+
+/** There is no way back, so every room the party can no longer reach is dead weight on a floor that can hold hundreds. Keeps the rooms
+ *  below `from` and the ones already visited; the rest lose their data, their doors and their place on the map. Ids never change. */
+export function pruneFloor(f: Floor, from: number): void {
+  if (from < 0 || from >= f.nodes.length) return;
+  const keep = new Set<number>();
+  const stack = [from];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (keep.has(id)) continue;
+    keep.add(id);
+    for (const c of f.nodes[id].next) stack.push(c);
+  }
+  for (const n of f.nodes) if (n.revealed) keep.add(n.id);
+  const live: number[] = [];
+  for (const n of f.nodes) {
+    if (keep.has(n.id)) { live.push(n.id); continue; }
+    n.pruned = true;
+    n.known = false;
+    n.next = [];
+    n.door = [-1, -1, -1, -1];
+    n.pack = emptyPack();
+    n.reinforcements = emptyPack();
+    n.hasReinforcements = false;
+  }
+  for (const id of live) {
+    const n = f.nodes[id];
+    for (let d = 0; d < 4; ++d) if (n.door[d] >= 0 && f.nodes[n.door[d]].pruned) n.door[d] = -1;
+    n.next = n.next.filter((c) => !f.nodes[c].pruned);
+  }
+  f.live = live;
+}
+
+/** The rooms worth looking at: the live ones once the floor has been pruned, all of them before. */
+export const liveIds = (f: Floor): readonly number[] => f.live ?? f.nodes.map((n) => n.id);
+
+export const liveNodes = (f: Floor): readonly Node[] => (f.live ? f.live.map((i) => f.nodes[i]) : f.nodes);
 
 /** Click-to-travel: shortest walk passing only through VISITED rooms; the final room may be known but unvisited. Ties broken N,E,S,W. */
 export function findPath(floor: Floor, from: number, to: number): number[] {

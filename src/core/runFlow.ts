@@ -5,7 +5,7 @@
 import { lround } from './cstd';
 import { EssenceSidebar, BuyRefusal, type BuyResult } from './essenceSidebar';
 import {
-  EnemyType, RoomType, findPath, rollPack, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, withFloorSize,
+  EnemyType, RoomType, findPath, rollPack, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, pruneFloor, withFloorSize,
   type Config, type Dir, type EnemyPack, type FloorSize, type Floor, type Node,
 } from './floorGenerator';
 import { kChampionName } from './championConfig';
@@ -395,6 +395,7 @@ export class RunFlow {
     for (const i of cp.known) floor.nodes[i].known = true;
     run.currentNode = cp.currentNode;
     revealNode(floor, run.currentNode);
+    pruneFloor(floor, run.currentNode);
     this.results = makeRunResults();
     this.results.seed = cp.seed;
     this.results.outcome = RunOutcome.InProgress;
@@ -650,6 +651,7 @@ export class RunFlow {
     if (!this.adjacent().includes(node)) return rejected();
     this.run.currentNode = node;
     revealNode(this.run.floor, node);
+    pruneFloor(this.run.floor, node);
     return this.enterCurrent();
   }
 

@@ -5,7 +5,7 @@
 //   3. quota met: the crystal room when found; otherwise explore until found
 //   4. quota not met: cheapest unvisited Combat/Boss, else cheapest non-Elite, an Elite last
 // Path cost: visited rooms 1, entering unvisited rooms by type. Ties go to the lowest room id.
-import { RoomType, type Node } from './floorGenerator';
+import { RoomType, liveIds, liveNodes, type Node } from './floorGenerator';
 import { neighborsOf, type RunFlow } from './runFlow';
 
 export interface AutoParams {
@@ -66,9 +66,10 @@ export function autoSearch(flow: RunFlow, p: AutoParams): { dist: number[]; prev
   const prev = new Array<number>(n).fill(-1);
   const done = new Array<boolean>(n).fill(false);
   dist[flow.currentNode()] = 0;
-  for (let iter = 0; iter < n; ++iter) {
+  const ids = liveIds(f);
+  for (let iter = 0; iter < ids.length; ++iter) {
     let u = -1;
-    for (let i = 0; i < n; ++i) if (!done[i] && dist[i] !== INT_MAX && (u < 0 || dist[i] < dist[u])) u = i;
+    for (const i of ids) if (!done[i] && dist[i] !== INT_MAX && (u < 0 || dist[i] < dist[u])) u = i;
     if (u < 0) break;
     done[u] = true;
     if (u !== flow.currentNode() && !f.nodes[u].revealed) continue;
@@ -87,7 +88,7 @@ export function autoSearch(flow: RunFlow, p: AutoParams): { dist: number[]; prev
 
 function autoBestUnvisited(flow: RunFlow, dist: number[], pred: (n: Node) => boolean): number {
   let best = -1;
-  for (const n of flow.currentFloor().nodes) {
+  for (const n of liveNodes(flow.currentFloor())) {
     if (n.revealed || !n.known || !pred(n)) continue;
     const d = dist[n.id];
     if (d === INT_MAX) continue;
@@ -103,7 +104,7 @@ function greedyChoice(flow: RunFlow): AutoDecision | undefined {
   const { dist, prev } = autoSearch(flow, { costVisited: 1, costFight: 1, costElite: 1, costOther: 1 });
   const rank = (n: Node): number => n.type === RoomType.Treasure ? 0 : n.type === RoomType.Elite ? 2 : n.type === RoomType.Boss ? 3 : 1;
   let best = -1;
-  for (const n of f.nodes) {
+  for (const n of liveNodes(f)) {
     if (n.revealed || !n.known || dist[n.id] === INT_MAX) continue;
     if (best < 0 || dist[n.id] < dist[best] || (dist[n.id] === dist[best] && rank(n) < rank(f.nodes[best]))) best = n.id;
   }

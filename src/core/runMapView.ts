@@ -2,7 +2,7 @@
 //   * only known rooms are listed (visited ones plus their neighbours); type is shown for every known room
 //   * a visited room shows all its doors; a known, unvisited room only the doors to visited rooms
 //   * crystal icon only once the crystal is found
-import { RoomType, kDirCount } from './floorGenerator';
+import { RoomType, kDirCount, liveNodes } from './floorGenerator';
 import type { RunFlow } from './runFlow';
 
 export interface RoomView {
@@ -93,7 +93,7 @@ export function buildMapView(flow: RunFlow): MapView {
       v.exits.push({ dir: d, node: nb, type: c.type, silver: c.silver === true, copper: c.copper === true });
     }
   }
-  for (const n of f.nodes) {
+  for (const n of liveNodes(f)) {
     if (!n.known && !n.revealed) continue;
     const doors: [boolean, boolean, boolean, boolean] = [false, false, false, false];
     for (let d = 0; d < kDirCount; ++d) {
