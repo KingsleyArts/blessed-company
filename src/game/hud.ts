@@ -337,6 +337,12 @@ export class Hud {
       this.hideUnusedFaces();
       return;
     }
+    if (this.opts.testing && this.menuOpen() && this.menu.page === 'tuning') {   // the tuning menu is a page of its own: nothing else is drawn behind it
+      this.tuneLayout = undefined;
+      this.drawTune(L, S);
+      this.hideUnusedFaces();
+      return;
+    }
     this.drawTopBar(L, S);
     this.drawButtons(L, S);
     this.drawBossBar(L, S);
@@ -346,7 +352,6 @@ export class Hud {
     this.drawHeroInfo(L, S);
     this.drawRoomControls(L, S);
     this.tuneLayout = undefined;
-    if (this.opts.testing && this.menuOpen() && this.menu.page === 'tuning') this.drawTune(L, S);
     this.drawPortraits(L, S);
     this.drawGearToast(L, S);
     const picking = this.drawCardPick(L, S);
@@ -1567,12 +1572,7 @@ ${text}`);
     const S = this.scale, W = this.viewW, H = this.viewH, g = this.gPause;
     const full = new Rect(0, 0, W, H);
     const page = this.menu.page;
-    if (page === 'tuning') {   // the tuning panel is drawn by drawTune; no darkening so its changes can be seen
-      const back = new Rect(8 * S, 8 * S, 110 * S, 32 * S);
-      this.pauseButton('pm.back', 'Back', back, S);
-      this.pauseHit(back, () => { this.menu.back(); });
-      return;
-    }
+    if (page === 'tuning') return;   // the tuning panel is a page of its own, drawn by drawTune (it has its own Close button)
     box(g, full, 0x000000, pauseDim.alpha);
     this.pauseHit(full, () => undefined, 20);   // the darkened screen takes every click
     const pad = 14 * S, rowH = 44 * S, gap = 8 * S, titleH = 38 * S, helpH = 64 * S;
@@ -1638,7 +1638,9 @@ ${text}`);
     const unit = units ? units[Math.min(this.tuneUnit[this.tuneTab] ?? 0, units.length - 1)] : undefined;
     const rows = kTune.map((d, i) => ({ d, i })).filter((r) => r.d.tab === this.tuneTab && (unit === undefined || r.d.unit === unit))
       .sort((a, b) => tuneOrder(a.d) - tuneOrder(b.d));
-    const area = L.roomArea;
+    const area = new Rect(0, 0, this.viewW, this.viewH);   // the whole screen: nothing of the game shows through
+    box(this.g, area, lin(0.03, 0.03, 0.05), 1);
+    this.hit(area, 1, () => undefined);
     // Long tabs (Sprites) lay their rows out in two columns so the panel still fits a phone held sideways.
     const cols = rows.length > (units ? 4 : 6) ? 2 : 1;   // a unit block sits under the unit chips, so it goes to two columns sooner
     const perCol = Math.ceil(rows.length / cols);
@@ -1647,10 +1649,15 @@ ${text}`);
     const pad = rowH * 0.5;
     const h = pad + rowH * 1.2 + rowH * 1.1 + (units ? rowH * 2.1 : 0) + perCol * rowH * 1.15 + rowH * 1.4 + rowH * 1.4 + rowH * 1.2 + rowH + pad;
     const panel = new Rect(area.x + (area.w - w) / 2, area.y + Math.max(0, (area.h - h) / 2), w, Math.min(h, area.h));
-    box(this.g, panel, lin(0.03, 0.03, 0.05), 0.93);
+    box(this.g, panel, lin(0.03, 0.03, 0.05), 1);
     outline(this.g, panel, lin(1, 0.82, 0.35), 2);
     this.hit(panel, 2, () => undefined);   // swallow clicks on the panel
-    const title = new Rect(panel.x + pad, panel.y + pad * 0.5, panel.w - 2 * pad, rowH * 1.1);
+    const closeW = rowH * 3.4;
+    const close = new Rect(panel.right() - pad - closeW, panel.y + pad * 0.5, closeW, rowH * 1.1);
+    this.frame(close, lin(0.3, 0.1, 0.1), 0.97, close.contains(this.mouse.x, this.mouse.y), false);
+    this.texts.centered('tu.close', 'Close', close, kBaseFontPx * 1.2 * S, kTextLight);
+    this.hit(close, 3, () => this.runPauseAction('continue'));
+    const title = new Rect(panel.x + pad, panel.y + pad * 0.5, panel.w - 2 * pad - closeW - pad * 0.5, rowH * 1.1);
     this.texts.fit('tu.title', 'Tuning (testing builds only): changes apply live, enemy stats from the next spawn', title, kBaseFontPx * 1.2 * S, lin(1, 0.9, 0.5));
     const nt = kTuneTabs.length;
     const tw = (panel.w - 2 * pad - pad * 0.5 * (nt - 1)) / nt;
