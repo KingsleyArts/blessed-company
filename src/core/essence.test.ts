@@ -440,10 +440,10 @@ describe('essence', () => {
   // this data, Nov 18): the port must reproduce them exactly, which covers RunFlow, RunAuto, RunBot, the sidebar and CombatSim together.
   // Beta: a floor is a route of eight rooms with no way back, so these were re-recorded (the native port numbers are retired).
   const kNativeDistribution = [
-    'bot 20 seeds, first run Warrior+Mage, no spending: wipes 20 wins 0, avg rooms cleared 16.80, avg ranks 0.0, avg essence spent 0; floors: F1 x1 F2 x6 F3 x4 F4 x7 F5 x2',
-    'bot 20 seeds, first run Warrior+Mage, spending: wipes 20 wins 0, avg rooms cleared 20.05, avg ranks 86.2, avg essence spent 479; floors: F1 x1 F2 x7 F3 x1 F4 x3 F5 x5 F6 x3',
-    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 21.80, avg ranks 0.0, avg essence spent 0; floors: F2 x1 F3 x7 F4 x9 F5 x3',
-    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 23.90, avg ranks 118.1, avg essence spent 639; floors: F2 x2 F3 x5 F4 x5 F5 x7 F6 x1',
+    'bot 20 seeds, first run Warrior+Mage, no spending: wipes 20 wins 0, avg rooms cleared 19.35, avg ranks 0.0, avg essence spent 0; floors: F3 x5 F4 x10 F5 x4 F6 x1',
+    'bot 20 seeds, first run Warrior+Mage, spending: wipes 20 wins 0, avg rooms cleared 18.75, avg ranks 85.3, avg essence spent 460; floors: F2 x3 F3 x1 F4 x10 F5 x6',
+    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 19.70, avg ranks 0.0, avg essence spent 0; floors: F3 x5 F4 x12 F5 x3',
+    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 20.75, avg ranks 106.5, avg essence spent 564; floors: F3 x5 F4 x10 F5 x4 F6 x1',
   ];
   it('bot_distribution_matches_native', () => {
     const lines: string[] = [];

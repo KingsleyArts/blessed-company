@@ -10,7 +10,7 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { EssenceSidebar } from './essenceSidebar';
 import { DamageTag, kNoUnit, type UnitId } from './eventBus';
 import {
-  Dir, EnemyType, RoomType, defaultConfig, dirDx, dirDy, generate, kDirCount, kEnemyTypeCount, makeConfig, oppositeDir,
+  Dir, EnemyType, RoomType, defaultConfig, generate, kDirCount, kEnemyTypeCount, makeConfig, oppositeDir,
 } from './floorGenerator';
 import { applyGearToSim } from './gearApply';
 import { cloneMeta, kMetaMaxGold, makeMeta, metaEquals, parseMeta, resetProgress, serializeMeta, type MetaSave } from './metaSave';
@@ -1074,12 +1074,12 @@ describe('run', () => {
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
     // Beta (a route of eight rooms a floor, no way back): the distribution changed from the native port; these are the beta numbers.
     const native = [
-      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 19, avg gold 212, avg fights 17.8',
-      '  floor reached: F1 x1 F2 x6 F3 x4 F4 x7 F5 x2',
-      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x9 Grunt x9',
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 263, avg fights 22.8',
-      '  floor reached: F2 x1 F3 x7 F4 x9 F5 x3',
-      '  cause of death (enemy that killed the first party member to fall): Brute x14 Grunt x6',
+      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 20, avg gold 309, avg fights 20.4',
+      '  floor reached: F3 x5 F4 x10 F5 x4 F6 x1',
+      '  cause of death (enemy that killed the first party member to fall): Brute x10 Grunt x10',
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 302, avg fights 20.7',
+      '  floor reached: F3 x5 F4 x12 F5 x3',
+      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x11 Grunt x7',
     ];
     const got = [...BotRunsOver20Seeds(false), ...BotRunsOver20Seeds(true)];
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);
@@ -1106,7 +1106,7 @@ describe('run', () => {
     const cfg = defaultRunConfig();
     const line = `rescue fight Warrior+Priest+Mage (+${cfg.rescueExtraEnemies} ${enemyTypeName(cfg.rescueExtraType)} on the node's pack): ` +
       `carried HP 40-100% -> won ${fmtF(100 * rate, 0)}% of ${reached} | full HP ${fmtF(100 * full, 0)}% | carried HP 20-60% ${fmtF(100 * low, 0)}%`;
-    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 96% of 50 | full HP 96% | carried HP 20-60% 94%";
+    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 96% of 50 | full HP 98% | carried HP 20-60% 92%";
     CHECK(line === native, `${line}\n  !=\n${native}`);
     CHECK(reached === 50);
     CHECK(rate >= 0.7);
@@ -1135,8 +1135,6 @@ describe('run', () => {
         ++doors;
         CHECK(e.kind !== EntryKind.Rejected);
         CHECK(g.currentNode() === to);
-        const n = g.currentFloor().nodes[to];
-        CHECK(n.gx === start.gx + dirDx(d as Dir) && n.gy === start.gy + dirDy(d as Dir));
         if (g.fightPending()) WinPending(g);
         CHECK(g.moveDirection(oppositeDir(d as Dir)).kind === EntryKind.Rejected);   // no way back, ever
         CHECK(g.currentNode() === to);
@@ -1457,7 +1455,7 @@ describe('run', () => {
       flow.start(seed, true);
       WinPending(flow);
       const f = flow.currentFloor();
-      const crystal = f.nodes.find((n) => n.hasCrystal)!.id;
+      const crystal = f.nodes.find((n) => n.hasCrystal && n.type === RoomType.Combat)!.id;   // any last room holds the crystal; this one is fought through
       CHECK(!flow.inCrystalRoom());
       CHECK(!flow.canTeleport() && flow.teleportRefusal() === 'the crystal has not been found yet');
       // On the way down the route no room is the crystal room and Ascend is refused in each.

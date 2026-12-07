@@ -13,7 +13,7 @@ describe('floor size setting', () => {
   });
 
   it('clamps to whole numbers with each max at least its min', () => {
-    expect(normalizeFloorSize({ min: 12.7, max: 4, tutorialMin: -3, tutorialMax: 99 })).toEqual({ min: 12, max: 12, tutorialMin: 1, tutorialMax: 40 });
+    expect(normalizeFloorSize({ min: 12.7, max: 4, tutorialMin: -3, tutorialMax: 99 })).toEqual({ min: 10, max: 10, tutorialMin: 1, tutorialMax: 10 });
   });
 
   it('a change mid-run leaves the current floor alone', () => {

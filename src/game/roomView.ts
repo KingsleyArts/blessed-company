@@ -119,12 +119,26 @@ export class RoomView implements TransitionHook {
   }
 
   // ---------------------------------------------------------------- modules
-  private moduleOrigin(node: number): { x: number; y: number } {
+  /** Where each room near the party sits, in room-sized steps. A room is placed by the door it is seen through (north, east, south or west of the
+   *  room the party is in), not by a fixed spot on the floor: two doors can lead into one room, so a room has no single spot. */
+  private cell = new Map<number, { x: number; y: number }>();
+  private layoutAround(center: number): void {
     const f = this.floorRef;
-    if (!f || this.centerNode < 0 || node < 0) return { x: 0, y: 0 };
-    const c = f.nodes[this.centerNode];
-    const n = f.nodes[node];
-    return { x: (n.gx - c.gx) * kPitchX, y: (n.gy - c.gy) * kPitchY };
+    if (!f) return;
+    const c = this.cell.get(center) ?? { x: 0, y: 0 };
+    this.cell.set(center, c);
+    f.nodes[center].door.forEach((id, d) => {
+      if (id < 0) return;
+      const v = dirVec(d);
+      this.cell.set(id, { x: c.x + v.x, y: c.y + v.y });
+    });
+    for (const m of this.modules.values()) { const q = this.cell.get(m.node); if (q) { m.gx = q.x; m.gy = q.y; } }
+  }
+
+  private moduleOrigin(node: number): { x: number; y: number } {
+    const a = this.cell.get(this.centerNode), b = this.cell.get(node);
+    if (!a || !b) return { x: 0, y: 0 };
+    return { x: (b.x - a.x) * kPitchX, y: (b.y - a.y) * kPitchY };
   }
 
   private buildModule(node: number): Module {
@@ -152,6 +166,7 @@ export class RoomView implements TransitionHook {
     const f = this.floorRef;
     if (!f) return;
     const want = [node, ...f.nodes[node].door.filter((d) => d >= 0)];
+    this.layoutAround(node);
     for (const id of want) {
       if (!this.modules.has(id)) {
         const m = this.buildModule(id);
@@ -160,6 +175,7 @@ export class RoomView implements TransitionHook {
       }
       this.modules.get(id)!.target = id === node ? 1 : kDim;
     }
+    this.layoutAround(node);
     this.dirty = true;
   }
 
@@ -173,6 +189,7 @@ export class RoomView implements TransitionHook {
   rebuildForRun(): void {
     this.abortTransition();
     this.modules.clear();
+    this.cell.clear();
     const flow = this.rm.getFlow();
     if (!flow.active() && !this.floorRef) return;
     if (flow.active()) {
@@ -300,6 +317,7 @@ export class RoomView implements TransitionHook {
       this.modules.set(id, m);
     }
     this.pruneModulesAround(this.centerNode);
+    this.layoutAround(this.centerNode);
     this.dirty = true;
   }
 

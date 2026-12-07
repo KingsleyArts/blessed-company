@@ -120,7 +120,7 @@ describe('the teleport crystal', () => {
     const flow = rm.getFlow();
     flow.onFightFinished(FightResult.Won);
     const cp = flow.checkpoint();
-    const cn = flow.currentFloor().nodes.find((n) => n.hasCrystal)!.id;
+    const cn = flow.currentFloor().nodes.find((n) => n.hasCrystal && n.type === RoomType.Combat)!.id;
     cp.currentNode = cn;
     cp.crystalFound = true;
     cp.floorKills = 0;

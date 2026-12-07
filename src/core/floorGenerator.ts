@@ -48,8 +48,12 @@ export interface Node {
   depth: number;
   /** The room this one is entered from (-1 for the start). Its door is locked behind the party. */
   parent: number;
-  /** The door (Dir) the party comes in by, a wall once inside; -1 for the start room. */
+  /** The first door (Dir) the party can come in by, a wall once inside; -1 for the start room. */
   entryDir: number;
+  /** Every room one step shallower with a door into this one (a room can be reached from two doors of the layer before it). */
+  parents: number[];
+  /** Every door (Dir) that leads back to those rooms: all of them are walls once the party is inside. */
+  backDirs: number[];
   /** A Treasure room whose chest is silver (an Essence pick) instead of gold (a weapon or armor upgrade); director Nov 29. */
   silver?: boolean;
   /** A Treasure room whose chest is copper: it opens a rank-up window on Essences the party already owns (director Nov 29). */
@@ -178,7 +182,7 @@ export const makeConfig = (over: Partial<Config> = {}): Config => ({ ...defaultC
 /** The floor size rolls (testing builds tune them). Counts are main rooms; the generator adds dead-end side rooms on top. */
 export interface FloorSize { min: number; max: number; tutorialMin: number; tutorialMax: number }
 export const kFloorSizeLow = 1;
-export const kFloorSizeHigh = 40;
+export const kFloorSizeHigh = 10;   // every room has two or more doors on, so a floor holds about two to the power of this many rooms
 
 export function floorSizeOf(c: Config): FloorSize {
   return { min: c.roomCountMin, max: c.roomCountMax, tutorialMin: c.tutorialRoomCountMin, tutorialMax: c.tutorialRoomCountMax };
@@ -305,7 +309,7 @@ function newNode(): Node {
   return {
     id: 0, gx: 0, gy: 0, type: RoomType.Combat, door: [-1, -1, -1, -1], next: [], pack: emptyPack(),
     hasReinforcements: false, reinforcements: emptyPack(), hasCrystal: false, revealed: false, known: false,
-    isStart: false, shape: 0, isDeadEnd: false, isRescueRoom: false, depth: 1, parent: -1, entryDir: -1,
+    isStart: false, shape: 0, isDeadEnd: false, isRescueRoom: false, depth: 1, parent: -1, entryDir: -1, parents: [], backDirs: [],
   };
 }
 
@@ -317,27 +321,27 @@ function newFloor(): Floor {
   };
 }
 
-/** A soft limit on the rooms a floor holds. A floor is a tree (one path to follow, with side choices), so many levels of wide doors could
- *  grow large; once the floor cannot afford more, every new room has a single way on, which keeps it small without closing a route. */
-export const kRouteNodeCap = 90;
+const kCornerOrThreeWay: readonly number[] = kShapeMasks.slice(1, 9);   // start room shapes: two adjacent doors or three
+const kThreeDoorChance = 0.15;   // a room with a third door on
 
-// Shapes (door masks) with at least two openings: one is the way back, the rest lead on.
-const kNonDeadEndShapes: readonly number[] = kShapeMasks.slice(0, kNonDeadEndShapeCount);
-const kDeadEndShapes: readonly number[] = kShapeMasks.slice(kNonDeadEndShapeCount);
-
-/** Beta route generator. Rooms form a tree: the start room, then every door leads to a different room one step deeper. Each room has one
- *  door back (entryDir, shown locked once the party is inside; it is never a way to go) and one to three doors on. Rooms are never shared
- *  between routes, so there is no way to reach an earlier room. Every route is exactly `roomCount` rooms long and ends in a room with the
- *  teleport crystal and no door on. */
+/** Beta route generator. Rooms form a tree: the start room, then every door leads to a different room one step deeper. Every room before the
+ *  last layer has two or three doors on (one is never a choice) and one door back, which is a wall once the party is inside, so there is no
+ *  way back. Once the room before the last is entered, every exit is a dead end holding the teleport crystal, whatever its room type. The
+ *  floor grows with the doors (about two to the power of the rooms deep); only the route the party takes is ever entered.
+ *  Rescue floor: the start room has the single door to the rescue Elite. */
 function buildRoute(f: Floor, rng: Rng, roomCount: number, rescueLayout: boolean): void {
   const nodes: Node[] = [];
   const make = (parent: Node | undefined, dir: number): Node => {
     const n = newNode();
     n.id = nodes.length;
     if (parent) {
+      const back = oppositeDir(dir as Dir);
       n.parent = parent.id;
+      n.parents = [parent.id];
       n.depth = parent.depth + 1;
-      n.entryDir = oppositeDir(dir as Dir);
+      n.entryDir = back;
+      n.backDirs = [back];
+      n.shape = kDirBit(back);
       n.gx = parent.gx + dirDx(dir as Dir);
       n.gy = parent.gy + dirDy(dir as Dir);
     }
@@ -346,29 +350,24 @@ function buildRoute(f: Floor, rng: Rng, roomCount: number, rescueLayout: boolean
   };
   const start = make(undefined, 0);
   start.isStart = true;
-  // The start has no way back: any shape with two or more doors (a single door on the rescue floor, where it leads to the rescue room).
-  if (roomCount <= 1) start.shape = kDeadEndShapes[rng.nextInt(0, kDeadEndShapes.length - 1)];
-  else if (rescueLayout) start.shape = kDeadEndShapes[rng.nextInt(0, kDeadEndShapes.length - 1)];
-  else {
-    const open = kNonDeadEndShapes.filter((m) => shapeOpenCount(m) <= 3);   // one to three doors on, as every other room
-    start.shape = open[rng.nextInt(0, open.length - 1)];
-  }
+  const startMask = roomCount <= 1 ? kDirBit(Dir.East) : rescueLayout ? kDirBit(rng.nextInt(0, 3) as Dir) : kCornerOrThreeWay[rng.nextInt(0, kCornerOrThreeWay.length - 1)];
+  start.shape = startMask;
   const queue: Node[] = [start];
   for (let qi = 0; qi < queue.length; qi++) {
     const n = queue[qi];
     if (n.depth >= roomCount) continue;
-    for (let d = 0; d < kDirCount; d++) {
-      if (!(n.shape & kDirBit(d as Dir)) || d === n.entryDir) continue;
+    let doors: number[];
+    if (n.isStart) doors = [0, 1, 2, 3].filter((d) => (startMask >> d) & 1);
+    else {
+      const free = [0, 1, 2, 3].filter((d) => d !== n.entryDir);
+      for (let i = free.length - 1; i > 0; --i) { const j = rng.nextInt(0, i); [free[i], free[j]] = [free[j], free[i]]; }
+      doors = free.slice(0, rng.chance(kThreeDoorChance) ? 3 : 2).sort((x, y) => x - y);
+    }
+    for (const d of doors) {
       const c = make(n, d);
       n.door[d] = c.id;
       n.next.push(c.id);
-      if (c.depth >= roomCount) c.shape = kDirBit(c.entryDir as Dir);   // the last room: only the door it came in by
-      else {
-        // Wide doors only while the floor can still afford them: every room waiting to be opened needs at least one more room per level left.
-        const crowded = nodes.length + (queue.length - qi + 3) * (roomCount - c.depth) > kRouteNodeCap;
-        const cand = kNonDeadEndShapes.filter((m) => (m & kDirBit(c.entryDir as Dir)) !== 0 && (!crowded || shapeOpenCount(m) === 2));
-        c.shape = cand[rng.nextInt(0, cand.length - 1)];
-      }
+      n.shape |= kDirBit(d as Dir);
       queue.push(c);
     }
   }
@@ -461,7 +460,6 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
     const before = sibs.slice(0, sibs.indexOf(n));
     let t = rng.pickWeighted(weights, kRollableRoomTypes) as RoomType;
     const lastOfGroup = before.length === sibs.length - 1;
-    if (last(n)) t = RoomType.Combat;   // the crystal room is fought through, then Ascend
     if (t === RoomType.Elite && (!elitesAllowed || routeElites[parent.id] >= eliteCap || parent.type === RoomType.Elite
       || (lastOfGroup && before.every((b) => b.type === RoomType.Elite)))) t = RoomType.Combat;
     if (t === RoomType.Treasure && (parent.type === RoomType.Treasure || (lastOfGroup && before.every((b) => b.type === RoomType.Treasure)))) t = RoomType.Combat;
@@ -525,6 +523,15 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
       }, used);
       if (at >= 0) used.push(at);
     });
+  }
+
+  // --- 2e. Every set of doors keeps an ordinary fight among them: Elites, shops and chests are only ever a choice. (A room reached from two
+  // doors was typed by its first parent, so the other parent's doors are checked here.)
+  for (const n of f.nodes) {
+    if (n.next.length === 0 || n.next.some((id) => f.nodes[id].type === RoomType.Combat)) continue;
+    const kids = n.next.map((id) => f.nodes[id]).filter((c) => !c.isRescueRoom);
+    const pick = kids.find((c) => c.type === RoomType.Elite) ?? kids.find((c) => c.type === RoomType.Treasure) ?? kids[0];
+    if (pick) { pick.type = RoomType.Combat; pick.silver = undefined; pick.copper = undefined; }
   }
 
   // --- 3. Enemy packs and reinforcement waves

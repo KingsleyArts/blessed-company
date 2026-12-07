@@ -12,7 +12,7 @@ describe('debug menu: Rooms tab', () => {
   it('one number sets every floor, clamped to a sensible range', () => {
     expect(floorSizeForRooms(5)).toEqual({ min: 5, max: 5, tutorialMin: 5, tutorialMax: 5 });
     expect(floorSizeForRooms(0).min).toBe(1);
-    expect(floorSizeForRooms(500).max).toBe(40);
+    expect(floorSizeForRooms(500).max).toBe(10);
     expect(floorSizeForRooms(6.9).min).toBe(6);
   });
 });

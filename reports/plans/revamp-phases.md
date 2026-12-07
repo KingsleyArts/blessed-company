@@ -4,7 +4,7 @@ Beta starts on branch `beta` from the Phaser build tagged `beta-baseline`. One b
 
 ## Phase 1: Room-by-room floors (BUILT, awaiting director review)
 
-Route generator (built): a tree of rooms by depth, 8 deep by default (Rooms tab setting). Room shapes are kept. Clearing a room opens its forward doorways, each marked with the room-type icon. The way you came is walled for good, there are no dead ends, and only the 8th room holds the crystal. Elites and shops are optional doors. A floor can generate up to about 90 rooms in the tree; the player walks 8.
+Route generator (built): a tree of rooms by depth, 8 deep by default (Rooms tab setting, 1-10). Room shapes are kept. Every room before the last has two or three doors on, so there is always a choice. Clearing a room opens its forward doorways, each marked with the room-type icon. The way you came is walled for good. Once the 7th room is entered every exit is a dead end holding the crystal, whatever its room type. The floor grows with the doors (a floor can hold several hundred rooms; only the route walked is entered). Elites and shops are optional doors.
 - Rooms seal until cleared; the player chooses the next room; a floor ends after a set number of rooms.
 - Crystal becomes cosmetic; the kill quota goes.
 - Mini-map removed.

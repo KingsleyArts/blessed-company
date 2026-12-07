@@ -1,8 +1,8 @@
-// Beta route generator: a floor is a tree of rooms, one path per route, every route the same length, the crystal in every last room.
+// Beta route generator: a floor is layers of rooms, every route the same length, two or more doors in every room before the last, the crystal in every last room.
 import { describe, expect, it } from 'vitest';
 import {
-  Dir, EnemyType, RoomType, defaultConfig, doorDistances, generate, kDirBit, kDirCount, kRouteNodeCap, makeConfig, oppositeDir,
-  shapeOpenCount, type Floor,
+  Dir, EnemyType, RoomType, defaultConfig, doorDistances, generate, kDirBit, kDirCount, makeConfig, oppositeDir,
+  type Floor,
 } from './floorGenerator';
 
 const seeds = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1);
@@ -27,37 +27,46 @@ describe('route generator', () => {
     });
   });
 
-  it('is a tree: one parent each, depth one more than the parent, one locked door in, no way back', () => {
+  it('is layered: each room one layer deeper than the rooms it is entered from, and every way back is a wall', () => {
     forEachFloor(300, 3, cfgPriest(), (f) => {
       expect(f.nodes[f.startNode].parent).toBe(-1);
       expect(f.nodes[f.startNode].depth).toBe(1);
       expect(f.nodes[f.startNode].entryDir).toBe(-1);
-      const childCount = new Map<number, number>();
+      expect(f.nodes[f.startNode].parents).toEqual([]);
+      const inCount = new Map<number, number>();
       for (const n of f.nodes) {
+        for (const c of n.next) inCount.set(c, (inCount.get(c) ?? 0) + 1);
         if (n.isStart) continue;
-        const p = f.nodes[n.parent];
-        expect(n.depth).toBe(p.depth + 1);
-        // The parent's door in direction d leads here, and the way back is the opposite door, which is never a door to anywhere.
-        expect(p.door[oppositeDir(n.entryDir as Dir)]).toBe(n.id);
-        expect(n.door[n.entryDir]).toBe(-1);
-        expect(n.shape & kDirBit(n.entryDir as Dir)).not.toBe(0);
-        expect(n.next).not.toContain(n.parent);
-        childCount.set(p.id, (childCount.get(p.id) ?? 0) + 1);
+        expect(n.parents.length).toBeGreaterThanOrEqual(1);
+        expect(n.parents.length).toBeLessThanOrEqual(3);
+        expect(n.parents).toContain(n.parent);
+        expect(n.backDirs.length).toBe(n.parents.length);
+        expect(new Set(n.backDirs).size).toBe(n.backDirs.length);
+        n.parents.forEach((pid, i) => {
+          const p = f.nodes[pid];
+          expect(n.depth).toBe(p.depth + 1);
+          // The parent's door in direction d leads here; the way back is the opposite door, which is never a door to anywhere.
+          expect(p.door[oppositeDir(n.backDirs[i] as Dir)]).toBe(n.id);
+          expect(n.door[n.backDirs[i]]).toBe(-1);
+          expect(n.shape & kDirBit(n.backDirs[i] as Dir)).not.toBe(0);
+          expect(n.next).not.toContain(pid);
+        });
       }
       for (const n of f.nodes) {
         expect(n.next.length).toBe(n.door.filter((d) => d >= 0).length);
-        expect(childCount.get(n.id) ?? 0).toBe(n.next.length);
+        expect(new Set(n.next).size).toBe(n.next.length);
+        expect(inCount.get(n.id) ?? 0).toBe(n.parents.length);
         for (let d = 0; d < kDirCount; d++) if (n.door[d] >= 0) expect(n.shape & kDirBit(d as Dir)).not.toBe(0);
-        for (const c of n.next) expect(f.nodes[c].parent).toBe(n.id);
+        for (const c of n.next) expect(f.nodes[c].parents).toContain(n.id);
       }
     });
   });
 
-  it('has no dead ends before the last room, and the last rooms have no door on', () => {
+  it('every room before the last offers two or more different doors on, so there is always a choice; the last rooms have none', () => {
     forEachFloor(300, 3, cfgPriest(), (f) => {
       for (const n of f.nodes) {
         if (n.depth < f.routeLength) {
-          expect(n.next.length).toBeGreaterThanOrEqual(1);
+          expect(n.next.length).toBeGreaterThanOrEqual(2);
           expect(n.next.length).toBeLessThanOrEqual(3);
           expect(n.isDeadEnd).toBe(false);
           expect(n.hasCrystal).toBe(false);
@@ -65,10 +74,9 @@ describe('route generator', () => {
           expect(n.next.length).toBe(0);
           expect(n.isDeadEnd).toBe(true);
           expect(n.hasCrystal).toBe(true);
-          expect(shapeOpenCount(n.shape)).toBe(1);
         }
       }
-      expect(f.nodes.some((n) => n.depth === f.routeLength)).toBe(true);
+      expect(f.nodes.filter((n) => n.depth === f.routeLength).length).toBeGreaterThanOrEqual(2);
     });
   });
 
@@ -84,7 +92,7 @@ describe('route generator', () => {
   });
 
   it('the setting changes the length of every route', () => {
-    for (const rooms of [1, 2, 3, 5, 12]) {
+    for (const rooms of [1, 2, 3, 5, 9]) {
       forEachFloor(40, 3, cfgPriest({ roomCountMin: rooms, roomCountMax: rooms }), (f) => {
         expect(Math.max(...f.nodes.map((n) => n.depth))).toBe(rooms);
         expect(f.nodes.filter((n) => n.hasCrystal).every((n) => n.depth === rooms)).toBe(true);
@@ -95,10 +103,26 @@ describe('route generator', () => {
     expect([...rolled].sort()).toEqual([4, 5, 6, 7]);
   });
 
-  it('stays small: the room count is capped', () => {
-    let biggest = 0;
-    forEachFloor(300, 3, cfgPriest({ roomCountMin: 12, roomCountMax: 12 }), (f) => { biggest = Math.max(biggest, f.nodes.length); });
-    expect(biggest).toBeLessThanOrEqual(2 * kRouteNodeCap);
+  it('grows with the doors: about two rooms for every room before, and no more than three', () => {
+    forEachFloor(40, 3, cfgPriest(), (f) => {
+      expect(f.nodes.length).toBeGreaterThanOrEqual(2 ** 8 - 1);
+      expect(f.nodes.length).toBeLessThanOrEqual(3 ** 8);
+      expect(f.nodes.filter((n) => n.depth === f.routeLength).length).toBeGreaterThanOrEqual(2 ** 7);
+    });
+  });
+
+  it('every exit of the seventh room is a dead end with the crystal, whatever its type', () => {
+    const types = new Set<RoomType>();
+    forEachFloor(200, 5, cfgPriest({ eliteMinFloor: 1, chestSchedule: false }), (f) => {
+      for (const n of f.nodes) {
+        if (n.depth !== f.routeLength) continue;
+        expect(n.hasCrystal).toBe(true);
+        expect(n.next.length).toBe(0);
+        types.add(n.type);
+      }
+    });
+    expect(types.has(RoomType.Combat)).toBe(true);
+    expect(types.has(RoomType.Elite)).toBe(true);
   });
 
   it('the boss floor is the arena and the crystal room behind it', () => {
@@ -140,7 +164,7 @@ describe('route generator', () => {
     });
   });
 
-  it('Elites are a choice: never the last room, one door of each group stays open for a fight, a route holds a few at most', () => {
+  it('Elites are a choice: one door of each group stays open for a fight, a route holds a few at most', () => {
     const cfg = cfgPriest({ eliteMinFloor: 1 });
     let elites = 0;
     forEachFloor(300, 5, cfg, (f) => {
@@ -148,7 +172,6 @@ describe('route generator', () => {
       for (const n of f.nodes) {
         if (n.type === RoomType.Elite) {
           elites++;
-          expect(n.depth).toBeLessThan(f.routeLength);
           expect(f.nodes[n.parent]?.type).not.toBe(RoomType.Elite);
           let onRoute = 0;
           for (let c: number = n.id; c >= 0; c = f.nodes[c].parent) if (f.nodes[c].type === RoomType.Elite) onRoute++;
@@ -156,7 +179,6 @@ describe('route generator', () => {
         }
         if (n.next.length > 0) expect(n.next.some((c) => f.nodes[c].type !== RoomType.Elite)).toBe(true);
       }
-      for (const n of f.nodes) if (n.depth === f.routeLength) expect(n.type).toBe(RoomType.Combat);
     });
     expect(elites).toBeGreaterThan(0);
   });
