@@ -153,9 +153,9 @@ describe('floor generator (ported C++ rules)', () => {
     CHECK((starts.size) === (9), "expect(starts.size).toBe(9)");
   });
 
-  it('non-dead-end room count equals the roll (10-20); dead ends come on top; the whole range is rolled', () => {
+  it('non-dead-end room count equals the roll (8 per floor in beta); dead ends come on top', () => {
     const cfg = defaultConfig();
-    CHECK(same([cfg.roomCountMin, cfg.roomCountMax], [10, 20]), "expect([cfg.roomCountMin, cfg.roomCountMax]).toEqual([10, 20])");
+    CHECK(same([cfg.roomCountMin, cfg.roomCountMax], [8, 8]), "expect([cfg.roomCountMin, cfg.roomCountMax]).toEqual([8, 8])");
     const hist = new Map<number, number>();
     forEachFloor(2000, 9, (_s, _fl, f) => {
       if (!isOrdinary(f)) return;
@@ -163,10 +163,9 @@ describe('floor generator (ported C++ rules)', () => {
       const nonDead = f.nodes.length - dead;
       CHECK(nonDead >= cfg.roomCountMin && nonDead <= cfg.roomCountMax, "expect(nonDead >= cfg.roomCountMin && nonDead <= cfg.roomCountMax).toBe(true)");
       CHECK((nonDead) === (f.roomRoll), "expect(nonDead).toBe(f.roomRoll)");
-      CHECK((dead) >= (1), "expect(dead).toBeGreaterThanOrEqual(1)");
       hist.set(nonDead, (hist.get(nonDead) ?? 0) + 1);
     });
-    for (let r = 10; r <= 20; r++) CHECK((hist.get(r) ?? 0) > (0), "expect(hist.get(r) ?? 0).toBeGreaterThan(0)");
+    for (let r = 8; r <= 8; r++) CHECK((hist.get(r) ?? 0) > (0), "expect(hist.get(r) ?? 0).toBeGreaterThan(0)");
   });
 
   it('no opening faces a wall or an empty cell, and no wall faces an opening', () => {
@@ -625,9 +624,9 @@ describe('floor generator: Elites, rescue floor, tutorial floor (ported C++ rule
     CHECK(same([boss, rescue, tutorial], [6000, 1000, 1000]), "expect([boss, rescue, tutorial]).toEqual([6000, 1000, 1000])");
   });
 
-  it('floor 1 without the Priest is a Grunt-only tutorial: smaller roll, no Elites, no waves, small packs', () => {
+  it('floor 1 without the Priest is a Grunt-only tutorial: no Elites, no waves, small packs', () => {
     const cfg = defaultConfig();
-    CHECK(same([cfg.tutorialFloor, cfg.tutorialRoomCountMin, cfg.tutorialRoomCountMax], [1, 5, 8]), "expect([cfg.tutorialFloor, cfg.tutorialRoomCountMin, cfg.tutorialRoomCountMax]).toEqual([1, 5, 8])");
+    CHECK(same([cfg.tutorialFloor, cfg.tutorialRoomCountMin, cfg.tutorialRoomCountMax], [1, 8, 8]), "expect([cfg.tutorialFloor, cfg.tutorialRoomCountMin, cfg.tutorialRoomCountMax]).toEqual([1, 8, 8])");
     const hist = new Map<number, number>();
     let treasure = 0;
     for (let s = 1; s <= 3000; s++) {

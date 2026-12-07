@@ -122,7 +122,7 @@ describe('the teleport crystal', () => {
     expect(flow.restore(cp)).toBe(true);
     expect(flow.quotaMet()).toBe(false);
     expect(rm.crystalInfo()?.state).toBe('idle');
-    while (!flow.quotaMet()) flow.onEnemyKilled();
+    flow.debugClearRequiredRooms();
     expect(rm.crystalInfo()?.state).toBe('ready');
     rm.teleportDelay = 1;
     const floor = flow.getRun().floorNumber;

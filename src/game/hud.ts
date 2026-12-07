@@ -3,14 +3,13 @@
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
 import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
-import { RoomType } from '../core/floorGenerator';
 import { kAutoModes } from '../core/runAuto';
 import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
 import { amountLabel, amountValue, formatBonusChange, formatBuyButton, formatCount, formatValueChange, roomLabel, statDisplayName } from '../core/uiText';
 import {
-  type EssenceLayout, MapGeometry, kVisibleEssenceRows, Rect, UiState, arrowRect, computeEssenceLayout, computeLayout, computeMinimapRegions, computeRoomControls, cooldownFraction,
+  type EssenceLayout, kVisibleEssenceRows, Rect, UiState, arrowRect, computeEssenceLayout, computeLayout, computeMinimapRegions, computeRoomControls, cooldownFraction,
   fillFraction, portraitAt, type Layout,
 } from '../ui/hudLayout';
 import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight, lin, outline } from './draw';
@@ -515,12 +514,6 @@ export class Hud {
     this.g.fillStyle(color, alpha).fillTriangle(pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1]);
   }
 
-  private diamond(cx: number, cy: number, rx: number, ry: number, color: number, alpha = 1): void {
-    this.g.fillStyle(color, alpha).fillPoints([
-      new Phaser.Geom.Point(cx, cy - ry), new Phaser.Geom.Point(cx + rx, cy), new Phaser.Geom.Point(cx, cy + ry), new Phaser.Geom.Point(cx - rx, cy),
-    ], true);
-  }
-
   private currentRoom(): FloorSnapshot['rooms'][number] | undefined {
     return this.snap.rooms.find((r) => r.id === this.snap.currentRoom || r.current);
   }
@@ -779,54 +772,17 @@ export class Hud {
     }
   }
 
-  // ------------------------------------------------------------------------------------------ mini-map
-  private drawRoomIcon(type: RoomType, crystal: boolean, R: Rect, a: number, S: number, key: string, silver = false, copper = false): void {
-    const g = this.g;
-    const cx = R.x + R.w / 2, cy = R.y + R.h / 2;
-    const H = 0.3 * R.h;
-    const th = Math.max(1, 0.12 * R.h);
-    {
-      switch (type) {
-        case RoomType.Combat:
-          g.lineStyle(th, lin(0.92, 0.92, 0.97), a).lineBetween(cx - H, cy - H, cx + H, cy + H).lineBetween(cx - H, cy + H, cx + H, cy - H);
-          break;
-        case RoomType.Elite:
-          this.diamond(cx, cy, 1.15 * H, 1.4 * H, lin(0.95, 0.15, 0.15), a);
-          g.fillStyle(lin(0.1, 0, 0), a).fillRect(cx - 0.5 * H, cy - 0.25 * H, 0.3 * H, 0.3 * H).fillRect(cx + 0.2 * H, cy - 0.25 * H, 0.3 * H, 0.3 * H);
-          break;
-        case RoomType.Treasure:
-          g.fillStyle(silver ? lin(0.78, 0.82, 0.9) : copper ? lin(0.8, 0.45, 0.25) : lin(0.95, 0.72, 0.18), a).fillRect(cx - H, cy - 0.6 * H, 2 * H, 1.3 * H);
-          g.fillStyle(lin(0.45, 0.25, 0.05), a).fillRect(cx - H, cy - 0.15 * H, 2 * H, 0.28 * H);
-          g.fillStyle(silver ? lin(0.95, 0.97, 1) : lin(1, 0.95, 0.6), a).fillRect(cx - 0.18 * H, cy - 0.2 * H, 0.36 * H, 0.38 * H);
-          break;
-        case RoomType.Boss:
-          this.diamond(cx, cy, 1.6 * H, 1.5 * H, lin(0.8, 0.1, 0.35), a);
-          if (R.h >= 14 * S) this.texts.centered(key + 'i', 'B', new Rect(cx - H, cy - H, 2 * H, 2 * H), kBaseFontPx * 0.9 * S, 0xffffff, a, true);
-          break;
-        case RoomType.Exit:
-          this.triangle(cx, cy, 1.2 * H, 0, lin(0.3, 0.95, 0.5), a);
-          break;
-        case RoomType.Shop:   // a gold coin: the goblin's shop
-          g.fillStyle(lin(1, 0.82, 0.2), a).fillCircle(cx, cy, 0.85 * H);
-          g.fillStyle(lin(0.72, 0.5, 0.08), a).fillCircle(cx, cy, 0.5 * H);
-          break;
-      }
-    }
-    if (crystal) {
-      const rr = 0.26 * R.h;
-      this.diamond(R.right() - rr * 0.9, R.y + rr * 1.15, rr, rr * 1.2, lin(0.35, 0.7, 1), a);
-    }
-  }
-
+  // ------------------------------------------------------------------------------------------ rooms panel
+  /** Beta: the Dungeon Map is gone. This panel shows how many of the floor's main rooms are cleared; moving is by the arrow pad. */
   private drawMinimap(L: Layout, S: number): void {
     const run = this.snap.runActive;
-    this.panel(L.minimap, 'Dungeon Map');
+    this.panel(L.minimap, 'Rooms');
     const reg = computeMinimapRegions(L.minimap, S);
     if (!run) {
       this.texts.centered('mm.none', 'No run', reg.map, kBaseFontPx * 0.95 * S, lin(0.5, 0.48, 0.46), 0.6);
       return;
     }
-    // Two framed icons: crossed swords (the kill quota, or the boss on a boss floor) above the crystal. Grey until done.
+    // Two framed icons: crossed swords (the floor's rooms, or the boss on a boss floor) above the crystal. Grey until done.
     const bw = reg.quota.w;
     const swordsDone = this.snap.boss ? this.snap.bossKilled : this.snap.quotaMet;
     const crystalDone = this.snap.crystalFound;
@@ -837,41 +793,24 @@ export class Hud {
     if (crystalDone) blueGem(this.g, boxB.x + bw * 0.5, boxB.y + bw * 0.5, bw * 0.2, bw * 0.3);
     else greyGem(this.g, boxB.x + bw * 0.5, boxB.y + bw * 0.5, bw * 0.2, bw * 0.3);
     plate(this.g, reg.map, S, kHud.well, { edge: kHud.steel, radius: 5 * S, sheen: 0 });
-    const G = new MapGeometry(reg.map, this.snap.cols, this.snap.rows);
-    if (!G.valid()) return;
-    const hoverId = G.roomAt(this.snap.rooms, this.mouse.x, this.mouse.y);
-    for (const r of this.snap.rooms) {
-      const col = r.visited ? kHud.gold : kHud.muted;
-      for (let d = 0; d < 4; ++d) if (r.doors[d]) box(this.g, G.corridor(r.gx, r.gy, d), col, r.visited ? 1 : 0.8);
+    const M = reg.map;
+    if (this.snap.boss || this.snap.roomsRequired <= 0) {
+      this.texts.centered('mm.boss', this.snap.boss ? 'Boss floor' : 'Find the crystal', M, kBaseFontPx * 0.95 * S, lin(0.95, 0.85, 0.6), 1);
+      return;
     }
-    const th = Math.max(1, 1.5 * S);
-    for (const r of this.snap.rooms) {
-      const Q = G.roomRect(r.gx, r.gy);
-      const current = r.id === this.snap.currentRoom || r.current;
-      let fill: number, edge: number, fillA = 1, iconA = 1;
-      if (current) { fill = 0xc99a3c; edge = kHud.goldLit; }
-      else if (r.visited && r.cleared) { fill = lin(0.18, 0.34, 0.24); edge = lin(0.45, 0.72, 0.52); }
-      else if (r.visited) { fill = kHud.plumLit; edge = kHud.gold; }
-      else { fill = kHud.ink; fillA = 0.9; edge = kHud.muted; iconA = 0.6; }
-      if (current) {
-        const gl = 0.09 * G.pitch;
-        box(this.g, new Rect(Q.x - gl, Q.y - gl, Q.w + 2 * gl, Q.h + 2 * gl), lin(1, 0.8, 0.25), 0.3);
-      }
-      box(this.g, Q, fill, fillA);
-      outline(this.g, Q, edge, current ? 2 * th : th);
-      this.drawRoomIcon(r.type, r.crystalIcon, Q, iconA, S, `mm${r.id}`, r.silver, r.copper);
-      if (current) {
-        const hh = Math.max(3 * S, 0.14 * G.pitch);
-        this.triangle(Q.x + Q.w / 2, Q.y - 0.12 * G.pitch - hh / 2, hh, 2, lin(1, 0.95, 0.6));
-      } else {
-        const can = !this.snap.fightPending && !this.rm.isTransitioning();
-        if (r.id === hoverId && can) outline(this.g, Q, 0xffffff, 2 * th, 0.95);
-        const id = r.id;
-        this.hit(new Rect(Q.x - 0.06 * G.pitch, Q.y - 0.06 * G.pitch, Q.w + 0.12 * G.pitch, Q.h + 0.12 * G.pitch), 1, () => {
-          if (!this.snap.fightPending) this.rm.moveToRoom(id);
-        });
-      }
+    // One pip per required room: gold when cleared. The text under the pips gives the count.
+    const n = this.snap.roomsRequired;
+    const gap = 3 * S;
+    const pw = Math.max(2 * S, Math.min(0.42 * M.h, (M.w - 2 * gap - (n - 1) * gap) / n));
+    const rowW = n * pw + (n - 1) * gap;
+    const x0 = M.x + (M.w - rowW) / 2, y0 = M.y + 0.2 * M.h;
+    for (let i = 0; i < n; ++i) {
+      const R = new Rect(x0 + i * (pw + gap), y0, pw, pw);
+      const done = i < this.snap.roomsCleared;
+      box(this.g, R, done ? kHud.gold : kHud.ink, done ? 1 : 0.9);
+      outline(this.g, R, done ? kHud.goldLit : kHud.muted, Math.max(1, 1.2 * S));
     }
+    this.texts.centered('mm.count', `${this.snap.roomsCleared} / ${n} rooms`, new Rect(M.x, y0 + pw + 2 * S, M.w, M.bottom() - (y0 + pw + 2 * S)), kBaseFontPx * 0.95 * S, 0xf1ece4, 1);
   }
 
   // ------------------------------------------------------------------------------------------ arrows and Teleport

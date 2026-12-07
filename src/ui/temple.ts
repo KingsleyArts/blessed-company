@@ -9,7 +9,7 @@ import type { TempleItem, TempleSnapshot } from '../core/runManager';
 import type { ExpeditionReport } from '../core/expeditionReport';
 import { kReportCss, reportDamageBody } from './reportView';
 import { formatCount } from '../core/uiText';
-import { buildFloorSizeDebug, type FloorSizeDebug } from './floorSizeDebug';
+import { buildDebugMenu, type FloorSizeDebug } from './debugMenu';
 
 export type TempleTab = 'equipment' | 'heroes' | 'sanctum' | 'vows' | 'report' | 'settings';
 
@@ -716,6 +716,6 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
   slider.addEventListener('input', () => a.volume(Number(slider.value) / 100));
   vol.appendChild(slider);
   set.append(vol, btn(`tp-danger${v.resetArmed ? ' armed' : ''}`, a.reset, v.resetArmed ? 'Tap again to erase all progress' : 'Reset progress'));
-  if (v.floorSize) set.appendChild(buildFloorSizeDebug(v.floorSize));
+  if (v.floorSize) set.appendChild(buildDebugMenu({ floorSize: v.floorSize }));
   return set;
 }

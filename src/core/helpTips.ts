@@ -5,7 +5,7 @@
 export const kHowToPlayLines: readonly string[] = [
   'Pick up to 4 heroes, then Begin Expedition.',
   'Heroes fight alone. You choose the rooms.',
-  'Find the crystal, meet the quota, Ascend.',
+  "Clear a floor's rooms, find the crystal, Ascend.",
   'Spend Faith here. Clear floor 10 to win.',
 ];
 
@@ -15,7 +15,7 @@ export const kTips: Record<TipId, { title: string; text: string }> = {
   party: { title: 'Choose your party', text: 'Pick a hero, then Add to Party. Up to 4 can go. Press Begin Expedition when you are ready.' },
   essence: { title: 'Essences', text: 'Pick 1 of 3. Essences change how your heroes fight, and last for this expedition only.' },
   miracles: { title: 'Miracles', text: 'The gauge fills as your party fights. Tap a miracle, then tap a hero portrait (Heal, Shield) or the ground (Smite).' },
-  crystal: { title: 'Crystal and kill quota', text: 'Find the crystal and defeat enough enemies (the two icons by the map). Then stand in the crystal room and press Ascend.' },
+  crystal: { title: 'Rooms and crystal', text: 'Clear every room on the floor (the Rooms panel counts them, Elite and Shop rooms are optional) and find the crystal. Then stand in the crystal room and press Ascend.' },
 };
 
 export const kTipIds = Object.keys(kTips) as TipId[];
@@ -37,7 +37,7 @@ export class TipTracker {
     this.dismissed = new Set(kTipIds.filter((id) => dismissed.includes(id)));
   }
 
-  /** The tip to show, if any. One at a time: an open Essence pick first, then miracles, then the crystal and quota. */
+  /** The tip to show, if any. One at a time: an open Essence pick first, then miracles, then the crystal and rooms. */
   current(c: TipContext): TipId | undefined {
     if (c.screen === 'heroes') return this.open('party');
     if (c.screen !== 'run') return undefined;

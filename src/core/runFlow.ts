@@ -478,8 +478,18 @@ export class RunFlow {
   isCrystalFound(): boolean { return this.crystalFound; }
   isBossKilled(): boolean { return this.bossKilled; }
   getFloorKills(): number { return this.floorKills; }
-  quota(): number { return this.run.floor.killQuota; }
-  quotaMet(): boolean { return this.run.floor.isBoss ? true : this.floorKills >= this.run.floor.killQuota; }
+  /** Beta: a floor is cleared by clearing its main rooms, not by a kill quota. Elite and Shop rooms are optional; side dead ends too. */
+  requiredRooms(): number[] {
+    const f = this.run.floor;
+    if (f.isBoss) return [];
+    return f.nodes.filter((n) => !n.isDeadEnd && n.type !== RoomType.Elite && n.type !== RoomType.Shop && n.type !== RoomType.Boss).map((n) => n.id);
+  }
+  /** Testing: mark every required room cleared (tests used to spam kills to meet the old quota). */
+  debugClearRequiredRooms(): void { for (const id of this.requiredRooms()) this.markCleared(id); }
+  roomsRequired(): number { return this.requiredRooms().length; }
+  roomsClearedOnFloor(): number { return this.requiredRooms().filter((id) => this.isCleared(id)).length; }
+  quota(): number { return this.roomsRequired(); }
+  quotaMet(): boolean { return this.run.floor.isBoss ? true : this.roomsClearedOnFloor() >= this.roomsRequired(); }
   partyHasPriest(): boolean { return this.run.party.includes(this.cfg.rescueClass); }
   priestRescuedThisRun(): boolean { return this.priestRescued; }
   rescueOutstanding(): boolean { return this.run.floor.rescueNode >= 0 && !this.partyHasPriest(); }
@@ -499,7 +509,7 @@ export class RunFlow {
     if (!this.inCrystalRoom()) return 'the party is not in the crystal room';
     if (this.run.floor.isBoss) {
       if (!this.bossKilled) return 'the boss is not dead';
-    } else if (!this.quotaMet()) return 'the kill quota is not met';
+    } else if (!this.quotaMet()) return 'the floor rooms are not cleared';
     if (this.cfg.rescueRequiredToLeaveFloor && this.rescueOutstanding()) return 'the Priest has not been rescued yet';
     return '';
   }

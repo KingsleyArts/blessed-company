@@ -35,6 +35,9 @@ export interface MapView {
   kills: number;
   quota: number;
   quotaMet: boolean;
+  /** Main rooms cleared and required on this floor (Elite and Shop rooms are optional). */
+  roomsCleared: number;
+  roomsRequired: number;
   crystalFound: boolean;
   crystalRoom: number;
   bossKilled: boolean;
@@ -61,6 +64,8 @@ export function buildMapView(flow: RunFlow): MapView {
     currentRoom: flow.currentNode(),
     kills: flow.getFloorKills(),
     quota: flow.quota(),
+    roomsCleared: flow.roomsClearedOnFloor(),
+    roomsRequired: flow.roomsRequired(),
     quotaMet: flow.quotaMet(),
     crystalFound: flow.isCrystalFound(),
     crystalRoom: flow.isCrystalFound() ? f.crystalNode : -1,

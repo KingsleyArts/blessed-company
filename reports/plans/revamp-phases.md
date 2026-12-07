@@ -2,12 +2,16 @@
 
 Beta starts on branch `beta` from the Phaser build tagged `beta-baseline`. One build only (no separate debug build). Each phase is built, tested (`npm run lint`, `npm run build`, `npm test`), committed and shown to the director before the next starts. Decisions come from the revamp notes; anything marked OPEN needs a director answer before that phase starts.
 
-## Phase 1: Room-by-room floors
+## Phase 1: Room-by-room floors (BUILT, awaiting director review)
 - Rooms seal until cleared; the player chooses the next room; a floor ends after a set number of rooms.
 - Crystal becomes cosmetic; the kill quota goes.
 - Mini-map removed.
 - Touches: `floorGenerator.ts`, `runManager.ts`, `runMapView.ts`, `RunScene.ts`, `data/` floor tables, the auto-run bot and tests.
-- OPEN: rooms per floor (draft 8), room types offered per choice.
+- Built: every floor has 8 main rooms (`kRoomsPerFloor`); side dead-end rooms come on top (a floor can have none). The kill quota is gone: Ascend needs every main room cleared (Elite, Shop and side rooms are optional) plus the crystal room. Doors stay sealed during a fight. The Dungeon Map is replaced by a Rooms panel (one pip per required room); movement is the arrow pad.
+- Not built yet: choosing between doors is still the old grid (up to four doors per room, backtracking allowed). A true one-way "choose the next room" route is a later step.
+- Debug menu (dev server only; Title and Company Office settings): Rooms tab, rooms per floor 1-40.
+- Balance note: the first-run bot reaches floor 2 less often (floor 1 is now 8 full rooms, not 5-8 with a 40% kill quota); the bot-distribution test numbers were re-recorded.
+- OPEN: room types offered per choice.
 
 ## Phase 2: Elites and recovery rooms
 - Optional elite doors, plus one forced, pre-marked elite per floor.

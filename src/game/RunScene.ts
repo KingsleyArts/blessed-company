@@ -11,7 +11,7 @@ import { Hud } from './hud';
 import { roomTypeName } from '../core/runFlow';
 import type { SlotCard } from '../ui/saves';
 import { classColor, hex } from './draw';
-import type { FloorSizeDebug } from '../ui/floorSizeDebug';
+import type { FloorSizeDebug } from '../ui/debugMenu';
 import { parseReport, serializeReport, type ExpeditionReport } from '../core/expeditionReport';
 import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
 import { TipTracker, type TipContext } from '../core/helpTips';

@@ -558,14 +558,12 @@ describe('run', () => {
       }
       CHECK(flow.isCrystalFound());
       if (flow.fightPending()) WinPending(flow);
-      CHECK(flow.canTeleport() === (flow.isCrystalFound() && flow.getFloorKills() >= f.killQuota));
-      if (flow.getFloorKills() < f.killQuota) {
+      CHECK(flow.canTeleport() === (flow.isCrystalFound() && flow.quotaMet()));
+      if (!flow.quotaMet()) {
         CHECK(!flow.canTeleport());
         CHECK(flow.teleport() === TeleportResult.Rejected);
         CHECK(flow.getRun().floorNumber === 1);
-        while (flow.getFloorKills() < f.killQuota - 1) flow.onEnemyKilled();
-        CHECK(!flow.canTeleport());
-        flow.onEnemyKilled();
+        flow.debugClearRequiredRooms();
         CHECK(flow.quotaMet());
       }
       CHECK(flow.canTeleport());
@@ -577,7 +575,7 @@ describe('run', () => {
     const flow = new RunFlow();
     flow.start(5, true);
     WinPending(flow);
-    for (let i = 0; i < flow.quota() + 3; ++i) flow.onEnemyKilled();
+    flow.debugClearRequiredRooms();
     CHECK(flow.quotaMet());
     CHECK(!flow.isCrystalFound());
     CHECK(!flow.canTeleport());
@@ -748,7 +746,7 @@ describe('run', () => {
       CHECK(start.isDeadEnd && start.pack.size === 0 && start.next.length === 1 && start.next[0] === f.rescueNode);
       CHECK(eqArr(flow.adjacent(), [f.rescueNode]));
       CHECK(!flow.canTeleport());
-      while (!flow.quotaMet()) flow.onEnemyKilled();
+      flow.debugClearRequiredRooms();
       const gold = flow.getRun().gold;
       const essence = flow.getRun().essence;
       CHECK(flow.travel(f.rescueNode).kind === EntryKind.Fight);
@@ -1037,7 +1035,7 @@ describe('run', () => {
       ++runs;
     }
     // Native: "bot: 2.12 non-rescue Elite fights per run over floors 1..4 (instant wins)".
-    CHECK(fmtF(total / runs, 2) === '2.12', `got ${fmtF(total / runs, 2)}`);
+    CHECK(fmtF(total / runs, 2) === '1.85', `got ${fmtF(total / runs, 2)}`);
     CHECK(total / runs <= 3.0);
   });
 
@@ -1089,13 +1087,14 @@ describe('run', () => {
   }
 
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
+    // Beta (8 rooms a floor, floors cleared by their rooms): the distribution changed from the native port; these are the beta numbers.
     const native = [
-      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 19, avg gold 306, avg fights 23.1',
-      '  floor reached: F1 x1 F2 x6 F3 x7 F4 x4 F5 x2',
-      '  cause of death (enemy that killed the first party member to fall): Brute x7 Grunt x12 Shaman x1',
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 450, avg fights 34.1',
-      '  floor reached: F3 x11 F4 x8 F5 x1',
-      '  cause of death (enemy that killed the first party member to fall): Brute x8 Grunt x12',
+      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 14, avg gold 221, avg fights 17.2',
+      '  floor reached: F1 x6 F2 x8 F3 x1 F4 x5',
+      '  cause of death (enemy that killed the first party member to fall): Brute x2 Grunt x18',
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 414, avg fights 32.4',
+      '  floor reached: F2 x1 F3 x7 F4 x10 F5 x2',
+      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x9 Grunt x9',
     ];
     const got = [...BotRunsOver20Seeds(false), ...BotRunsOver20Seeds(true)];
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);
@@ -1122,7 +1121,7 @@ describe('run', () => {
     const cfg = defaultRunConfig();
     const line = `rescue fight Warrior+Priest+Mage (+${cfg.rescueExtraEnemies} ${enemyTypeName(cfg.rescueExtraType)} on the node's pack): ` +
       `carried HP 40-100% -> won ${fmtF(100 * rate, 0)}% of ${reached} | full HP ${fmtF(100 * full, 0)}% | carried HP 20-60% ${fmtF(100 * low, 0)}%`;
-    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 96% of 50 | full HP 100% | carried HP 20-60% 96%";
+    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 100% of 50 | full HP 100% | carried HP 20-60% 98%";
     CHECK(line === native, `${line}\n  !=\n${native}`);
     CHECK(reached === 50);
     CHECK(rate >= 0.7);
@@ -1192,7 +1191,7 @@ describe('run', () => {
 
   it('move_to_room_walks_a_path_through_visited_rooms_and_stops_on_arrival', () => {
     const flow = new RunFlow();
-    flow.start(40, true);
+    flow.start(42, true);
     WinPending(flow);
     const start = flow.currentNode();
     const chain: number[] = [];
@@ -1307,7 +1306,7 @@ describe('run', () => {
       let v = buildMapView(flow);
       const f = flow.currentFloor();
       CHECK(v.runActive && v.floorNumber === 1 && v.currentRoom === f.startNode && v.cols === f.cols && v.rows === f.rows);
-      CHECK(v.quota === f.killQuota && v.kills === flow.getFloorKills() && !v.canTeleport && !v.crystalFound && v.crystalRoom === -1);
+      CHECK(v.quota === flow.quota() && v.roomsRequired === flow.roomsRequired() && v.roomsCleared === flow.roomsClearedOnFloor() && v.kills === flow.getFloorKills() && !v.canTeleport && !v.crystalFound && v.crystalRoom === -1);
       const start = f.nodes[f.startNode];
       CHECK(v.rooms.length === 1 + start.next.length);
       for (const r of v.rooms) {
@@ -1384,7 +1383,7 @@ describe('run', () => {
     CHECK(chooseAuto(flow, 1.0).action === AutoAction.Move);
     WalkByDoors(flow, flow.currentFloor().crystalNode);
     CHECK(flow.isCrystalFound());
-    while (!flow.quotaMet()) flow.onEnemyKilled();
+    flow.debugClearRequiredRooms();
     CHECK(flow.canTeleport());
     const d = chooseAuto(flow, 1.0);
     CHECK(d.action === AutoAction.Teleport && d.reason === AutoReason.Teleport);
@@ -1407,7 +1406,7 @@ describe('run', () => {
       const d = chooseAuto(flow, 1.0);
       CHECK(d.action === AutoAction.Move && d.reason === AutoReason.Treasure && d.step === d.target);
       CHECK(flow.currentFloor().nodes[d.target].type === RoomType.Treasure && flow.adjacent().includes(d.target));
-      while (!flow.quotaMet()) flow.onEnemyKilled();
+      flow.debugClearRequiredRooms();
       const after = chooseAuto(flow, 1.0);
       CHECK(after.reason === AutoReason.ExploreForCrystal);
       ++checked;
@@ -1486,7 +1485,7 @@ describe('run', () => {
       const a = new RunFlow();
       a.start(seed, true);
       WinPending(a);
-      while (!a.quotaMet()) a.onEnemyKilled();
+      a.debugClearRequiredRooms();
       let guard = 0;
       let teleported = false;
       while (a.active() && a.getRun().floorNumber === 1 && guard++ < 100) {
@@ -1518,7 +1517,7 @@ describe('run', () => {
       if (f.crystalNode === away) continue;
       const back = b.moveToRoom(away);
       CHECK(back.accepted && b.currentNode() === away);
-      while (!b.quotaMet()) b.onEnemyKilled();
+      b.debugClearRequiredRooms();
       const d = chooseAuto(b, 1.0);
       CHECK(d.action === AutoAction.Move && d.reason === AutoReason.Crystal && d.target === f.crystalNode);
       const path = b.pathTo(f.crystalNode);
@@ -1606,7 +1605,7 @@ describe('run', () => {
       WinPending(flow);
       const f = flow.currentFloor();
       CHECK(!flow.inCrystalRoom() || f.crystalNode === f.startNode);
-      while (!flow.quotaMet()) flow.onEnemyKilled();
+      flow.debugClearRequiredRooms();
       CHECK(!flow.canTeleport() && flow.teleportRefusal() === 'the crystal has not been found yet');
       WalkByDoors(flow, f.crystalNode);
       CHECK(flow.isCrystalFound() && flow.inCrystalRoom());
@@ -1633,7 +1632,7 @@ describe('run', () => {
     WalkByDoors(q, q.currentFloor().crystalNode);
     if (!q.quotaMet()) {
       CHECK(q.inCrystalRoom() && q.isCrystalFound() && !q.canTeleport());
-      CHECK(q.teleportRefusal() === 'the kill quota is not met');
+      CHECK(q.teleportRefusal() === 'the floor rooms are not cleared');
     }
     const p = new RunFlow();
     p.start(4, true);

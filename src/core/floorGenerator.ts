@@ -128,14 +128,17 @@ export interface Config {
 
 const INT_MAX = 2147483647;
 
+/** Beta: every floor has this many main rooms (the debug menu's Rooms tab changes it for a session). */
+export const kRoomsPerFloor = 8;
+
 export function defaultConfig(): Config {
   return {
     bossInterval: 10,
     scalePerFloor: 0.08,
     bossSpike: 1.5,
     killQuotaFraction: 0.4,
-    roomCountMin: 10,
-    roomCountMax: 20,
+    roomCountMin: kRoomsPerFloor,
+    roomCountMax: kRoomsPerFloor,
     layoutAttempts: 200,
     eliteMaxFraction: 0.2,
     eliteMinFloor: 3,
@@ -150,8 +153,8 @@ export function defaultConfig(): Config {
     rescueFloor: 2,
     tutorialFloor: 1,
     tutorialCrystalMaxDistance: 2,
-    tutorialRoomCountMin: 5,
-    tutorialRoomCountMax: 8,
+    tutorialRoomCountMin: kRoomsPerFloor,
+    tutorialRoomCountMax: kRoomsPerFloor,
     tutorialPackMin: 1,
     tutorialPackMax: 2,
     combatReinforcementChance: 0.3,

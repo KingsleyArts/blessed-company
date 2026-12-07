@@ -8,7 +8,7 @@ const layout = (f: RunFlow): string => f.getRun().floor.nodes.map((n) => `${n.id
 
 describe('floor size setting', () => {
   it('keeps the shipped floors unless changed', () => {
-    expect(defaultFloorSize()).toEqual({ min: 10, max: 20, tutorialMin: 5, tutorialMax: 8 });
+    expect(defaultFloorSize()).toEqual({ min: 8, max: 8, tutorialMin: 8, tutorialMax: 8 });
     expect(generate(7, 3, withFloorSize(makeConfig(), defaultFloorSize()))).toEqual(generate(7, 3, makeConfig()));
   });
 
@@ -39,6 +39,7 @@ describe('floor size setting', () => {
 
   it('a save from before this setting loads at the old sizes', () => {
     const a = new RunFlow();
+    a.setFloorSize({ min: 10, max: 20, tutorialMin: 5, tutorialMax: 8 });   // what every floor was before beta
     a.start(11, true, 3);
     const raw = JSON.parse(serializeRunSave({ flow: a.checkpoint(), units: [], gauge: 0 })) as { flow: { floorSize?: unknown } };
     delete raw.flow.floorSize;

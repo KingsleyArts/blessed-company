@@ -5,7 +5,7 @@ import type { HeroSheet } from '../core/heroSheet';
 import { kActiveSlots } from '../core/roster';
 import type { TempleSnapshot } from '../core/runManager';
 import type { ResultLine } from '../core/uiText';
-import type { FloorSizeDebug } from './floorSizeDebug';
+import type { FloorSizeDebug } from './debugMenu';
 import { buildTemple, buildTempleBackdrop, type TempleTab, type TempleView } from './temple';
 import { buildSaves, type SavesMode, type SavesView, type SlotCard } from './saves';
 import { buildTitle, type TitleView } from './title';
