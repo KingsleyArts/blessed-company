@@ -59,8 +59,6 @@ export interface CombatConfig {
   enemySpawnX: number;
   reinforcementSpawnX: number;
   spawnSpacing: number;
-  rescueHpFraction: number;
-  rescueStartHealFraction: number;
   miracle: MiracleConfig;
   /** Seconds from commit to landing, keyed by unit name (auto action) or ability name. Missing key = instant. */
   autoWindups: Map<string, number>;
@@ -233,8 +231,6 @@ export function defaultCombatConfig(): CombatConfig {
     enemySpawnX: 800.0,
     reinforcementSpawnX: 1100.0,
     spawnSpacing: 250.0,
-    rescueHpFraction: 0.3,
-    rescueStartHealFraction: 0.2,
     miracle: defaultMiracleConfig(),
     autoWindups: new Map(),
     abilityCastTimes: new Map(),
@@ -681,22 +677,6 @@ export class CombatSim {
     return u.id;
   }
 
-  /** A unit that joins mid-run from the rescue event: starts at rescueHpFraction; the most injured party member gets a free heal. */
-  addRescuedUnit(className: string): UnitId {
-    const id = this.addPartyUnit(className);
-    if (id === kNoUnit) return id;
-    const u = this.units[id];
-    u.hp = this.maxHp(u) * this.cfg.rescueHpFraction;
-    let worst: Unit | undefined;
-    let worstFrac = 2.0;
-    for (const p of this.units) {
-      if (p.enemy || !p.alive) continue;
-      const frac = p.hp / Math.max(1.0, this.maxHp(p));
-      if (frac < worstFrac) { worstFrac = frac; worst = p; }
-    }
-    if (worst) worst.hp = Math.min(this.maxHp(worst), worst.hp + this.cfg.rescueStartHealFraction * this.maxHp(worst));
-    return id;
-  }
 
   /** Spawns an enemy with floor scaling (HP and damage x floorScaling^(floor-1) x enemyStatMult). */
   addEnemy(enemyName: string, floorNumber: number, reinforcement = false): UnitId {

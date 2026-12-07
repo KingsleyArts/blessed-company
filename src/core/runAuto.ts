@@ -2,9 +2,8 @@
 // Looks only at what the player could know (fog). Rules, first that applies wins:
 //   1. teleport as soon as RunFlow.canTeleport (balanced mode first takes an unvisited adjacent Treasure room)
 //   2. quota not met and an unvisited Treasure next door: take it
-//   3. Priest rescue outstanding: the rescue room when known and reachable, else explore the cheapest unvisited room
-//   4. quota met: the crystal room when found; otherwise explore until found
-//   5. quota not met: cheapest unvisited Combat/Boss, else cheapest non-Elite, an Elite last
+//   3. quota met: the crystal room when found; otherwise explore until found
+//   4. quota not met: cheapest unvisited Combat/Boss, else cheapest non-Elite, an Elite last
 // Path cost: visited rooms 1, entering unvisited rooms by type. Ties go to the lowest room id.
 import { RoomType, type Node } from './floorGenerator';
 import { neighborsOf, type RunFlow } from './runFlow';
@@ -13,7 +12,6 @@ export interface AutoParams {
   costVisited: number;
   costFight: number;
   costElite: number;
-  costRescue: number;
   costOther: number;
 }
 /** What the Auto button optimizes (director, Nov 22); undefined keeps the original Unreal behaviour the parity soaks pin.
@@ -23,18 +21,16 @@ export interface AutoParams {
 export type AutoMode = 'safe' | 'balanced' | 'greedy';
 export const kAutoModes: AutoMode[] = ['safe', 'balanced', 'greedy'];
 
-export const defaultAutoParams = (): AutoParams => ({ costVisited: 1, costFight: 10, costElite: 200, costRescue: 10, costOther: 2 });
+export const defaultAutoParams = (): AutoParams => ({ costVisited: 1, costFight: 10, costElite: 200, costOther: 2 });
 
 export enum AutoAction { None, Teleport, Move }
-export enum AutoReason { None, Teleport, Treasure, Rescue, ExploreForRescue, Crystal, ExploreForCrystal, Fight, Explore }
+export enum AutoReason { None, Teleport, Treasure, Crystal, ExploreForCrystal, Fight, Explore }
 
 export function autoReasonName(r: AutoReason): string {
   switch (r) {
     case AutoReason.None: return 'none';
     case AutoReason.Teleport: return 'teleport';
     case AutoReason.Treasure: return 'treasure';
-    case AutoReason.Rescue: return 'rescue';
-    case AutoReason.ExploreForRescue: return 'explore for the rescue room';
     case AutoReason.Crystal: return 'crystal';
     case AutoReason.ExploreForCrystal: return 'explore for the crystal';
     case AutoReason.Fight: return 'fight for the quota';
@@ -55,7 +51,7 @@ const INT_MAX = 2147483647;
 function autoEnterCost(flow: RunFlow, n: Node, p: AutoParams): number {
   if (n.revealed) return p.costVisited;
   switch (n.type) {
-    case RoomType.Elite: return n.isRescueRoom && flow.rescueOutstanding() ? p.costRescue : p.costElite;
+    case RoomType.Elite: return p.costElite;
     case RoomType.Combat:
     case RoomType.Boss: return p.costFight;
     default: return p.costOther;
@@ -104,7 +100,7 @@ function autoBestUnvisited(flow: RunFlow, dist: number[], pred: (n: Node) => boo
  *  Undefined when every known room has been visited. */
 function greedyChoice(flow: RunFlow): AutoDecision | undefined {
   const f = flow.currentFloor();
-  const { dist, prev } = autoSearch(flow, { costVisited: 1, costFight: 1, costElite: 1, costRescue: 1, costOther: 1 });
+  const { dist, prev } = autoSearch(flow, { costVisited: 1, costFight: 1, costElite: 1, costOther: 1 });
   const rank = (n: Node): number => n.type === RoomType.Treasure ? 0 : n.type === RoomType.Elite ? 2 : n.type === RoomType.Boss ? 3 : 1;
   let best = -1;
   for (const n of f.nodes) {
@@ -159,15 +155,10 @@ export function chooseAuto(flow: RunFlow, _partyHpFraction: number, p: AutoParam
       }
     }
   }
-  if (target < 0 && flow.rescueOutstanding()) {
-    const r = f.nodes[f.rescueNode];
-    if (r.known && !r.revealed && dist[r.id] !== INT_MAX) pick(r.id, AutoReason.Rescue);
-    else pick(autoBestUnvisited(flow, dist, any), AutoReason.ExploreForRescue);
-  }
   if (target < 0 && flow.quotaMet() && mode === 'balanced') pick(autoBestUnvisited(flow, dist, (n) => n.type === RoomType.Treasure), AutoReason.Treasure);   // a treasure room never means an Elite fight
   if (target < 0 && flow.quotaMet()) {
     if (!flow.isCrystalFound()) {
-      if (calm) pick(autoBestUnvisited(flow, dist, (n) => n.type !== RoomType.Elite || n.isRescueRoom), AutoReason.ExploreForCrystal);
+      if (calm) pick(autoBestUnvisited(flow, dist, (n) => n.type !== RoomType.Elite), AutoReason.ExploreForCrystal);
       pick(autoBestUnvisited(flow, dist, any), AutoReason.ExploreForCrystal);
     }
   }

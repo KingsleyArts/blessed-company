@@ -18,8 +18,8 @@ export interface RunState {
 export function emptyFloor(): Floor {
   return {
     number: 0, seed: 0n, isBoss: false, scaling: 1, nodes: [], cols: 0, rows: 0, startNode: 0, crystalNode: -1,
-    crystalRequiresBossKill: false, totalEnemies: 0, killQuota: 0, roomRoll: 0, usedFallbackLayout: false, rescueNode: -1, routeLength: 0,
-    isTutorial: false, isRescueLayout: false,
+    crystalRequiresBossKill: false, totalEnemies: 0, killQuota: 0, roomRoll: 0, usedFallbackLayout: false, routeLength: 0,
+    isTutorial: false,
   };
 }
 

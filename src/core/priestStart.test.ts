@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { data } from './combatTestKit';
-import { generate, makeConfig } from './floorGenerator';
 import { makeMeta, parseMeta, serializeMeta } from './metaSave';
 import { RunFlow } from './runFlow';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
 import { parseRunSave, serializeRunSave } from './runSave';
 
 const game = (store = new MemoryMetaStore()): RunManager => new RunManager(data, store, makeRunManagerOptions({ priestFromStart: true }));
-const layout = (f: RunFlow): string => f.getRun().floor.nodes.map((n) => `${n.id}:${n.type}:${n.hasCrystal}:${n.isRescueRoom}`).join(',');
+const layout = (f: RunFlow): string => f.getRun().floor.nodes.map((n) => `${n.id}:${n.type}:${n.hasCrystal}`).join(',');
 const storeWith = (edit: (m: ReturnType<typeof makeMeta>) => void): MemoryMetaStore => {
   const store = new MemoryMetaStore();
   const m = makeMeta();
@@ -23,19 +22,6 @@ describe('Priestess from the start', () => {
     const run = rm.getFlow().getRun();
     expect(run.party).toEqual(['Warrior', 'Mage', 'Priest']);
     expect(run.floor.isTutorial).toBe(true);
-  });
-
-  it('no floor is a rescue floor, for new or returning players', () => {
-    for (const small of [true, false]) {
-      for (let seed = 1; seed <= 40; seed++) {
-        const f = new RunFlow();
-        f.setPriestStart(small);
-        f.start(seed, false, 2);
-        expect(f.getRun().floor.isRescueLayout).toBe(false);
-        expect(f.getRun().floor.rescueNode).toBe(-1);
-        expect(f.getRun().floor.isTutorial).toBe(false);
-      }
-    }
   });
 
   it('the small first floor stops once the player has reached floor 2', () => {
@@ -79,21 +65,4 @@ describe('Priestess from the start', () => {
     expect(b.checkpoint().priestStartTutorial).toBe(true);
   });
 
-  it('a run saved under the rescue rules keeps its rescue room', () => {
-    const a = new RunFlow();
-    a.start(33, false, 2);
-    expect(a.getRun().floor.rescueNode).toBeGreaterThanOrEqual(0);
-    const text = serializeRunSave({ flow: a.checkpoint(), units: [], gauge: 0 });
-    const b = new RunFlow();
-    expect(b.restore(parseRunSave(text)!.flow)).toBe(true);
-    expect(layout(b)).toBe(layout(a));
-  });
-
-  it('leaves the original rules alone unless switched on', () => {
-    const rm = new RunManager(data, new MemoryMetaStore());
-    rm.grantStartingPriest();
-    rm.startNewRun(21);
-    expect(rm.getFlow().getRun().party).toEqual(['Warrior', 'Mage']);
-    expect(generate(21, 2, makeConfig()).isRescueLayout).toBe(true);
-  });
 });

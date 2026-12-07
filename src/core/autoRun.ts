@@ -1,7 +1,7 @@
 // The tol.AutoRun soak bot (Run/RunManager.cpp, instant mode) without the engine: whole runs through RunFlow on a real CombatSim,
 // with the exact order of calls URunManager makes, so a soak here reproduces an Unreal soak.
 //   * bot session: the meta save is never read or written; the meta starts from zero, `fresh` resets it again
-//   * every run starts with priestUnlocked forced false (soaks keep the fixed Warrior + Mage start; the Priest is rescued on floor 2)
+//   * every run starts with priestUnlocked forced true: the Priestess is in the party from the start, as in the game
 //   * CombatConfig as ACombatManager::StartFight builds it: enemyStatMult (a float cvar, 1.3f), shipped cast times when on,
 //     random enemy spawn, the party entry door (-1 on a new run or floor, else the door opposite the way the party walked)
 //   * Essence ranks and gear are pushed to the sim after each fight starts and after gear drops / bot purchases
@@ -11,7 +11,6 @@
 import { installLegacyCastTimes, installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, type CombatConfig } from './combatSim';
-import { kNoUnit } from './eventBus';
 import { applyEssenceToSim } from './essenceApply';
 import { RoomType } from './floorGenerator';
 import { applyGearToSim } from './gearApply';
@@ -125,13 +124,14 @@ export class AutoRunSession {
   // ---------------------------------------------------------------------------------------- run manager steps
   private flowStart(seed: number): void {
     this.flow = new RunFlow();
-    this.meta.priestUnlocked = false;
+    this.meta.priestUnlocked = true;   // the Priestess is in from the start, as in the game
+    if (!activeParty(this.meta).includes(rosterPriestClass()) && activeParty(this.meta).length < kActiveSlots) toggleActiveHero(this.meta, rosterPriestClass());
     this.flow.setEssenceContext([], new Map());
     this.bestAtStart = this.meta.bestFloor;
     this.runParty = activeParty(this.meta);
     this.flow.setStartParty(this.runParty);
     this.flow.setPriestOwned(this.meta.priestUnlocked);
-    this.flow.start(seed, false, 1);
+    this.flow.start(seed, true, 1);
   }
 
   private beginRun(): void {
@@ -147,10 +147,6 @@ export class AutoRunSession {
   private syncMeta(): void {
     const gold = this.flow.consumeGoldDelta();
     if (gold !== 0) this.meta.gold = Math.min(kMetaMaxGold, this.meta.gold + gold);
-    if (this.flow.consumePriestUnlock() && !this.meta.priestUnlocked) {
-      this.meta.priestUnlocked = true;
-      if (activeParty(this.meta).length < kActiveSlots) toggleActiveHero(this.meta, rosterPriestClass());
-    }
     const floor = this.flow.getRun().floorNumber;
     if (floor > this.meta.bestFloor) this.meta.bestFloor = floor;
     if (this.flow.consumeGearDrops().length > 0) this.pushEssenceToSim();
@@ -166,7 +162,6 @@ export class AutoRunSession {
       this.entryDoor = -1;
       sim.setPartyEntry(this.entryDoor);
       for (const c of this.flow.getRun().party) {
-        if (spec.isRescue && c === spec.joinClass) continue;
         sim.addPartyUnit(c);
       }
       for (const e of spec.enemies) sim.addEnemy(e, spec.floor);
@@ -177,10 +172,6 @@ export class AutoRunSession {
       this.inFirstFight = false;
     } else {
       const sim = this.sim;
-      if (spec.joinClass !== '') {
-        sim.prepareNextFight();
-        if (sim.addRescuedUnit(spec.joinClass) === kNoUnit) throw new Error('autoRun: the rescued unit could not join');
-      }
       if (sim.getState() !== FightState.NotStarted) sim.prepareNextFight();
       for (const e of spec.enemies) sim.addEnemy(e, spec.floor);
       if (spec.hasWave) sim.scheduleWave(waveAt, spec.waveEnemies, spec.floor);
@@ -270,7 +261,7 @@ export class AutoRunSession {
   private finishRun(): void {
     const r = this.flow.getResults();
     if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
-    const party = r.priestRescued && !this.runParty.includes(rosterPriestClass()) ? [...this.runParty, rosterPriestClass()] : this.runParty;
+    const party = this.runParty;
     awardXp(this.meta, party, ownedHeroes(this.meta), expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart));
     const rec: AutoRunRecord = {
       run: this.records.length + 1, seed: Number(r.seed), results: r, fights: this.fights, faithAfterRun: this.meta.gold,

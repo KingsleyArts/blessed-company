@@ -10,7 +10,7 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { EssenceSidebar } from './essenceSidebar';
 import { DamageTag, kNoUnit, type UnitId } from './eventBus';
 import {
-  Dir, EnemyType, RoomType, defaultConfig, generate, kDirCount, kEnemyTypeCount, makeConfig, oppositeDir,
+  Dir, EnemyType, RoomType, kDirCount, kEnemyTypeCount, oppositeDir,
 } from './floorGenerator';
 import { applyGearToSim } from './gearApply';
 import { cloneMeta, kMetaMaxGold, makeMeta, metaEquals, parseMeta, resetProgress, serializeMeta, type MetaSave } from './metaSave';
@@ -164,24 +164,10 @@ describe('run', () => {
     f.start(11, false);
     CHECK(eqArr(f.getRun().party, ['Warrior', 'Assassin', 'Mage']));
     CHECK(!f.partyHasPriest());
-    CHECK(f.getRun().floor.rescueNode < 0 || f.getRun().floorNumber !== 2);
     const g = new RunFlow();
     g.setStartParty(['Warrior', 'Priest']);
     g.start(11, false);
     CHECK(g.partyHasPriest() && g.getRun().party.length === 2);
-  });
-
-  it('a_benched_priestess_is_not_rescued_again', () => {
-    const f = new RunFlow();
-    f.setStartParty(['Warrior', 'Mage']);
-    f.setPriestOwned(true);
-    f.start(21, false, 2);
-    CHECK(!f.partyHasPriest());
-    CHECK(f.getRun().floor.rescueNode < 0);
-    const h = new RunFlow();
-    h.setStartParty(['Warrior', 'Mage']);
-    h.start(21, false, 2);
-    CHECK(h.getRun().floor.rescueNode >= 0);
   });
 
   // ---------------------------------------------------------------------------------------- RunState
@@ -250,7 +236,6 @@ describe('run', () => {
     const got = new Map<string, number>();
     for (const e of s.enemies) got.set(e, (got.get(e) ?? 0) + 1);
     CHECK(want.size === got.size && [...want].every(([k, v]) => got.get(k) === v));
-    CHECK(!s.isRescue && s.joinClass === '');
     CHECK(flow.getRun().party.length === 2);
     CHECK(flow.adjacent().length > 0);
     CHECK(flow.travel(flow.adjacent()[0]).kind === EntryKind.Rejected);
@@ -270,7 +255,7 @@ describe('run', () => {
         if (flow.fightPending()) {
           const s = flow.pendingFightSpec();
           const n = flow.currentFloor().nodes[s.nodeId];
-          CHECK(s.hasWave === (n.hasReinforcements && n.reinforcements.size > 0 && !(s.isRescue && !flow.config().rescueWave)));
+          CHECK(s.hasWave === (n.hasReinforcements && n.reinforcements.size > 0));
           if (s.hasWave) {
             CHECK(s.waveEnemies.length === n.reinforcements.size);
             CHECK(s.waveAtSeconds >= flow.config().waveMinSeconds && s.waveAtSeconds <= flow.config().waveMaxSeconds);
@@ -676,77 +661,6 @@ describe('run', () => {
     CHECK(flow.getResults().outcome === RunOutcome.Abandoned);
   });
 
-  // ---------------------------------------------------------------------------------------- Priest rescue
-  it('priest_rescue_room_on_floor_2_adds_the_priest_and_a_tougher_pack', () => {
-    for (let seed = 1; seed <= 30; ++seed) {
-      const flow = new RunFlow();
-      flow.start(seed, false);
-      const bot = new RunBot(seed);
-      let sawRescue = false;
-      for (let steps = 0; flow.active() && steps < 600 && !sawRescue; ++steps) {
-        if (flow.fightPending()) {
-          const s = flow.pendingFightSpec();
-          if (flow.getRun().floorNumber === 1) CHECK(!s.isRescue);
-          if (s.isRescue) {
-            sawRescue = true;
-            const n = flow.currentFloor().nodes[s.nodeId];
-            CHECK(flow.getRun().floorNumber === 2 && n.type === RoomType.Elite && n.isRescueRoom);
-            CHECK(s.joinClass === 'Priest');
-            CHECK(s.enemies.length === n.pack.size + flow.config().rescueExtraEnemies);
-            CHECK(s.hasWave === flow.config().rescueWave);
-            CHECK(flow.getRun().party.length === 3 && flow.partyHasPriest());
-            CHECK(flow.priestRescuedThisRun());
-            CHECK(flow.consumePriestUnlock());
-            CHECK(!flow.consumePriestUnlock());
-            WinPending(flow);
-            CHECK(flow.getRun().party.length === 3);
-            CHECK(flow.canTeleport() === (flow.isCrystalFound() && flow.quotaMet() && flow.inCrystalRoom()));
-            continue;
-          }
-          WinPending(flow);
-          continue;
-        }
-        const c = bot.choose(flow, 1.0);
-        if (c.teleport) {
-          CHECK(flow.getRun().floorNumber === 1 || flow.partyHasPriest());
-          flow.teleport();
-          continue;
-        }
-        if (c.node < 0) break;
-        flow.travel(c.node);
-      }
-      CHECK(sawRescue, `seed ${seed}`);
-    }
-  });
-
-  it('floor_2_cannot_be_left_before_the_priest_is_rescued', () => {
-    let tested = 0;
-    for (let seed = 1; seed <= 60; ++seed) {
-      const flow = new RunFlow();
-      flow.start(seed, false);
-      FakePlayUntilFloor(flow, seed, 2);
-      CHECK(flow.getRun().floorNumber === 2 && flow.rescueOutstanding());
-      const f = flow.currentFloor();
-      const start = f.nodes[f.startNode];
-      CHECK(!flow.fightPending());
-      CHECK(flow.isCleared(f.startNode) && flow.currentNode() === f.startNode);
-      CHECK(start.pack.size === 0 && start.next.length === 1 && start.next[0] === f.rescueNode);
-      CHECK(eqArr(flow.adjacent(), [f.rescueNode]));
-      CHECK(!flow.canTeleport());
-      const gold = flow.getRun().gold;
-      const essence = flow.getRun().essence;
-      CHECK(flow.travel(f.rescueNode).kind === EntryKind.Fight);
-      CHECK(flow.pendingFightSpec().isRescue && flow.pendingFightSpec().joinClass === flow.config().rescueClass);
-      CHECK(!flow.canTeleport() && flow.teleportRefusal() !== '');
-      CHECK(flow.teleport() === TeleportResult.Rejected);
-      WinPending(flow);
-      CHECK(!flow.rescueOutstanding() && flow.partyHasPriest());
-      CHECK(flow.getRun().gold === gold + flow.config().goldElite && flow.getRun().essence > essence);
-      ++tested;
-    }
-    CHECK(tested === 60);
-  });
-
   it('floor_1_without_the_priest_hands_out_grunt_only_fights_without_waves', () => {
     const cfg = defaultRunConfig();
     let otherEnemies = false;
@@ -757,7 +671,7 @@ describe('run', () => {
       for (let steps = 0; flow.active() && flow.getRun().floorNumber === 1 && steps < 400; ++steps) {
         if (flow.fightPending()) {
           const sp = flow.pendingFightSpec();
-          CHECK(sp.room === RoomType.Combat && !sp.hasWave && sp.waveEnemies.length === 0 && !sp.isRescue);
+          CHECK(sp.room === RoomType.Combat && !sp.hasWave && sp.waveEnemies.length === 0);
           for (const e of sp.enemies) CHECK(e === 'Grunt');
           CHECK(sp.enemies.length <= cfg.floor.tutorialPackMax);
           WinPending(flow);
@@ -777,114 +691,6 @@ describe('run', () => {
       for (const e of later.pendingFightSpec().enemies) otherEnemies ||= e !== 'Grunt';
     }
     CHECK(otherEnemies);
-  });
-
-  it('the_empty_start_room_of_the_rescue_floor_pays_nothing', () => {
-    const flow = new RunFlow();
-    flow.start(21, false);
-    FakePlayUntilFloor(flow, 21, 2);
-    CHECK(flow.getRun().floorNumber === 2 && !flow.fightPending());
-    const essence = flow.getRun().essence;
-    const gold = flow.getRun().gold;
-    flow.consumeGoldDelta();
-    CHECK(flow.travel(flow.currentFloor().rescueNode).kind === EntryKind.Fight);
-    CHECK(flow.travel(flow.currentFloor().startNode).kind === EntryKind.Rejected);
-    CHECK(flow.getRun().essence === essence && flow.getRun().gold === gold && flow.consumeGoldDelta() === 0);
-  });
-
-  it('unlocked_priest_joins_from_the_start_of_later_runs', () => {
-    const later = new RunFlow();
-    later.start(50, true);
-    CHECK(later.getRun().party.length === 3 && later.partyHasPriest());
-    CHECK(eqArr(later.getRun().party, ['Warrior', 'Mage', 'Priest']));
-    CHECK(!later.rescueOutstanding());
-    const first = new RunFlow();
-    first.start(50, false);
-    CHECK(first.getRun().party.length === 2);
-    CHECK(first.rescueOutstanding() === false);
-    FakePlayUntilFloor(later, 50, 2);
-    const bot = new RunBot(50);
-    for (let steps = 0; later.active() && steps < 600; ++steps) {
-      if (later.fightPending()) {
-        const s = later.pendingFightSpec();
-        CHECK(!s.isRescue && s.joinClass === '');
-        const n = later.currentFloor().nodes[s.nodeId];
-        CHECK(s.enemies.length === n.pack.size);
-        WinPending(later);
-        continue;
-      }
-      const c = bot.choose(later, 1.0);
-      if (c.teleport) {
-        if (later.getRun().floorNumber >= 3) break;
-        later.teleport();
-        continue;
-      }
-      if (c.node < 0) break;
-      later.travel(c.node);
-    }
-  });
-
-  it('priest_joins_at_30_percent_hp_while_the_party_keeps_carried_hp', () => {
-    const sim = new CombatSim(g_data, 3);
-    const w = sim.addPartyUnit('Warrior');
-    const m = sim.addPartyUnit('Mage');
-    sim.addEnemy('Grunt', 1);
-    sim.startFight();
-    sim.runToEnd();
-    CHECK(sim.getState() === FightState.Won);
-    sim.postWinRevive();
-    sim.mutableUnit(w)!.hp = 111.0;
-    sim.mutableUnit(m)!.hp = 52.0;
-    sim.prepareNextFight();
-    const p = sim.addRescuedUnit('Priest');
-    CHECK(p !== kNoUnit && sim.getUnit(p)!.name === 'Priest');
-    CHECK(Math.abs(sim.getUnit(p)!.hp - 0.5 * sim.maxHp(sim.getUnit(p)!)) < 1e-9);
-    CHECK(Math.abs(sim.getUnit(0)!.hp - 111.0) < 1e-9);
-    CHECK(Math.abs(sim.getUnit(1)!.hp - 52.0) < 1e-9);
-    sim.addEnemy('Grunt', 2);
-    sim.addEnemy('Grunt', 2);
-    sim.startFight();
-    const st = sim.runToEnd();
-    CHECK(st === FightState.Won || st === FightState.Wiped);
-    let healed = 0;
-    for (const u of sim.getUnits()) if (u.name === 'Priest') healed = u.healDone;
-    CHECK(healed > 0.0);
-  });
-
-  it('rescue_opening_heal_goes_to_the_most_injured_member', () => {
-    const sim = new CombatSim(g_data, 3);
-    const w = sim.addPartyUnit('Warrior');
-    const m = sim.addPartyUnit('Mage');
-    sim.addEnemy('Grunt', 1);
-    sim.startFight();
-    sim.runToEnd();
-    sim.postWinRevive();
-    sim.mutableUnit(w)!.hp = 0.1 * sim.maxHp(sim.getUnit(w)!);
-    sim.mutableUnit(m)!.hp = sim.maxHp(sim.getUnit(m)!);
-    sim.prepareNextFight();
-    const p = sim.addRescuedUnit('Priest');
-    CHECK(Math.abs(sim.getUnit(w)!.hp - 0.3 * sim.maxHp(sim.getUnit(w)!)) < 1e-9);
-    CHECK(Math.abs(sim.getUnit(p)!.hp - 0.3 * sim.maxHp(sim.getUnit(p)!)) < 1e-9);
-    CHECK(Math.abs(sim.getUnit(m)!.hp - sim.maxHp(sim.getUnit(m)!)) < 1e-9);
-  });
-
-  it('priest_unlock_persists_across_runs_through_the_meta_save', () => {
-    const meta = makeMeta();
-    CHECK(!meta.priestUnlocked);
-    const r1 = simulateBotRun(g_data, meta, makeRunSimOptions({ seed: 3, stopAfterRescue: true, fakeUntilRescue: true }));
-    CHECK(r1.rescueFought);
-    CHECK(meta.priestUnlocked);
-    CHECK(r1.results.priestRescued);
-    const loaded = parseMeta(serializeMeta(meta));
-    CHECK(loaded.ok && metaEquals(loaded.meta, meta) && loaded.meta.priestUnlocked);
-    const meta2 = loaded.meta;
-    const flow = new RunFlow();
-    flow.start(4, meta2.priestUnlocked);
-    CHECK(flow.partyHasPriest() && flow.getRun().party.length === 3);
-    resetProgress(meta2);
-    const fresh = new RunFlow();
-    fresh.start(4, meta2.priestUnlocked);
-    CHECK(!fresh.partyHasPriest() && fresh.getRun().party.length === 2);
   });
 
   // ---------------------------------------------------------------------------------------- meta save
@@ -992,38 +798,6 @@ describe('run', () => {
     CHECK(!eqArr(l1, l2));
   }, SLOW);
 
-  it('bot_avoids_elites_except_the_rescue_room_unless_the_map_forces_it', () => {
-    let total = 0;
-    let runs = 0;
-    for (let seed = 1; seed <= 40; ++seed) {
-      const flow = new RunFlow();
-      flow.start(seed, false);
-      const bot = new RunBot(seed);
-      let elitesNonRescue = 0;
-      for (let steps = 0; flow.active() && steps < 800; ++steps) {
-        if (flow.fightPending()) {
-          const s = flow.pendingFightSpec();
-          if (s.room === RoomType.Elite && !s.isRescue) ++elitesNonRescue;
-          WinPending(flow);
-          continue;
-        }
-        const c = bot.choose(flow, 1.0);
-        if (c.teleport) {
-          if (flow.getRun().floorNumber >= 4) break;
-          flow.teleport();
-          continue;
-        }
-        if (c.node < 0) break;
-        flow.travel(c.node);
-      }
-      total += elitesNonRescue;
-      ++runs;
-    }
-    // Native: "bot: 2.12 non-rescue Elite fights per run over floors 1..4 (instant wins)".
-    // Beta: every group of doors keeps one that is not an Elite, so the bot is never forced into one.
-    CHECK(total === 0, `got ${fmtF(total / runs, 2)} a run`);
-  });
-
   /** The C++ BotRunsOver20Seeds report, returned as its three printed lines. */
   function BotRunsOver20Seeds(priestUnlocked: boolean): string[] {
     const floors = new Map<number, number>();
@@ -1031,7 +805,6 @@ describe('run', () => {
     let wipes = 0;
     let victories = 0;
     let other = 0;
-    let rescued = 0;
     let totalGold = 0;
     let fights = 0;
     for (let seed = 1; seed <= 20; ++seed) {
@@ -1056,7 +829,6 @@ describe('run', () => {
         bump(`(${runOutcomeName(res.outcome)})`);
       }
       floors.set(res.floorReached, (floors.get(res.floorReached) ?? 0) + 1);
-      if (res.priestRescued) ++rescued;
       totalGold += res.goldEarned;
       fights += r.fights;
     }
@@ -1064,8 +836,8 @@ describe('run', () => {
     const fl = [...floors.keys()].sort((a, b) => a - b).map((k) => ` F${k} x${floors.get(k)}`).join('');
     const cs = [...causes.keys()].sort().map((k) => ` ${k} x${causes.get(k)}`).join('');
     return [
-      `bot runs over 20 seeds (${priestUnlocked ? 'Priest unlocked, party of 3 from the start' : 'first runs, Warrior+Mage, rescue on floor 2'}): ` +
-        `wipes ${wipes}, victories ${victories}, rescued the Priest in ${rescued}, avg gold ${Math.trunc(totalGold / 20)}, avg fights ${fmtF(fights / 20, 1)}`,
+      `bot runs over 20 seeds (${priestUnlocked ? 'Priest unlocked, party of 3 from the start' : 'Warrior+Mage only'}): ` +
+        `wipes ${wipes}, victories ${victories}, avg gold ${Math.trunc(totalGold / 20)}, avg fights ${fmtF(fights / 20, 1)}`,
       `  floor reached:${fl}`,
       `  cause of death (enemy that killed the first party member to fall):${cs}`,
     ];
@@ -1074,42 +846,12 @@ describe('run', () => {
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
     // Beta (a route of eight rooms a floor, no way back): the distribution changed from the native port; these are the beta numbers.
     const native = [
-      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 20, avg gold 343, avg fights 22.9',
-      '  floor reached: F3 x2 F4 x9 F5 x8 F6 x1',
-      '  cause of death (enemy that killed the first party member to fall): Brute x10 Grunt x10',
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 336, avg fights 23.1',
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, avg gold 336, avg fights 23.1',
       '  floor reached: F3 x3 F4 x10 F5 x4 F6 x3',
       '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x7 Grunt x12',
     ];
-    const got = [...BotRunsOver20Seeds(false), ...BotRunsOver20Seeds(true)];
+    const got = BotRunsOver20Seeds(true);
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);
-  }, SLOW);
-
-  function RescueWinRate(seeds: number, hpLow: number, hpHigh: number): { rate: number; reached: number } {
-    let fought = 0;
-    let won = 0;
-    for (let seed = 1; seed <= seeds; ++seed) {
-      const r = simulateBotRun(g_data, makeMeta(), makeRunSimOptions({
-        seed, stopAfterRescue: true, fakeUntilRescue: true, carryHpLow: hpLow, carryHpHigh: hpHigh,
-      }));
-      if (!r.rescueFought) continue;
-      ++fought;
-      if (r.rescueWon) ++won;
-    }
-    return { rate: fought ? won / fought : 0, reached: fought };
-  }
-
-  it('rescue_fight_win_rate_over_50_seeds', () => {
-    const { rate, reached } = RescueWinRate(50, 0.4, 1.0);
-    const full = RescueWinRate(50, 1.0, 1.0).rate;
-    const low = RescueWinRate(50, 0.2, 0.6).rate;
-    const cfg = defaultRunConfig();
-    const line = `rescue fight Warrior+Priest+Mage (+${cfg.rescueExtraEnemies} ${enemyTypeName(cfg.rescueExtraType)} on the node's pack): ` +
-      `carried HP 40-100% -> won ${fmtF(100 * rate, 0)}% of ${reached} | full HP ${fmtF(100 * full, 0)}% | carried HP 20-60% ${fmtF(100 * low, 0)}%`;
-    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 100% of 50 | full HP 98% | carried HP 20-60% 100%";
-    CHECK(line === native, `${line}\n  !=\n${native}`);
-    CHECK(reached === 50);
-    CHECK(rate >= 0.7);
   }, SLOW);
 
   // ---------------------------------------------------------------------------------------- grid movement
@@ -1213,7 +955,6 @@ describe('run', () => {
           }
           CHECK(shown === 0);   // the doors on from a room not yet entered are not shown
         }
-        CHECK(r.rescue === n.isRescueRoom);
       }
       const crystal = f.nodes.find((n) => n.hasCrystal)!.id;
       WalkByDoors(flow, f.nodes[crystal].parent);
@@ -1304,52 +1045,6 @@ describe('run', () => {
     }
   });
 
-  it('auto_goes_to_the_rescue_room_on_floor_2_when_the_priest_is_outstanding', () => {
-    let known = 0;
-    let unknown = 0;
-    for (let seed = 1; seed <= 80; ++seed) {
-      const flow = new RunFlow();
-      flow.start(seed, false);
-      DriveAuto(flow, 2);
-      CHECK(flow.getRun().floorNumber === 2 && flow.rescueOutstanding());
-      if (flow.fightPending()) WinPending(flow);
-      const f = flow.currentFloor();
-      let adjacentTreasure = false;
-      for (const a of flow.adjacent()) if (f.nodes[a].type === RoomType.Treasure) adjacentTreasure = true;
-      const d = chooseAuto(flow, 1.0);
-      CHECK(d.action === AutoAction.Move);
-      if (!adjacentTreasure) {
-        if (flow.isKnown(f.rescueNode)) {
-          ++known;
-          CHECK(d.reason === AutoReason.Rescue && d.target === f.rescueNode);
-        } else {
-          ++unknown;
-          CHECK(d.reason === AutoReason.ExploreForRescue && d.target !== f.rescueNode);
-        }
-      } else {
-        CHECK(d.reason === AutoReason.Treasure);
-      }
-      let rescueFought = false;
-      for (let i = 0; i < 400 && flow.active() && flow.getRun().floorNumber === 2; ++i) {
-        if (flow.fightPending()) {
-          if (flow.pendingFightSpec().isRescue) rescueFought = true;
-          WinPending(flow);
-          continue;
-        }
-        const s = chooseAuto(flow, 1.0);
-        if (s.action === AutoAction.Teleport) {
-          CHECK(rescueFought);
-          flow.teleport();
-          break;
-        }
-        if (s.action !== AutoAction.Move) break;
-        flow.travel(s.step);
-      }
-      CHECK(rescueFought);
-    }
-    CHECK(known === 80 && unknown === 0);
-  });
-
   it('auto_walks_the_route_to_the_crystal_then_teleports', () => {
     let walkedBack = 0;
     for (let seed = 1; seed <= 60; ++seed) {
@@ -1394,59 +1089,6 @@ describe('run', () => {
     }
     CHECK(stuck === 0);
     CHECK(victories === 60);
-  });
-
-  // ---------------------------------------------------------------------------------------- Elite rules and the teleport rule
-  it('a_run_that_owns_the_priest_has_no_rescue_room_and_no_elites_on_floor_2', () => {
-    for (let seed = 1; seed <= 40; ++seed) {
-      const withP = new RunFlow();
-      withP.start(seed, true);
-      CHECK(withP.partyHasPriest() && !withP.rescueOutstanding());
-      CHECK(withP.currentFloor().rescueNode === -1 && !withP.currentFloor().isBoss);
-      FakePlayUntilFloor(withP, seed, 3);
-      CHECK(withP.getRun().floorNumber >= 3);
-      CHECK(!withP.rescueOutstanding());
-
-      const without = new RunFlow();
-      without.start(seed, false);
-      CHECK(!without.partyHasPriest() && !without.rescueOutstanding());
-      const floor2With = generate(seed, 2, makeConfig({ hasPriest: true }));
-      const floor2Without = generate(seed, 2);
-      let e1 = 0;
-      let e2 = 0;
-      for (const n of floor2With.nodes) e1 += n.type === RoomType.Elite ? 1 : 0;
-      for (const n of floor2Without.nodes) e2 += n.type === RoomType.Elite ? 1 : 0;
-      CHECK(e1 === 0 && e2 === 1 && floor2With.rescueNode === -1 && floor2Without.rescueNode >= 0);
-    }
-    for (let seed = 1; seed <= 10; ++seed) {
-      const withP = new RunFlow();
-      const without = new RunFlow();
-      withP.start(seed, true);
-      without.start(seed, false);
-      FakePlayUntilFloor(withP, seed, 2);
-      FakePlayUntilFloor(without, seed, 2);
-      if (withP.getRun().floorNumber === 2) {
-        CHECK(withP.currentFloor().rescueNode === generate(seed, 2, makeConfig({ hasPriest: true })).rescueNode &&
-          withP.currentFloor().rescueNode === -1);
-      }
-      if (without.getRun().floorNumber === 2) {
-        CHECK(without.currentFloor().rescueNode === generate(seed, 2, defaultConfig()).rescueNode && without.rescueOutstanding());
-      }
-    }
-  });
-
-  it('after_the_rescue_later_floors_never_expect_a_rescue_room', () => {
-    let rescued = 0;
-    for (let seed = 1; seed <= 30; ++seed) {
-      const flow = new RunFlow();
-      flow.start(seed, false);
-      FakePlayUntilFloor(flow, seed, 4);
-      if (!flow.active() || flow.getRun().floorNumber < 3) continue;
-      CHECK(flow.priestRescuedThisRun() && flow.partyHasPriest());
-      CHECK(!flow.rescueOutstanding() && flow.currentFloor().rescueNode === -1);
-      ++rescued;
-    }
-    CHECK(rescued >= 25);
   });
 
   it('teleport_up_needs_the_crystal_room', () => {

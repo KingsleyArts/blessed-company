@@ -1,7 +1,7 @@
 // RunConfig port (Core/RunConfig.h): the run layer's tunable numbers in one place. DOC values come from DESIGN-DECISIONS
 // section 3; PLACEHOLDER values were drafted by the run-programmer (see the C++ header for each note).
 import { EssenceConfig, shippedEssenceConfig } from './essenceConfig';
-import { EnemyType, defaultConfig, type Config } from './floorGenerator';
+import { defaultConfig, type Config } from './floorGenerator';
 
 export interface RunConfig {
   essencePerKill: number;
@@ -26,11 +26,6 @@ export interface RunConfig {
   buffRooms: number;
   startParty: string[];
   rescueClass: string;
-  rescueExtraEnemies: number;
-  rescueExtraType: EnemyType;
-  rescueMinPack: number;
-  rescueWave: boolean;
-  rescueRequiredToLeaveFloor: boolean;
   waveMinSeconds: number;
   waveMaxSeconds: number;
   endRunAfterBossFloor: boolean;
@@ -61,11 +56,6 @@ export function defaultRunConfig(): RunConfig {
     buffRooms: 5,
     startParty: ['Warrior', 'Mage'],
     rescueClass: 'Priest',
-    rescueExtraEnemies: 1,
-    rescueExtraType: EnemyType.Grunt,
-    rescueMinPack: 2,
-    rescueWave: false,
-    rescueRequiredToLeaveFloor: true,
     waveMinSeconds: 6,
     waveMaxSeconds: 12,
     endRunAfterBossFloor: true,

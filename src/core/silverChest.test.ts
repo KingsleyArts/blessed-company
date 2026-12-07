@@ -5,7 +5,7 @@ import { RoomType, defaultConfig, generate } from './floorGenerator';
 import { EntryKind, FightResult } from './runFlow';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
 
-const cfg = { ...defaultConfig(), silverShare: 0.5, rescueFloor: 0, tutorialFloor: 0 };
+const cfg = { ...defaultConfig(), silverShare: 0.5, tutorialFloor: 0 };
 
 describe('silver chests in the floor generator', () => {
   it('are off by default and only ever mark Treasure rooms', () => {
@@ -88,7 +88,7 @@ describe('opening a chest', () => {
 });
 
 describe('scheduled chests (Hades pacing)', () => {
-  const sched = { ...defaultConfig(), chestSchedule: true, shopEvery: 2, rescueFloor: 0, tutorialFloor: 0 };
+  const sched = { ...defaultConfig(), chestSchedule: true, shopEvery: 2, tutorialFloor: 0 };
   it('offer each non-boss floor a chest of each metal at its own depth (no silver on a Shop floor), none on boss floors, never in a row, and are seeded', () => {
     for (let seed = 1; seed <= 40; ++seed) for (let f = 1; f <= 12; ++f) {
       const fl = generate(seed, f, sched);

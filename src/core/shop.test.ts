@@ -6,7 +6,7 @@ import { FightResult } from './runFlow';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
 import { parseRunSave, serializeRunSave } from './runSave';
 
-const shopCfg = { ...defaultConfig(), shopEvery: 2, rescueFloor: 0, tutorialFloor: 0 };   // the live game's rules: no rescue floor, no tutorial floor
+const shopCfg = { ...defaultConfig(), shopEvery: 2, tutorialFloor: 0 };   // the live game's rules: no tutorial floor
 
 describe('Shop rooms in the floor generator', () => {
   it('are off by default', () => {

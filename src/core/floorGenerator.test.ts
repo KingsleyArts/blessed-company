@@ -9,7 +9,7 @@ const seeds = (n: number): number[] => Array.from({ length: n }, (_, i) => i + 1
 const forEachFloor = (n: number, floorNumber: number, cfg = defaultConfig(), fn: (f: Floor, seed: number) => void): void => {
   for (const s of seeds(n)) fn(generate(s, floorNumber, cfg), s);
 };
-const ordinary = (f: Floor): boolean => !f.isBoss && !f.isTutorial && !f.isRescueLayout;
+const ordinary = (f: Floor): boolean => !f.isBoss && !f.isTutorial;
 const cfgPriest = (over = {}) => makeConfig({ hasPriest: true, ...over });
 
 describe('route generator', () => {
@@ -146,21 +146,6 @@ describe('route generator', () => {
         expect(n.pack.counts[EnemyType.Grunt]).toBe(n.pack.size);
         if (n.type === RoomType.Combat) expect(n.pack.size >= cfg.tutorialPackMin && n.pack.size <= cfg.tutorialPackMax).toBe(true);
       }
-    });
-  });
-
-  it('the rescue floor sends the start room through one door to the rescue Elite', () => {
-    const cfg = defaultConfig();
-    forEachFloor(200, cfg.rescueFloor, cfg, (f) => {
-      expect(f.isRescueLayout).toBe(true);
-      const start = f.nodes[f.startNode];
-      expect(start.next.length).toBe(1);
-      expect(start.pack.size).toBe(0);
-      const r = f.nodes[start.next[0]];
-      expect(r.isRescueRoom).toBe(true);
-      expect(r.type).toBe(RoomType.Elite);
-      expect(f.rescueNode).toBe(r.id);
-      expect(f.nodes.filter((n) => n.isRescueRoom).length).toBe(1);
     });
   });
 

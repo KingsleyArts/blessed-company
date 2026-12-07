@@ -1,6 +1,6 @@
 // RunFlow port (Core/RunFlow.h): the run state machine. Sits on RunState and the Floor Generator and knows nothing about
 // combat: it hands out a FightSpec for each fight room, is told about kills and fight results, and answers the run rules
-// (payouts, kill quota and crystal, movement and fog, Priest rescue on floor 2, boss floor 10, wipe / abandon / victory).
+// (payouts, kill quota and crystal, movement and fog, boss floor 10, wipe / abandon / victory).
 // The caller (runSim.ts, or the Phaser run scene) runs the fights. Pure rules code: no Phaser imports.
 import { lround } from './cstd';
 import { EssenceSidebar, BuyRefusal, type BuyResult } from './essenceSidebar';
@@ -61,7 +61,7 @@ const kOldSaveFloorSize: FloorSize = { min: 10, max: 20, tutorialMin: 5, tutoria
 export interface FlowCheckpoint {
   /** The size the current floor was built with, so a resume rebuilds the same floor whatever the setting is now. */
   floorSize?: FloorSize;
-  /** Priestess-from-the-start runs: whether floor 1 is the small first floor. Absent in older saves, which keep the rescue rules. */
+  /** Priestess-from-the-start runs: whether floor 1 is the small first floor. Absent in older saves. */
   priestStartTutorial?: boolean;
   seed: bigint;
   floorNumber: number;
@@ -78,7 +78,6 @@ export interface FlowCheckpoint {
   floorKills: number;
   runKills: number;
   roomsCleared: number;
-  priestRescued: boolean;
   essenceEarned: number;
   essenceSpent: number;
   sidebar: { className: string; ranks: [string, number][] }[];
@@ -100,9 +99,6 @@ export interface FightSpec {
   nodeId: number;
   floor: number;
   room: RoomType;
-  isRescue: boolean;
-  /** Class that joins at 30% HP at the start of this fight ('' = none). */
-  joinClass: string;
   enemies: string[];
   hasWave: boolean;
   waveAtSeconds: number;
@@ -112,7 +108,7 @@ export interface FightSpec {
 }
 
 export const makeFightSpec = (): FightSpec => ({
-  nodeId: -1, floor: 1, room: RoomType.Combat, isRescue: false, joinClass: '', enemies: [], hasWave: false, waveAtSeconds: 0,
+  nodeId: -1, floor: 1, room: RoomType.Combat, enemies: [], hasWave: false, waveAtSeconds: 0,
   waveEnemies: [], seed: 0n,
 });
 
@@ -136,12 +132,11 @@ export interface RunResults {
   killerName: string;
   kills: number;
   roomsCleared: number;
-  priestRescued: boolean;
 }
 
 export const makeRunResults = (): RunResults => ({
   outcome: RunOutcome.InProgress, floorReached: 0, essenceEarned: 0, essenceCarryOver: 0, goldEarned: 0, seed: 0n,
-  causeOfDeath: '', killerName: '', kills: 0, roomsCleared: 0, priestRescued: false,
+  causeOfDeath: '', killerName: '', kills: 0, roomsCleared: 0,
 });
 
 /** Rooms joined to a room by a door (N, E, S, W order). */
@@ -201,8 +196,6 @@ export class RunFlow {
   private unsavedGold = 0;
   private gems = 0;
   private buffs = new Map<string, number>();
-  private priestRescued = false;
-  private priestEvent = false;
   private priestOwned = false;
   private pendingFight = false;
   private pending: FightSpec = makeFightSpec();
@@ -237,7 +230,7 @@ export class RunFlow {
   /** What each waiting pick is: a new Essence, or a rank-up among the ones owned (director Nov 29). */
   private pickKinds: ('new' | 'rank')[] = [];
   private builtSize: FloorSize;
-  private priestStart: boolean | undefined;   // undefined: the original rescue rules (soaks, parity, older saves)
+  private priestStart: boolean | undefined;   // undefined: the first floor is not small (soaks, older saves)
 
   constructor(config: RunConfig = defaultRunConfig()) {
     this.cfg = cloneRunConfig(config);
@@ -248,9 +241,9 @@ export class RunFlow {
   // ---- run start ----
   /** The heroes the run starts with (party picker), set BEFORE start. */
   setStartParty(party: readonly string[]): void { this.cfg.startParty = [...party]; }
-  /** The Priestess is owned (rescued in an earlier run) but may be benched: floors are generated as if she were in the party. */
+  /** The Priestess is owned but may be benched: floors are generated as if she were in the party. */
   setPriestOwned(owned: boolean): void { this.priestOwned = owned; }
-  /** The Priestess is in from the start (director, Nov 21): no rescue floor. `firstFloorSmall` keeps the small first floor. */
+  /** The Priestess is in from the start (director, Nov 21): `firstFloorSmall` keeps the small first floor. */
   setPriestStart(firstFloorSmall: boolean): void { this.priestStart = firstFloorSmall; }
   /** Testing builds: the size of floors built from now on. The current floor keeps its layout. */
   setFloorSize(s: FloorSize): void { this.cfg.floor = withFloorSize(this.cfg.floor, s); }
@@ -274,7 +267,6 @@ export class RunFlow {
     this.gems = 0;
     this.buffs.clear();
     this.sidebar.reset(this.run.party);
-    this.priestRescued = this.priestEvent = false;
     this.dungeonGear.clear();
     this.drops = [];
     this.pendingGear = [];
@@ -364,7 +356,6 @@ export class RunFlow {
       floorKills: this.floorKills,
       runKills: this.runKills,
       roomsCleared: this.roomsCleared,
-      priestRescued: this.priestRescued,
       essenceEarned: this.essenceEarned,
       essenceSpent: this.essenceSpent,
       sidebar: this.sidebar.exportRanks(),
@@ -419,8 +410,6 @@ export class RunFlow {
     this.gems = Math.max(0, Math.floor(cp.gems ?? 0));
     this.buffs.clear();
     for (const [id, n] of cp.buffs ?? []) if (kShopBuffs.some((b) => b.id === id) && Number.isInteger(n) && n > 0) this.buffs.set(id, n);
-    this.priestRescued = cp.priestRescued;
-    this.priestEvent = false;
     this.essenceEarned = cp.essenceEarned;
     this.essenceSpent = cp.essenceSpent;
     this.sidebar.importRanks(cp.sidebar);
@@ -499,8 +488,6 @@ export class RunFlow {
   /** The doors of a room open once it is cleared (the way back never does). */
   canLeaveRoom(): boolean { return this.run.active && !this.pendingFight && this.isCleared(this.run.currentNode); }
   partyHasPriest(): boolean { return this.run.party.includes(this.cfg.rescueClass); }
-  priestRescuedThisRun(): boolean { return this.priestRescued; }
-  rescueOutstanding(): boolean { return this.run.floor.rescueNode >= 0 && !this.partyHasPriest(); }
   adjacent(): number[] { return neighborsOf(this.run.floor, this.run.currentNode); }
   isVisited(node: number): boolean { return node >= 0 && node < this.run.floor.nodes.length && this.run.floor.nodes[node].revealed; }
   isKnown(node: number): boolean { return node >= 0 && node < this.run.floor.nodes.length && this.run.floor.nodes[node].known; }
@@ -518,7 +505,6 @@ export class RunFlow {
     if (this.run.floor.isBoss) {
       if (!this.bossKilled) return 'the boss is not dead';
     } else if (!this.quotaMet()) return 'the floor is not finished';
-    if (this.cfg.rescueRequiredToLeaveFloor && this.rescueOutstanding()) return 'the Priest has not been rescued yet';
     return '';
   }
 
@@ -657,11 +643,6 @@ export class RunFlow {
     this.unsavedGold = 0;
     return g;
   }
-  consumePriestUnlock(): boolean {
-    const e = this.priestEvent;
-    this.priestEvent = false;
-    return e;
-  }
 
   // ---- actions ----
   travel(node: number): RoomEntry {
@@ -766,8 +747,8 @@ export class RunFlow {
 
   // ---- private ----
   private floorConfig(hasPriest: boolean, priestStart = this.priestStart): Config {
-    // The generator's small first floor is keyed on hasPriest being false; with no rescue floor that flag means only that.
-    if (priestStart !== undefined) return { ...this.cfg.floor, rescueFloor: 0, hasPriest: !priestStart };
+    // The generator's small first floor is keyed on hasPriest being false; that is all the flag means.
+    if (priestStart !== undefined) return { ...this.cfg.floor, hasPriest: !priestStart };
     return { ...this.cfg.floor, hasPriest: hasPriest || this.priestOwned };
   }
   private resetFloorState(): void {
@@ -829,7 +810,6 @@ export class RunFlow {
     r.seed = this.run.seed;
     r.kills = this.runKills;
     r.roomsCleared = this.roomsCleared;
-    r.priestRescued = this.priestRescued;
     endRun(this.run);
   }
   private static appendPack(out: string[], p: EnemyPack): void {
@@ -898,19 +878,9 @@ export class RunFlow {
     s.room = node.type;
     if (node.type === RoomType.Boss && this.run.floor.isBoss && this.cfg.championBoss) s.enemies.push(kChampionName);   // the floor 10 boss: the Goblin Champion alone
     else RunFlow.appendPack(s.enemies, guards ?? node.pack);
-    if (node.isRescueRoom && !this.partyHasPriest()) {
-      s.isRescue = true;
-      s.joinClass = this.cfg.rescueClass;
-      for (let i = 0; i < this.cfg.rescueExtraEnemies; ++i) s.enemies.push(enemyTypeName(this.cfg.rescueExtraType));
-      for (let i = 0; i > this.cfg.rescueExtraEnemies && s.enemies.length > this.cfg.rescueMinPack; --i) s.enemies.pop();
-      this.run.party.push(this.cfg.rescueClass);
-      this.sidebar.addCharacter(this.cfg.rescueClass);
-      this.priestRescued = true;
-      this.priestEvent = true;
-    }
     const fightRng = new Rng(floorSeed(this.run.seed, this.run.floor.number) ^ u64(FIGHT_SEED_MUL * BigInt(node.id + 1)));
     s.seed = fightRng.nextU64();
-    if (node.hasReinforcements && node.reinforcements.size > 0 && !(s.isRescue && !this.cfg.rescueWave)) {
+    if (node.hasReinforcements && node.reinforcements.size > 0) {
       s.hasWave = true;
       RunFlow.appendPack(s.waveEnemies, node.reinforcements);
       s.waveAtSeconds = fightRng.nextInt(this.cfg.waveMinSeconds, this.cfg.waveMaxSeconds);

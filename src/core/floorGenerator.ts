@@ -43,7 +43,6 @@ export interface Node {
   isStart: boolean;
   shape: number; // bit d set (1 << Dir) when the room has a door in direction d
   isDeadEnd: boolean;
-  isRescueRoom: boolean;
   /** Route position: 1 for the start room, one more for each room deeper. */
   depth: number;
   /** The room this one is entered from (-1 for the start). Its door is locked behind the party. */
@@ -75,9 +74,7 @@ export interface Floor {
   killQuota: number;
   roomRoll: number;
   usedFallbackLayout: boolean;
-  rescueNode: number;
   isTutorial: boolean;
-  isRescueLayout: boolean;
   /** Rooms on every route, start to the last room (the crystal room). */
   routeLength: number;
 }
@@ -118,7 +115,6 @@ export interface Config {
   packSizeMin: number[]; // indexed by RoomType
   packSizeMax: number[];
   enemyWeights: number[]; // indexed by EnemyType
-  rescueFloor: number;
   tutorialFloor: number;
   tutorialCrystalMaxDistance: number;
   tutorialRoomCountMin: number;
@@ -160,7 +156,6 @@ export function defaultConfig(): Config {
     packSizeMin: [2, 4, 0, 0, 5, 0, 0],
     packSizeMax: [4, 5, 0, 0, 5, 0, 0],
     enemyWeights: [40, 20, 25, 15],
-    rescueFloor: 2,
     tutorialFloor: 1,
     tutorialCrystalMaxDistance: 2,
     tutorialRoomCountMin: kRoomsPerFloor,
@@ -309,7 +304,7 @@ function newNode(): Node {
   return {
     id: 0, gx: 0, gy: 0, type: RoomType.Combat, door: [-1, -1, -1, -1], next: [], pack: emptyPack(),
     hasReinforcements: false, reinforcements: emptyPack(), hasCrystal: false, revealed: false, known: false,
-    isStart: false, shape: 0, isDeadEnd: false, isRescueRoom: false, depth: 1, parent: -1, entryDir: -1, parents: [], backDirs: [],
+    isStart: false, shape: 0, isDeadEnd: false, depth: 1, parent: -1, entryDir: -1, parents: [], backDirs: [],
   };
 }
 
@@ -317,7 +312,7 @@ function newFloor(): Floor {
   return {
     number: 0, seed: 0n, isBoss: false, scaling: 1, nodes: [], cols: 0, rows: 0, startNode: 0, crystalNode: -1,
     crystalRequiresBossKill: false, totalEnemies: 0, killQuota: 0, roomRoll: 0, usedFallbackLayout: false,
-    rescueNode: -1, isTutorial: false, isRescueLayout: false, routeLength: 0,
+    isTutorial: false, routeLength: 0,
   };
 }
 
@@ -328,8 +323,8 @@ const kThreeDoorChance = 0.15;   // a room with a third door on
  *  last layer has two or three doors on (one is never a choice) and one door back, which is a wall once the party is inside, so there is no
  *  way back. Once the room before the last is entered, every exit is a dead end holding the teleport crystal, whatever its room type. The
  *  floor grows with the doors (about two to the power of the rooms deep); only the route the party takes is ever entered.
- *  Rescue floor: the start room has the single door to the rescue Elite. */
-function buildRoute(f: Floor, rng: Rng, roomCount: number, rescueLayout: boolean): void {
+ */
+function buildRoute(f: Floor, rng: Rng, roomCount: number): void {
   const nodes: Node[] = [];
   const make = (parent: Node | undefined, dir: number): Node => {
     const n = newNode();
@@ -350,7 +345,7 @@ function buildRoute(f: Floor, rng: Rng, roomCount: number, rescueLayout: boolean
   };
   const start = make(undefined, 0);
   start.isStart = true;
-  const startMask = roomCount <= 1 ? kDirBit(Dir.East) : rescueLayout ? kDirBit(rng.nextInt(0, 3) as Dir) : kCornerOrThreeWay[rng.nextInt(0, kCornerOrThreeWay.length - 1)];
+  const startMask = roomCount <= 1 ? kDirBit(Dir.East) : kCornerOrThreeWay[rng.nextInt(0, kCornerOrThreeWay.length - 1)];
   start.shape = startMask;
   const queue: Node[] = [start];
   for (let qi = 0; qi < queue.length; qi++) {
@@ -427,34 +422,26 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
     return f;
   }
 
-  const rescueLayout = cfg.rescueFloor > 0 && floorNumber === cfg.rescueFloor && !cfg.hasPriest;
-  const tutorial = cfg.tutorialFloor > 0 && floorNumber === cfg.tutorialFloor && !cfg.hasPriest && !rescueLayout;
+  const tutorial = cfg.tutorialFloor > 0 && floorNumber === cfg.tutorialFloor && !cfg.hasPriest;
   f.isTutorial = tutorial;
-  f.isRescueLayout = rescueLayout;
 
   // --- 1. Route: how many rooms deep, then the tree of doors
   const rollMin = Math.min(kFloorSizeHigh, Math.max(1, tutorial ? cfg.tutorialRoomCountMin : cfg.roomCountMin));
   const rollMax = Math.min(kFloorSizeHigh, Math.max(rollMin, tutorial ? cfg.tutorialRoomCountMax : cfg.roomCountMax));
   const roll = rng.nextInt(rollMin, rollMax);
   f.roomRoll = roll;
-  buildRoute(f, rng, roll, rescueLayout);
+  buildRoute(f, rng, roll);
   const last = (n: Node): boolean => n.depth >= roll;
   for (const n of f.nodes) if (last(n)) n.hasCrystal = true;
 
   // --- 2. Room types. Rooms are typed shallow to deep, so a room knows its parent and the siblings before it.
   const weights = normalizedRoomWeights(floorNumber, cfg);
   const eliteCap = Math.max(1, Math.floor(cfg.eliteMaxFraction * roll + 1e-9));   // Elites along any one route
-  const elitesAllowed = floorNumber >= cfg.eliteMinFloor && !rescueLayout && !tutorial;
+  const elitesAllowed = floorNumber >= cfg.eliteMinFloor && !tutorial;
   const routeElites: number[] = new Array<number>(f.nodes.length).fill(0);   // Elites on the route down to and including each room
   f.nodes[f.startNode].type = RoomType.Combat;
-  if (rescueLayout && roll > 1) {
-    const r = f.nodes[f.nodes[f.startNode].next[0]];
-    r.type = RoomType.Elite;
-    r.isRescueRoom = true;
-    f.rescueNode = r.id;
-  }
   for (const n of f.nodes) {
-    if (n.isStart || n.isRescueRoom) { routeElites[n.id] = n.type === RoomType.Elite ? 1 : 0; continue; }
+    if (n.isStart) { routeElites[n.id] = n.type === RoomType.Elite ? 1 : 0; continue; }
     const parent = f.nodes[n.parent];
     const sibs = parent.next.map((id) => f.nodes[id]);
     const before = sibs.slice(0, sibs.indexOf(n));
@@ -477,7 +464,7 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
       let any = false;
       for (const p of f.nodes) {
         if (p.depth !== d - 1 || p.next.length < 2 || p.next.some((id) => f.nodes[id].type === RoomType.Treasure || f.nodes[id].type === RoomType.Shop)) continue;   // only where there is a choice; a lone door is never a chest or a shop
-        const pick = p.next.map((id) => f.nodes[id]).find((c) => c.type === RoomType.Combat && !c.isRescueRoom && !last(c));
+        const pick = p.next.map((id) => f.nodes[id]).find((c) => c.type === RoomType.Combat && !last(c));
         if (pick) { apply(pick); any = true; }
       }
       if (any) return d;
@@ -486,7 +473,7 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
   };
 
   // --- 2b. The shop (director Nov 29): every Nth floor one depth offers the goblin's Shop. Chosen from the floor seed without touching the map stream.
-  if (cfg.shopEvery > 0 && floorNumber % cfg.shopEvery === 0 && !rescueLayout && !tutorial && roll >= 3) {
+  if (cfg.shopEvery > 0 && floorNumber % cfg.shopEvery === 0 && !tutorial && roll >= 3) {
     const depth = 2 + Number((BigInt(f.seed) * 2654435761n >> 7n) % BigInt(Math.max(1, roll - 2)));
     offerAtDepth(depth, (n) => { n.type = RoomType.Shop; });
   }
@@ -529,7 +516,7 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
   // doors was typed by its first parent, so the other parent's doors are checked here.)
   for (const n of f.nodes) {
     if (n.next.length === 0 || n.next.some((id) => f.nodes[id].type === RoomType.Combat)) continue;
-    const kids = n.next.map((id) => f.nodes[id]).filter((c) => !c.isRescueRoom);
+    const kids = n.next.map((id) => f.nodes[id]);
     const pick = kids.find((c) => c.type === RoomType.Elite) ?? kids.find((c) => c.type === RoomType.Treasure) ?? kids[0];
     if (pick) { pick.type = RoomType.Combat; pick.silver = undefined; pick.copper = undefined; }
   }
@@ -544,8 +531,7 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
       lo = cfg.tutorialPackMin;
       hi = cfg.tutorialPackMax;
     }
-    const emptyStart = rescueLayout && n.isStart;
-    const size = emptyStart || hi <= 0 ? 0 : rng.nextInt(lo, hi);
+    const size = hi <= 0 ? 0 : rng.nextInt(lo, hi);
     n.pack = size > 0 ? rollPack(rng, mix, size) : emptyPack();
 
     n.hasReinforcements = false;

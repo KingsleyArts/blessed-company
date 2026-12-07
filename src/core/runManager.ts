@@ -105,7 +105,6 @@ export interface RunResultsView {
   seed: bigint;
   causeOfDeath: string;
   killerName: string;
-  priestRescued: boolean;
   kills: number;
   roomsCleared: number;
   bestFloor: number;
@@ -186,7 +185,7 @@ export interface RunManagerOptions {
   enemyMult: number;
   /** tol.CastTimes 1 (shipped). */
   castTimes: boolean;
-  /** The game's start (director, Nov 21): the Priestess is owned from the start and there is no rescue. Off for the Unreal parity rules. */
+  /** The game's start (director, Nov 21): the Priestess is owned from the start and there is no rescue floor. Off for the Unreal parity rules. */
   priestFromStart: boolean;
   /** Found gear waits for the player to choose the hero (director, Nov 21). Off gives it to a random hero (soaks, parity rules). */
   gearChoice: boolean;
@@ -341,14 +340,8 @@ export class RunManager {
   private syncMeta(): void {
     let changed = false;
     const gold = this.flow.consumeGoldDelta();
-    if (this.debugRun) this.flow.consumePriestUnlock();   // a debug run pays nothing into the save: no Faith, no Priestess, no best floor, no permanent gear
-    else if (gold !== 0) {
+    if (!this.debugRun && gold !== 0) {   // a debug run pays nothing into the save: no Faith, no best floor, no permanent gear
       this.meta.gold = Math.min(kMetaMaxGold, Math.max(0, this.meta.gold + (gold > 0 ? Math.round(gold * vowMultiplier(this.meta)) : gold)));
-      changed = true;
-    }
-    if (!this.debugRun && this.flow.consumePriestUnlock() && !this.meta.priestUnlocked) {
-      this.meta.priestUnlocked = true;
-      if (activeParty(this.meta).length < kActiveSlots) toggleActiveHero(this.meta, rosterPriestClass());
       changed = true;
     }
     const floor = this.flow.getRun().floorNumber;
@@ -1057,7 +1050,6 @@ export class RunManager {
     const sim = this.sim;
     if (!sim || this.inFirstFight || !this.flow.fightPending() || this.staged) return false;
     const spec = this.flow.pendingFightSpec();
-    if (spec.joinClass !== '') return false;   // the rescue Priest joins as the fight starts: the old way
     if (sim.getState() === FightState.Running || sim.getState() === FightState.NotStarted) return false;
     this.staged = true;
     this.prepareNextFight();
@@ -1075,7 +1067,6 @@ export class RunManager {
       this.entryDoor = -1;   // a new run starts at the default rally point
       sim.setPartyEntry(-1);
       for (const c of this.flow.getRun().party) {
-        if (spec.isRescue && c === spec.joinClass) continue;
         sim.addPartyUnit(c);
       }
       for (const e of spec.enemies) sim.addEnemy(e, spec.floor);
@@ -1091,10 +1082,6 @@ export class RunManager {
       if (this.staged) {
         this.beginFight();
       } else {
-        if (spec.joinClass !== '') {
-          this.prepareNextFight();
-          if (sim.addRescuedUnit(spec.joinClass) === kNoUnit) return false;
-        }
         if (sim.getState() === FightState.Running) return false;
         if (sim.getState() !== FightState.NotStarted) this.prepareNextFight();
         for (const e of spec.enemies) sim.addEnemy(e, spec.floor);
@@ -1209,10 +1196,10 @@ export class RunManager {
     if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
   }
 
-  /** Every hero on the expedition earns the XP (the rescued Priestess too); benched owned heroes earn a share. */
+  /** Every hero on the expedition earns the XP; benched owned heroes earn a share. */
   private awardRunXp(r: RunResults): void {
     const base = this.runParty.length > 0 ? this.runParty : activeParty(this.meta);
-    const party = r.priestRescued && !base.includes(rosterPriestClass()) ? [...base, rosterPriestClass()] : base;
+    const party = base;
     const xp = expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart) * vowMultiplier(this.meta);
     const a = awardXp(this.meta, party, ownedHeroes(this.meta), xp);
     this.lastXp = { gained: Math.round(xp), levelUps: a.levelUps.map((l) => `${heroLabel(l.className)} reached level ${l.to}`) };
@@ -1252,13 +1239,13 @@ export class RunManager {
     const r: RunResults = this.flow.getResults();
     const out: RunResultsView = {
       valid: false, victory: false, outcome: '', floorReached: 0, essenceEarned: 0, goldEarned: 0, seed: 0n, causeOfDeath: '', killerName: '',
-      priestRescued: false, kills: 0, roomsCleared: 0, bestFloor: 0, xp: { gained: 0, levelUps: [] }, damage: { total: 0, heroes: [] }, rooms: [],
+      kills: 0, roomsCleared: 0, bestFloor: 0, xp: { gained: 0, levelUps: [] }, damage: { total: 0, heroes: [] }, rooms: [],
     };
     if (this.flow.active() || r.outcome === RunOutcome.InProgress) return out;
     return {
       valid: true, victory: r.outcome === RunOutcome.Victory, outcome: runOutcomeName(r.outcome), floorReached: r.floorReached,
       essenceEarned: r.essenceEarned, goldEarned: r.goldEarned, seed: BigInt(r.seed), causeOfDeath: r.causeOfDeath, killerName: r.killerName,
-      priestRescued: r.priestRescued, kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.meta.bestFloor, xp: this.lastXp,
+      kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.meta.bestFloor, xp: this.lastXp,
       damage: this.stats.damageReport(), rooms: this.stats.roomReport(),
     };
   }

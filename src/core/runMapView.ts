@@ -1,7 +1,7 @@
 // RunMapView port (Core/RunMapView.h): what the mini-map may show, with the fog rule applied, so the UI cannot leak hidden rooms.
 //   * only known rooms are listed (visited ones plus their neighbours); type is shown for every known room
 //   * a visited room shows all its doors; a known, unvisited room only the doors to visited rooms
-//   * crystal icon only once the crystal is found; rescue flag on a known room
+//   * crystal icon only once the crystal is found
 import { RoomType, kDirCount } from './floorGenerator';
 import type { RunFlow } from './runFlow';
 
@@ -17,7 +17,6 @@ export interface RoomView {
   /** N, E, S, W as visible on the map. */
   doors: [boolean, boolean, boolean, boolean];
   crystalIcon: boolean;
-  rescue: boolean;
   /** A Treasure room with a silver chest (Essence) rather than gold (gear). */
   silver: boolean;
   /** A Treasure room with a copper chest (a rank-up). */
@@ -45,7 +44,6 @@ export interface MapView {
   bossKilled: boolean;
   canTeleport: boolean;
   inCrystalRoom: boolean;
-  rescueOutstanding: boolean;
   fightPending: boolean;
   gold: number;
   essence: number;
@@ -56,7 +54,7 @@ export interface MapView {
   exits: ExitView[];
 }
 
-export interface ExitView { dir: number; node: number; type: RoomType; silver: boolean; copper: boolean; rescue: boolean }
+export interface ExitView { dir: number; node: number; type: RoomType; silver: boolean; copper: boolean }
 
 export function buildMapView(flow: RunFlow): MapView {
   const f = flow.currentFloor();
@@ -79,7 +77,6 @@ export function buildMapView(flow: RunFlow): MapView {
     bossKilled: flow.isBossKilled(),
     canTeleport: flow.canTeleport(),
     inCrystalRoom: flow.isCrystalFound() && flow.inCrystalRoom(),
-    rescueOutstanding: flow.rescueOutstanding(),
     fightPending: flow.fightPending(),
     gold: flow.getRun().gold,
     essence: flow.getRun().essence,
@@ -93,7 +90,7 @@ export function buildMapView(flow: RunFlow): MapView {
       const nb = cur.door[d];
       if (nb < 0) continue;
       const c = f.nodes[nb];
-      v.exits.push({ dir: d, node: nb, type: c.type, silver: c.silver === true, copper: c.copper === true, rescue: c.isRescueRoom });
+      v.exits.push({ dir: d, node: nb, type: c.type, silver: c.silver === true, copper: c.copper === true });
     }
   }
   for (const n of f.nodes) {
@@ -106,8 +103,7 @@ export function buildMapView(flow: RunFlow): MapView {
     }
     v.rooms.push({
       id: n.id, gx: n.gx, gy: n.gy, type: n.type, visited: n.revealed, known: true, cleared: flow.isCleared(n.id),
-      current: n.id === flow.currentNode(), doors, crystalIcon: flow.isCrystalFound() && n.hasCrystal,
-      rescue: n.isRescueRoom, silver: n.silver === true, copper: n.copper === true,
+      current: n.id === flow.currentNode(), doors, crystalIcon: flow.isCrystalFound() && n.hasCrystal, silver: n.silver === true, copper: n.copper === true,
     });
   }
   return v;

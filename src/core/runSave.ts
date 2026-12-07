@@ -71,7 +71,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
   if (!isInt(f.floorNumber) || !isInt(f.currentNode) || !isNum(f.gold) || !isNum(f.essence)) return undefined;
   if (!Array.isArray(f.party) || !f.party.every(isStr)) return undefined;
   if (!isIntList(f.revealed) || !isIntList(f.known) || !isIntList(f.cleared)) return undefined;
-  if (!isBool(f.crystalFound) || !isBool(f.bossKilled) || !isBool(f.priestRescued)) return undefined;
+  if (!isBool(f.crystalFound) || !isBool(f.bossKilled)) return undefined;
   if (!isInt(f.floorKills) || !isInt(f.runKills) || !isInt(f.roomsCleared) || !isNum(f.essenceEarned) || !isNum(f.essenceSpent)) return undefined;
   if (!isPairList(f.dungeonGear)) return undefined;
   let pendingGear: { slot: number; suggested: string; party?: boolean }[] | undefined;
@@ -131,7 +131,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
       floorNumber: f.floorNumber, currentNode: f.currentNode, party: [...(f.party as string[])], gold: f.gold, essence: f.essence,
       revealed: f.revealed, known: f.known, cleared: f.cleared,
       crystalFound: f.crystalFound, bossKilled: f.bossKilled, floorKills: f.floorKills, runKills: f.runKills, roomsCleared: f.roomsCleared,
-      priestRescued: f.priestRescued, essenceEarned: f.essenceEarned, essenceSpent: f.essenceSpent,
+      essenceEarned: f.essenceEarned, essenceSpent: f.essenceSpent,
       sidebar, dungeonGear: f.dungeonGear.map(([k, v]) => [k, v] as [string, number]),
       ...(pendingGear && pendingGear.length > 0 ? { pendingGear } : {}),
       ...(cards ? { cards } : {}),

@@ -44,7 +44,7 @@ const records = session.runAll((r: AutoRunRecord) => {
   const res = r.results;
   let line = `run ${String(r.run).padStart(3)} seed ${r.seed}: ${runOutcomeName(res.outcome)} on floor ${res.floorReached}, ` +
     `${r.fights} fights, gold ${res.essenceEarned}, faith +${res.goldEarned} = ${r.faithAfterRun}` +
-    `${res.priestRescued ? ', priest rescued' : ''}${res.killerName ? `, killed by ${res.killerName}` : ''}`;
+    `${res.killerName ? `, killed by ${res.killerName}` : ''}`;
   if (r.temple) line += ` | temple: bought ${r.temple.bought}, faith left ${r.temple.faithLeft}, gear ${r.temple.gear}`;
   console.log(line);
 });
@@ -72,7 +72,7 @@ const jsonPath = arg('json');
 if (jsonPath) {
   const out = records.map((r) => ({
     run: r.run, seed: r.seed, outcome: runOutcomeName(r.results.outcome), floor: r.results.floorReached, fights: r.fights,
-    gold: r.results.essenceEarned, faith: r.results.goldEarned, faithAfterRun: r.faithAfterRun, priest: r.results.priestRescued,
+    gold: r.results.essenceEarned, faith: r.results.goldEarned, faithAfterRun: r.faithAfterRun,
     killer: r.results.killerName, temple: r.temple,
   }));
   writeFileSync(jsonPath, JSON.stringify({ params, records: out }, null, 2));
