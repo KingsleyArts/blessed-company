@@ -29,3 +29,7 @@ dist-debug/
 src/data/generated/
 *.tsbuildinfo
 public/assets/vendor/
+
+# Local deliverables, not pushed (large)
+Assignments/Assignment_7/itch/
+Assignments/Assignment_7/Pipeline Evidence.mp4
