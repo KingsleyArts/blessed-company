@@ -108,6 +108,12 @@ export class RoomView implements TransitionHook {
   project(x: number, y: number, z = 0): { x: number; y: number; depth: number } {
     return this.camera.project({ x, y, z }, { x: this.pan.x, y: this.pan.y, z: 0 });
   }
+  /** Where the doorway on side `d` of the room the party stands in is, in the room's own units (for the markers shown in open doorways). */
+  doorwayWorld(d: number): { x: number; y: number } {
+    const dv = dirVec(d);
+    const e = edgeOf(d) + kWallT * 0.4;
+    return { x: dv.x * e, y: dv.y * e };
+  }
   groundAt(px: number, py: number, z = 100): { x: number; y: number } | undefined {
     return this.camera.groundAt(px, py, z, { x: this.pan.x, y: this.pan.y, z: 0 });
   }
@@ -125,10 +131,21 @@ export class RoomView implements TransitionHook {
     const f = this.floorRef!;
     const n = f.nodes[node];
     let mask = 0;
-    for (let d = 0; d < 4; ++d) if (n.door[d] >= 0) mask |= 1 << d;
+    mask = n.shape;   // every doorway of the shape; the one the party came by is closed again once they are inside (see doorOpen)
     const theme = themeById(kThemeId);
     const props = theme.propsPerRoom > 0 ? scatterWallProps(this.seed, node, kHx, kHy, mask, kDoorW, 100, theme.propsPerRoom) : [];
     return { node, doorMask: mask, gx: n.gx, gy: n.gy, brightness: 1, target: 1, props };
+  }
+
+  /** Is the doorway on side d drawn open? A room the party is inside stays walled until it is cleared, and its way back is walled for good;
+   *  during a walk (WalkOut, the pan, WalkIn) every doorway of the shape shows so the party can pass through. */
+  private doorOpen(m: Module, d: number): boolean {
+    if (((m.doorMask >> d) & 1) === 0) return false;
+    if (m.node !== this.centerNode || this.phase !== Phase.Idle) return true;
+    const f = this.floorRef;
+    const n = f?.nodes[m.node];
+    if (!n || n.door[d] < 0) return false;
+    return this.rm.getFlow().canLeaveRoom();
   }
 
   private ensureModulesAround(node: number): void {
@@ -380,7 +397,13 @@ export class RoomView implements TransitionHook {
   }
 
   // ---------------------------------------------------------------- drawing
-  needsRedraw(): boolean { return this.dirty; }
+  needsRedraw(): boolean {
+    const flow = this.rm.getFlow();
+    const key = `${this.centerNode}:${this.phase}:${flow.active() && flow.canLeaveRoom()}`;
+    if (key !== this.lastDoorKey) { this.lastDoorKey = key; this.dirty = true; }
+    return this.dirty;
+  }
+  private lastDoorKey = '';
 
   /** Looks up a loaded texture image by key (set by the scene); a theme's art is used only when all of it is loaded. */
   artImage: (key: string) => Img | undefined = () => undefined;
@@ -511,7 +534,7 @@ export class RoomView implements TransitionHook {
         }
       }
     }
-    const hasDoor = (d: number): boolean => ((m.doorMask >> d) & 1) === 1;
+    const hasDoor = (d: number): boolean => this.doorOpen(m, d);
     const half = kDoorW / 2;
     // Door mats in the doorways (the cave's worn threshold runs through the doorway, its moss edges against the wall ends).
     for (let d = 0; d < 4; ++d) {
@@ -579,7 +602,7 @@ export class RoomView implements TransitionHook {
     const run = (origin: Vec3, axis: Vec3, len: number, door: boolean, shade: number): void => {
       for (const [a, b] of spans(len, door)) this.plane(() => im, origin, axis, down, a, b, 0, h, kTrimLen, h, shade * k, kTrimLen);
     };
-    const hasDoor = (d: number): boolean => ((m.doorMask >> d) & 1) === 1;
+    const hasDoor = (d: number): boolean => this.doorOpen(m, d);
     run({ x: o.x - kHx, y: o.y - kHy + kTrimInset, z: h }, { x: 1, y: 0, z: 0 }, 2 * kHx, hasDoor(0), 1);
     run({ x: o.x - kHx + kTrimInset, y: o.y - kHy, z: h }, { x: 0, y: 1, z: 0 }, 2 * kHy, hasDoor(3), 0.85);
     run({ x: o.x + kHx - kTrimInset, y: o.y - kHy, z: h }, { x: 0, y: 1, z: 0 }, 2 * kHy, hasDoor(1), 0.85);

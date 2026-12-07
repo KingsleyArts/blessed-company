@@ -49,37 +49,20 @@ describe('Auto modes', () => {
       }
     }
   });
-  it('safe takes no treasure detours (only rooms it must cross) and balanced takes more treasure', () => {
-    let safe = 0, balanced = 0, greedy = 0;
-    for (let seed = 1; seed <= 40; ++seed) {
-      safe += playFloor(seed, 'safe').visited.filter((t) => t === RoomType.Treasure).length;
-      balanced += playFloor(seed, 'balanced').visited.filter((t) => t === RoomType.Treasure).length;
-      greedy += playFloor(seed, 'greedy').visited.filter((t) => t === RoomType.Treasure).length;
+  it('every mode walks the route: one room per level, then the teleport in the crystal room', () => {
+    for (const mode of ['safe', 'balanced', 'greedy'] as AutoMode[]) {
+      for (let seed = 1; seed <= 40; ++seed) {
+        const r = playFloor(seed, mode);
+        expect(r.teleported).toBe(true);
+        expect(r.visited.length).toBe(7);   // the start room is the first of the eight
+      }
     }
-    expect(safe).toBeLessThan(balanced);
-    expect(balanced).toBeLessThanOrEqual(greedy);
   });
 
-  it('greedy clears every room before it teleports', () => {
-    let done = 0;
-    for (let seed = 1; seed <= 40; ++seed) {
-      const r = playFloor(seed, 'greedy');
-      if (!r.teleported) continue;
-      expect(r.unvisitedAtTeleport).toBe(0);
-      ++done;
-    }
-    expect(done).toBeGreaterThan(10);
-  });
-
-  it('greedy visits at least as many rooms as balanced, balanced no more elites than greedy', () => {
-    let g = 0, b = 0, ge = 0, be = 0;
-    for (let seed = 1; seed <= 40; ++seed) {
-      const rg = playFloor(seed, 'greedy'), rb = playFloor(seed, 'balanced');
-      g += rg.visited.length; b += rb.visited.length;
-      ge += rg.visited.filter((t) => t === RoomType.Elite).length;
-      be += rb.visited.filter((t) => t === RoomType.Elite).length;
-    }
-    expect(g).toBeGreaterThanOrEqual(b);
-    expect(be).toBeLessThanOrEqual(ge);
+  it('safe takes no more Elites than balanced, and balanced no more than greedy; greedy takes the most Treasure', () => {
+    const count = (mode: AutoMode, t: RoomType): number => { let n = 0; for (let seed = 1; seed <= 60; ++seed) n += playFloor(seed, mode).visited.filter((v) => v === t).length; return n; };
+    expect(count('safe', RoomType.Elite)).toBeLessThanOrEqual(count('balanced', RoomType.Elite));
+    expect(count('balanced', RoomType.Elite)).toBeLessThanOrEqual(count('greedy', RoomType.Elite));
+    expect(count('safe', RoomType.Treasure)).toBeLessThanOrEqual(count('greedy', RoomType.Treasure));
   });
 });

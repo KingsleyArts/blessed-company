@@ -39,8 +39,7 @@ describe('opening a chest', () => {
       flow.onFightFinished(FightResult.Won);
       const n = flow.currentFloor().nodes.find((x) => x.type === RoomType.Treasure && (x.silver === true) === silver && x.copper !== true);
       if (!n) continue;
-      flow.getRun().currentNode = n.next[0];
-      flow.getRun().floor.nodes[n.next[0]].revealed = true;
+      flow.debugStandIn(n.parent);
       return { flow, chest: n.id };
     }
     throw new Error('no chest found');
@@ -64,8 +63,7 @@ describe('opening a chest', () => {
       const n = flow.currentFloor().nodes.find((x) => x.type === RoomType.Treasure && x.copper === true);
       if (!n) continue;
       expect(n.silver).not.toBe(true);
-      flow.getRun().currentNode = n.next[0];
-      flow.getRun().floor.nodes[n.next[0]].revealed = true;
+      flow.debugStandIn(n.parent);
       const gear0 = flow.getPendingGear().length;
       const e = flow.travel(n.id);
       if (e.kind === EntryKind.Fight) flow.onFightFinished(FightResult.Won);
@@ -91,29 +89,34 @@ describe('opening a chest', () => {
 
 describe('scheduled chests (Hades pacing)', () => {
   const sched = { ...defaultConfig(), chestSchedule: true, shopEvery: 2, rescueFloor: 0, tutorialFloor: 0 };
-  it('give each non-boss floor one chest per metal (no silver on a Shop floor), none on boss floors, never adjacent, and are seeded', () => {
+  it('offer each non-boss floor a chest of each metal at its own depth (no silver on a Shop floor), none on boss floors, never in a row, and are seeded', () => {
     for (let seed = 1; seed <= 40; ++seed) for (let f = 1; f <= 12; ++f) {
       const fl = generate(seed, f, sched);
       const chests = fl.nodes.filter((n) => n.type === RoomType.Treasure);
       const shop = fl.nodes.some((n) => n.type === RoomType.Shop);
       if (fl.isBoss) { expect(chests.length, `seed ${seed} floor ${f}`).toBe(0); continue; }
-      expect(chests.length, `seed ${seed} floor ${f}`).toBeLessThanOrEqual(shop ? 2 : 3);
-      expect(chests.length, `seed ${seed} floor ${f}`).toBeGreaterThanOrEqual(shop ? 1 : 2);
+      const depthsOf = (pick: (n: (typeof chests)[number]) => boolean): Set<number> => new Set(chests.filter(pick).map((n) => n.depth));
+      expect(depthsOf((n) => n.silver === true).size).toBeLessThanOrEqual(1);
+      expect(depthsOf((n) => n.copper === true).size).toBeLessThanOrEqual(1);
+      expect(depthsOf((n) => !n.silver && !n.copper).size).toBeLessThanOrEqual(1);
       if (shop) expect(chests.some((n) => n.silver)).toBe(false);
-      expect(chests.filter((n) => n.silver).length).toBeLessThanOrEqual(1);
-      expect(chests.filter((n) => n.copper).length).toBeLessThanOrEqual(1);
-      for (const a of chests) for (const b of chests) if (a !== b) expect(a.next.includes(b.id)).toBe(false);
+      for (const c of chests) {
+        expect(c.depth).toBeLessThan(fl.routeLength);
+        expect(fl.nodes[c.parent].next.length).toBeGreaterThan(1);   // a choice, never the only door
+        for (const k of c.next) expect(fl.nodes[k].type).not.toBe(RoomType.Treasure);
+      }
       expect(generate(seed, f, sched).nodes.map((n) => `${n.type}${n.silver ? 's' : ''}${n.copper ? 'c' : ''}`)).toEqual(fl.nodes.map((n) => `${n.type}${n.silver ? 's' : ''}${n.copper ? 'c' : ''}`));
     }
   });
-  it('most floors get the full set', () => {
+  it('most floors offer the full set', () => {
     let full = 0, floors = 0;
     for (let seed = 1; seed <= 40; ++seed) for (let f = 1; f <= 9; ++f) {
       const fl = generate(seed, f, sched);
       if (fl.isBoss || fl.nodes.some((n) => n.type === RoomType.Shop)) continue;
       ++floors;
-      if (fl.nodes.filter((n) => n.type === RoomType.Treasure).length === 3) ++full;
+      const chests = fl.nodes.filter((n) => n.type === RoomType.Treasure);
+      if (chests.some((n) => n.silver) && chests.some((n) => n.copper) && chests.some((n) => !n.silver && !n.copper)) ++full;
     }
-    expect(full / floors).toBeGreaterThan(0.9);
+    expect(full / floors).toBeGreaterThan(0.8);
   });
 });

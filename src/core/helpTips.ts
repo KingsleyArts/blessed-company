@@ -5,7 +5,7 @@
 export const kHowToPlayLines: readonly string[] = [
   'Pick up to 4 heroes, then Begin Expedition.',
   'Heroes fight alone. You choose the rooms.',
-  "Clear a floor's rooms, find the crystal, Ascend.",
+  "Clear a room, pick a door, reach the crystal, Ascend.",
   'Spend Faith here. Clear floor 10 to win.',
 ];
 
@@ -15,7 +15,7 @@ export const kTips: Record<TipId, { title: string; text: string }> = {
   party: { title: 'Choose your party', text: 'Pick a hero, then Add to Party. Up to 4 can go. Press Begin Expedition when you are ready.' },
   essence: { title: 'Essences', text: 'Pick 1 of 3. Essences change how your heroes fight, and last for this expedition only.' },
   miracles: { title: 'Miracles', text: 'The gauge fills as your party fights. Tap a miracle, then tap a hero portrait (Heal, Shield) or the ground (Smite).' },
-  crystal: { title: 'Rooms and crystal', text: 'Clear every room on the floor (the Rooms panel counts them, Elite and Shop rooms are optional) and find the crystal. Then stand in the crystal room and press Ascend.' },
+  crystal: { title: 'Doors and crystal', text: 'Clear a room to open its doors, then pick a door (the marker shows the room beyond). There is no way back. The last room of the floor holds the crystal: clear it and press Ascend.' },
 };
 
 export const kTipIds = Object.keys(kTips) as TipId[];

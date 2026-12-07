@@ -50,7 +50,11 @@ export interface MapView {
   /** The in-run currency (shop mode) and the shop buffs running. */
   gems: number;
   buffs: { id: string; name: string; rooms: number }[];
+  /** The doors on from the current room, with the type of room behind each (the party can see what is through an open doorway). Empty until the room is cleared. */
+  exits: ExitView[];
 }
+
+export interface ExitView { dir: number; node: number; type: RoomType; silver: boolean; copper: boolean; rescue: boolean }
 
 export function buildMapView(flow: RunFlow): MapView {
   const f = flow.currentFloor();
@@ -68,7 +72,7 @@ export function buildMapView(flow: RunFlow): MapView {
     roomsRequired: flow.roomsRequired(),
     quotaMet: flow.quotaMet(),
     crystalFound: flow.isCrystalFound(),
-    crystalRoom: flow.isCrystalFound() ? f.crystalNode : -1,
+    crystalRoom: flow.isCrystalFound() && flow.inCrystalRoom() ? flow.currentNode() : -1,
     bossKilled: flow.isBossKilled(),
     canTeleport: flow.canTeleport(),
     inCrystalRoom: flow.isCrystalFound() && flow.inCrystalRoom(),
@@ -78,7 +82,17 @@ export function buildMapView(flow: RunFlow): MapView {
     essence: flow.getRun().essence,
     gems: flow.getGems(),
     buffs: flow.getBuffs(),
+    exits: [],
   };
+  if (flow.active() && flow.canLeaveRoom()) {
+    const cur = f.nodes[flow.currentNode()];
+    for (let d = 0; d < kDirCount; ++d) {
+      const nb = cur.door[d];
+      if (nb < 0) continue;
+      const c = f.nodes[nb];
+      v.exits.push({ dir: d, node: nb, type: c.type, silver: c.silver === true, copper: c.copper === true, rescue: c.isRescueRoom });
+    }
+  }
   for (const n of f.nodes) {
     if (!n.known && !n.revealed) continue;
     const doors: [boolean, boolean, boolean, boolean] = [false, false, false, false];
@@ -89,7 +103,7 @@ export function buildMapView(flow: RunFlow): MapView {
     }
     v.rooms.push({
       id: n.id, gx: n.gx, gy: n.gy, type: n.type, visited: n.revealed, known: true, cleared: flow.isCleared(n.id),
-      current: n.id === flow.currentNode(), doors, crystalIcon: flow.isCrystalFound() && n.id === f.crystalNode,
+      current: n.id === flow.currentNode(), doors, crystalIcon: flow.isCrystalFound() && n.hasCrystal,
       rescue: n.isRescueRoom, silver: n.silver === true, copper: n.copper === true,
     });
   }

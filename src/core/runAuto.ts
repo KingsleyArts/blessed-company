@@ -166,9 +166,7 @@ export function chooseAuto(flow: RunFlow, _partyHpFraction: number, p: AutoParam
   }
   if (target < 0 && flow.quotaMet() && mode === 'balanced') pick(autoBestUnvisited(flow, dist, (n) => n.type === RoomType.Treasure), AutoReason.Treasure);   // a treasure room never means an Elite fight
   if (target < 0 && flow.quotaMet()) {
-    if (flow.isCrystalFound() && flow.currentNode() !== f.crystalNode && dist[f.crystalNode] !== INT_MAX) {
-      pick(f.crystalNode, AutoReason.Crystal);
-    } else if (!flow.isCrystalFound()) {
+    if (!flow.isCrystalFound()) {
       if (calm) pick(autoBestUnvisited(flow, dist, (n) => n.type !== RoomType.Elite || n.isRescueRoom), AutoReason.ExploreForCrystal);
       pick(autoBestUnvisited(flow, dist, any), AutoReason.ExploreForCrystal);
     }

@@ -478,18 +478,26 @@ export class RunFlow {
   isCrystalFound(): boolean { return this.crystalFound; }
   isBossKilled(): boolean { return this.bossKilled; }
   getFloorKills(): number { return this.floorKills; }
-  /** Beta: a floor is cleared by clearing its main rooms, not by a kill quota. Elite and Shop rooms are optional; side dead ends too. */
-  requiredRooms(): number[] {
-    const f = this.run.floor;
-    if (f.isBoss) return [];
-    return f.nodes.filter((n) => !n.isDeadEnd && n.type !== RoomType.Elite && n.type !== RoomType.Shop && n.type !== RoomType.Boss).map((n) => n.id);
+  /** Beta: a floor is a route of rooms, start to the crystal room. Elite and Shop rooms along the way are choices, never required. */
+  /** Testing: put the party in a room as if it had entered and cleared it (no fight, no payout). */
+  debugStandIn(node: number): void {
+    if (node < 0 || node >= this.run.floor.nodes.length) return;
+    this.run.currentNode = node;
+    revealNode(this.run.floor, node);
+    this.markCleared(node);
   }
-  /** Testing: mark every required room cleared (tests used to spam kills to meet the old quota). */
-  debugClearRequiredRooms(): void { for (const id of this.requiredRooms()) this.markCleared(id); }
-  roomsRequired(): number { return this.requiredRooms().length; }
-  roomsClearedOnFloor(): number { return this.requiredRooms().filter((id) => this.isCleared(id)).length; }
+  roomsRequired(): number { return this.run.floor.isBoss ? 0 : this.run.floor.routeLength; }
+  /** Rooms of the route already cleared: the depth of the current room, less one while that room is still to be cleared. */
+  roomsClearedOnFloor(): number {
+    if (this.run.floor.isBoss || !this.run.active) return 0;
+    const n = this.run.floor.nodes[this.run.currentNode];
+    return n ? n.depth - (this.isCleared(n.id) ? 0 : 1) : 0;
+  }
   quota(): number { return this.roomsRequired(); }
-  quotaMet(): boolean { return this.run.floor.isBoss ? true : this.roomsClearedOnFloor() >= this.roomsRequired(); }
+  /** There is no quota to meet any more: reaching the crystal room is the whole floor. */
+  quotaMet(): boolean { return true; }
+  /** The doors of a room open once it is cleared (the way back never does). */
+  canLeaveRoom(): boolean { return this.run.active && !this.pendingFight && this.isCleared(this.run.currentNode); }
   partyHasPriest(): boolean { return this.run.party.includes(this.cfg.rescueClass); }
   priestRescuedThisRun(): boolean { return this.priestRescued; }
   rescueOutstanding(): boolean { return this.run.floor.rescueNode >= 0 && !this.partyHasPriest(); }
@@ -499,7 +507,7 @@ export class RunFlow {
   pathTo(node: number): number[] { return findPath(this.run.floor, this.run.currentNode, node); }
   getResults(): RunResults { return this.results; }
   inCrystalRoom(): boolean {
-    return this.run.active && this.run.floor.crystalNode >= 0 && this.run.currentNode === this.run.floor.crystalNode;
+    return this.run.active && !!this.run.floor.nodes[this.run.currentNode]?.hasCrystal;
   }
   canTeleport(): boolean { return this.teleportRefusal() === ''; }
   teleportRefusal(): string {
@@ -509,7 +517,7 @@ export class RunFlow {
     if (!this.inCrystalRoom()) return 'the party is not in the crystal room';
     if (this.run.floor.isBoss) {
       if (!this.bossKilled) return 'the boss is not dead';
-    } else if (!this.quotaMet()) return 'the floor rooms are not cleared';
+    } else if (!this.quotaMet()) return 'the floor is not finished';
     if (this.cfg.rescueRequiredToLeaveFloor && this.rescueOutstanding()) return 'the Priest has not been rescued yet';
     return '';
   }
@@ -657,7 +665,7 @@ export class RunFlow {
 
   // ---- actions ----
   travel(node: number): RoomEntry {
-    if (!this.run.active || this.pendingFight) return rejected();
+    if (!this.run.active || this.pendingFight || !this.isCleared(this.run.currentNode)) return rejected();   // doors stay shut until the room is cleared
     if (!this.adjacent().includes(node)) return rejected();
     this.run.currentNode = node;
     revealNode(this.run.floor, node);

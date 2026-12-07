@@ -14,19 +14,25 @@ describe('Shop rooms in the floor generator', () => {
       expect(generate(seed, f).nodes.some((n) => n.type === RoomType.Shop)).toBe(false);
     }
   });
-  it('appear once on every other non-boss floor, away from the start, empty, and never holding the crystal', () => {
+  it('are offered at one depth of every other non-boss floor as a choice, never first, never last, empty, never holding the crystal', () => {
+    let floors = 0, withShop = 0;
     for (let seed = 1; seed <= 40; ++seed) for (let f = 1; f <= 12; ++f) {
       const fl = generate(seed, f, shopCfg);
       const shops = fl.nodes.filter((n) => n.type === RoomType.Shop);
-      const want = f % 2 === 0 && !isBossFloor(f, shopCfg) ? 1 : 0;
-      expect(shops.length, `seed ${seed} floor ${f}`).toBe(want);
+      const wanted = f % 2 === 0 && !isBossFloor(f, shopCfg);
+      if (!wanted) expect(shops.length, `seed ${seed} floor ${f}`).toBe(0);
+      else { floors++; if (shops.length > 0) withShop++; }
+      expect(new Set(shops.map((s) => s.depth)).size).toBeLessThanOrEqual(1);
       for (const s of shops) {
         expect(s.isStart).toBe(false);
         expect(s.pack.size).toBe(0);
-        expect(fl.crystalNode).not.toBe(s.id);
+        expect(s.hasCrystal).toBe(false);
+        expect(s.depth).toBeLessThan(fl.routeLength);
+        expect(fl.nodes[s.parent].next.length).toBeGreaterThan(1);   // a choice, not a forced door
       }
       expect(generate(seed, f, shopCfg).nodes.map((n) => n.type)).toEqual(fl.nodes.map((n) => n.type));
     }
+    expect(withShop / floors).toBeGreaterThan(0.8);
   });
 });
 
@@ -108,21 +114,19 @@ describe('the goblin\'s shop in a run', () => {
 });
 
 describe('the teleport crystal', () => {
-  it('shows idle until the quota is met, then ready, then charges for the delay before the floor changes', () => {
+  it('shows idle until the crystal room is cleared, then ready, then charges for the delay before the floor changes', () => {
     const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true }));
     rm.startRunWithFights(5);
     const flow = rm.getFlow();
     flow.onFightFinished(FightResult.Won);
     const cp = flow.checkpoint();
-    const cn = flow.currentFloor().crystalNode;
+    const cn = flow.currentFloor().nodes.find((n) => n.hasCrystal)!.id;
     cp.currentNode = cn;
     cp.crystalFound = true;
-    cp.cleared = [...new Set([...cp.cleared, cn])];
     cp.floorKills = 0;
-    expect(flow.restore(cp)).toBe(true);
-    expect(flow.quotaMet()).toBe(false);
+    expect(flow.restore(cp)).toBe(true);   // the crystal room is not cleared yet: its fight starts
     expect(rm.crystalInfo()?.state).toBe('idle');
-    flow.debugClearRequiredRooms();
+    flow.onFightFinished(FightResult.Won);
     expect(rm.crystalInfo()?.state).toBe('ready');
     rm.teleportDelay = 1;
     const floor = flow.getRun().floorNumber;

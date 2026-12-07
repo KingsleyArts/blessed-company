@@ -10,7 +10,7 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { EssenceSidebar } from './essenceSidebar';
 import { DamageTag, kNoUnit, type UnitId } from './eventBus';
 import {
-  Dir, EnemyType, RoomType, defaultConfig, dirDx, dirDy, doorDistances, generate, kDirCount, kEnemyTypeCount, makeConfig, oppositeDir,
+  Dir, EnemyType, RoomType, defaultConfig, dirDx, dirDy, generate, kDirCount, kEnemyTypeCount, makeConfig, oppositeDir,
 } from './floorGenerator';
 import { applyGearToSim } from './gearApply';
 import { cloneMeta, kMetaMaxGold, makeMeta, metaEquals, parseMeta, resetProgress, serializeMeta, type MetaSave } from './metaSave';
@@ -64,21 +64,16 @@ function FakePlayUntilFloor(flow: RunFlow, botSeed: number, floor: number): void
   }
 }
 
-/** Walks to a room by doors (BFS over the whole floor, ignoring fog) winning every fight on the way. */
+/** Walks down the route to a room (it must be below the current room), winning every fight on the way, including the last. */
 function WalkByDoors(flow: RunFlow, target: number): void {
   const f = flow.currentFloor();
-  for (let guard = 0; flow.currentNode() !== target && guard < 100; ++guard) {
+  const chain: number[] = [];
+  for (let c = target; c >= 0; c = f.nodes[c].parent) chain.unshift(c);
+  const at = chain.indexOf(flow.currentNode());
+  if (at < 0) return;
+  for (let i = at + 1; i < chain.length; ++i) {
     if (flow.fightPending()) WinPending(flow);
-    const dist = doorDistances(f, target);
-    let best = -1;
-    for (const nb of flow.adjacent()) {
-      if (dist[nb] < dist[flow.currentNode()]) {
-        best = nb;
-        break;
-      }
-    }
-    if (best < 0) return;
-    flow.travel(best);
+    if (flow.travel(chain[i]).kind === EntryKind.Rejected) return;
   }
   if (flow.fightPending()) WinPending(flow);
 }
@@ -222,8 +217,8 @@ describe('run', () => {
     CHECK(start.next.length > 0);
     CHECK(enterNode(r, start.next[0]));
     CHECK(r.currentNode === start.next[0]);
-    CHECK(enterNode(r, r.floor.startNode));
-    CHECK(r.currentNode === r.floor.startNode);
+    CHECK(!enterNode(r, r.floor.startNode));   // the way back is shut
+    CHECK(r.currentNode === start.next[0]);
     endRun(r);
     CHECK(!enterNode(r, 0));
   });
@@ -317,9 +312,6 @@ describe('run', () => {
         CHECK(flow.consumeGoldDelta() === flow.config().goldTreasure);
         CHECK(flow.consumeGoldDelta() === 0);
         CHECK(flow.isCleared(a));
-        flow.travel(flow.currentFloor().startNode);
-        CHECK(flow.travel(a).kind === EntryKind.Passed);
-        CHECK(flow.getRun().gold === goldBefore + flow.config().goldTreasure);
         done = true;
         break;
       }
@@ -513,7 +505,7 @@ describe('run', () => {
         }
       }
       if (eliteRoom < 0) continue;
-      const via = f3.nodes[eliteRoom].next.length > 0 ? f3.nodes[eliteRoom].next[0] : -1;
+      const via = f3.nodes[eliteRoom].parent;
       WalkByDoors(f2, via);
       if (f2.fightPending() || f2.currentNode() !== via || f2.isCleared(eliteRoom)) continue;
       f2.travel(eliteRoom);
@@ -543,7 +535,7 @@ describe('run', () => {
       flow.start(seed, true);
       const f = flow.currentFloor();
       CHECK(!flow.isCrystalFound());
-      CHECK(f.killQuota >= 1 && !f.isBoss);
+      CHECK(f.routeLength === 8 && !f.isBoss);
       WinPending(flow);
       const bot = new RunBot(seed);
       let guard = 0;
@@ -563,7 +555,6 @@ describe('run', () => {
         CHECK(!flow.canTeleport());
         CHECK(flow.teleport() === TeleportResult.Rejected);
         CHECK(flow.getRun().floorNumber === 1);
-        flow.debugClearRequiredRooms();
         CHECK(flow.quotaMet());
       }
       CHECK(flow.canTeleport());
@@ -575,7 +566,6 @@ describe('run', () => {
     const flow = new RunFlow();
     flow.start(5, true);
     WinPending(flow);
-    flow.debugClearRequiredRooms();
     CHECK(flow.quotaMet());
     CHECK(!flow.isCrystalFound());
     CHECK(!flow.canTeleport());
@@ -585,8 +575,7 @@ describe('run', () => {
   it('entering_the_crystal_node_marks_it_found', () => {
     const flow = new RunFlow();
     flow.start(12, true);
-    const crystal = flow.currentFloor().crystalNode;
-    CHECK(crystal >= 0 && flow.currentFloor().nodes[crystal].hasCrystal);
+    CHECK(flow.currentFloor().nodes.some((n) => n.hasCrystal));
     CHECK(!flow.isCrystalFound());
     const bot = new RunBot(12);
     for (let steps = 0; !flow.isCrystalFound() && steps < 300; ++steps) {
@@ -596,11 +585,10 @@ describe('run', () => {
       }
       const c = bot.choose(flow, 1.0);
       if (c.node < 0) break;
-      CHECK(flow.isCrystalFound() === (flow.currentNode() === crystal) || !flow.isCrystalFound());
       flow.travel(c.node);
     }
     CHECK(flow.isCrystalFound());
-    CHECK(flow.currentNode() === crystal);
+    CHECK(flow.currentFloor().nodes[flow.currentNode()].hasCrystal);
   });
 
   it('boss_floor_has_no_quota_and_crystal_needs_the_boss_dead', () => {
@@ -733,7 +721,6 @@ describe('run', () => {
 
   it('floor_2_cannot_be_left_before_the_priest_is_rescued', () => {
     let tested = 0;
-    let crystalIsRescueRoom = 0;
     for (let seed = 1; seed <= 60; ++seed) {
       const flow = new RunFlow();
       flow.start(seed, false);
@@ -743,23 +730,21 @@ describe('run', () => {
       const start = f.nodes[f.startNode];
       CHECK(!flow.fightPending());
       CHECK(flow.isCleared(f.startNode) && flow.currentNode() === f.startNode);
-      CHECK(start.isDeadEnd && start.pack.size === 0 && start.next.length === 1 && start.next[0] === f.rescueNode);
+      CHECK(start.pack.size === 0 && start.next.length === 1 && start.next[0] === f.rescueNode);
       CHECK(eqArr(flow.adjacent(), [f.rescueNode]));
       CHECK(!flow.canTeleport());
-      flow.debugClearRequiredRooms();
       const gold = flow.getRun().gold;
       const essence = flow.getRun().essence;
       CHECK(flow.travel(f.rescueNode).kind === EntryKind.Fight);
       CHECK(flow.pendingFightSpec().isRescue && flow.pendingFightSpec().joinClass === flow.config().rescueClass);
       CHECK(!flow.canTeleport() && flow.teleportRefusal() !== '');
       CHECK(flow.teleport() === TeleportResult.Rejected);
-      crystalIsRescueRoom += f.crystalNode === f.rescueNode ? 1 : 0;
       WinPending(flow);
       CHECK(!flow.rescueOutstanding() && flow.partyHasPriest());
       CHECK(flow.getRun().gold === gold + flow.config().goldElite && flow.getRun().essence > essence);
       ++tested;
     }
-    CHECK(tested === 60 && crystalIsRescueRoom > 0);
+    CHECK(tested === 60);
   });
 
   it('floor_1_without_the_priest_hands_out_grunt_only_fights_without_waves', () => {
@@ -1035,8 +1020,8 @@ describe('run', () => {
       ++runs;
     }
     // Native: "bot: 2.12 non-rescue Elite fights per run over floors 1..4 (instant wins)".
-    CHECK(fmtF(total / runs, 2) === '1.85', `got ${fmtF(total / runs, 2)}`);
-    CHECK(total / runs <= 3.0);
+    // Beta: every group of doors keeps one that is not an Elite, so the bot is never forced into one.
+    CHECK(total === 0, `got ${fmtF(total / runs, 2)} a run`);
   });
 
   /** The C++ BotRunsOver20Seeds report, returned as its three printed lines. */
@@ -1087,14 +1072,14 @@ describe('run', () => {
   }
 
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
-    // Beta (8 rooms a floor, floors cleared by their rooms): the distribution changed from the native port; these are the beta numbers.
+    // Beta (a route of eight rooms a floor, no way back): the distribution changed from the native port; these are the beta numbers.
     const native = [
-      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 14, avg gold 221, avg fights 17.2',
-      '  floor reached: F1 x6 F2 x8 F3 x1 F4 x5',
-      '  cause of death (enemy that killed the first party member to fall): Brute x2 Grunt x18',
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 414, avg fights 32.4',
-      '  floor reached: F2 x1 F3 x7 F4 x10 F5 x2',
-      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x9 Grunt x9',
+      'bot runs over 20 seeds (first runs, Warrior+Mage, rescue on floor 2): wipes 20, victories 0, rescued the Priest in 19, avg gold 234, avg fights 19.8',
+      '  floor reached: F1 x1 F2 x6 F3 x2 F4 x6 F5 x4 F6 x1',
+      '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x8 Grunt x11',
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, rescued the Priest in 0, avg gold 315, avg fights 26.9',
+      '  floor reached: F3 x3 F4 x8 F5 x8 F6 x1',
+      '  cause of death (enemy that killed the first party member to fall): Brute x13 Grunt x7',
     ];
     const got = [...BotRunsOver20Seeds(false), ...BotRunsOver20Seeds(true)];
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);
@@ -1121,7 +1106,7 @@ describe('run', () => {
     const cfg = defaultRunConfig();
     const line = `rescue fight Warrior+Priest+Mage (+${cfg.rescueExtraEnemies} ${enemyTypeName(cfg.rescueExtraType)} on the node's pack): ` +
       `carried HP 40-100% -> won ${fmtF(100 * rate, 0)}% of ${reached} | full HP ${fmtF(100 * full, 0)}% | carried HP 20-60% ${fmtF(100 * low, 0)}%`;
-    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 100% of 50 | full HP 100% | carried HP 20-60% 98%";
+    const native = "rescue fight Warrior+Priest+Mage (+1 Grunt on the node's pack): carried HP 40-100% -> won 96% of 50 | full HP 100% | carried HP 20-60% 96%";
     CHECK(line === native, `${line}\n  !=\n${native}`);
     CHECK(reached === 50);
     CHECK(rate >= 0.7);
@@ -1153,8 +1138,8 @@ describe('run', () => {
         const n = g.currentFloor().nodes[to];
         CHECK(n.gx === start.gx + dirDx(d as Dir) && n.gy === start.gy + dirDy(d as Dir));
         if (g.fightPending()) WinPending(g);
-        CHECK(g.moveDirection(oppositeDir(d as Dir)).kind === EntryKind.Passed);
-        CHECK(g.currentNode() === start.id);
+        CHECK(g.moveDirection(oppositeDir(d as Dir)).kind === EntryKind.Rejected);   // no way back, ever
+        CHECK(g.currentNode() === to);
       }
     }
     CHECK(doors >= 1 && doors + walls === kDirCount);
@@ -1163,139 +1148,44 @@ describe('run', () => {
     for (let d = 0; d < kDirCount; ++d) CHECK(h.moveDirection(d as Dir).kind === EntryKind.Rejected);
   });
 
-  it('backtracking_through_visited_rooms_is_free_and_never_refights_or_repays', () => {
+  it('there_is_no_way_back_to_a_room_already_left', () => {
     for (let seed = 1; seed <= 20; ++seed) {
       const flow = new RunFlow();
       flow.start(seed, true);
-      WinPending(flow);
       const start = flow.currentNode();
+      // The doors stay shut while the room is not cleared.
+      CHECK(flow.travel(flow.adjacent()[0]).kind === EntryKind.Rejected);
+      WinPending(flow);
       const a = flow.adjacent()[0];
       const first = flow.travel(a);
-      if (first.kind === EntryKind.Fight) WinPending(flow);
-      flow.consumeGoldDelta();
-      const gold = flow.getRun().gold;
-      const essence = flow.getRun().essence;
-      const kills = flow.getFloorKills();
-      for (let i = 0; i < 3; ++i) {
-        CHECK(flow.travel(start).kind === EntryKind.Passed);
-        CHECK(!flow.fightPending());
-        CHECK(flow.travel(a).kind === EntryKind.Passed);
-        CHECK(!flow.fightPending());
+      CHECK(first.kind !== EntryKind.Rejected);
+      if (first.kind === EntryKind.Fight) {
+        CHECK(flow.travel(start).kind === EntryKind.Rejected);
+        WinPending(flow);
       }
-      CHECK(flow.getRun().gold === gold && flow.getRun().essence === essence && flow.getFloorKills() === kills);
-      CHECK(flow.consumeGoldDelta() === 0);
-      CHECK(flow.isCleared(a) && flow.isCleared(start));
-      CHECK(flow.isVisited(a) && flow.isVisited(start));
+      CHECK(!flow.adjacent().includes(start));
+      CHECK(flow.travel(start).kind === EntryKind.Rejected);
+      const into = flow.currentFloor().nodes[a].entryDir;
+      CHECK(flow.moveDirection(into as Dir).kind === EntryKind.Rejected);
+      CHECK(!flow.moveToRoom(start).accepted);
+      CHECK(flow.currentNode() === a);
+      CHECK(flow.isVisited(start) && flow.isCleared(start));
     }
   });
 
-  it('move_to_room_walks_a_path_through_visited_rooms_and_stops_on_arrival', () => {
+  it('move_to_room_goes_to_a_known_room_next_door_and_to_nothing_else', () => {
     const flow = new RunFlow();
     flow.start(42, true);
     WinPending(flow);
-    const start = flow.currentNode();
-    const chain: number[] = [];
-    let cur = start;
-    for (let i = 0; i < 3; ++i) {
-      let nxt = -1;
-      for (const nb of flow.currentFloor().nodes[cur].next) {
-        if (!flow.isVisited(nb)) {
-          nxt = nb;
-          break;
-        }
-      }
-      if (nxt < 0) break;
-      flow.travel(nxt);
-      if (flow.fightPending()) WinPending(flow);
-      chain.push(nxt);
-      cur = nxt;
-    }
-    CHECK(chain.length === 3);
-    const gold = flow.getRun().gold;
-    const kills = flow.getFloorKills();
-    const back = flow.moveToRoom(start);
-    CHECK(back.accepted && back.arrived);
-    CHECK(flow.currentNode() === start);
-    CHECK(back.walked.length > 0 && back.walked[back.walked.length - 1] === start && eqArr(back.walked, back.path));
-    CHECK(back.last.kind === EntryKind.Passed && !flow.fightPending());
-    CHECK(flow.getRun().gold === gold && flow.getFloorKills() === kills);
-    let at = cur;
-    for (const step of back.walked) {
-      CHECK(flow.currentFloor().nodes[at].next.includes(step));
-      at = step;
-    }
-    const fwd = flow.moveToRoom(chain[chain.length - 1]);
-    CHECK(fwd.accepted && fwd.arrived && flow.currentNode() === chain[chain.length - 1]);
-  });
-
-  it('move_to_room_ends_at_the_unvisited_destination_and_stops_for_its_fight', () => {
-    let fights = 0;
-    let others = 0;
-    for (let seed = 1; seed <= 40; ++seed) {
-      const flow = new RunFlow();
-      flow.start(seed, true);
-      WinPending(flow);
-      for (const nb of flow.adjacent()) {
-        const g = new RunFlow();
-        g.start(seed, true);
-        WinPending(g);
-        const m = g.moveToRoom(nb);
-        CHECK(m.accepted && m.arrived && m.walked.length === 1 && g.currentNode() === nb);
-        if (m.last.kind === EntryKind.Fight) {
-          ++fights;
-          CHECK(g.fightPending() && g.pendingFightSpec().nodeId === nb);
-          CHECK(!g.moveToRoom(g.currentFloor().startNode).accepted);
-        } else {
-          ++others;
-          CHECK(!g.fightPending());
-        }
-      }
-    }
-    CHECK(fights > 0 && others > 0);
-  });
-
-  it('move_to_room_rejects_unknown_same_room_and_pending_fight', () => {
-    const flow = new RunFlow();
-    flow.start(40, true);
-    const f = flow.currentFloor();
-    CHECK(!flow.moveToRoom(f.nodes[f.startNode].next[0]).accepted);
-    WinPending(flow);
-    CHECK(!flow.moveToRoom(flow.currentNode()).accepted);
-    CHECK(!flow.moveToRoom(-1).accepted && !flow.moveToRoom(9999).accepted);
-    let unknown = -1;
-    for (const n of f.nodes) {
-      if (!n.known) {
-        unknown = n.id;
-        break;
-      }
-    }
-    CHECK(unknown >= 0);
-    CHECK(!flow.moveToRoom(unknown).accepted);
-    CHECK(flow.currentNode() === f.startNode);
-    const someRoom = f.nodes[f.startNode].next[0];
-    flow.abandon();
-    CHECK(!flow.moveToRoom(someRoom).accepted);
-  });
-
-  // ---------------------------------------------------------------------------------------- fog and the map view
-  it('fog_entering_a_room_reveals_it_and_shows_its_neighbours', () => {
-    const flow = new RunFlow();
-    flow.start(7, true);
-    WinPending(flow);
-    const f = flow.currentFloor();
-    const startNext = [...f.nodes[f.startNode].next];
-    CHECK(flow.isVisited(f.startNode) && flow.isKnown(f.startNode));
-    for (const n of f.nodes) {
-      if (n.isStart) continue;
-      CHECK(!flow.isVisited(n.id));
-      CHECK(flow.isKnown(n.id) === startNext.includes(n.id));
-    }
-    const a = flow.adjacent()[0];
-    flow.travel(a);
-    CHECK(flow.isVisited(a) && flow.isKnown(a));
-    for (const nb of f.nodes[a].next) CHECK(flow.isKnown(nb));
-    const d = doorDistances(f, a);
-    for (const n of f.nodes) if (d[n.id] >= 2 && !startNext.includes(n.id)) CHECK(!flow.isKnown(n.id));
+    const start = flow.currentFloor().nodes[flow.currentNode()];
+    const child = start.next[0];
+    const grand = flow.currentFloor().nodes[child].next[0];
+    CHECK(!flow.moveToRoom(grand).accepted);   // not seen yet
+    const r = flow.moveToRoom(child);
+    CHECK(r.accepted && r.arrived && flow.currentNode() === child && eqArr(r.walked, [child]));
+    if (flow.fightPending()) WinPending(flow);
+    CHECK(!flow.moveToRoom(start.id).accepted);
+    CHECK(flow.moveToRoom(grand).accepted && flow.currentNode() === grand);
   });
 
   it('map_view_applies_the_fog_rule_doors_and_crystal_icon', () => {
@@ -1321,31 +1211,24 @@ describe('run', () => {
           for (let d = 0; d < kDirCount; ++d) {
             if (r.doors[d]) {
               ++shown;
-              CHECK(n.door[d] === f.startNode);
             }
           }
-          CHECK(shown === 1);
+          CHECK(shown === 0);   // the doors on from a room not yet entered are not shown
         }
         CHECK(r.rescue === n.isRescueRoom);
       }
-      const beside = f.nodes[f.crystalNode].next[0];
-      WalkByDoors(flow, beside);
+      const crystal = f.nodes.find((n) => n.hasCrystal)!.id;
+      WalkByDoors(flow, f.nodes[crystal].parent);
       v = buildMapView(flow);
       if (!flow.isCrystalFound()) {
         for (const r of v.rooms) CHECK(!r.crystalIcon);
         CHECK(v.crystalRoom === -1);
-        WalkByDoors(flow, f.crystalNode);
+        WalkByDoors(flow, crystal);
       }
       CHECK(flow.isCrystalFound());
       v = buildMapView(flow);
-      let icons = 0;
-      for (const r of v.rooms) {
-        if (r.crystalIcon) {
-          ++icons;
-          CHECK(r.id === f.crystalNode);
-        }
-      }
-      CHECK(icons === 1 && v.crystalRoom === f.crystalNode && v.crystalFound);
+      CHECK(v.rooms.some((r) => r.crystalIcon && r.id === crystal));
+      CHECK(v.crystalRoom === crystal && v.crystalFound);
       CHECK(v.rooms.length <= f.nodes.length);
     }
   });
@@ -1381,9 +1264,8 @@ describe('run', () => {
     flow.start(5, true);
     WinPending(flow);
     CHECK(chooseAuto(flow, 1.0).action === AutoAction.Move);
-    WalkByDoors(flow, flow.currentFloor().crystalNode);
+    WalkByDoors(flow, flow.currentFloor().nodes.find((n) => n.hasCrystal)!.id);
     CHECK(flow.isCrystalFound());
-    flow.debugClearRequiredRooms();
     CHECK(flow.canTeleport());
     const d = chooseAuto(flow, 1.0);
     CHECK(d.action === AutoAction.Teleport && d.reason === AutoReason.Teleport);
@@ -1394,24 +1276,15 @@ describe('run', () => {
     CHECK(chooseAuto(pend, 1.0).action === AutoAction.None);
   });
 
-  it('auto_takes_an_adjacent_treasure_before_the_quota_but_not_after', () => {
-    let checked = 0;
-    for (let seed = 1; seed <= 300 && checked < 4; ++seed) {
+  it('auto_picks_one_of_the_doors_in_front_of_it_and_never_looks_back', () => {
+    for (let seed = 1; seed <= 40; ++seed) {
       const flow = new RunFlow();
       flow.start(seed, true);
       WinPending(flow);
-      let treasure = -1;
-      for (const a of flow.adjacent()) if (flow.currentFloor().nodes[a].type === RoomType.Treasure) treasure = a;
-      if (treasure < 0) continue;
       const d = chooseAuto(flow, 1.0);
-      CHECK(d.action === AutoAction.Move && d.reason === AutoReason.Treasure && d.step === d.target);
-      CHECK(flow.currentFloor().nodes[d.target].type === RoomType.Treasure && flow.adjacent().includes(d.target));
-      flow.debugClearRequiredRooms();
-      const after = chooseAuto(flow, 1.0);
-      CHECK(after.reason === AutoReason.ExploreForCrystal);
-      ++checked;
+      CHECK(d.action === AutoAction.Move && d.reason === AutoReason.ExploreForCrystal && d.step === d.target);
+      CHECK(flow.adjacent().includes(d.target));
     }
-    CHECK(checked >= 3);
   });
 
   it('auto_prefers_unvisited_rooms_while_the_quota_is_open', () => {
@@ -1479,13 +1352,12 @@ describe('run', () => {
     CHECK(known === 80 && unknown === 0);
   });
 
-  it('auto_after_the_quota_goes_straight_to_the_crystal_then_teleports', () => {
+  it('auto_walks_the_route_to_the_crystal_then_teleports', () => {
     let walkedBack = 0;
     for (let seed = 1; seed <= 60; ++seed) {
       const a = new RunFlow();
       a.start(seed, true);
       WinPending(a);
-      a.debugClearRequiredRooms();
       let guard = 0;
       let teleported = false;
       while (a.active() && a.getRun().floorNumber === 1 && guard++ < 100) {
@@ -1507,24 +1379,6 @@ describe('run', () => {
       }
       CHECK(teleported);
 
-      const b = new RunFlow();
-      b.start(seed, true);
-      WinPending(b);
-      const f = b.currentFloor();
-      WalkByDoors(b, f.crystalNode);
-      CHECK(b.isCrystalFound());
-      const away = f.startNode;
-      if (f.crystalNode === away) continue;
-      const back = b.moveToRoom(away);
-      CHECK(back.accepted && b.currentNode() === away);
-      b.debugClearRequiredRooms();
-      const d = chooseAuto(b, 1.0);
-      CHECK(d.action === AutoAction.Move && d.reason === AutoReason.Crystal && d.target === f.crystalNode);
-      const path = b.pathTo(f.crystalNode);
-      CHECK(path.length > 0 && path[0] === d.step);
-      for (const step of path) b.travel(step);
-      CHECK(b.currentNode() === f.crystalNode && b.canTeleport());
-      CHECK(chooseAuto(b, 1.0).action === AutoAction.Teleport);
       ++walkedBack;
     }
     CHECK(walkedBack >= 30);
@@ -1597,42 +1451,31 @@ describe('run', () => {
     CHECK(rescued >= 25);
   });
 
-  it('teleport_up_needs_the_crystal_room_found_and_quota_met', () => {
-    let refusedAway = 0;
+  it('teleport_up_needs_the_crystal_room', () => {
     for (let seed = 1; seed <= 40; ++seed) {
       const flow = new RunFlow();
       flow.start(seed, true);
       WinPending(flow);
       const f = flow.currentFloor();
-      CHECK(!flow.inCrystalRoom() || f.crystalNode === f.startNode);
-      flow.debugClearRequiredRooms();
+      const crystal = f.nodes.find((n) => n.hasCrystal)!.id;
+      CHECK(!flow.inCrystalRoom());
       CHECK(!flow.canTeleport() && flow.teleportRefusal() === 'the crystal has not been found yet');
-      WalkByDoors(flow, f.crystalNode);
-      CHECK(flow.isCrystalFound() && flow.inCrystalRoom());
+      // On the way down the route no room is the crystal room and Ascend is refused in each.
+      const chain: number[] = [];
+      for (let c = crystal; c >= 0; c = f.nodes[c].parent) chain.unshift(c);
+      for (const id of chain.slice(1, -1)) {
+        flow.travel(id);
+        if (flow.fightPending()) WinPending(flow);
+        CHECK(!flow.inCrystalRoom() && !flow.canTeleport());
+      }
+      const last = flow.travel(crystal);
+      CHECK(last.kind === EntryKind.Fight && flow.isCrystalFound() && flow.inCrystalRoom());
+      CHECK(!flow.canTeleport() && flow.teleportRefusal() === 'a fight is pending');   // the crystal room is fought through first
+      WinPending(flow);
       CHECK(flow.teleportRefusal() === '' && flow.canTeleport());
       const inRoom = buildMapView(flow);
-      CHECK(inRoom.inCrystalRoom && inRoom.canTeleport);
-      const out = flow.adjacent()[0];
-      flow.travel(out);
-      if (flow.fightPending()) WinPending(flow);
-      CHECK(flow.isCrystalFound() && flow.quotaMet() && !flow.inCrystalRoom());
-      CHECK(!flow.canTeleport() && flow.teleportRefusal() === 'the party is not in the crystal room');
-      CHECK(flow.teleport() === TeleportResult.Rejected && flow.getRun().floorNumber === 1);
-      const outside = buildMapView(flow);
-      CHECK(!outside.inCrystalRoom && !outside.canTeleport);
-      ++refusedAway;
-      flow.travel(f.crystalNode);
-      CHECK(flow.inCrystalRoom() && flow.canTeleport());
+      CHECK(inRoom.inCrystalRoom && inRoom.canTeleport && inRoom.exits.length === 0);
       CHECK(flow.teleport() === TeleportResult.NextFloor && flow.getRun().floorNumber === 2);
-    }
-    CHECK(refusedAway === 40);
-    const q = new RunFlow();
-    q.start(3, true);
-    WinPending(q);
-    WalkByDoors(q, q.currentFloor().crystalNode);
-    if (!q.quotaMet()) {
-      CHECK(q.inCrystalRoom() && q.isCrystalFound() && !q.canTeleport());
-      CHECK(q.teleportRefusal() === 'the floor rooms are not cleared');
     }
     const p = new RunFlow();
     p.start(4, true);

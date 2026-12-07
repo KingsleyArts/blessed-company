@@ -44,6 +44,12 @@ export interface Node {
   shape: number; // bit d set (1 << Dir) when the room has a door in direction d
   isDeadEnd: boolean;
   isRescueRoom: boolean;
+  /** Route position: 1 for the start room, one more for each room deeper. */
+  depth: number;
+  /** The room this one is entered from (-1 for the start). Its door is locked behind the party. */
+  parent: number;
+  /** The door (Dir) the party comes in by, a wall once inside; -1 for the start room. */
+  entryDir: number;
   /** A Treasure room whose chest is silver (an Essence pick) instead of gold (a weapon or armor upgrade); director Nov 29. */
   silver?: boolean;
   /** A Treasure room whose chest is copper: it opens a rank-up window on Essences the party already owns (director Nov 29). */
@@ -68,6 +74,8 @@ export interface Floor {
   rescueNode: number;
   isTutorial: boolean;
   isRescueLayout: boolean;
+  /** Rooms on every route, start to the last room (the crystal room). */
+  routeLength: number;
 }
 
 export const kShapeCount = 13;
@@ -96,7 +104,6 @@ export interface Config {
   bossInterval: number;
   scalePerFloor: number;
   bossSpike: number;
-  killQuotaFraction: number;
   roomCountMin: number;
   roomCountMax: number;
   layoutAttempts: number;
@@ -136,7 +143,6 @@ export function defaultConfig(): Config {
     bossInterval: 10,
     scalePerFloor: 0.08,
     bossSpike: 1.5,
-    killQuotaFraction: 0.4,
     roomCountMin: kRoomsPerFloor,
     roomCountMax: kRoomsPerFloor,
     layoutAttempts: 200,
@@ -219,191 +225,12 @@ export function normalizedRoomWeights(floorNumber: number, cfg: Config = default
   return tier.weights.map((x) => ((x > 0 ? x : 0) * 100) / sum) as [number, number, number];
 }
 
-/** Boss floors have no quota. An Elite counts as 1 kill per enemy; the quota never exceeds the enemies outside non-rescue Elite rooms. */
-export function computeKillQuota(floor: Floor, cfg: Config = defaultConfig()): number {
-  if (floor.isBoss || floor.totalEnemies <= 0) return 0;
-  let q = Math.ceil(cfg.killQuotaFraction * floor.totalEnemies - 1e-9);
-  if (q < 1) q = 1;
-  if (q > floor.totalEnemies) q = floor.totalEnemies;
-  let avoidable = floor.totalEnemies;
-  for (const n of floor.nodes) {
-    if (n.type === RoomType.Elite && !n.isRescueRoom) avoidable -= n.pack.size + n.reinforcements.size;
-  }
-  if (avoidable < 1) avoidable = 1;
-  if (q > avoidable) q = avoidable;
-  return q;
-}
-
 // ---------------------------------------------------------------- Layout building
 export function rollPack(rng: Rng, mix: ArrayLike<number>, size: number): EnemyPack {
   const p = emptyPack();
   p.size = size;
   for (let i = 0; i < size; i++) p.counts[rng.pickWeighted(mix, kEnemyTypeCount)] += 1;
   return p;
-}
-
-const kGrid = 96;
-const kMaxRoll = 40;
-
-class Layout {
-  mask = new Int32Array(kGrid * kGrid).fill(-1);
-  nonDeadEnds = 0;
-  startX = kGrid / 2;
-  startY = kGrid / 2;
-  bx0 = kGrid / 2;
-  bx1 = kGrid / 2;
-  by0 = kGrid / 2;
-  by1 = kGrid / 2;
-
-  /** Mirrors the C++ `at(x, y) = v`: the bounding box grows on EVERY write, tentative ones included. */
-  set(x: number, y: number, v: number): void {
-    this.bx0 = Math.min(this.bx0, x);
-    this.bx1 = Math.max(this.bx1, x);
-    this.by0 = Math.min(this.by0, y);
-    this.by1 = Math.max(this.by1, y);
-    this.mask[y * kGrid + x] = v;
-  }
-  get(x: number, y: number): number {
-    return x < 0 || y < 0 || x >= kGrid || y >= kGrid ? -1 : this.mask[y * kGrid + x];
-  }
-  /** bit d of must = a placed neighbour opens toward the cell; bit d of mustNot = a placed neighbour has a wall toward it. */
-  constraints(x: number, y: number): { must: number; mustNot: number } {
-    let must = 0;
-    let mustNot = 0;
-    for (let d = 0; d < kDirCount; d++) {
-      const nm = this.get(x + dirDx(d), y + dirDy(d));
-      if (nm < 0) continue;
-      if (nm & kDirBit(oppositeDir(d))) must |= 1 << d;
-      else mustNot |= 1 << d;
-    }
-    return { must, mustNot };
-  }
-}
-
-const fits = (shape: number, must: number, mustNot: number): boolean => (shape & must) === must && (shape & mustNot) === 0;
-
-/** Empty cells that some placed room opens toward, in row-major order. */
-function pendingCells(L: Layout): [number, number][] {
-  const out: [number, number][] = [];
-  for (let y = L.by0 - 1; y <= L.by1 + 1; y++) {
-    for (let x = L.bx0 - 1; x <= L.bx1 + 1; x++) {
-      if (L.get(x, y) >= 0) continue;
-      if (L.constraints(x, y).must) out.push([x, y]);
-    }
-  }
-  return out;
-}
-
-type LayoutKind = 'Normal' | 'Rescue';
-
-function layoutValid(L: Layout, target: number, kind: LayoutKind): boolean {
-  let nonDead = 0;
-  for (let y = L.by0; y <= L.by1; y++) {
-    for (let x = L.bx0; x <= L.bx1; x++) {
-      const m = L.get(x, y);
-      if (m < 0) continue;
-      if (!isValidShapeMask(m)) return false;
-      if (shapeOpenCount(m) > 1) nonDead++;
-      for (let d = 0; d < kDirCount; d++) {
-        const nm = L.get(x + dirDx(d), y + dirDy(d));
-        const open = (m & kDirBit(d)) !== 0;
-        if (nm < 0) {
-          if (open) return false;
-          continue;
-        }
-        if (open !== ((nm & kDirBit(oppositeDir(d))) !== 0)) return false;
-      }
-    }
-  }
-  if (nonDead !== target) return false;
-  const sm = L.get(L.startX, L.startY);
-  if (sm < 0) return false;
-  if (kind === 'Normal') return shapeOpenCount(sm) > 1;
-  if (shapeOpenCount(sm) !== 1) return false;
-  for (let d = 0; d < kDirCount; d++) {
-    if (!(sm & (1 << d))) continue;
-    const nm = L.get(L.startX + dirDx(d), L.startY + dirDy(d));
-    return nm >= 0 && shapeOpenCount(nm) > 1;
-  }
-  return false;
-}
-
-/** Grows one candidate layout into `L`. Returns false when no shape fits a cell or the forced cells overshoot the roll. */
-function buildLayout(rng: Rng, target: number, L: Layout, kind: LayoutKind): boolean {
-  if (kind === 'Normal') {
-    L.set(L.startX, L.startY, kShapeMasks[rng.nextInt(0, kNonDeadEndShapeCount - 1)]);
-  } else {
-    const d = rng.nextInt(0, kDirCount - 1);
-    L.set(L.startX, L.startY, 1 << d);
-    const shapes: number[] = [];
-    for (let s = 0; s < kNonDeadEndShapeCount; s++) if (kShapeMasks[s] & kDirBit(oppositeDir(d))) shapes.push(kShapeMasks[s]);
-    L.set(L.startX + dirDx(d), L.startY + dirDy(d), shapes[rng.nextInt(0, shapes.length - 1)]);
-  }
-  L.nonDeadEnds = 1;
-  for (let guard = 0; guard < 4 * kGrid * kGrid; guard++) {
-    const pending = pendingCells(L);
-    if (pending.length === 0) return L.nonDeadEnds === target;
-    // Cells with two or more neighbours opening toward them are forced non-dead-end rooms and go first.
-    const forced = pending.filter(([px, py]) => shapeOpenCount(L.constraints(px, py).must) >= 2);
-    const pool = forced.length === 0 ? pending : forced;
-    const cell = pool[rng.nextInt(0, pool.length - 1)];
-    const { must, mustNot } = L.constraints(cell[0], cell[1]);
-    const cand: number[] = [];
-    const capping = L.nonDeadEnds >= target;
-    for (let s = 0; s < kShapeCount; s++) {
-      const dead = s >= kNonDeadEndShapeCount;
-      if (capping && !dead) continue;
-      if (!capping && dead) continue;
-      if (fits(kShapeMasks[s], must, mustNot)) cand.push(kShapeMasks[s]);
-    }
-    if (cand.length === 0) return false;
-    // Look-ahead: forced cells still waiting each cost one more non-dead-end room.
-    const ok: number[] = [];
-    for (const m of cand) {
-      L.set(cell[0], cell[1], m);
-      let extra = 0;
-      if (!capping) {
-        for (const [px, py] of pendingCells(L)) if (shapeOpenCount(L.constraints(px, py).must) >= 2) extra++;
-      }
-      L.set(cell[0], cell[1], -1);
-      if (capping || L.nonDeadEnds + 1 + extra <= target) ok.push(m);
-    }
-    if (ok.length === 0) return false;
-    const pick = ok[rng.nextInt(0, ok.length - 1)];
-    L.set(cell[0], cell[1], pick);
-    if (shapeOpenCount(pick) > 1) L.nonDeadEnds++;
-  }
-  return false;
-}
-
-/** Deterministic staircase fallback; always valid for any target >= 1. */
-function buildFallback(target: number, L: Layout, kind: LayoutKind): boolean {
-  let x = L.startX;
-  let y = L.startY;
-  if (kind === 'Rescue') {
-    L.set(x, y, kDirBit(Dir.East));
-    x += 1;
-  }
-  for (let i = 0; i < target; i++) {
-    let m: number;
-    if (kind === 'Rescue') {
-      m = i === 0 ? kDirBit(Dir.West) | kDirBit(Dir.South)
-        : i % 2 === 1 ? kDirBit(Dir.North) | kDirBit(Dir.East) : kDirBit(Dir.West) | kDirBit(Dir.South);
-      L.set(x, y, m);
-      if (i % 2 === 0) y += 1;
-      else x += 1;
-      continue;
-    }
-    if (i === 0) m = kDirBit(Dir.South) | kDirBit(Dir.East);
-    else if (i % 2 === 1) m = kDirBit(Dir.West) | kDirBit(Dir.South);
-    else m = kDirBit(Dir.North) | kDirBit(Dir.East);
-    L.set(x, y, m);
-    if (i % 2 === 0) x += 1;
-    else y += 1;
-  }
-  L.nonDeadEnds = target;
-  for (const [px, py] of pendingCells(L)) L.set(px, py, L.constraints(px, py).must); // a single incoming opening: a dead end facing back
-  return layoutValid(L, target, kind);
 }
 
 // ---------------------------------------------------------------- Helpers
@@ -478,7 +305,7 @@ function newNode(): Node {
   return {
     id: 0, gx: 0, gy: 0, type: RoomType.Combat, door: [-1, -1, -1, -1], next: [], pack: emptyPack(),
     hasReinforcements: false, reinforcements: emptyPack(), hasCrystal: false, revealed: false, known: false,
-    isStart: false, shape: 0, isDeadEnd: false, isRescueRoom: false,
+    isStart: false, shape: 0, isDeadEnd: false, isRescueRoom: false, depth: 1, parent: -1, entryDir: -1,
   };
 }
 
@@ -486,50 +313,75 @@ function newFloor(): Floor {
   return {
     number: 0, seed: 0n, isBoss: false, scaling: 1, nodes: [], cols: 0, rows: 0, startNode: 0, crystalNode: -1,
     crystalRequiresBossKill: false, totalEnemies: 0, killQuota: 0, roomRoll: 0, usedFallbackLayout: false,
-    rescueNode: -1, isTutorial: false, isRescueLayout: false,
+    rescueNode: -1, isTutorial: false, isRescueLayout: false, routeLength: 0,
   };
 }
 
-/** Turns a finished Layout into the floor's nodes: row-major ids, doors from the shape masks, start node, fog on the start. */
-function materialize(L: Layout, f: Floor): void {
-  let minX = INT_MAX, minY = INT_MAX, maxX = 0, maxY = 0;
-  for (let y = L.by0; y <= L.by1; y++) {
-    for (let x = L.bx0; x <= L.bx1; x++) {
-      if (L.get(x, y) < 0) continue;
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+/** A soft limit on the rooms a floor holds. A floor is a tree (one path to follow, with side choices), so many levels of wide doors could
+ *  grow large; once the floor cannot afford more, every new room has a single way on, which keeps it small without closing a route. */
+export const kRouteNodeCap = 90;
+
+// Shapes (door masks) with at least two openings: one is the way back, the rest lead on.
+const kNonDeadEndShapes: readonly number[] = kShapeMasks.slice(0, kNonDeadEndShapeCount);
+const kDeadEndShapes: readonly number[] = kShapeMasks.slice(kNonDeadEndShapeCount);
+
+/** Beta route generator. Rooms form a tree: the start room, then every door leads to a different room one step deeper. Each room has one
+ *  door back (entryDir, shown locked once the party is inside; it is never a way to go) and one to three doors on. Rooms are never shared
+ *  between routes, so there is no way to reach an earlier room. Every route is exactly `roomCount` rooms long and ends in a room with the
+ *  teleport crystal and no door on. */
+function buildRoute(f: Floor, rng: Rng, roomCount: number, rescueLayout: boolean): void {
+  const nodes: Node[] = [];
+  const make = (parent: Node | undefined, dir: number): Node => {
+    const n = newNode();
+    n.id = nodes.length;
+    if (parent) {
+      n.parent = parent.id;
+      n.depth = parent.depth + 1;
+      n.entryDir = oppositeDir(dir as Dir);
+      n.gx = parent.gx + dirDx(dir as Dir);
+      n.gy = parent.gy + dirDy(dir as Dir);
     }
+    nodes.push(n);
+    return n;
+  };
+  const start = make(undefined, 0);
+  start.isStart = true;
+  // The start has no way back: any shape with two or more doors (a single door on the rescue floor, where it leads to the rescue room).
+  if (roomCount <= 1) start.shape = kDeadEndShapes[rng.nextInt(0, kDeadEndShapes.length - 1)];
+  else if (rescueLayout) start.shape = kDeadEndShapes[rng.nextInt(0, kDeadEndShapes.length - 1)];
+  else {
+    const open = kNonDeadEndShapes.filter((m) => shapeOpenCount(m) <= 3);   // one to three doors on, as every other room
+    start.shape = open[rng.nextInt(0, open.length - 1)];
   }
-  f.cols = maxX - minX + 1;
-  f.rows = maxY - minY + 1;
-  const idAt: number[] = new Array<number>(f.cols * f.rows).fill(-1);
-  let nextId = 0;
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) if (L.get(x, y) >= 0) idAt[(y - minY) * f.cols + (x - minX)] = nextId++;
-  }
-  f.nodes = Array.from({ length: nextId }, newNode);
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      const m = L.get(x, y);
-      if (m < 0) continue;
-      const id = idAt[(y - minY) * f.cols + (x - minX)];
-      const n = f.nodes[id];
-      n.id = id;
-      n.gx = x - minX;
-      n.gy = y - minY;
-      n.shape = m;
-      n.isDeadEnd = shapeOpenCount(m) === 1;
-      for (let d = 0; d < kDirCount; d++) {
-        if (!(m & (1 << d))) continue;
-        const b = idAt[(y + dirDy(d) - minY) * f.cols + (x + dirDx(d) - minX)];
-        n.door[d] = b;
-        n.next.push(b);
+  const queue: Node[] = [start];
+  for (let qi = 0; qi < queue.length; qi++) {
+    const n = queue[qi];
+    if (n.depth >= roomCount) continue;
+    for (let d = 0; d < kDirCount; d++) {
+      if (!(n.shape & kDirBit(d as Dir)) || d === n.entryDir) continue;
+      const c = make(n, d);
+      n.door[d] = c.id;
+      n.next.push(c.id);
+      if (c.depth >= roomCount) c.shape = kDirBit(c.entryDir as Dir);   // the last room: only the door it came in by
+      else {
+        // Wide doors only while the floor can still afford them: every room waiting to be opened needs at least one more room per level left.
+        const crowded = nodes.length + (queue.length - qi + 3) * (roomCount - c.depth) > kRouteNodeCap;
+        const cand = kNonDeadEndShapes.filter((m) => (m & kDirBit(c.entryDir as Dir)) !== 0 && (!crowded || shapeOpenCount(m) === 2));
+        c.shape = cand[rng.nextInt(0, cand.length - 1)];
       }
+      queue.push(c);
     }
   }
-  f.startNode = idAt[(L.startY - minY) * f.cols + (L.startX - minX)];
-  f.nodes[f.startNode].isStart = true;
-  revealNode(f, f.startNode);
+  for (const n of nodes) n.isDeadEnd = n.depth >= roomCount;
+  // Grid positions are only a layout for drawing the room next door; shift them to start at zero.
+  const minX = Math.min(...nodes.map((n) => n.gx)), minY = Math.min(...nodes.map((n) => n.gy));
+  for (const n of nodes) { n.gx -= minX; n.gy -= minY; }
+  f.cols = Math.max(...nodes.map((n) => n.gx)) + 1;
+  f.rows = Math.max(...nodes.map((n) => n.gy)) + 1;
+  f.nodes = nodes;
+  f.startNode = start.id;
+  f.routeLength = roomCount;
+  revealNode(f, start.id);
 }
 
 // ---------------------------------------------------------------- generate
@@ -543,13 +395,25 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
   const rng = new Rng(f.seed); // map stream only
 
   if (f.isBoss) {
-    // Boss floor: arena (start, dead end East) + Exit room (dead end West) holding the crystal. No roll, no quota.
-    const L = new Layout();
-    L.set(L.startX, L.startY, kDirBit(Dir.East));
-    L.set(L.startX + 1, L.startY, kDirBit(Dir.West));
-    materialize(L, f);
-    const arena = f.nodes[f.startNode];
-    const exitRoom = f.nodes[arena.door[Dir.East]];
+    // Boss floor: arena (start, door East) and the Exit room beyond it holding the crystal. No roll.
+    const arena = newNode();
+    arena.isStart = true;
+    arena.shape = kDirBit(Dir.East);
+    const exitRoom = newNode();
+    exitRoom.id = 1;
+    exitRoom.gx = 1;
+    exitRoom.shape = kDirBit(Dir.West);
+    exitRoom.depth = 2;
+    exitRoom.parent = 0;
+    exitRoom.entryDir = Dir.West;
+    exitRoom.isDeadEnd = true;
+    arena.door[Dir.East] = 1;
+    arena.next.push(1);
+    f.nodes = [arena, exitRoom];
+    f.cols = 2;
+    f.rows = 1;
+    f.routeLength = 2;
+    revealNode(f, 0);
     arena.type = RoomType.Boss;
     exitRoom.type = RoomType.Exit;
     exitRoom.hasCrystal = true;
@@ -566,64 +430,67 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
 
   const rescueLayout = cfg.rescueFloor > 0 && floorNumber === cfg.rescueFloor && !cfg.hasPriest;
   const tutorial = cfg.tutorialFloor > 0 && floorNumber === cfg.tutorialFloor && !cfg.hasPriest && !rescueLayout;
-  const kind: LayoutKind = rescueLayout ? 'Rescue' : 'Normal';
   f.isTutorial = tutorial;
   f.isRescueLayout = rescueLayout;
 
-  // --- 1. Layout
-  const rollMin = Math.min(kMaxRoll, Math.max(1, tutorial ? cfg.tutorialRoomCountMin : cfg.roomCountMin));
-  const rollMax = Math.min(kMaxRoll, Math.max(rollMin, tutorial ? cfg.tutorialRoomCountMax : cfg.roomCountMax));
+  // --- 1. Route: how many rooms deep, then the tree of doors
+  const rollMin = Math.min(kFloorSizeHigh, Math.max(1, tutorial ? cfg.tutorialRoomCountMin : cfg.roomCountMin));
+  const rollMax = Math.min(kFloorSizeHigh, Math.max(rollMin, tutorial ? cfg.tutorialRoomCountMax : cfg.roomCountMax));
   const roll = rng.nextInt(rollMin, rollMax);
-  let L = new Layout();
-  let built = false;
-  for (let attempt = 0; attempt < cfg.layoutAttempts && !built; attempt++) {
-    L = new Layout(); // buildLayout starts from a fresh Layout{}
-    built = buildLayout(rng, roll, L, kind) && layoutValid(L, roll, kind);
-  }
-  if (!built) {
-    L = new Layout();
-    buildFallback(roll, L, kind);
-    f.usedFallbackLayout = true;
-  }
   f.roomRoll = roll;
-  materialize(L, f);
+  buildRoute(f, rng, roll, rescueLayout);
+  const last = (n: Node): boolean => n.depth >= roll;
+  for (const n of f.nodes) if (last(n)) n.hasCrystal = true;
 
-  // --- 2. Room types
+  // --- 2. Room types. Rooms are typed shallow to deep, so a room knows its parent and the siblings before it.
   const weights = normalizedRoomWeights(floorNumber, cfg);
-  const roomCount = f.nodes.length;
-  const eliteCap = Math.max(1, Math.floor(cfg.eliteMaxFraction * roomCount + 1e-9));
-  const typed: boolean[] = new Array<boolean>(roomCount).fill(false);
+  const eliteCap = Math.max(1, Math.floor(cfg.eliteMaxFraction * roll + 1e-9));   // Elites along any one route
+  const elitesAllowed = floorNumber >= cfg.eliteMinFloor && !rescueLayout && !tutorial;
+  const routeElites: number[] = new Array<number>(f.nodes.length).fill(0);   // Elites on the route down to and including each room
   f.nodes[f.startNode].type = RoomType.Combat;
-  typed[f.startNode] = true;
-  if (rescueLayout) {
-    const start = f.nodes[f.startNode];
-    const r = f.nodes[start.next[0]];
+  if (rescueLayout && roll > 1) {
+    const r = f.nodes[f.nodes[f.startNode].next[0]];
     r.type = RoomType.Elite;
     r.isRescueRoom = true;
-    typed[r.id] = true;
     f.rescueNode = r.id;
   }
-  const neighborHas = (n: Node, t: RoomType): boolean => n.next.some((nb) => typed[nb] && f.nodes[nb].type === t);
-  const elitesAllowed = floorNumber >= cfg.eliteMinFloor && !rescueLayout && !tutorial;
-  let elites = 0;
   for (const n of f.nodes) {
-    if (typed[n.id]) continue;
+    if (n.isStart || n.isRescueRoom) { routeElites[n.id] = n.type === RoomType.Elite ? 1 : 0; continue; }
+    const parent = f.nodes[n.parent];
+    const sibs = parent.next.map((id) => f.nodes[id]);
+    const before = sibs.slice(0, sibs.indexOf(n));
     let t = rng.pickWeighted(weights, kRollableRoomTypes) as RoomType;
-    if (t === RoomType.Elite && (!elitesAllowed || elites >= eliteCap || neighborHas(n, RoomType.Elite))) t = RoomType.Combat;
-    if (t === RoomType.Treasure && neighborHas(n, RoomType.Treasure)) t = RoomType.Combat;
-    if (t === RoomType.Elite) elites++;
+    const lastOfGroup = before.length === sibs.length - 1;
+    if (last(n)) t = RoomType.Combat;   // the crystal room is fought through, then Ascend
+    if (t === RoomType.Elite && (!elitesAllowed || routeElites[parent.id] >= eliteCap || parent.type === RoomType.Elite
+      || (lastOfGroup && before.every((b) => b.type === RoomType.Elite)))) t = RoomType.Combat;
+    if (t === RoomType.Treasure && (parent.type === RoomType.Treasure || (lastOfGroup && before.every((b) => b.type === RoomType.Treasure)))) t = RoomType.Combat;
     n.type = t;
-    typed[n.id] = true;
+    routeElites[n.id] = routeElites[parent.id] + (t === RoomType.Elite ? 1 : 0);
   }
 
-  // --- 2b. The shop (director Nov 29): every Nth floor one Combat room away from the start becomes the goblin's Shop. Chosen from the floor seed
-  // without touching the map stream, so nothing else on the floor moves.
-  if (cfg.shopEvery > 0 && floorNumber % cfg.shopEvery === 0 && !rescueLayout && !tutorial) {
-    const dist = doorDistances(f, f.startNode);
-    let pool = f.nodes.filter((n) => !n.isStart && n.type === RoomType.Combat);
-    const far = pool.filter((n) => dist[n.id] >= 2);
-    if (far.length > 0) pool = far;
-    if (pool.length > 0) pool[Number((BigInt(f.seed) * 2654435761n >> 7n) % BigInt(pool.length))].type = RoomType.Shop;
+  // A choice of rooms: at the given depth, the first Combat room of every group of doors becomes `type`. Used for shops and chests, so
+  // the choice is always offered on the way (never hidden down one branch) and never forced.
+  const offerAtDepth = (depth: number, apply: (n: Node) => void, avoid: number[] = []): number => {
+    // If no door at this depth can take it (every room there is already something else), the next depth down does.
+    for (let step = 0; step < roll; step++) {
+      const d = 2 + ((depth - 2 + step) % Math.max(1, roll - 2));
+      if (avoid.some((u) => Math.abs(u - d) < 2)) continue;   // chests are never in neighbouring rooms
+      let any = false;
+      for (const p of f.nodes) {
+        if (p.depth !== d - 1 || p.next.length < 2 || p.next.some((id) => f.nodes[id].type === RoomType.Treasure || f.nodes[id].type === RoomType.Shop)) continue;   // only where there is a choice; a lone door is never a chest or a shop
+        const pick = p.next.map((id) => f.nodes[id]).find((c) => c.type === RoomType.Combat && !c.isRescueRoom && !last(c));
+        if (pick) { apply(pick); any = true; }
+      }
+      if (any) return d;
+    }
+    return -1;
+  };
+
+  // --- 2b. The shop (director Nov 29): every Nth floor one depth offers the goblin's Shop. Chosen from the floor seed without touching the map stream.
+  if (cfg.shopEvery > 0 && floorNumber % cfg.shopEvery === 0 && !rescueLayout && !tutorial && roll >= 3) {
+    const depth = 2 + Number((BigInt(f.seed) * 2654435761n >> 7n) % BigInt(Math.max(1, roll - 2)));
+    offerAtDepth(depth, (n) => { n.type = RoomType.Shop; });
   }
 
   // --- 2c. Silver chests (director Nov 29): a seeded share of the Treasure rooms hold Essence instead of gear.
@@ -639,33 +506,25 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
     }
   }
 
-  // --- 2d. Scheduled chests: rolled Treasure rooms turn into Combat, then each chest is placed in a depth band from the floor seed.
+  // --- 2d. Scheduled chests: rolled Treasure rooms turn into Combat, then each chest is offered at a depth band chosen from the floor seed.
   if (cfg.chestSchedule) {
     for (const n of f.nodes) if (n.type === RoomType.Treasure) { n.type = RoomType.Combat; n.silver = undefined; n.copper = undefined; }
-    if (!f.isBoss) {
-      const shopFloor = f.nodes.some((n) => n.type === RoomType.Shop);
-      const metals: ('silver' | 'copper' | 'gold')[] = shopFloor ? ['copper', 'gold'] : ['silver', 'copper', 'gold'];
-      const bands = shopFloor ? [0.35, 0.75] : [0.25, 0.55, 0.8];
-      const hh = (k: number): number => Number(((BigInt(f.seed) + BigInt(k + 1) * 7919n) * 2654435761n >> 7n) % 1000003n);
-      for (let i = metals.length - 1; i > 0; --i) { const j = hh(i) % (i + 1); [metals[i], metals[j]] = [metals[j], metals[i]]; }
-      const dist = doorDistances(f, f.startNode);
-      const maxD = Math.max(...dist);
-      const adj = new Map<number, Set<number>>(f.nodes.map((n) => [n.id, new Set<number>()]));
-      for (const n of f.nodes) for (const m of n.next) { adj.get(n.id)?.add(m); adj.get(m)?.add(n.id); }
-      const chests: number[] = [];
-      bands.forEach((frac, i) => {
-        const target = Math.max(1, Math.round(maxD * frac));
-        const cands = f.nodes.filter((n) => n.type === RoomType.Combat && !n.isStart && !n.isRescueRoom && dist[n.id] >= 1 && !chests.some((c) => c === n.id || adj.get(c)?.has(n.id)));
-        if (cands.length === 0) return;
-        const best = Math.min(...cands.map((n) => Math.abs(dist[n.id] - target)));
-        const near = cands.filter((n) => Math.abs(dist[n.id] - target) === best);
-        const pick = near[hh(10 + i) % near.length];
-        pick.type = RoomType.Treasure;
-        if (metals[i] === 'silver') pick.silver = true;
-        else if (metals[i] === 'copper') pick.copper = true;
-        chests.push(pick.id);
-      });
-    }
+    const shopFloor = f.nodes.some((n) => n.type === RoomType.Shop);
+    const metals: ('silver' | 'copper' | 'gold')[] = shopFloor ? ['copper', 'gold'] : ['silver', 'copper', 'gold'];
+    const bands = shopFloor ? [0.35, 0.75] : [0.25, 0.55, 0.8];
+    const hh = (k: number): number => Number(((BigInt(f.seed) + BigInt(k + 1) * 7919n) * 2654435761n >> 7n) % 1000003n);
+    for (let i = metals.length - 1; i > 0; --i) { const j = hh(i) % (i + 1); [metals[i], metals[j]] = [metals[j], metals[i]]; }
+    const used: number[] = [];
+    bands.forEach((frac, i) => {
+      const depth = Math.min(roll - 1, Math.max(2, Math.round(1 + (roll - 1) * frac)));
+      if (roll < 3) return;
+      const at = offerAtDepth(depth, (n) => {
+        n.type = RoomType.Treasure;
+        if (metals[i] === 'silver') n.silver = true;
+        else if (metals[i] === 'copper') n.copper = true;
+      }, used);
+      if (at >= 0) used.push(at);
+    });
   }
 
   // --- 3. Enemy packs and reinforcement waves
@@ -691,22 +550,7 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
     f.totalEnemies += n.pack.size + n.reinforcements.size;
   }
 
-  // --- 4. Hidden teleport crystal
-  {
-    let eligible: number[] = f.nodes.filter((n) => !n.isStart && n.type !== RoomType.Shop).map((n) => n.id);
-    const nearCrystal = cfg.tutorialFloor > 0 && floorNumber === cfg.tutorialFloor && !rescueLayout;
-    if (nearCrystal && cfg.tutorialCrystalMaxDistance > 0) {
-      const dist = doorDistances(f, f.startNode); // same breadth-first distances as the C++ inline loop
-      const near = eligible.filter((id) => dist[id] >= 1 && dist[id] <= cfg.tutorialCrystalMaxDistance);
-      if (near.length > 0) eligible = near;
-    }
-    if (eligible.length === 0) eligible.push(f.startNode);
-    const pick = eligible[rng.nextInt(0, eligible.length - 1)];
-    f.crystalNode = pick;
-    f.nodes[pick].hasCrystal = true;
-  }
-
-  // --- 5. Kill quota
-  f.killQuota = computeKillQuota(f, cfg);
+  // --- 4. The teleport crystal is in every last room (already set); there is no one crystal room, so crystalNode stays -1.
+  f.killQuota = 0;   // beta: floors end by reaching the last room, not by a kill count
   return f;
 }
