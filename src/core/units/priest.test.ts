@@ -47,7 +47,7 @@ describe('units: Priest data', () => {
   it('PriestBaseStatsComeFromDataAndMatchTheDesignNumbers', () => {
     const c = Cls('Priest');
     CHECK(c.RoleTag === 'Healer');
-    NEAR(c.BaseStats.HP, 100, 1e-9);
+    NEAR(c.BaseStats.HP, 150, 1e-9);
     NEAR(c.BaseStats.Damage, 4.45, 1e-6);   // playtest tuning Nov 30: 5.34 per Searing Light hit at the 1.5 s cast
     NEAR(c.BaseStats.AttackPerSec, 0.8, 1e-6);
     NEAR(c.BaseStats.DefensePct, 0, 1e-9);

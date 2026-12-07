@@ -118,7 +118,7 @@ describe('Goblin Champion abilities', () => {
     CHECK(swept.includes(w) && swept.includes(m) && !swept.includes(far), `swept ${swept.join(',')}`);
   });
   it('never overlaps its special attacks: one cast at a time, and a cooldown between uses', () => {
-    const { s, b } = setup((c) => { c.enemyOpenerSeconds = 0; c.enemyOpenerStagger = 0; });
+    const { s, b } = setup((c) => { c.enemyOpenerSeconds = 0; c.enemyOpenerStagger = 0; c.bossPhases!.cooldownMult = 1; });
     s.mutableUnit(s.getUnits().find((u) => !u.enemy)!.id)!.hp = 1e9;
     const casts: string[] = [];
     let last = '';
@@ -131,7 +131,7 @@ describe('Goblin Champion abilities', () => {
     }
     CHECK(casts.length >= 3, casts.join(','));
     const strikes = casts.filter((c) => c === 'CrushingStrike').length;
-    CHECK(strikes <= Math.ceil(40 / data.findAbility('CrushingStrike')!.Cooldown));
+    CHECK(strikes <= Math.ceil(40 / data.findAbility("CrushingStrike")!.Cooldown));
   });
 });
 

@@ -93,7 +93,7 @@ describe('units: Summoner base stats and data', () => {
   });
   it('DataMatchesDocNumbers', () => {
     const r = Cls('Summoner');
-    NEAR(r.BaseStats.HP, 90, 1e-6);
+    NEAR(r.BaseStats.HP, 140, 1e-6);
     NEAR(r.BaseStats.Damage, 8, 1e-6);
     NEAR(r.BaseStats.AttackPerSec, 0.9, 1e-6);
     NEAR(r.BaseStats.DefensePct, 0, 1e-6);

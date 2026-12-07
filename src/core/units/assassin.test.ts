@@ -57,7 +57,7 @@ describe('units: Assassin data and base stats', () => {
     NEAR(u.moveSpeed, c.MoveSpeed, 1e-9);
     NEAR(u.stats.get(StatId.CritChance), 0, 1e-12);
     CHECK(u.abilityId === 'Execute');
-    NEAR(c.BaseStats.HP, 80, 1e-6);
+    NEAR(c.BaseStats.HP, 140, 1e-6);
     NEAR(c.BaseStats.Damage, 14, 1e-6);
     NEAR(c.BaseStats.AttackPerSec, 1.4, 1e-6);
     NEAR(c.BaseStats.DefensePct, 0, 1e-6);

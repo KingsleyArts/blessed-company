@@ -217,7 +217,7 @@ describe('class data and the threat model (decision Nov 12)', () => {
         near(r.get(StatId.Health), c.BaseStats.HP);
       }
       const war = findClass(rows, 'Warrior')!;
-      near(war.BaseStats.HP, 250);
+      near(war.BaseStats.HP, 300);
       near(war.BaseStats.DefensePct, 40);
     }
     // The two loaders agree on every numeric field they share.

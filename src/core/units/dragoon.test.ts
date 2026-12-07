@@ -34,7 +34,7 @@ describe('Dragoon data', () => {
     expect(row.AutoActionId).toBe('LanceThrust');
     expect(row.AbilityId).toBe('DragonDive');
     expect(row.PassiveId).toBe('PiercingReach');
-    NEAR(row.BaseStats.HP, 130, 1e-9);
+    NEAR(row.BaseStats.HP, 200, 1e-9);
     NEAR(row.AttackRange, 180, 1e-9);
     expect(data.findAbility('DragonDive')!.Cooldown).toBe(10);
     NEAR(data.findEffect('DragonDive_1')!.Value, 2.5, 1e-9);
