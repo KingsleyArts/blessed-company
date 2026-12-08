@@ -176,6 +176,7 @@ const tuneOrder = (d: TuneDef): number => {
   if (d.id === 'warThreat') return 5.3;
   if (d.id === 'warThreatMult') return 5.4;
   if (kind === 'atkDmg') return 0;
+  if (kind === 'hexRange') return 0.5;   // Reach (hexes) sits second so it shows without scrolling
   if (kind === 'healAmt') return 2;
   if (kind === 'healCast') return 3;
   if (kind === 'atkSwing') return 1;
