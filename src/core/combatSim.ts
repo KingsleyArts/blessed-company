@@ -2041,6 +2041,7 @@ export class CombatSim {
       let best = -1.0;
       for (const f of foes) best = Math.max(best, pull(f));
       const cur = foes.find((f) => f.id === u.target);
+      if (cur && this.cfg.hexMovement) return;   // hex mode: stick with the target until it dies
       if (cur && pull(cur) * this.cfg.retargetMargin >= best - 1e-12) return;
       u.target = this.bestPull(u, foes).id;
       return;
@@ -2058,6 +2059,10 @@ export class CombatSim {
     if (!u.summon) {   // an objective (the War Banner) comes first for everyone
       const goals = foes.filter((f) => f.objective);
       if (goals.length) { u.target = this.closestOf(u, goals)!.id; return; }
+    }
+    if (this.cfg.hexMovement && !u.summon) {   // hex mode: stick with the target until it dies
+      const cur = foes.find((f) => f.id === u.target);
+      if (cur) return;
     }
     if (u.behavior === Behavior.Frontline && this.cfg.threatTargeting) {
       // Tank rule: the enemy this unit has the LOWEST threat on; ties go to the closest. Melee foes first (tankMeleeFirstRange).

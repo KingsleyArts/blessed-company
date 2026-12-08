@@ -19,7 +19,7 @@ describe('autoRun soak bot', () => {
   it('nobuy_40_runs_floor_1_usually_fails', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, noBuy: true })).runAll();
     expect(rs.length).toBe(40);
-    expect(floors(rs)).toBe('F1 x7 F2 x23 F3 x9 F4 x1');
+    expect(floors(rs)).toBe('F1 x19 F2 x16 F3 x5');
     for (const r of rs) expect(r.results.outcome).toBe(RunOutcome.Wiped);
     expect(rs.map((r) => r.seed)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
   });
@@ -56,7 +56,7 @@ describe('autoRun soak bot', () => {
 
   it('temple_soak_climbs', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, temple: true })).runAll();
-    expect(floors(rs)).toBe('F1 x5 F2 x16 F3 x15 F4 x3 F5 x1');
-    expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(3);   // Dec 8: run 5 before the Warrior's damage rose (run 1), and run 3 once units walk hex to hex
+    expect(floors(rs)).toBe('F1 x17 F2 x15 F3 x8');
+    expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(16);   // Dec 8: run 5 before the Warrior's damage rose (run 1), and run 3 once units walk hex to hex
   });
 });
