@@ -71,6 +71,7 @@ Director Dec 7: rooms are framed like Hades. Each door shows the reward behind i
 - Hero intent lines (director Dec 8): at the placement pause a blue arrow runs from each hero to the enemy it would attack first (`CombatSim.heroIntents`), beside the red enemy arrows (purple where a hero and an enemy aim at each other); a test checks they match the targets taken at fight start.
 - Auto removed (director Dec 8): the Auto button and its three mode buttons are gone from the HUD. Heroes cast their abilities automatically from the start (`autoActives` always on in the run; a tap on an ability still casts it). Every combat room pauses for placement and Start Fight begins it. `RunManager.setAuto` stays only as the headless room-walking driver for tests.
 - Bystander swings removed (director Dec 8): an old Frontline rule let a hero hit any enemy in reach while its own target was out of reach (a Warrior walked at a Brute, then hit the Archer). In hex mode a unit only ever attacks its own target.
+- Wall row (director Dec 8): entering from the top or bottom, the party zone gains one more row against that wall (centre 30 units inside it, `kWallRowGap`, placeholder). The row exists on both walls in the room grid so units can walk there; enemies still spawn on the old rows, and side entries are unchanged.
 - Still to do: attack-slot cap, event re-targeting, role-based target priority, unit abilities firing automatically, retuning for the harder opening.
 
 ## Not scheduled

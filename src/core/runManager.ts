@@ -7,7 +7,7 @@
 //     has walked in, and stages the next fight's enemies in the room meanwhile (StageNextFight / BeginStagedFight)
 //   * Auto: the bot walks the party room by room; it never spends Gold (only the soak bot does, Nov 14)
 //   * the saved meta through a MetaStore (the browser keeps it in localStorage); the Temple and the party picker between runs
-import { hexCenter, nearestFreeHex, partyZone, roomHexes, worldToHex, hexKey, sameHex, type Hex } from './hexGrid';
+import { hexCenter, kHexSize, nearestFreeHex, partyZone, roomHexes, worldToHex, hexKey, sameHex, type Hex } from './hexGrid';
 import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
@@ -609,7 +609,7 @@ export class RunManager {
   private beginPlacement(): void {
     const sim = this.sim!, cfg = sim.config();
     this.zone = partyZone(this.entryDoor, cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin);
-    this.grid = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin);
+    this.grid = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin, kHexSize, true);
     const inZone = new Set(this.zone.map(hexKey));
     const enemyHexes = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin).filter((h) => !inZone.has(hexKey(h)));
     const taken = new Set<string>();

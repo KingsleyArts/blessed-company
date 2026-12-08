@@ -2233,7 +2233,7 @@ export class CombatSim {
   }
   private hexCells: Map<string, Hex> | undefined;
   private hexRoom(): Map<string, Hex> {
-    if (!this.hexCells) this.hexCells = new Map(roomHexes(this.cfg.arenaW, this.cfg.arenaH, this.cfg.enemyEdgeMargin).map((h) => [hexKey(h), h]));
+    if (!this.hexCells) this.hexCells = new Map(roomHexes(this.cfg.arenaW, this.cfg.arenaH, this.cfg.enemyEdgeMargin, kHexSize, true).map((h) => [hexKey(h), h]));
     return this.hexCells;
   }
   /** The hexes the units stand on or are walking into. `except` is left out. */

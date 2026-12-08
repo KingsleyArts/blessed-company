@@ -3,6 +3,7 @@
 // before (placement only). Axial coordinates (q, r); world units are the sim's (the room is arenaW x arenaH, centred on the origin).
 
 export const kHexSize = 110;   // centre to corner
+export const kWallRowGap = 30;   // a wall row's centre sits this far inside the top or bottom wall
 const kSqrt3 = Math.sqrt(3);
 
 export interface Hex { q: number; r: number }
@@ -43,9 +44,9 @@ export function hexDistance(a: Hex, b: Hex): number {
 
 const kDirs: Hex[] = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
 
-/** Every hex of a room whose centre lies at least `margin` inside the walls. Row by row, left to right. */
-export function roomHexes(arenaW: number, arenaH: number, margin: number, size = kHexSize): Hex[] {
-  const hx = arenaW * 0.5 - margin, hy = arenaH * 0.5 - margin;
+/** Every hex of a room whose centre lies at least `margin` inside the walls. Row by row, left to right. `wallRows` (director Dec 8) adds the extra row against the top and bottom walls. */
+export function roomHexes(arenaW: number, arenaH: number, margin: number, size = kHexSize, wallRows = false): Hex[] {
+  const hx = arenaW * 0.5 - margin, hy = arenaH * 0.5 - (wallRows ? kWallRowGap : margin);
   const out: Hex[] = [];
   const rMax = Math.ceil(hy / (size * 1.5)) + 1;
   for (let r = -rMax; r <= rMax; ++r) {
@@ -61,7 +62,8 @@ export function roomHexes(arenaW: number, arenaH: number, margin: number, size =
 /** The party's third of the room: the hexes nearest the door it came through (0 North, 1 East, 2 South, 3 West; -1 none = West). */
 export function partyZone(entryDoor: number, arenaW: number, arenaH: number, margin: number, size = kHexSize): Hex[] {
   const wx = arenaW / 3, wy = arenaH / 3;
-  return roomHexes(arenaW, arenaH, margin, size).filter((h) => {
+  // Entering from the top or bottom the zone also holds the extra row against that wall.
+  return roomHexes(arenaW, arenaH, margin, size, entryDoor === 0 || entryDoor === 2).filter((h) => {
     const c = hexCenter(h, size);
     switch (entryDoor) {
       case 0: return c.y <= -arenaH / 2 + wy;

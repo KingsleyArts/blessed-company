@@ -31,6 +31,15 @@ describe('hex grid', () => {
       }
     }
   });
+  it('entering from the top or bottom adds the row against that wall; side doors do not', () => {
+    const maxY = (door: number) => Math.max(...partyZone(door, 2400, 1400, 150).map((h) => Math.abs(hexCenter(h).y)));
+    expect(maxY(0)).toBeGreaterThan(550);   // the wall row sits at about 660
+    expect(maxY(2)).toBeGreaterThan(550);
+    expect(maxY(1)).toBeLessThanOrEqual(550);
+    expect(maxY(3)).toBeLessThanOrEqual(550);
+    expect(partyZone(0, 2400, 1400, 150).some((h) => hexCenter(h).y < -600)).toBe(true);
+    expect(partyZone(0, 2400, 1400, 150).some((h) => hexCenter(h).y > 600)).toBe(false);   // not the far wall
+  });
   it('the nearest free hex skips taken ones', () => {
     const z = partyZone(3, 2400, 1400, 150);
     const first = nearestFreeHex(-800, 0, z, new Set())!;
