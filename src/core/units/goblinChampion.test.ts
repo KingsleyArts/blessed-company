@@ -22,7 +22,7 @@ const setup = (over: (c: ReturnType<typeof defaultCombatConfig>) => void = () =>
   const w = s.addPartyUnit('Warrior');
   Freeze(s, w); Place(s, w, 0, 0);
   const m = s.addPartyUnit('Mage');
-  Freeze(s, m); Place(s, m, 100, 120);
+  Freeze(s, m); Place(s, m, -100, 120);   // farther from the Champion than the Warrior: it picks the nearest
   const b = s.addEnemy(kChampionName, 10);
   Freeze(s, b); Place(s, b, 150, 0);
   s.startFight();

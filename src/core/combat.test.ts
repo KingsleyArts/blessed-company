@@ -149,7 +149,7 @@ describe('combat: threat', () => {
     const db = s.dealDamage(b, g, 1.0, DamageTag.Auto);
     NEAR(s.threatOn(g, w), dw * Cls('Warrior').BaseThreat * Cls('Warrior').ThreatMultiplier, 1e-9);
     NEAR(s.threatOn(g, b), db * Cls('Barbarian').BaseThreat * Cls('Barbarian').ThreatMultiplier, 1e-9);
-    CHECK(Cls('Barbarian').ThreatMultiplier > Cls('Mage').ThreatMultiplier);
+    CHECK(Cls('Barbarian').ThreatMultiplier === Cls('Mage').ThreatMultiplier);   // director Dec 8: every class even, targeting is by distance
   });
   it('HealingAddsQuarterOfEffectiveHealToEveryEnemy', () => {
     const s = new CombatSim(data, 1);
@@ -164,7 +164,7 @@ describe('combat: threat', () => {
     NEAR(s.threatOn(g2, p), eff * s.config().healThreatFactor, 1e-9);
     NEAR(s.config().healThreatFactor, 0.25, 1e-12);
   });
-  it('EnemyAttacksTheNearestPartyUnitAndATankPullsHarder', () => {
+  it('EnemyAttacksTheNearestPartyUnitAndATankPullsNoHarder', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
@@ -175,16 +175,20 @@ describe('combat: threat', () => {
     s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
     s.step();
     CHECK(s.getUnit(g)!.target === m, 'the nearer hero is picked');
-    // damage no longer decides: the Mage hitting it changes nothing, and a tank at 1.5x the pull wins at similar range
+    // damage no longer decides, and a tank pulls no harder than anyone (director Dec 8): only nearness, with the retarget margin as hysteresis
     s.dealDamage(w, g, 1.0, DamageTag.Auto);
     s.step();
     CHECK(s.getUnit(g)!.target === m);
     Place(s, w, 220, 0);
     s.step();
-    CHECK(s.getUnit(g)!.target === w, 'tank pull 1.5/220 beats 1/200 by more than the retarget margin');
+    CHECK(s.getUnit(g)!.target === m, 'a tank barely farther than the Mage does not pull');
+    Place(s, w, 100, 0);
+    s.step();
+    CHECK(s.getUnit(g)!.target === w, 'clearly nearer than the Mage by more than the retarget margin');
   });
   it('TankTargetsEnemyItHasLowestThreatOn', () => {
     const s = new CombatSim(data, 1);
+    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
     const w = s.addPartyUnit('Warrior');
     const g1 = s.addEnemy('Grunt', 1);
     const g2 = s.addEnemy('Grunt', 1);
@@ -518,6 +522,7 @@ describe('combat: lifecycle', () => {
   });
   it('ReinforcementsJoinTheSameThreatTables', () => {
     const s = new CombatSim(data, 1);
+    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
     const w = s.addPartyUnit('Warrior');
     const g = s.addEnemy('Grunt', 1);
     s.scheduleWave(1, ['Grunt'], 1);
@@ -688,6 +693,7 @@ describe('combat: review fixes (G2 round 2)', () => {
       }
     }
     const s = new CombatSim(data, 1);
+    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
     const w = s.addPartyUnit('Warrior');
     const far = s.addEnemy('Grunt', 1);
     const near = s.addEnemy('Grunt', 1);

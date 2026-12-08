@@ -578,6 +578,18 @@ export class RunManager {
     return out;
   }
 
+  /** Intent lines (director Dec 8): from each enemy to the hero it would attack first, in world units, from where everyone stands now. */
+  placementIntents(): { from: { x: number; y: number }; to: { x: number; y: number }; hero: string }[] {
+    const sim = this.sim;
+    if (!sim || !this.placing) return [];
+    const out: { from: { x: number; y: number }; to: { x: number; y: number }; hero: string }[] = [];
+    for (const i of sim.enemyIntents()) {
+      const e = sim.getUnit(i.enemy), h = sim.getUnit(i.target);
+      if (e && h) out.push({ from: { x: e.x, y: e.y }, to: { x: h.x, y: h.y }, hero: h.name });
+    }
+    return out;
+  }
+
   /** Snaps the room's enemies and the party onto hexes and holds the fight until confirmPlacement. */
   private beginPlacement(): void {
     const sim = this.sim!, cfg = sim.config();

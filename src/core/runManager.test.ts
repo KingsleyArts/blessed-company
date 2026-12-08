@@ -262,6 +262,26 @@ describe('hex placement (director Dec 8)', () => {
     expect(rm.placeHero(a.name, outside)).toBe(false);
   });
 
+  it('intent lines point each enemy at the nearest hero, and follow a hero that moves', () => {
+    const rm = start();
+    const sim = rm.getSim()!;
+    const nearest = (ex: number, ey: number): string => {
+      let best = '', bd = Infinity;
+      for (const u of sim.getUnits()) { if (u.enemy || u.summon) continue; const d = Math.hypot(u.x - ex, u.y - ey); if (d < bd - 1e-9) { bd = d; best = u.name; } }
+      return best;
+    };
+    const lines = rm.placementIntents();
+    expect(lines.length).toBe(rm.placementEnemies().length);
+    for (const l of lines) expect(l.hero).toBe(nearest(l.from.x, l.from.y));
+    expect(rm.placementIntents()).toEqual(lines);   // no randomness: asking twice gives the same lines
+    // Putting a hero on the hex nearest to the first enemy makes that hero its target.
+    const e = lines[0].from;
+    const hex = [...rm.placementZone()].sort((a, b) => Math.hypot(hexCenter(a).x - e.x, hexCenter(a).y - e.y) - Math.hypot(hexCenter(b).x - e.x, hexCenter(b).y - e.y))[0];
+    const hero = rm.placementHeroes().find((h) => h.name !== lines[0].hero)!;
+    rm.placeHero(hero.name, hex);
+    expect(rm.placementIntents()[0].hero).toBe(hero.name);
+  });
+
   it('Start Fight begins the fight from the placed positions', () => {
     const rm = start();
     const [a] = rm.placementHeroes();

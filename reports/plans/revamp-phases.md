@@ -57,12 +57,14 @@ Director Dec 7: rooms are framed like Hades. Each door shows the reward behind i
 - Armor and weapon upgrades earlier; sacrifice levels for effect sockets.
 - OPEN: socket cost, effect source.
 
-## Phase 9: Tactical combat (step 1 BUILT: hex grid and placement pause, awaiting director review)
+## Phase 9: Tactical combat (steps 1 and 2 BUILT: hex grid, placement pause, distance targeting and intent lines; awaiting director review)
 - Director Dec 8: threat cannot be solved without starting positions, so this phase starts with the grid.
 - Built: every fighting room has a pointy-top hex grid (`src/core/hexGrid.ts`, hex size 110, 25 hexes in the party zone). When the party has entered a fight room the game pauses: enemies stand on their hexes, the party's zone (the third of the room nearest the entry door) is lit, heroes are dragged (or clicked) onto free zone hexes, and Start Fight begins the fight. Placement only: once the fight runs, units move freely as before. Auto skips the pause (default formation); turning Auto on while placing starts the fight.
 - Headless runs, tests and the soak bot do not place (`setPlacementMode`, off by default; the live game turns it on), so soak pins did not move.
 - Placeholders: hex size, margin from the walls (enemyEdgeMargin), the one-third zone, enemies snapped to the nearest free hex outside the zone.
-- Still to do: role-based target priority; unit abilities firing automatically; deciding how threat uses the starting hexes.
+- Step 2 BUILT (director Dec 8): distance-based targeting and intent lines. Enemies and tanks pick the nearest hero (Threat stat and class multipliers are now 1.0 for every class, `rangedBacklinePull` 1.0, ties broken by threat then unit id with no randomness). Threat is still tracked and still bends the pull if a multiplier is raised, and the old tank rule is kept behind `threatTargeting` (off). Taunt is not part of the design (it is being replaced). At the placement pause a red arrow runs from each enemy to the hero it would attack first, live as heroes are moved (`CombatSim.enemyIntents`).
+- Step 2 also: Steel Arc is damage only (its text no longer says it holds attention) and the Warrior's base damage rose 6 to 9 (Barbarian level, under Mage 11/s, Dragoon 15/s, Assassin 20/s). Soak pins moved: temple run 1 now reaches floor 3 (was run 5); no-buy mean floor about the same.
+- Still to do: hex-to-hex movement (ranged heroes standing their ground instead of kiting), attack-slot cap, event re-targeting, role-based target priority, unit abilities firing automatically.
 
 ## Not scheduled
 Story reduction, more dungeons and difficulty settings, rest of meta progression, goddess theme, and the 3D/Unity engine checkpoint (course releases 2026-12-22) are decided or opened separately. The checkpoint should happen before Phase 6.

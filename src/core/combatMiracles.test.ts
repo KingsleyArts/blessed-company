@@ -328,6 +328,7 @@ describe('combat: cast times and windups', () => {
 describe('combat: tank target rules', () => {
   it('WarriorHandlesMeleeFoesBeforeChasingArchers', () => {
     const s = new CombatSim(data, 26);
+    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
     const a = s.addEnemy('Archer', 1);
@@ -343,6 +344,7 @@ describe('combat: tank target rules', () => {
   });
   it('WarriorGoesForAnArcherShootingAnAllyOnceMeleeFoesAreOnHim', () => {
     const s = new CombatSim(data, 27);
+    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
     const a = s.addEnemy('Archer', 1);

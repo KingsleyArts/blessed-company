@@ -21,7 +21,7 @@ describe('units: Barbarian Bloodrush and Rage', () => {
     NEAR(oldAbilityData.findEffect('Rage_1')!.Value, 0.3, 1e-6);
     NEAR(oldAbilityData.findEffect('Rage_2')!.Value, 0.2, 1e-6);
     NEAR(oldAbilityData.findEffect('Rage_3')!.Value, 2, 1e-6);
-    NEAR(data.findClassRow('Barbarian')!.ThreatMultiplier, 1.5, 1e-6);
+    NEAR(data.findClassRow('Barbarian')!.ThreatMultiplier, 1.0, 1e-6);   // director Dec 8: even
     CHECK(data.findClassRow('Barbarian')!.AbilityId === 'Bloodrush' && data.findClassRow('Barbarian')!.PassiveId === 'PrimalFury');   // Nov 23: Bloodrush is the active, Rage became the passive
   });
   it('BloodrushPrefersTheEnemyAttackingAVulnerableAlly', () => {
@@ -75,7 +75,7 @@ describe('units: Barbarian Bloodrush and Rage', () => {
 });
 
 describe('units: Barbarian threat table', () => {
-  it('ThreatPerDamageIs1_5_3_4_5_And9', () => {
+  it('ThreatPerDamageIs1_2_3_And6', () => {
     const s = new CombatSim(oldAbilityData, 3);
     const b = s.addPartyUnit('Barbarian');
     const e = s.addEnemy('Grunt', 1);
@@ -100,9 +100,9 @@ describe('units: Barbarian threat table', () => {
       const key = `${hits[0].tags & DamageTag.Ability ? 'ability' : 'basic'}${rage ? '+rage' : ''}`;
       seen.set(key, ratio);
     }
-    NEAR(seen.get('basic') ?? -1, 1.5, 1e-3);
-    NEAR(seen.get('basic+rage') ?? -1, 3, 1e-3);
-    NEAR(seen.get('ability') ?? -1, 4.5, 1e-3);
-    NEAR(seen.get('ability+rage') ?? -1, 9, 1e-3);
+    NEAR(seen.get('basic') ?? -1, 1, 1e-3);
+    NEAR(seen.get('basic+rage') ?? -1, 2, 1e-3);
+    NEAR(seen.get('ability') ?? -1, 3, 1e-3);
+    NEAR(seen.get('ability+rage') ?? -1, 6, 1e-3);
   });
 });

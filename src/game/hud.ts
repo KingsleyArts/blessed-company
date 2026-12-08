@@ -1417,12 +1417,26 @@ export class Hud {
     for (const h of heroes) outline(h.hex, lin(0.4, 0.8, 1), 0.12, lin(0.55, 0.85, 1), 0.7, 1.5);
     if (sel) outline(sel, lin(1, 0.9, 0.4), 0.3, lin(1, 0.92, 0.5), 1, 3);
     if (hover && inZone.has(hexKey(hover)) && this.placeSel) outline(hover, lin(1, 0.9, 0.4), 0.28, lin(1, 0.92, 0.5), 1, 2.5);
+    // Intent lines: each enemy's first target, an arrow from its feet to the hero's.
+    for (const it of this.rm.placementIntents()) {
+      const a = this.room.project(it.from.x, it.from.y, 6), b = this.room.project(it.to.x, it.to.y, 6);
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.max(1, Math.hypot(dx, dy)), ux = dx / len, uy = dy / len;
+      const ex = b.x - ux * 18 * S, ey = b.y - uy * 18 * S, sx = a.x + ux * 18 * S, sy = a.y + uy * 18 * S;
+      if (len < 40 * S) continue;
+      g.lineStyle(2.5 * S, lin(1, 0.35, 0.3), 0.85);
+      g.beginPath();
+      g.moveTo(sx, sy);
+      g.lineTo(ex, ey);
+      g.strokePath();
+      g.fillStyle(lin(1, 0.35, 0.3), 0.9);
+      g.fillTriangle(ex, ey, ex - ux * 11 * S - uy * 6 * S, ey - uy * 11 * S + ux * 6 * S, ex - ux * 11 * S + uy * 6 * S, ey - uy * 11 * S - ux * 6 * S);
+    }
     const w = Math.min(0.9 * L.roomArea.w, 620 * S), h = 44 * S;
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
-    this.texts.fit('pl.t', 'Place your party: drag heroes onto the green hexes', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.texts.fit('pl.t', 'Place your party on the green hexes. Red arrows: who each enemy attacks first', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });

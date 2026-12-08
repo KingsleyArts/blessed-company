@@ -89,6 +89,8 @@ export interface CombatConfig {
   rangedBacklinePull: number;
   /** An enemy keeps its current target while that hero's pull is within this factor of the best (stops flip-flopping). */
   retargetMargin: number;
+  /** Director Dec 8: a frontline hero picks the enemy it has the lowest threat on (the old tank rule). Off: tanks target the closest enemy like everyone else; threat stays tracked. */
+  threatTargeting: boolean;
   castTimeScale: number;
   partyHealMult: number;
   randomEnemySpawn: boolean;
@@ -249,8 +251,9 @@ export function defaultCombatConfig(): CombatConfig {
     autoHealSpeedMult: new Map(),
     eliteWindupFactor: 1.5,
     tankMeleeFirstRange: 300.0,
-    rangedBacklinePull: 1.5,
+    rangedBacklinePull: 1.0,
     retargetMargin: 1.15,
+    threatTargeting: false,
     castTimeScale: 1.0,
     partyHealMult: 1.0,
     randomEnemySpawn: false,
@@ -1982,6 +1985,27 @@ export class CombatSim {
     if (enemy.stats.get(StatId.Range) > this.cfg.tankMeleeFirstRange && f.behavior !== Behavior.Frontline) w *= this.cfg.rangedBacklinePull;
     return w;
   }
+  /** The hero an enemy would pick: the best pull (nearest, once the role weights are even), ties to the higher threat, then the lower id. No randomness, so the placement pause can show it. */
+  private bestPull(u: Unit, foes: Unit[]): Unit {
+    const pull = (f: Unit): number => this.targetPull(u, f) / Math.max(1.0, dist(u, f));
+    let best = foes[0], bp = pull(best);
+    for (const f of foes) {
+      const p = pull(f);
+      if (p > bp * (1.0 + 1e-9) || (p >= bp * (1.0 - 1e-9) && (this.threatValue(u, f.id) > this.threatValue(u, best.id) + 1e-9 || (Math.abs(this.threatValue(u, f.id) - this.threatValue(u, best.id)) <= 1e-9 && f.id < best.id)))) { best = f; bp = p; }
+    }
+    return best;
+  }
+  /** Intent lines (director Dec 8): the hero each living enemy would attack first from where everyone stands now. */
+  enemyIntents(): { enemy: UnitId; target: UnitId }[] {
+    const out: { enemy: UnitId; target: UnitId }[] = [];
+    for (const u of this.units) {
+      if (!u.enemy || !u.alive || u.removed || u.objective) continue;
+      const foes = this.foes(u).filter((f) => !f.summon);
+      if (foes.length === 0) continue;
+      out.push({ enemy: u.id, target: this.bestPull(u, foes).id });
+    }
+    return out;
+  }
   private updateTarget(u: Unit): void {
     const foes = this.foes(u);
     if (foes.length === 0) { u.target = kNoUnit; return; }
@@ -1995,8 +2019,7 @@ export class CombatSim {
       for (const f of foes) best = Math.max(best, pull(f));
       const cur = foes.find((f) => f.id === u.target);
       if (cur && pull(cur) * this.cfg.retargetMargin >= best - 1e-12) return;
-      const tied = foes.filter((f) => pull(f) >= best * (1.0 - 1e-9));
-      u.target = tied.length === 1 ? tied[0].id : tied[this.rng.nextInt(tied.length)].id;
+      u.target = this.bestPull(u, foes).id;
       return;
     }
     // Enemy taunt: every party unit (summons keep their own rules) must target a taunting enemy (closest of several).
@@ -2013,7 +2036,7 @@ export class CombatSim {
       const goals = foes.filter((f) => f.objective);
       if (goals.length) { u.target = this.closestOf(u, goals)!.id; return; }
     }
-    if (u.behavior === Behavior.Frontline) {
+    if (u.behavior === Behavior.Frontline && this.cfg.threatTargeting) {
       // Tank rule: the enemy this unit has the LOWEST threat on; ties go to the closest. Melee foes first (tankMeleeFirstRange).
       let best: Unit | undefined;
       let bestT = 0.0;

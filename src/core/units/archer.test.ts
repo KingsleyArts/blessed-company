@@ -445,6 +445,7 @@ describe('units: party ArcherFirst targeting', () => {
   });
   it('WarriorIgnoresTargetListIncludingArcherFirst', () => {
     const s = new CombatSim(data, 1);
+    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
     const w = s.addPartyUnit('Warrior');
     const g = s.addEnemy('Grunt', 1);
     const a = s.addEnemy('Archer', 1);

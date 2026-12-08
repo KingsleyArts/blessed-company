@@ -12,7 +12,7 @@ describe('hero sheets', () => {
     expect(heroes.map((h) => h.className)).toEqual(['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon']);
     const w = heroes[0];
     expect(w.stats.map((s) => [s.key, s.value])).toEqual([
-      ['Health', '300'], ['Damage', '6'], ['AttackSpeed', '1.00/s'], ['DefensePct', '40%'], ['CritChance', 'Locked'], ['CritFactor', 'Locked'],
+      ['Health', '300'], ['Damage', '9'], ['AttackSpeed', '1.00/s'], ['DefensePct', '40%'], ['CritChance', 'Locked'], ['CritFactor', 'Locked'],
     ]);
     expect(w.role).toBe('Tank');
     expect(w.skills.map((s) => s.name)).toEqual(['Sword Strike', 'Steel Arc']);   // Steel Arc (the Cleave rows) is the passive since Nov 23

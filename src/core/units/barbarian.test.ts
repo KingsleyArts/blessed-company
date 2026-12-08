@@ -93,7 +93,7 @@ describe('units: Barbarian data', () => {
     CHECK(b.BaseStats.HP < Cls('Warrior').BaseStats.HP);
     CHECK(b.BaseStats.Damage < Cls('Assassin').BaseStats.Damage);
     CHECK(b.BaseStats.Damage < Cls('Mage').BaseStats.Damage);
-    CHECK(b.BaseStats.Damage > Cls('Warrior').BaseStats.Damage);
+    CHECK(b.BaseStats.Damage >= Cls('Warrior').BaseStats.Damage);   // director Dec 8: the Warrior's damage rose to the Barbarian's
   });
   it('AllowedListsMatchTheClassSortAndStatDef', () => {
     const c = Cls('Barbarian');
@@ -163,10 +163,9 @@ describe('units: Barbarian auto attack', () => {
 
 describe('units: Barbarian threat', () => {
   it('ThreatMultiplierIsOnePointTwoInDataAndOnTheUnit', () => {
-    NEAR(Cls('Barbarian').ThreatMultiplier, 1.2, 1e-6);
+    NEAR(Cls('Barbarian').ThreatMultiplier, 1.2, 1e-6);   // the pinned Unreal-era row
     for (const n of ['Priest', 'Assassin', 'Summoner', 'Mage']) NEAR(Cls(n).ThreatMultiplier, 1.0, 1e-6, n);
     CHECK(Cls('Barbarian').ThreatMultiplier > Cls('Assassin').ThreatMultiplier);
-    CHECK(Cls('Barbarian').ThreatMultiplier < Cls('Warrior').BaseThreat * Cls('Warrior').ThreatMultiplier);
     const s = new CombatSim(data, 1);
     NEAR(s.getUnit(s.addPartyUnit('Barbarian'))!.threatMult, 1.2, 1e-6);
   });
@@ -222,6 +221,7 @@ describe('units: Barbarian threat', () => {
     const b = s.addPartyUnit('Barbarian');
     const m = s.addPartyUnit('Mage');
     const g = s.addEnemy('Grunt', 1);
+    s.mutableUnit(b)!.threatMult = 1.2; s.mutableUnit(w)!.threatMult = 1.65;   // the threat model with the old multipliers (the data is even now)
     const bd = Cls('Barbarian').BaseStats.Damage;
     s.dealDamage(w, g, bd / Cls('Warrior').BaseStats.Damage, DamageTag.Auto);
     s.dealDamage(b, g, 1.0, DamageTag.Auto);
@@ -236,6 +236,7 @@ describe('units: Barbarian threat', () => {
       const b = s.addPartyUnit('Barbarian');
       const m = s.addPartyUnit('Mage');
       const g = s.addEnemy('Grunt', 1);
+      s.mutableUnit(b)!.threatMult = 1.2;   // the old multiplier: threat can still bend the pull, the data is even now
       Freeze(s, b); Freeze(s, m); Freeze(s, g);
       s.dealDamage(m, g, Cls('Barbarian').BaseStats.Damage / Cls('Mage').BaseStats.Damage, DamageTag.Auto);
       s.dealDamage(b, g, 1.0, DamageTag.Auto);
@@ -248,6 +249,7 @@ describe('units: Barbarian threat', () => {
       const w = s.addPartyUnit('Warrior');
       const b = s.addPartyUnit('Barbarian');
       const g = s.addEnemy('Grunt', 1);
+      s.mutableUnit(b)!.threatMult = 1.2; s.mutableUnit(w)!.threatMult = 1.65;
       Freeze(s, w); Freeze(s, b); Freeze(s, g);
       s.dealDamage(b, g, 1.0, DamageTag.Auto);
       s.dealDamage(w, g, Cls('Barbarian').BaseStats.Damage / Cls('Warrior').BaseStats.Damage, DamageTag.Auto);
