@@ -632,22 +632,6 @@ describe('units: Barbarian with and without a healer', () => {
     CHECK(u.hp > 50);
     CHECK(u.hp <= 50 + expected + 1e-6);
   });
-  it('PostWinReviveOfAFallenBarbarianNeedsAPriest', () => {
-    for (const withPriest of [false, true]) {
-      const s = new CombatSim(data, 1);
-      s.addPartyUnit('Warrior');
-      const b = s.addPartyUnit('Barbarian');
-      s.addPartyUnit(withPriest ? 'Priest' : 'Mage');
-      s.addEnemy('Grunt', 1);
-      s.startFight();
-      s.mutableUnit(b)!.alive = false;
-      s.mutableUnit(b)!.hp = 0;
-      CHECK(s.runToEnd() === FightState.Won);
-      const revived = s.postWinRevive();
-      if (withPriest) { CHECK(revived === 1); CHECK(s.getUnit(b)!.alive && Math.abs(s.getUnit(b)!.hp - 0.3 * s.maxHp(s.getUnit(b)!)) < 1e-9); }
-      else { CHECK(revived === 0); CHECK(!s.getUnit(b)!.alive); }
-    }
-  });
   it('RestRoomRevivesAndHealsABarbarianWithoutAPriest', () => {
     const s = new CombatSim(data, 1);
     const b = s.addPartyUnit('Barbarian');

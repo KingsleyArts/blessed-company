@@ -353,7 +353,6 @@ describe('units: Summoner weapon spirit', () => {
     s.dealDamage(su, d, 1e9, DamageTag.Ability);
     s.step();
     CHECK(s.getState() === FightState.Won);
-    CHECK(s.postWinRevive() === 0);
     CHECK(!U(s, sp).alive);
     s.restRoom();
     CHECK(!U(s, sp).alive);
@@ -415,7 +414,6 @@ describe('units: Summoner lifecycle between fights', () => {
       s.runToEnd();
       if (s.getState() !== FightState.Won) ++bad;
       if (LiveSpirits(s).length !== 0) ++bad;
-      s.postWinRevive();
       s.prepareNextFight();
       if (s.getUnits().length !== 2) ++bad;
       if (CountSpiritsEver(s) !== 0) ++bad;

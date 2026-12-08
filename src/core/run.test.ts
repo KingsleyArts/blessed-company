@@ -107,7 +107,6 @@ class WonFight {
 }
 
 // The free post-fight revive is gone from the game (Recovery rooms replace it); the sim primitive is still tested here, boss fights excepted.
-const postFightRevive = (sim: { postWinRevive(): number }, room: RoomType): number => (room === RoomType.Boss ? 0 : sim.postWinRevive());
 
 describe('run', () => {
   // ---------------------------------------------------------------------------------------- roster (party picker)
@@ -312,7 +311,6 @@ describe('run', () => {
     {
       const f = new WonFight(1 << 2);
       CHECK(f.sim.getState() === FightState.Won && !f.Alive(f.p) && f.Alive(f.w) && f.Alive(f.m));
-      CHECK(f.sim.postWinRevive() === 0 && !f.Alive(f.p));
       const mageHp = f.Hp(f.m);
       CHECK(exitRoomRevive(f.sim) === 1);
       CHECK(f.Alive(f.p) && f.AtExitHp(f.p) && f.Hp(f.p) > kReviveHp);
@@ -320,25 +318,11 @@ describe('run', () => {
       CHECK(exitRoomRevive(f.sim) === 0);
     }
     {
-      const f = new WonFight(0b011);
-      CHECK(f.sim.getState() === FightState.Won && !f.Alive(f.w) && !f.Alive(f.m) && f.Alive(f.p));
-      CHECK(f.sim.postWinRevive() === 2);
-      CHECK(f.Alive(f.w) && f.Alive(f.m) && Math.abs(f.Hp(f.w) - 0.3 * f.sim.maxHp(f.sim.getUnit(f.w)!)) < 1e-9 && Math.abs(f.Hp(f.m) - 0.3 * f.sim.maxHp(f.sim.getUnit(f.m)!)) < 1e-9);
-      const priestHp = f.Hp(f.p);
-      CHECK(exitRoomRevive(f.sim) === 0);
-      CHECK(Math.abs(f.Hp(f.w) - 0.3 * f.sim.maxHp(f.sim.getUnit(f.w)!)) < 1e-9 && Math.abs(f.Hp(f.p) - priestHp) < 1e-9);
-    }
-    {
       const f = new WonFight(0b110);
       CHECK(f.sim.getState() === FightState.Won && f.Alive(f.w) && !f.Alive(f.m) && !f.Alive(f.p));
-      CHECK(f.sim.postWinRevive() === 0);
       CHECK(exitRoomRevive(f.sim) === 2);
       CHECK(f.Alive(f.m) && f.Alive(f.p) && f.AtExitHp(f.m) && f.AtExitHp(f.p));
       CHECK(Math.abs(f.Hp(f.w) - 5.0) < 1e-9);
-    }
-    {
-      const f = new WonFight(0b110);
-      CHECK(f.sim.postWinRevive() === 0 && !f.Alive(f.m) && !f.Alive(f.p));
     }
     {
       const flow = new RunFlow();
@@ -364,12 +348,11 @@ describe('run', () => {
     }
   });
 
-  it('boss_win_skips_post_fight_revive_and_exit_revives_all_at_20_percent', () => {
+  it('exit_room_revives_all_at_20_percent', () => {
     CHECK(kExitReviveHpFraction === 0.2);
     {
       const f = new WonFight(0b011);
       CHECK(f.sim.getState() === FightState.Won && !f.Alive(f.w) && !f.Alive(f.m) && f.Alive(f.p));
-      CHECK(postFightRevive(f.sim, RoomType.Boss) === 0);
       CHECK(!f.Alive(f.w) && !f.Alive(f.m));
       f.sim.mutableUnit(f.w)!.attackTimer = 0.4;
       f.sim.mutableUnit(f.w)!.goalTimer = 0.7;
@@ -382,17 +365,9 @@ describe('run', () => {
     }
     {
       const f = new WonFight(1 << 2);
-      CHECK(postFightRevive(f.sim, RoomType.Boss) === 0 && !f.Alive(f.p));
       CHECK(exitRoomRevive(f.sim) === 1);
       CHECK(f.Alive(f.p) && f.AtExitHp(f.p));
       CHECK(Math.abs(f.Hp(f.p) - 0.2 * f.sim.maxHp(f.sim.getUnit(f.p)!)) < 1e-9);
-    }
-    for (const room of [RoomType.Combat, RoomType.Elite]) {
-      const a = new WonFight(0b011);
-      CHECK(postFightRevive(a.sim, room) === 2);
-      CHECK(a.Alive(a.w) && a.Alive(a.m) && Math.abs(a.Hp(a.w) - 0.3 * a.sim.maxHp(a.sim.getUnit(a.w)!)) < 1e-9 && Math.abs(a.Hp(a.m) - 0.3 * a.sim.maxHp(a.sim.getUnit(a.m)!)) < 1e-9);
-      const b = new WonFight(0b110);
-      CHECK(postFightRevive(b.sim, room) === 0 && !b.Alive(b.m) && !b.Alive(b.p));
     }
     {
       const flow = new RunFlow();

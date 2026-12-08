@@ -29,11 +29,10 @@ export interface CombatConfig {
   enrageBonusPerStep: number;
   runawayGuardSeconds: number;
   enemyStatMult: number;
-  /** Vows (director Nov 30): enemy attack speed, elite and boss health, Brute and Champion damage multipliers, and no revive after a won fight. */
+  /** Vows (director Nov 30): enemy attack speed, elite and boss health, Brute and Champion damage multipliers. */
   vowEnemyHaste: number;
   vowEliteHealth: number;
   vowHeavyBlows: number;
-  vowNoRevive: boolean;
   floorScaling: number;
   /** Per-floor growth of enemy Health / Damage; a negative value means "same as floorScaling" (director Nov 22: tunable separately). */
   floorHealthScaling: number;
@@ -210,7 +209,6 @@ export function defaultCombatConfig(): CombatConfig {
     vowEnemyHaste: 1.0,
     vowEliteHealth: 1.0,
     vowHeavyBlows: 1.0,
-    vowNoRevive: false,
     floorScaling: 1.25,
     floorHealthScaling: -1.0,
     floorDamageScaling: -1.0,
@@ -550,9 +548,6 @@ const idiv = (a: number, b: number): number => Math.trunc(a / b);
 
 interface PendingLifesteal { source: UnitId; target: UnitId }
 
-/** Health the fallen come back with after a won fight. */
-export const kPostWinReviveFraction = 0.3;
-
 export class CombatSim {
   private readonly data: CombatData;
   private cfg: CombatConfig;
@@ -874,17 +869,6 @@ export class CombatSim {
   }
 
   // ---- lifecycle between fights ----
-  /** After a win: if a healer-role party unit lives, dead party units revive at 30% health (director Nov 29: 1 HP meant dying at once in the next room). Returns the count. */
-  postWinRevive(): number {
-    if (this.state !== FightState.Won || this.cfg.vowNoRevive) return 0;
-    let healerAlive = false;
-    for (const u of this.units) if (!u.enemy && !u.summon && u.alive && u.healer) healerAlive = true;
-    if (!healerAlive) {
-      this.note('No Priest alive: no post-fight revive');
-      return 0;
-    }
-    return this.reviveDeadParty('Post-fight revive', kPostWinReviveFraction);
-  }
   /** Rest room: living units heal restHealPct of max HP, dead units revive at 1 HP. */
   restRoom(): number {
     for (const u of this.units) {

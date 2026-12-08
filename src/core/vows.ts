@@ -9,7 +9,6 @@ export const kVows: readonly VowDef[] = [
   { id: 'IronHide', name: 'Iron Hide', text: 'Elites and bosses have 30% more health.', heat: 1, unlockFloor: 3 },
   { id: 'NoShop', name: 'No Shop', text: 'Shop rooms are closed.', heat: 1, unlockFloor: 2 },
   { id: 'HeavyBlows', name: 'Heavy Blows', text: 'Brutes and Champions hit 30% harder.', heat: 2, unlockFloor: 4 },
-  { id: 'FragileFaith', name: 'Fragile Faith', text: 'No revive after a won fight.', heat: 2, unlockFloor: 5 },
 ];
 
 export const kHeatBonus = 0.15, kMultiplierCap = 2.0;
@@ -29,11 +28,11 @@ export function toggleVow(m: MetaSave, id: string): boolean {
   return true;
 }
 
-export interface VowEffects { enemyHaste: number; eliteHealth: number; heavyBlows: number; noShop: boolean; noRevive: boolean }
+export interface VowEffects { enemyHaste: number; eliteHealth: number; heavyBlows: number; noShop: boolean }
 export function vowEffects(m: MetaSave): VowEffects {
   const on = new Set(activeVows(m).map((v) => v.id));
   return {
     enemyHaste: on.has('HastedFoes') ? 1.25 : 1, eliteHealth: on.has('IronHide') ? 1.3 : 1, heavyBlows: on.has('HeavyBlows') ? 1.3 : 1,
-    noShop: on.has('NoShop'), noRevive: on.has('FragileFaith'),
+    noShop: on.has('NoShop'),
   };
 }

@@ -512,45 +512,6 @@ describe('units: Priest revive, rest and joining', () => {
     s.dealDamage(attacker, enemy, 10000, DamageTag.Ability);
     s.step();
   };
-  it('PostFightReviveNeedsALivingPriest', () => {
-    {
-      const s = new CombatSim(data, 1);
-      const sc = makeScene(s);
-      const m = s.addPartyUnit('Mage');
-      Freeze(s, m);
-      s.dealDamage(sc.g, sc.w, 10000, DamageTag.Auto);
-      s.startFight();
-      killEnemyAndEndFight(s, m, sc.g);
-      CHECK(s.getState() === FightState.Won);
-      CHECK(s.postWinRevive() === 1);
-      CHECK(s.getUnit(sc.w)!.alive);
-      NEAR(s.getUnit(sc.w)!.hp, 0.3 * s.maxHp(s.getUnit(sc.w)!), 1e-9);
-    }
-    {
-      const s = new CombatSim(data, 1);
-      const sc = makeScene(s);
-      const m = s.addPartyUnit('Mage');
-      Freeze(s, m);
-      s.dealDamage(sc.g, sc.w, 10000, DamageTag.Auto);
-      s.dealDamage(sc.g, sc.p, 10000, DamageTag.Auto);
-      s.startFight();
-      killEnemyAndEndFight(s, m, sc.g);
-      CHECK(s.getState() === FightState.Won);
-      CHECK(s.postWinRevive() === 0);
-      CHECK(!s.getUnit(sc.w)!.alive && !s.getUnit(sc.p)!.alive);
-      CHECK(s.getLog().toText().includes('No Priest alive'));
-    }
-    {
-      const s = new CombatSim(data, 1);
-      const sc = makeScene(s);
-      s.startFight();
-      s.dealDamage(sc.g, sc.w, 10000, DamageTag.Auto);
-      s.dealDamage(sc.g, sc.p, 10000, DamageTag.Auto);
-      s.step();
-      CHECK(s.getState() === FightState.Wiped);
-      CHECK(s.postWinRevive() === 0);
-    }
-  });
   it('RestRoomRecoversALostPriestAndHealsThirtyPercent', () => {
     const s = new CombatSim(data, 1);
     const sc = makeScene(s);
@@ -561,7 +522,6 @@ describe('units: Priest revive, rest and joining', () => {
     s.dealDamage(sc.g, sc.p, 10000, DamageTag.Auto);
     s.startFight();
     killEnemyAndEndFight(s, m, sc.g);
-    CHECK(s.postWinRevive() === 0);
     const mageMax = s.maxHp(s.getUnit(m)!);
     CHECK(s.restRoom() === 2);
     CHECK(s.getUnit(sc.p)!.alive && s.getUnit(sc.w)!.alive);
@@ -573,7 +533,6 @@ describe('units: Priest revive, rest and joining', () => {
     s.startFight();
     s.dealDamage(g2, s.getUnit(1)!.id, 10000, DamageTag.Auto);
     killEnemyAndEndFight(s, 0, g2);
-    if (s.getState() === FightState.Won) CHECK(s.postWinRevive() >= 1);
   });
   it('PriestJoinsWarriorAndMageAtFightStartWithFullStatsAndHp', () => {
     const s = new CombatSim(data, 1);
@@ -612,7 +571,6 @@ describe('units: Priest revive, rest and joining', () => {
     s.startFight();
     killEnemyAndEndFight(s, m, g);
     CHECK(s.getState() === FightState.Won);
-    CHECK(s.postWinRevive() === 0);
     s.prepareNextFight();
     const p = s.addPartyUnit('Priest');
     CHECK(p === 2);

@@ -477,7 +477,6 @@ export class RunManager {
       cfg.vowEnemyHaste = vf.enemyHaste;
       cfg.vowEliteHealth = vf.eliteHealth;
       cfg.vowHeavyBlows = vf.heavyBlows;
-      cfg.vowNoRevive = vf.noRevive;
     }
     if (this.opts.castTimes) installShippedCastTimes(cfg);
     cfg.randomEnemySpawn = true;

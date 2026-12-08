@@ -6,7 +6,7 @@ import { makeMeta, metaEquals, parseMeta, serializeMeta } from './metaSave';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
 import { Rng } from './rng';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
-import { activeVows, kMultiplierCap, kVows, toggleVow, vowEffects, vowHeat, vowMultiplier } from './vows';
+import { activeVows, kMultiplierCap, kVows, toggleVow, vowHeat, vowMultiplier } from './vows';
 
 const live = (cards = false): RunManager => new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ cards }));
 
@@ -83,7 +83,7 @@ describe('vows', () => {
     expect(toggleVow(m, 'Nope')).toBe(false);
     const forged = makeMeta();
     forged.vows = ['FragileFaith'];
-    expect(vowEffects(forged).noRevive).toBe(false);
+    expect(activeVows(forged)).toEqual([]);
     expect(parseMeta(serializeMeta(m)).meta.vows).toEqual(m.vows);
   });
 
@@ -104,14 +104,12 @@ describe('vows', () => {
     expect(plain.getSim()!.mutableConfig().vowEnemyHaste).toBe(1);
   });
 
-  it('Fragile Faith stops the post-fight revive and Iron Hide thickens elites; vows never touch a debug run', () => {
+  it('Iron Hide thickens elites; vows never touch a debug run', () => {
     const rm = live();
     rm.getMeta().bestFloor = 9;
-    rm.templeBuy('Vow:FragileFaith');
     rm.templeBuy('Vow:IronHide');
     rm.startRunWithFights(2);
     const cfg = rm.getSim()!.mutableConfig();
-    expect(cfg.vowNoRevive).toBe(true);
     expect(cfg.vowEliteHealth).toBe(1.3);
   });
 
@@ -131,8 +129,8 @@ describe('vows', () => {
     const items = snap.items.filter((i) => i.column === 4);
     expect(items.length).toBe(kVows.length);
     expect(items.find((i) => i.id === 'Vow:HastedFoes')!.canBuy).toBe(true);
-    expect(items.find((i) => i.id === 'Vow:FragileFaith')!.canBuy).toBe(false);
-    expect(items.find((i) => i.id === 'Vow:FragileFaith')!.locked).toContain('floor');
+    expect(items.find((i) => i.id === 'Vow:HeavyBlows')!.canBuy).toBe(false);
+    expect(items.find((i) => i.id === 'Vow:HeavyBlows')!.locked).toContain('floor');
     rm.templeBuy('Vow:HastedFoes');
     expect(rm.getTempleSnapshot().vowSummary).toContain('x1.15');
     expect(rm.getTempleSnapshot().items.find((i) => i.id === 'Vow:HastedFoes')!.on).toBe(true);
