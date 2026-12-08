@@ -2451,8 +2451,8 @@ export class CombatSim {
       tags |= DamageTag.Smite;
     }
     let tgt = this.getUnit(u.target);
-    if (u.behavior === Behavior.Frontline && !u.tauntForced && (!tgt || !tgt.alive || dist(u, tgt) > range)) {
-      // The lowest-threat target is out of reach: attack any enemy in melee reach (u.target stays the preference).
+    if (!this.cfg.hexMovement && u.behavior === Behavior.Frontline && !u.tauntForced && (!tgt || !tgt.alive || dist(u, tgt) > range)) {
+      // The lowest-threat target is out of reach: attack any enemy in melee reach (u.target stays the preference). Hex mode: a unit only ever hits its own target.
       const reach = this.foes(u).filter((f) => dist(u, f) <= range);
       if (reach.length) tgt = this.closestOf(u, reach);
     }

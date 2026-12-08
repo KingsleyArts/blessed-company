@@ -107,4 +107,22 @@ describe('hex movement', () => {
     };
     expect(run()).toBe(run());
   });
+
+  it('a Warrior never swings at a bystander while its own target is out of reach', () => {
+    const s = new CombatSim(data, 1, hexCfg());
+    const w = s.addPartyUnit('Warrior');
+    const far = s.addEnemy('Grunt', 1), near = s.addEnemy('Archer', 1);
+    for (const id of [w, far, near]) s.mutableUnit(id)!.moveSpeed = 0;
+    at(s, w, 0, 0);
+    at(s, near, 1, 0);    // adjacent
+    at(s, far, -4, 0);    // farther, but the Warrior is made to want this one
+    s.startFight();
+    const nearHp = s.getUnit(near)!.hp;
+    for (let i = 0; i < 6; ++i) {
+      s.step();
+      s.mutableUnit(w)!.target = far;   // pin its choice: the sticky rule keeps it
+    }
+    for (let i = 0; i < 30; ++i) { s.mutableUnit(w)!.target = far; s.step(); }
+    expect(s.getUnit(near)!.hp).toBe(nearHp);
+  });
 });
