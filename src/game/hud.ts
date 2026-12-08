@@ -1409,7 +1409,8 @@ export class Hud {
     const inZone = new Set(zone.map(hexKey));
     const heroes = this.rm.placementHeroes();
     const enemyHexes = this.rm.placementEnemies();
-    const taken = new Set([...heroes.map((h) => hexKey(h.hex)), ...enemyHexes.map(hexKey)]);
+    const enemyKeys = new Set(enemyHexes.map(hexKey));
+    const taken = new Set([...heroes.map((h) => hexKey(h.hex)), ...enemyKeys]);
     const hover = this.hexAt(this.mouse.x, this.mouse.y);
     const sel = this.placeSel ? heroes.find((h) => h.name === this.placeSel!.name)?.hex : undefined;
     // The grid sits under the units; while a hero is picked up it moves above the others (the picked hero is raised over it).
@@ -1427,7 +1428,11 @@ export class Hud {
     };
     for (const h of this.rm.placementGrid()) if (!inZone.has(hexKey(h)) && !taken.has(hexKey(h))) outline(h, 0, 0, lin(1, 1, 1), 0.14, 1);   // the rest of the room, faint
     for (const h of zone) if (!taken.has(hexKey(h))) outline(h, lin(0.3, 0.7, 0.4), 0.16, lin(0.5, 0.95, 0.6), 0.6, 1.5);   // free hexes the party may use: green
-    for (const k of taken) { const [q, r] = k.split(',').map(Number); outline({ q, r }, lin(1, 0.85, 0.15), 0.34, lin(1, 0.9, 0.3), 0.95, 2); }   // taken hexes: yellow
+    for (const k of taken) {   // taken hexes: yellow for heroes (the player can move them), red for enemies (the player cannot)
+      const [q, r] = k.split(',').map(Number);
+      if (enemyKeys.has(k)) outline({ q, r }, lin(0.85, 0.15, 0.1), 0.34, lin(1, 0.35, 0.3), 0.95, 2);
+      else outline({ q, r }, lin(1, 0.85, 0.15), 0.34, lin(1, 0.9, 0.3), 0.95, 2);
+    }
     if (sel) outline(sel, lin(1, 0.95, 0.6), 0.2, lin(1, 1, 0.85), 1, 3.5);
     if (hover && inZone.has(hexKey(hover)) && this.placeSel && !taken.has(hexKey(hover))) outline(hover, lin(0.6, 1, 0.7), 0.4, lin(0.8, 1, 0.85), 1, 3);
     // Intent lines: each enemy's first target, an arrow from its feet to the hero's.
@@ -1449,7 +1454,7 @@ export class Hud {
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
-    this.texts.fit('pl.t', 'Place heroes on green hexes. Yellow: taken. Arrows: first targets', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.texts.fit('pl.t', 'Place heroes on green hexes. Yellow: heroes. Arrows: first targets', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });
