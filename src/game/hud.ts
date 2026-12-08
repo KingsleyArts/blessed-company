@@ -236,6 +236,9 @@ export class Hud {
   private tuneUnit = [0, 0];
   /** Frames and badges drawn over the hero face images (depth 510), under the text (600). */
   private gTop: Phaser.GameObjects.Graphics;
+  /** The placement hex grid: under the units normally (depth 120), over them while a hero is picked up (depth 430). */
+  private gGridLo: Phaser.GameObjects.Graphics;
+  private gGridHi: Phaser.GameObjects.Graphics;
   private scene: Phaser.Scene;
   private faces = new Map<string, Phaser.GameObjects.Image>();
   private facesUsed = new Set<string>();
@@ -268,6 +271,8 @@ export class Hud {
     private readonly texts: TextPool, private readonly opts: HudOptions) {
     this.g = scene.add.existing(new HudGraphics(scene)).setDepth(500);
     this.gTop = scene.add.existing(new HudGraphics(scene)).setDepth(520);
+    this.gGridLo = scene.add.existing(new HudGraphics(scene)).setDepth(120);
+    this.gGridHi = scene.add.existing(new HudGraphics(scene)).setDepth(430);
     this.scene = scene;
     this.menu = new PauseMenu(opts.testing);
     this.gPause = scene.add.existing(new HudGraphics(scene)).setDepth(700);
@@ -331,6 +336,9 @@ export class Hud {
     const g = this.g;
     g.clear();
     this.gTop.clear();
+    this.gGridLo.clear();
+    this.gGridHi.clear();
+    this.units.raisedHero = undefined;
     this.facesUsed.clear();
     this.hits = [];
     const L = this.layout;
@@ -1400,43 +1408,48 @@ export class Hud {
     const zone = this.rm.placementZone();
     const inZone = new Set(zone.map(hexKey));
     const heroes = this.rm.placementHeroes();
+    const enemyHexes = this.rm.placementEnemies();
+    const taken = new Set([...heroes.map((h) => hexKey(h.hex)), ...enemyHexes.map(hexKey)]);
     const hover = this.hexAt(this.mouse.x, this.mouse.y);
     const sel = this.placeSel ? heroes.find((h) => h.name === this.placeSel!.name)?.hex : undefined;
+    // The grid sits under the units; while a hero is picked up it moves above the others (the picked hero is raised over it).
+    const gg = this.placeSel && sel ? this.gGridHi : this.gGridLo;
+    this.units.raisedHero = this.placeSel && sel ? this.placeSel.name : undefined;
     const outline = (h: Hex, fill: number, fa: number, line: number, la: number, w: number): void => {
       const pts = hexCorners(h).map((p) => this.room.project(p.x, p.y, 2));
-      g.fillStyle(fill, fa);
-      g.lineStyle(w * S, line, la);
-      g.beginPath();
-      pts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
-      g.closePath();
-      if (fa > 0) g.fillPath();
-      g.strokePath();
+      gg.fillStyle(fill, fa);
+      gg.lineStyle(w * S, line, la);
+      gg.beginPath();
+      pts.forEach((p, i) => (i === 0 ? gg.moveTo(p.x, p.y) : gg.lineTo(p.x, p.y)));
+      gg.closePath();
+      if (fa > 0) gg.fillPath();
+      gg.strokePath();
     };
-    for (const h of zone) outline(h, lin(0.3, 0.7, 0.4), 0.16, lin(0.5, 0.95, 0.6), 0.55, 1.5);
-    for (const h of this.rm.placementEnemies()) outline(h, lin(0.8, 0.2, 0.2), 0.14, lin(1, 0.45, 0.4), 0.6, 1.5);
-    for (const h of heroes) outline(h.hex, lin(0.4, 0.8, 1), 0.12, lin(0.55, 0.85, 1), 0.7, 1.5);
-    if (sel) outline(sel, lin(1, 0.9, 0.4), 0.3, lin(1, 0.92, 0.5), 1, 3);
-    if (hover && inZone.has(hexKey(hover)) && this.placeSel) outline(hover, lin(1, 0.9, 0.4), 0.28, lin(1, 0.92, 0.5), 1, 2.5);
+    for (const h of this.rm.placementGrid()) if (!inZone.has(hexKey(h)) && !taken.has(hexKey(h))) outline(h, 0, 0, lin(1, 1, 1), 0.14, 1);   // the rest of the room, faint
+    for (const h of zone) if (!taken.has(hexKey(h))) outline(h, lin(0.3, 0.7, 0.4), 0.16, lin(0.5, 0.95, 0.6), 0.6, 1.5);   // free hexes the party may use: green
+    for (const k of taken) { const [q, r] = k.split(',').map(Number); outline({ q, r }, lin(1, 0.85, 0.15), 0.34, lin(1, 0.9, 0.3), 0.95, 2); }   // taken hexes: yellow
+    if (sel) outline(sel, lin(1, 0.95, 0.6), 0.2, lin(1, 1, 0.85), 1, 3.5);
+    if (hover && inZone.has(hexKey(hover)) && this.placeSel && !taken.has(hexKey(hover))) outline(hover, lin(0.6, 1, 0.7), 0.4, lin(0.8, 1, 0.85), 1, 3);
     // Intent lines: each enemy's first target, an arrow from its feet to the hero's.
     for (const it of this.rm.placementIntents()) {
       const a = this.room.project(it.from.x, it.from.y, 6), b = this.room.project(it.to.x, it.to.y, 6);
       const dx = b.x - a.x, dy = b.y - a.y, len = Math.max(1, Math.hypot(dx, dy)), ux = dx / len, uy = dy / len;
       const ex = b.x - ux * 18 * S, ey = b.y - uy * 18 * S, sx = a.x + ux * 18 * S, sy = a.y + uy * 18 * S;
       if (len < 40 * S) continue;
-      g.lineStyle(2.5 * S, lin(1, 0.35, 0.3), 0.85);
-      g.beginPath();
-      g.moveTo(sx, sy);
-      g.lineTo(ex, ey);
-      g.strokePath();
-      g.fillStyle(lin(1, 0.35, 0.3), 0.9);
-      g.fillTriangle(ex, ey, ex - ux * 11 * S - uy * 6 * S, ey - uy * 11 * S + ux * 6 * S, ex - ux * 11 * S + uy * 6 * S, ey - uy * 11 * S - ux * 6 * S);
+      this.gGridHi.lineStyle(2.5 * S, lin(1, 0.35, 0.3), 0.85);
+      this.gGridHi.beginPath();
+      this.gGridHi.moveTo(sx, sy);
+      this.gGridHi.lineTo(ex, ey);
+      this.gGridHi.strokePath();
+      this.gGridHi.fillStyle(lin(1, 0.35, 0.3), 0.9);
+      this.gGridHi.fillTriangle(ex, ey, ex - ux * 11 * S - uy * 6 * S, ey - uy * 11 * S + ux * 6 * S, ex - ux * 11 * S + uy * 6 * S, ey - uy * 11 * S - ux * 6 * S);
     }
     const w = Math.min(0.9 * L.roomArea.w, 620 * S), h = 44 * S;
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
-    this.texts.fit('pl.t', 'Place your party on the green hexes. Red arrows: who each enemy attacks first', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.texts.fit('pl.t', 'Place heroes on green hexes. Yellow: taken. Arrows: first targets', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });

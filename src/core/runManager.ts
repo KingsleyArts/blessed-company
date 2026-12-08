@@ -256,6 +256,7 @@ export class RunManager {
   private placementOn = false;
   private placing = false;
   private zone: Hex[] = [];
+  private grid: Hex[] = [];
   /** Bumped whenever unit ids are reused (new sim, PrepareNextFight): the view keys enemy visuals by (serial, id). */
   fightSerial = 0;
   /** Dead party units whose body is hidden until a revive (DespawnDeadParty). */
@@ -562,6 +563,8 @@ export class RunManager {
 
   // ------------------------------------------------------------------------------------------ hex placement (director Dec 8)
   setPlacementMode(on: boolean): void { this.placementOn = on; }
+  /** Every hex of the room (drawn faintly while placing). */
+  placementGrid(): readonly Hex[] { return this.grid; }
   /** The hexes the party may stand on while placing. */
   placementZone(): readonly Hex[] { return this.zone; }
   /** Where each living hero stands (in party order) while placing. */
@@ -594,6 +597,7 @@ export class RunManager {
   private beginPlacement(): void {
     const sim = this.sim!, cfg = sim.config();
     this.zone = partyZone(this.entryDoor, cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin);
+    this.grid = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin);
     const inZone = new Set(this.zone.map(hexKey));
     const enemyHexes = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin).filter((h) => !inZone.has(hexKey(h)));
     const taken = new Set<string>();

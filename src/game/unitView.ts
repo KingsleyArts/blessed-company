@@ -101,6 +101,8 @@ export class UnitView {
   smiteFlash: { x: number; y: number; age: number } = { x: 0, y: 0, age: 99 };
   /** Set by the HUD while Smite is armed and the pointer is over the room: the ground point to ring. */
   smiteAim: { x: number; y: number } | undefined;
+  /** Set by the HUD while a hero is picked up for hex placement: that hero is drawn above the grid, the rest below it. */
+  raisedHero: string | undefined;
   /** Set by the HUD while a hero's ground ability (Arcane Bloom) is armed and the pointer is over the room: the point and radius to ring. */
   groundAim: { x: number; y: number; radius: number } | undefined;
   /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
@@ -782,6 +784,7 @@ export class UnitView {
     const side = this.room.project(p.x + 50 * kBodyXY, p.y, 0);
     const pxPerUu = Math.abs(side.x - foot.x) / (50 * kBodyXY);
     let depth = 100 + (p.y + 5000) / 100;
+    if (!u.enemy && !u.summon && this.raisedHero !== undefined && u.name === this.raisedHero) depth += 300;   // above the raised grid (HUD depth 430)
     if (u.summon && !u.enemy) {
       // A spirit is never drawn over its Summoner, even when it stands nearer the camera, so she stays in view.
       const owner = sim.getUnit(u.owner);
