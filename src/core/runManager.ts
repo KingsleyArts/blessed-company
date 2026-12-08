@@ -1081,7 +1081,7 @@ export class RunManager {
     this.finishRun();
   }
 
-  /** Headless room-walking bot for tests (director Dec 8: the player-facing Auto button is gone; nothing in the HUD calls setAuto). */
+  /** Simulation and test tool only (director Dec 8): bots may use Auto to walk rooms; players change rooms by hand and no HUD control calls setAuto. */
   autoMode: AutoMode = 'balanced';
   setAutoMode(m: AutoMode): void { this.autoMode = m; }
 

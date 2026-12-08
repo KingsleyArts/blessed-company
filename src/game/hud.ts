@@ -1434,15 +1434,18 @@ export class Hud {
       this.gGridHi.fillStyle(col, 0.9);
       this.gGridHi.fillTriangle(ex, ey, ex - ux * 11 * S - uy * 6 * S, ey - uy * 11 * S + ux * 6 * S, ex - ux * 11 * S + uy * 6 * S, ey - uy * 11 * S - ux * 6 * S);
     };
-    for (const it of this.rm.placementIntents()) arrow(it, lin(1, 0.35, 0.3));
-    // Hero intents: a blue arrow from each hero to the enemy it would attack first.
-    for (const it of this.rm.placementHeroIntents()) arrow(it, lin(0.4, 0.7, 1));
+    // Enemy intents red, hero intents blue; where a hero and an enemy aim at each other the two lines overlap and both turn purple.
+    const enemyLines = this.rm.placementIntents(), heroLines = this.rm.placementHeroIntents();
+    const near = (p: { x: number; y: number }, q: { x: number; y: number }): boolean => Math.hypot(p.x - q.x, p.y - q.y) < 1;
+    const mutual = (e: { from: { x: number; y: number }; to: { x: number; y: number } }, h: { from: { x: number; y: number }; to: { x: number; y: number } }): boolean => near(e.from, h.to) && near(e.to, h.from);
+    for (const it of enemyLines) arrow(it, heroLines.some((h) => mutual(it, h)) ? lin(0.75, 0.4, 0.95) : lin(1, 0.35, 0.3));
+    for (const it of heroLines) arrow(it, enemyLines.some((e) => mutual(e, it)) ? lin(0.75, 0.4, 0.95) : lin(0.4, 0.7, 1));
     const w = Math.min(0.9 * L.roomArea.w, 620 * S), h = 44 * S;
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
-    this.texts.fit('pl.t', 'Place heroes on green hexes. Yellow: heroes. Red arrows: enemy first targets. Blue: hero first targets', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.texts.fit('pl.t', 'Place heroes on green hexes. Yellow: heroes. Red: enemy targets. Blue: hero targets. Purple: both', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });
