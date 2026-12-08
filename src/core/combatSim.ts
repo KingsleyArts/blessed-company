@@ -9,6 +9,7 @@ import type { AbilityEffectRow, TargetType, TriggerMode } from './dataTypes';
 import { DamageTag, EventBus, kNoUnit, type UnitId } from './eventBus';
 import { MiracleGauge, MiracleKind, MiracleResult, defaultMiracleConfig, miracleName, type MiracleConfig } from './miracleGauge';
 import { hypot } from './fmath';
+import { hexCenter, hexKey, hexNeighbours, kHexSize, roomHexes, worldToHex, type Hex } from './hexGrid';
 import { farthestFrom, pierceVictim } from './lance';
 import { CARD_NUM as N, cardRankFactor } from './cards';
 import { kExecuteBase, kExecuteCombo, distributeStrikes, type ExecuteSeqConfig } from './executeSeq';
@@ -21,6 +22,11 @@ import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './sta
 export const kHealBase = 8.0;
 
 const DBL_MAX = Number.MAX_VALUE;
+
+/** Hex movement (director Dec 8): the distance between the centres of two neighbouring hexes. */
+export const kHexSpacing = kHexSize * Math.sqrt(3);
+/** Reach in whole hexes for the units that shoot from a distance; any other unit reaches 1 (adjacent). Heroes 3 and the Shaman 2 (director Dec 8); the Archer is a placeholder at 3. The testing menu changes each (CombatConfig.hexRange). */
+export const kDefaultHexRange: Readonly<Record<string, number>> = { Mage: 3, Priest: 3, Summoner: 3, Archer: 3, Shaman: 2 };
 
 export interface CombatConfig {
   dt: number;
@@ -91,6 +97,10 @@ export interface CombatConfig {
   retargetMargin: number;
   /** Director Dec 8: a frontline hero picks the enemy it has the lowest threat on (the old tank rule). Off: tanks target the closest enemy like everyone else; threat stays tracked. */
   threatTargeting: boolean;
+  /** Director Dec 8: units stand on hexes and walk hex to hex (a step takes the hex spacing over their MoveSpeed). Ranges are whole hexes, a ranged unit stands its ground instead of kiting, and units never overlap. Off for the old free movement. */
+  hexMovement: boolean;
+  /** Hex mode: reach in hexes by unit name (class or enemy); a name not listed uses kDefaultHexRange, else 1. */
+  hexRange: Map<string, number>;
   castTimeScale: number;
   partyHealMult: number;
   randomEnemySpawn: boolean;
@@ -254,6 +264,8 @@ export function defaultCombatConfig(): CombatConfig {
     rangedBacklinePull: 1.0,
     retargetMargin: 1.15,
     threatTargeting: false,
+    hexMovement: false,
+    hexRange: new Map(),
     castTimeScale: 1.0,
     partyHealMult: 1.0,
     randomEnemySpawn: false,
@@ -333,6 +345,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
     bossPhases: c.bossPhases ? { ...c.bossPhases } : undefined,
     autoPowerMult: new Map(c.autoPowerMult),
+    hexRange: new Map(c.hexRange),
     autoSpeedMult: new Map(c.autoSpeedMult),
     abilityPowerMult: new Map(c.abilityPowerMult),
     abilityCooldownMult: new Map(c.abilityCooldownMult),
@@ -393,6 +406,13 @@ export class Unit {
   x = 0;
   y = 0;
   moveSpeed = 0;
+  /** Hex mode: the step in progress (seconds left of hexStepTotal, from one hex centre to the next, the destination already reserved). */
+  hexStepLeft = 0;
+  hexStepTotal = 0;
+  hexFromX = 0;
+  hexFromY = 0;
+  hexToX = 0;
+  hexToY = 0;
   prefMin = 0;
   prefMax = 0;
   retreat = 0;
@@ -767,6 +787,7 @@ export class CombatSim {
     this.time = 0.0;
     this.note(`Fight ${this.fightIndex} begins`);
     this.bus.raise('FightStarted', { fightIndex: this.fightIndex });
+    if (this.cfg.hexMovement) this.settleOnHexes();
     // Summoner weapon spirit: every living spirit-summoning party unit has its standard spirit from the first tick.
     const n = this.units.length;
     for (let i = 0; i < n; i++) {
@@ -828,6 +849,7 @@ export class CombatSim {
     this.time = this.tick * this.cfg.dt;
     this.spawnDueWaves();
     this.updateEnrage();
+    if (this.cfg.hexMovement) this.settleOnHexes();
     for (let i = 0; i < this.units.length; i++) if (this.units[i].alive) this.tickTimers(this.units[i]);
     if (this.cardsOn || this.delayed.length > 0) this.stepCards();
     const count = this.units.length; // summons created this tick act next tick
@@ -845,7 +867,7 @@ export class CombatSim {
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
       if (u.diveLeft > 0.0) { this.advanceDive(u); continue; } // so does a Dragon Dive: she does not move on her own or attack in the air
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
-      else if ((!fixated || (u.swingRedirected && dist(u, fixated) > u.stats.get(StatId.Range))) && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
+      else if ((!fixated || (u.swingRedirected && dist(u, fixated) > this.rangeOf(u))) && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
       if (u.castKind !== CastKind.None) {
         this.advanceCast(u);
         // A cast-bound caster has no swing timer to wait on: the next cast (or a ready ability, which gets the gap first) starts on the
@@ -854,7 +876,7 @@ export class CombatSim {
           this.tryAbility(u);
           if (u.alive && (u.castKind as CastKind) === CastKind.None) this.tryAuto(u);
         }
-      } else {
+      } else if (!(this.cfg.hexMovement && u.hexStepLeft > 0.0)) {   // hex mode: a unit that is walking between hexes does not attack until it arrives
         if (u.boss) this.tryReinforce(u);
         if (u.castKind === CastKind.None) this.tryAbility(u);
         if (u.alive && u.castKind === CastKind.None) this.tryAuto(u);
@@ -888,6 +910,7 @@ export class CombatSim {
     u.abilityTimer = 0.0;
     u.castKind = CastKind.None;
     u.castLeft = 0.0;
+    u.hexStepLeft = 0.0;
     u.tauntLeft = 0.0;
     u.tauntEnemiesLeft = 0.0;
     u.dmgReduction = u.dmgReductionLeft = 0.0;
@@ -1982,7 +2005,7 @@ export class CombatSim {
     let w = Math.max(0.1, f.stats.get(StatId.Threat) * f.threatMult);
     if (f.rageThreatLeft > 0.0) w *= f.rageThreatMult;
     if (this.cardsOn) w *= this.cardThreat(f);
-    if (enemy.stats.get(StatId.Range) > this.cfg.tankMeleeFirstRange && f.behavior !== Behavior.Frontline) w *= this.cfg.rangedBacklinePull;
+    if (this.rangeOf(enemy) > this.cfg.tankMeleeFirstRange && f.behavior !== Behavior.Frontline) w *= this.cfg.rangedBacklinePull;
     return w;
   }
   /** The hero an enemy would pick: the best pull (nearest, once the role weights are even), ties to the higher threat, then the lower id. No randomness, so the placement pause can show it. */
@@ -2042,7 +2065,7 @@ export class CombatSim {
       let bestT = 0.0;
       const meleeFoes: Unit[] = [];
       if (this.cfg.tankMeleeFirstRange > 0.0) {
-        for (const f of foes) if (f.stats.get(StatId.Range) <= this.cfg.tankMeleeFirstRange) meleeFoes.push(f);
+        for (const f of foes) if (this.rangeOf(f) <= this.cfg.tankMeleeFirstRange) meleeFoes.push(f);
       }
       // When every melee foe is already on this unit, a ranged foe shooting someone else is chased (closest first).
       let poolFoes = meleeFoes.length === 0 ? foes : meleeFoes;
@@ -2050,7 +2073,7 @@ export class CombatSim {
         let meleeOnOthers = false;
         for (const f of meleeFoes) if (f.target !== u.id) { meleeOnOthers = true; break; }
         if (!meleeOnOthers) {
-          const harassers = foes.filter((f) => f.stats.get(StatId.Range) > this.cfg.tankMeleeFirstRange && f.target !== u.id);
+          const harassers = foes.filter((f) => this.rangeOf(f) > this.cfg.tankMeleeFirstRange && f.target !== u.id);
           if (harassers.length) poolFoes = harassers;
         }
       }
@@ -2108,7 +2131,7 @@ export class CombatSim {
     if (foes.length === 0) return undefined;
     let tgt = this.getUnit(u.target);
     if (!tgt || !tgt.alive) tgt = this.closestOf(u, foes)!;
-    const range = u.stats.get(StatId.Range);
+    const range = this.rangeOf(u);
     const melee = u.behavior === Behavior.Frontline || u.behavior === Behavior.Melee;
     if (melee) {
       const d = dist(u, tgt);
@@ -2119,7 +2142,7 @@ export class CombatSim {
     // Ranged and healers: retreat from anything too close, then hold inside the preferred band.
     const nearest = this.closestOf(u, foes)!;
     const dn = dist(u, nearest);
-    if (u.retreat > 0.0 && dn < u.retreat) u.retreating = true;
+    if (!this.cfg.hexMovement && u.retreat > 0.0 && dn < u.retreat) u.retreating = true;   // hex mode: a ranged unit stands its ground
     if (u.retreating && dn >= Math.max(u.prefMin, u.retreat)) u.retreating = false;
     if (u.retreating) {
       const a = CombatSim.away(u, nearest);
@@ -2141,7 +2164,7 @@ export class CombatSim {
       // The party healer holds its position with nobody hurt; enemy healers keep the generic approach below.
       if (hurt || !u.enemy) return undefined;
     }
-    const bound = u.prefMax > 0.0 ? Math.min(u.prefMax, range) : range;
+    const bound = u.prefMax > 0.0 && !this.cfg.hexMovement ? Math.min(u.prefMax, range) : range;
     const dt2 = dist(u, tgt);
     if (dt2 > bound) {
       const a = CombatSim.away(u, tgt);
@@ -2180,8 +2203,135 @@ export class CombatSim {
     return undefined;
   }
 
+  // ------------------------------------------------------------------ hex movement (director Dec 8)
+  /** How far a unit reaches. Hex mode: a whole number of hexes (kDefaultHexRange, the testing menu's hexRange, else 1), as a distance a hair over that many hex spacings, which holds exactly for units standing on hex centres up to 6 hexes. Summons and the old mode use the Range stat. */
+  private rangeOf(u: Unit): number {
+    if (!this.cfg.hexMovement || u.summon) return u.stats.get(StatId.Range);
+    const n = Math.max(1, Math.round(this.cfg.hexRange.get(u.name) ?? kDefaultHexRange[u.name] ?? 1));
+    return n * kHexSpacing * 1.001;
+  }
+  private hexCells: Map<string, Hex> | undefined;
+  private hexRoom(): Map<string, Hex> {
+    if (!this.hexCells) this.hexCells = new Map(roomHexes(this.cfg.arenaW, this.cfg.arenaH, this.cfg.enemyEdgeMargin).map((h) => [hexKey(h), h]));
+    return this.hexCells;
+  }
+  /** The hexes the units stand on or are walking into. `except` is left out. */
+  private hexTaken(except?: Unit): Set<string> {
+    const taken = new Set<string>();
+    for (const o of this.units) {
+      if (o === except || !o.alive || o.removed || o.summon || o.airborne) continue;
+      taken.add(hexKey(o.hexStepLeft > 0 ? worldToHex(o.hexToX, o.hexToY) : worldToHex(o.x, o.y)));
+    }
+    return taken;
+  }
+  /** Would this unit stay put if it stood on `h`? (Its goal is empty there: its target, or the ally it heals, is in reach.) */
+  private holdsAtHex(u: Unit, h: Hex): boolean {
+    const x = u.x, y = u.y, hold = u.holdForHeal, goal = u.hasGoal;
+    const c = hexCenter(h);
+    u.x = c.x;
+    u.y = c.y;
+    const g = this.computeGoal(u);
+    u.x = x;
+    u.y = y;
+    u.holdForHeal = hold;
+    u.hasGoal = goal;
+    return g === undefined;
+  }
+  /** The first hex of the shortest walk (round the other units) to a hex where the unit would stay put; undefined to stay. */
+  private hexNextStep(u: Unit): Hex | undefined {
+    const room = this.hexRoom(), here = worldToHex(u.x, u.y);
+    if (this.holdsAtHex(u, here)) return undefined;
+    const taken = this.hexTaken(u);
+    const prev = new Map<string, Hex | undefined>([[hexKey(here), undefined]]);
+    const queue: Hex[] = [here];
+    for (let qi = 0; qi < queue.length; ++qi) {
+      const cur = queue[qi];
+      for (const n of hexNeighbours(cur)) {
+        const k = hexKey(n);
+        if (prev.has(k) || taken.has(k) || !room.has(k)) continue;
+        prev.set(k, cur);
+        if (this.holdsAtHex(u, n)) {
+          let step = n;
+          for (let p = prev.get(hexKey(step)); p && hexKey(p) !== hexKey(here); p = prev.get(hexKey(step))) step = p;
+          return step;
+        }
+        queue.push(n);
+      }
+    }
+    // Nowhere to stand within reach (all taken): close in on the target by any free neighbour that is nearer to it.
+    const tgt = this.getUnit(u.target);
+    if (!tgt || !tgt.alive) return undefined;
+    let best: Hex | undefined, bd = dist(u, tgt) - 1e-6;
+    for (const n of hexNeighbours(here)) {
+      if (taken.has(hexKey(n)) || !room.has(hexKey(n))) continue;
+      const c = hexCenter(n), d = hypot(c.x - tgt.x, c.y - tgt.y);
+      if (d < bd) { bd = d; best = n; }
+    }
+    return best;
+  }
+  private updateHexMovement(u: Unit): void {
+    if (u.hexStepLeft > 0.0) {
+      u.hexStepLeft -= this.cfg.dt;
+      if (u.hexStepLeft <= 0.0) {
+        u.hexStepLeft = 0.0;
+        u.x = u.hexToX;
+        u.y = u.hexToY;
+        u.goalTimer = 0.0;   // choose the next step at once
+      } else {
+        const p = 1.0 - u.hexStepLeft / u.hexStepTotal;
+        u.x = u.hexFromX + (u.hexToX - u.hexFromX) * p;
+        u.y = u.hexFromY + (u.hexToY - u.hexFromY) * p;
+      }
+      return;
+    }
+    if (u.castKind !== CastKind.None || u.rushLeft > 0.0 || u.airborne) return;
+    u.goalTimer -= this.cfg.dt;
+    if (u.goalTimer > 0.0) return;
+    u.goalTimer = this.cfg.goalInterval;
+    const next = this.hexNextStep(u);
+    if (!next) return;
+    const from = hexCenter(worldToHex(u.x, u.y)), to = hexCenter(next);
+    const slow = u.slowLeft > 0.0 ? 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction) : 1.0;
+    u.hexFromX = from.x;
+    u.hexFromY = from.y;
+    u.hexToX = to.x;
+    u.hexToY = to.y;
+    u.hexStepTotal = u.hexStepLeft = kHexSpacing / Math.max(1e-6, u.moveSpeed * slow);
+    u.x = from.x;
+    u.y = from.y;
+  }
+  /** Puts every unit that is not walking on a free hex centre (spawns, waves, a rush, a dive, a pull): the first of two on one hex stays, the other goes to the nearest free hex. */
+  private settleOnHexes(): void {
+    const room = this.hexRoom();
+    const movers = this.units.filter((u) => u.alive && !u.removed && !u.summon && !u.airborne && u.rushLeft <= 0.0);
+    const taken = new Set<string>();
+    for (const o of this.units) if (o.alive && !o.removed && !o.summon && (o.airborne || o.rushLeft > 0.0)) taken.add(hexKey(worldToHex(o.x, o.y)));
+    const loose: Unit[] = [];
+    for (const u of movers) {
+      if (u.hexStepLeft > 0.0) { taken.add(hexKey(worldToHex(u.hexToX, u.hexToY))); continue; }
+      const h = worldToHex(u.x, u.y), c = hexCenter(h), k = hexKey(h);
+      if (hypot(u.x - c.x, u.y - c.y) <= 1.0 && room.has(k) && !taken.has(k)) taken.add(k);
+      else loose.push(u);
+    }
+    for (const u of loose) {
+      let best: Hex | undefined, bd = DBL_MAX;
+      for (const h of room.values()) {
+        if (taken.has(hexKey(h))) continue;
+        const c = hexCenter(h), d = (c.x - u.x) * (c.x - u.x) + (c.y - u.y) * (c.y - u.y);
+        if (d < bd - 1e-9) { bd = d; best = h; }
+      }
+      if (!best) continue;
+      taken.add(hexKey(best));
+      const c = hexCenter(best);
+      u.x = c.x;
+      u.y = c.y;
+      u.hasGoal = false;
+    }
+  }
+
   private updateMovement(u: Unit): void {
     if (u.moveSpeed <= 0.0) return;
+    if (this.cfg.hexMovement && !u.summon) { this.updateHexMovement(u); return; }
     u.goalTimer -= this.cfg.dt;
     if (u.goalTimer <= 0.0) {
       u.goalTimer = this.cfg.goalInterval;
@@ -2218,10 +2368,10 @@ export class CombatSim {
     const minD = this.cfg.separation;
     for (let i = 0; i < this.units.length; i++) {
       const a = this.units[i];
-      if (!a.alive || a.weapon || a.airborne) continue;   // a hero in the air (Dragon Dive) flies over the others
+      if (!a.alive || a.weapon || a.airborne || (this.cfg.hexMovement && !a.summon)) continue;   // hex mode: units hold their hexes; a hero in the air (Dragon Dive) flies over the others
       for (let j = i + 1; j < this.units.length; j++) {
         const b = this.units[j];
-        if (!b.alive || b.weapon || b.airborne) continue;
+        if (!b.alive || b.weapon || b.airborne || (this.cfg.hexMovement && !b.summon)) continue;
         let vx = b.x - a.x;
         let vy = b.y - a.y;
         let d = hypot(vx, vy);
@@ -2244,7 +2394,7 @@ export class CombatSim {
     const interval = 1.0 / this.speedOf(u);
     const bound = this.autoCastBase(u) > 0.0; // cast-bound casters have no swing timer: the cast time is the limit
     if (!bound && u.attackTimer < interval - 1e-9) return;
-    const range = u.stats.get(StatId.Range);
+    const range = this.rangeOf(u);
     let tags: number = DamageTag.Auto;
     if (u.summon) tags |= DamageTag.Summon;
     if (u.healer && !u.spiritHeals) {
@@ -2311,7 +2461,7 @@ export class CombatSim {
     if (u.attackTimer < interval - 1e-9) return;
     const hurt = this.lowestHpAlly(owner, true);
     if (!hurt || hurt.hp / this.maxHp(hurt) >= owner.smiteThreshold) { this.spiritSmite(u, owner, interval); return; } // nobody needs healing: like the Priest, smite
-    if (dist(owner, hurt) > owner.stats.get(StatId.Range)) return;
+    if (dist(owner, hurt) > this.rangeOf(owner)) return;
     u.attackTimer -= interval;
     const scale = (u.greater ? this.cfg.greaterSpiritHealScale * this.abilityPower('GreaterSpirit') : this.cfg.spiritHealScale * this.abilityPower('SpiritHeal'));
     this.applyHeal(owner.id, hurt.id, kHealBase * scale + Math.max(0.0, owner.stats.get(StatId.SpiritDamage)));
@@ -2321,7 +2471,7 @@ export class CombatSim {
   /** A healing spirit with everyone at or above the Summoner's smite threshold (85%) strikes her target instead (else the closest enemy in her
    *  Range), once per pulse, for the spirit's own Damage. Credit and threat go to the Summoner like the heal. */
   private spiritSmite(u: Unit, owner: Unit, interval: number): void {
-    const range = owner.stats.get(StatId.Range);
+    const range = this.rangeOf(owner);
     let tgt = this.getUnit(owner.target);
     if (!tgt || !tgt.alive || tgt.removed || !tgt.enemy || dist(owner, tgt) > range) {
       const reach = this.foes(owner).filter((f) => !f.removed && dist(owner, f) <= range);
@@ -2366,7 +2516,7 @@ export class CombatSim {
       u.rushTarget = t ? t.id : kNoUnit;
     }
     if (!t || u.rushLeft <= 0.0) { this.endRush(u, true); return; }
-    const reach = u.stats.get(StatId.Range);
+    const reach = this.rangeOf(u);
     const d = dist(u, t);
     if (d <= reach) {
       const ab = this.data.findAbility(u.rushAbility);
@@ -2592,7 +2742,7 @@ export class CombatSim {
 
   private effectTargets(u: Unit, eff: AbilityEffectRow): Unit[] {
     const sel = eff.TargetSelector;
-    const range = u.stats.get(StatId.Range);
+    const range = this.rangeOf(u);
     if (sel === 'Self') return [u];
     if (sel === 'SelfIfEnemyInRange') {
       // In OnCooldown mode only cast with an enemy inside the caster's Range; other trigger modes and forced casts skip it.
@@ -2934,7 +3084,7 @@ export class CombatSim {
   private swingLock(u: Unit, abilityId: string, tgt: Unit): UnitId {
     const pc = this.cfg.bossPhases;
     if (!pc || !pc.markedStrike || !u.boss || u.phase < 2 || abilityId !== 'CrushingStrike') return tgt.id;
-    const reach = u.stats.get(StatId.Range) * 1.5;
+    const reach = this.rangeOf(u) * 1.5;
     let best: Unit | undefined;
     for (const f of this.foes(u)) {
       if (f.summon || dist(u, f) > reach) continue;

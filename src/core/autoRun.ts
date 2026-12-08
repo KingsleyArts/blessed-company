@@ -101,6 +101,7 @@ export class AutoRunSession {
     cfg.enemyStatMult = Math.fround(this.params.enemyMult);
     if (this.params.castTimes) (this.params.legacyCastTimes ? installLegacyCastTimes : installShippedCastTimes)(cfg);
     cfg.randomEnemySpawn = true;
+    cfg.hexMovement = true;   // director Dec 8: units stand on hexes and walk hex to hex
     this.params.tweakConfig?.(cfg);
     return cfg;
   }

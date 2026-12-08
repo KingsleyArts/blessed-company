@@ -3,7 +3,7 @@
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
 import { hexCorners, hexKey, sameHex, worldToHex, type Hex } from '../core/hexGrid';
 import Phaser from 'phaser';
-import { CastKind, FightState, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
+import { CastKind, FightState, defaultCombatConfig, kDefaultHexRange, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
 import { kAutoModes } from '../core/runAuto';
@@ -80,6 +80,10 @@ const kTune: TuneDef[] = [
   { id: 'partySprites', name: 'All party sprites x', step: 0.05, min: 0.5, max: 2, tab: 2 },
   ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
     id: `size:${n}`, name: 'Size x', step: 0.05, min: 0.3, max: 3, tab: kTuneUnits[0].includes(n) ? 0 : 1, unit: n,
+  })),
+  // Hex reach (director Dec 8): how many hexes each unit attacks from (the shipped values are in combatSim kDefaultHexRange; melee units reach 1).
+  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
+    id: `hexRange:${n}`, name: 'Reach (hexes)', step: 1, min: 1, max: 6, tab: n === 'Warrior' ? 4 : kTuneUnits[0].includes(n) ? 0 : 1, unit: n === 'Warrior' ? undefined : n,
   })),
   { id: 'hazeDepth', name: 'Room haze depth (share of view)', step: 0.02, min: 0, max: 0.5, tab: 3 },
   { id: 'hazeAlpha', name: 'Room haze darkness at edge', step: 0.05, min: 0, max: 1, tab: 3 },
@@ -1601,6 +1605,7 @@ export class Hud {
       else if (d.id === 'enrageEvery' && c.bossPhases) c.bossPhases.enrageEverySeconds = this.tuneValue[i];
       else if (kind === 'healAmt') c.autoHealMult.set(key, v);
       else if (kind === 'healCast') c.autoHealSpeedMult.set(key, v);
+      else if (kind === 'hexRange') c.hexRange.set(key, this.tuneValue[i]);
     });
   }
 
@@ -1633,6 +1638,7 @@ export class Hud {
       }
       if (d.id.startsWith('vfx:')) return kVfxShipped[d.id.slice(4) as keyof typeof kVfxShipped] ?? 1;
       if (d.id.startsWith('size:')) return kShippedUnitSizes[d.id.slice(5)] ?? 1;
+      if (d.id.startsWith('hexRange:')) return kDefaultHexRange[d.id.slice(9)] ?? 1;
       return 1;
     });
   }

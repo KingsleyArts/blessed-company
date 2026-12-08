@@ -487,6 +487,7 @@ export class RunManager {
     }
     if (this.opts.castTimes) installShippedCastTimes(cfg);
     cfg.randomEnemySpawn = true;
+    cfg.hexMovement = true;   // director Dec 8: units stand on hexes and walk hex to hex
     cfg.executeSequence = true;   // director Nov 29: Execute plays as a timed sequence (reticle, slashes, ground effect) with damage on the impact frames
     cfg.swingAbilities = ['CrushingBlow'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
     cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]);   // director Nov 29 (DRAFT: 60%): a Taunt in the first 0.9 s of the telegraph pulls the blow onto the tank
