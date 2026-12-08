@@ -12,13 +12,12 @@ import { installLegacyCastTimes, installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, type CombatConfig } from './combatSim';
 import { applyEssenceToSim } from './essenceApply';
-import { RoomType } from './floorGenerator';
 import { applyGearToSim } from './gearApply';
 import { kMetaMaxGold, makeMeta, resetProgress, type MetaSave } from './metaSave';
 import { activeParty, kActiveSlots, rosterPriestClass, toggleActiveHero } from './roster';
 import { RunBot } from './runBot';
-import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, type FightSpec, type RunResults } from './runFlow';
-import { exitRoomRevive, partyHpFraction } from './runSim';
+import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, type RunResults } from './runFlow';
+import { botRecovery, exitRoomRevive, partyHpFraction } from './runSim';
 import { GearSlot, buyGear, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearSlotCount } from './temple';
 import { applyLevelsToSim, awardXp, expeditionXp } from './heroLevel';
 import { ownedHeroes } from './roster';
@@ -124,6 +123,7 @@ export class AutoRunSession {
   // ---------------------------------------------------------------------------------------- run manager steps
   private flowStart(seed: number): void {
     this.flow = new RunFlow();
+    this.flow.setRecoveryMode(true);
     this.meta.priestUnlocked = true;   // the Priestess is in from the start, as in the game
     if (!activeParty(this.meta).includes(rosterPriestClass()) && activeParty(this.meta).length < kActiveSlots) toggleActiveHero(this.meta, rosterPriestClass());
     this.flow.setEssenceContext([], new Map());
@@ -179,10 +179,10 @@ export class AutoRunSession {
     }
     this.pushEssenceToSim();
     this.sim.runToEnd();
-    this.handleFightFinished(spec);
+    this.handleFightFinished();
   }
 
-  private handleFightFinished(spec: FightSpec): void {
+  private handleFightFinished(): void {
     const sim = this.sim!;
     const st = sim.getState();
     const won = st === FightState.Won;
@@ -190,7 +190,6 @@ export class AutoRunSession {
     let cause = '';
     let killer = '';
     if (won) {
-      if (spec.room !== RoomType.Boss) sim.postWinRevive();
       if (this.params.fullHeal) {
         for (const u of sim.getUnits()) {
           if (u.enemy || u.summon || u.removed) continue;
@@ -256,6 +255,7 @@ export class AutoRunSession {
     this.syncMeta();
     if (entry.kind === EntryKind.Fight) this.startPendingFight();
     else if (entry.kind === EntryKind.Exit && this.sim) exitRoomRevive(this.sim);
+    else if (entry.kind === EntryKind.Recovery) { if (this.sim) botRecovery(this.sim); this.flow.finishRecovery(); }
   }
 
   private finishRun(): void {

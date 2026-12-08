@@ -10,6 +10,9 @@ export enum RoomType { Combat = 0, Elite = 1, Treasure = 2, Rest = 3, Boss = 4, 
 export const kRoomTypeCount = 7;
 export const kRollableRoomTypes = 3; // Combat, Elite, Treasure
 
+/** What a room pays for clearing it (beta phase 2, director Dec 7): the door shows it before the party goes in. Elite is a separate modifier on a combat room. */
+export type Reward = 'gold' | 'essence' | 'gear' | 'recovery' | 'shop';
+
 export enum EnemyType { Grunt = 0, Brute = 1, Archer = 2, Shaman = 3 }
 export const kEnemyTypeCount = 4;
 
@@ -57,6 +60,8 @@ export interface Node {
   backDirs: number[];
   /** A Treasure room whose chest is silver (an Essence pick) instead of gold (a weapon or armor upgrade); director Nov 29. */
   silver?: boolean;
+  /** What clearing this room pays (undefined for the boss, exit and old saves: they pay as before). Essence rooms with `copper` set offer a rank-up. Recovery rooms are type Rest. */
+  reward?: Reward;
   /** A Treasure room whose chest is copper: it opens a rank-up window on Essences the party already owns (director Nov 29). */
   copper?: boolean;
 }
@@ -116,6 +121,8 @@ export interface Config {
   eliteMinFloor: number;
   hasPriest: boolean;
   weightTiers: WeightTier[];
+  /** Raw weights for a fighting room's reward: gold, essence, gear, recovery (recovery only where it is allowed). */
+  rewardWeights: [number, number, number, number];
   packSizeMin: number[]; // indexed by RoomType
   packSizeMax: number[];
   enemyWeights: number[]; // indexed by EnemyType
@@ -157,6 +164,7 @@ export function defaultConfig(): Config {
       { maxFloor: 2, weights: [55, 10, 15] },
       { maxFloor: INT_MAX, weights: [45, 20, 10] },
     ],
+    rewardWeights: [35, 25, 20, 0],
     packSizeMin: [2, 4, 0, 0, 5, 0, 0],
     packSizeMax: [4, 5, 0, 0, 5, 0, 0],
     enemyWeights: [40, 20, 25, 15],
@@ -560,6 +568,47 @@ export function generate(runSeed: bigint | number, floorNumber: number, cfg: Con
     const kids = n.next.map((id) => f.nodes[id]);
     const pick = kids.find((c) => c.type === RoomType.Elite) ?? kids.find((c) => c.type === RoomType.Treasure) ?? kids[0];
     if (pick) { pick.type = RoomType.Combat; pick.silver = undefined; pick.copper = undefined; }
+  }
+
+  // --- 2f. Rewards (director Dec 7, Hades-style): every door shows the reward behind it, and every room is a fight except Recovery and
+  // the Shop. Elite is a modifier on a fighting room. Chests are gone: a chest room becomes a fight paying gear (gold chest) or an Essence
+  // (silver, copper). Rolled on its own stream so the map stream and the packs are untouched.
+  for (const n of f.nodes) {
+    if (n.type === RoomType.Treasure) { n.type = RoomType.Combat; n.reward = n.silver || n.copper ? 'essence' : 'gear'; }
+    else if (n.type === RoomType.Shop) n.reward = 'shop';
+  }
+  if (elitesAllowed && roll >= 3) {   // one pre-marked Elite door on every route, somewhere in the middle of the floor
+    const h = Number(((BigInt(f.seed) * 40503n + 977n) * 2654435761n >> 9n) % 1000003n);
+    const lo = Math.max(2, Math.ceil(roll * 0.3)), hi = Math.min(roll - 1, Math.max(lo, Math.floor(roll * 0.7)));
+    const eliteOk = (n: Node): boolean => {   // the same rules as a rolled Elite: not under an Elite, within the route cap, and a fight left beside it
+      if (n.parents.some((pid) => f.nodes[pid].type === RoomType.Elite)) return false;
+      const below = (m: Node): number => m.next.reduce((best, id) => (f.nodes[id].depth > m.depth ? Math.max(best, (f.nodes[id].type === RoomType.Elite ? 1 : 0) + below(f.nodes[id])) : best), 0);
+      if (n.parents.some((pid) => routeElites[pid] + 1 + below(n) > eliteCap)) return false;
+      return n.parents.every((pid) => f.nodes[pid].next.some((id) => id !== n.id && f.nodes[id].type === RoomType.Combat));
+    };
+    offerAtDepth(lo + (h % (hi - lo + 1)), (n) => { if (eliteOk(n)) n.type = RoomType.Elite; });
+  }
+  const rewardRng = new Rng(f.seed ^ 0x2545f4914f6cdd1dn);
+  const fights = (n: Node): boolean => n.type === RoomType.Combat || n.type === RoomType.Elite;
+  for (const n of f.nodes) {
+    if (n.reward !== undefined || !fights(n)) continue;
+    if (n.isStart) { n.reward = 'gold'; continue; }
+    const sibs = n.parents.flatMap((pid) => f.nodes[pid].next.map((id) => f.nodes[id])).filter((o) => o.id !== n.id);
+    const taken = sibs.map((o) => o.reward);
+    const recoveryOk = !tutorial && n.type === RoomType.Combat && n.depth >= 3 && !last(n)
+      && n.parents.every((pid) => f.nodes[pid].type !== RoomType.Rest)
+      && n.parents.every((pid) => f.nodes[pid].next.some((id) => id !== n.id && fights(f.nodes[id])));
+    let pick: Reward = 'gold';
+    for (let tries = 0; tries < 4; ++tries) {
+      const r = rewardRng.pickWeighted(cfg.rewardWeights, 4);
+      pick = (['gold', 'essence', 'gear', 'recovery'] as const)[r];
+      if (pick === 'recovery' && !recoveryOk) continue;
+      if (!taken.includes(pick)) break;   // doors on offer differ when they can
+    }
+    if (pick === 'recovery' && !recoveryOk) pick = 'gold';
+    n.reward = pick;
+    if (pick === 'recovery') n.type = RoomType.Rest;
+    else if (pick === 'essence' && rewardRng.chance(cfg.copperShare)) n.copper = true;
   }
 
   // --- 3. Enemy packs and reinforcement waves

@@ -24,7 +24,7 @@ import {
 } from './runFlow';
 import { buildMapView } from './runMapView';
 import {
-  exitRoomRevive, kExitReviveHpFraction, kReviveHp, makeRunSimOptions, postFightRevive, simulateBotRun,
+  exitRoomRevive, kExitReviveHpFraction, kReviveHp, makeRunSimOptions, simulateBotRun,
 } from './runSim';
 import { endRun, enterNode, makeRunState, nextFloor, startRun } from './runState';
 import { ModKind, ModSource, StatId, StatResolver } from './statResolver';
@@ -105,6 +105,9 @@ class WonFight {
   ExitHp(id: UnitId): number { return kExitReviveHpFraction * this.sim.maxHp(this.sim.getUnit(id)!); }
   AtExitHp(id: UnitId): boolean { return Math.abs(this.Hp(id) - this.ExitHp(id)) < 1e-9; }
 }
+
+// The free post-fight revive is gone from the game (Recovery rooms replace it); the sim primitive is still tested here, boss fights excepted.
+const postFightRevive = (sim: { postWinRevive(): number }, room: RoomType): number => (room === RoomType.Boss ? 0 : sim.postWinRevive());
 
 describe('run', () => {
   // ---------------------------------------------------------------------------------------- roster (party picker)
@@ -284,8 +287,9 @@ describe('run', () => {
       WinPending(flow);
       flow.consumeGoldDelta();
       const f = flow.currentFloor();
-      for (const a of flow.adjacent()) {
-        if (f.nodes[a].type !== RoomType.Treasure) continue;
+      for (const a of flow.adjacent().slice(0, 1)) {
+        f.nodes[a].type = RoomType.Treasure;   // beta: the generator no longer makes chest rooms; the flow's Treasure room (no chest mode) still pays on entry
+        f.nodes[a].reward = undefined;
         const goldBefore = flow.getRun().gold;
         const essBefore = flow.getRun().essence;
         const e = flow.travel(a);
@@ -472,8 +476,9 @@ describe('run', () => {
     CHECK(flow.getRun().gold === 0);
     flow.onFightFinished(FightResult.Won);
     CHECK(flow.getRun().essence === n * c.essencePerKill + c.essencePerRoom);
-    CHECK(flow.getRun().gold === c.goldCombat);
-    CHECK(flow.consumeGoldDelta() === c.goldCombat);
+    const startGold = c.goldCombat * c.goldRoomMult;   // the start room is a Gold room
+    CHECK(flow.getRun().gold === startGold);
+    CHECK(flow.consumeGoldDelta() === startGold);
     let elite = false;
     for (let seed = 1; seed <= 200 && !elite; ++seed) {
       const f2 = new RunFlow();
@@ -499,7 +504,7 @@ describe('run', () => {
       const e0 = f2.getRun().essence;
       const kills = CountEnemies(f2.pendingFightSpec());
       WinPending(f2);
-      CHECK(f2.getRun().gold === g0 + c.goldElite);
+      CHECK(f2.getRun().gold === g0 + (f3.nodes[eliteRoom].reward === 'gold' ? c.goldCombat * c.goldRoomMult * 2 : 0));   // an Elite pays its reward doubled
       CHECK(f2.getRun().essence === e0 + kills * c.essencePerKill + c.essencePerRoom);
       elite = true;
     }
@@ -647,15 +652,15 @@ describe('run', () => {
     flow.start(40, false);
     WinPending(flow);
     meta.gold += flow.consumeGoldDelta();
-    CHECK(meta.gold === flow.config().goldCombat);
+    CHECK(meta.gold === flow.config().goldCombat * flow.config().goldRoomMult);
     CHECK(flow.getRun().essence > 0);
     flow.abandon();
     CHECK(!flow.active());
     const r = flow.getResults();
     CHECK(r.outcome === RunOutcome.Abandoned);
     CHECK(r.essenceCarryOver === 0);
-    CHECK(r.goldEarned === flow.config().goldCombat);
-    CHECK(meta.gold === flow.config().goldCombat);
+    CHECK(r.goldEarned === flow.config().goldCombat * flow.config().goldRoomMult);
+    CHECK(meta.gold === flow.config().goldCombat * flow.config().goldRoomMult);
     CHECK(flow.consumeGoldDelta() === 0);
     flow.abandon();
     CHECK(flow.getResults().outcome === RunOutcome.Abandoned);
@@ -846,9 +851,9 @@ describe('run', () => {
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
     // Beta (a route of eight rooms a floor, no way back): the distribution changed from the native port; these are the beta numbers.
     const native = [
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, avg gold 291, avg fights 20.1',
-      '  floor reached: F3 x6 F4 x11 F5 x3',
-      '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x7 Grunt x12',
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, avg gold 141, avg fights 21.1',
+      '  floor reached: F3 x8 F4 x10 F5 x2',
+      '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x5 Grunt x14',
     ];
     const got = BotRunsOver20Seeds(true);
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);
@@ -1263,8 +1268,7 @@ describe('run', () => {
     NEAR(sim.getUnit(w)!.stats.get(StatId.Damage), dmgW * (1.0 + 2 * cfg.gearBonusPerLevel + 0.1), 1e-6);
   });
 
-  it('gear_drops_from_treasure_elite_and_boss_only', () => {
-    let treasures = 0;
+  it('gear_drops_from_gear_rooms_and_boss_only', () => {
     let plainFights = 0;
     let dropsSeen = 0;
     let runs = 0;
@@ -1276,11 +1280,13 @@ describe('run', () => {
       let expected = 0;
       for (let steps = 0; flow.active() && flow.getRun().floorNumber < 4 && steps < 4000; ++steps) {
         if (flow.fightPending()) {
-          const rt = flow.pendingFightSpec().room;
-          const big = rt === RoomType.Elite || rt === RoomType.Boss;
+          const spec = flow.pendingFightSpec();
+          const rt = spec.room;
+          const reward = flow.currentFloor().nodes[spec.nodeId].reward;
+          const drops = rt === RoomType.Boss ? 1 : reward === 'gear' ? (rt === RoomType.Elite ? 2 : 1) : 0;   // a Gear room drops a piece (an Elite one, two); only the boss otherwise
           WinPending(flow);
-          if (!big) ++plainFights;
-          if (big) ++expected;
+          if (drops === 0) ++plainFights;
+          expected += drops;
         } else {
           const c = bot.choose(flow, 1.0);
           if (c.teleport) {
@@ -1290,7 +1296,6 @@ describe('run', () => {
           if (c.node < 0) break;
           const e = flow.travel(c.node);
           if (e.kind === EntryKind.Treasure) {
-            ++treasures;
             ++expected;
           }
         }
@@ -1310,7 +1315,7 @@ describe('run', () => {
       ++runs;
     }
     CHECK(runs === 25);
-    CHECK(treasures > 0 && plainFights > 0);
+    CHECK(plainFights > 0);
     CHECK(dropsSeen > 0);
     const play = (seed: number): string => {
       const flow = new RunFlow();
@@ -1355,7 +1360,8 @@ describe('run', () => {
     lucky.onFightFinished(FightResult.Won);
     CHECK(plain.getRun().essence - essPlain === plain.config().essencePerRoom);
     CHECK(lucky.getRun().essence - essLucky === plain.config().essencePerRoom * 2);
-    CHECK(plain.getRun().gold === plain.config().goldCombat);
-    CHECK(lucky.getRun().gold === lround(plain.config().goldCombat * 1.3));
+    const startGold = plain.config().goldCombat * plain.config().goldRoomMult;   // the start room is a Gold room
+    CHECK(plain.getRun().gold === startGold);
+    CHECK(lucky.getRun().gold === lround(startGold * 1.3));
   });
 });

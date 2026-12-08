@@ -35,7 +35,7 @@ export function roomTypeName(t: RoomType): string {
     case RoomType.Combat: return 'Combat';
     case RoomType.Elite: return 'Elite';
     case RoomType.Treasure: return 'Treasure';
-    case RoomType.Rest: return 'Rest';
+    case RoomType.Rest: return 'Recovery';
     case RoomType.Boss: return 'Boss';
     case RoomType.Exit: return 'Exit';
     case RoomType.Shop: return 'Shop';
@@ -112,7 +112,7 @@ export const makeFightSpec = (): FightSpec => ({
   waveEnemies: [], seed: 0n,
 });
 
-export enum EntryKind { Rejected, Fight, Treasure, Passed, Exit, Shop }
+export enum EntryKind { Rejected, Fight, Treasure, Passed, Exit, Shop, Recovery }
 export interface RoomEntry {
   kind: EntryKind;
   gold: number;
@@ -528,6 +528,21 @@ export class RunFlow {
     this.cfg.floor.shopEvery = on ? 2 : 0;
   }
   shopEnabled(): boolean { return this.shopMode; }
+  /** Recovery rooms (director Dec 7): about 1 door in 5. Off, the generator rolls none, so flow tests that walk rooms by hand never meet one;
+   *  the live game and the bots turn it on and answer each one (finishRecovery). Call before start(). */
+  setRecoveryMode(on: boolean): void { this.recoveryMode = on; this.cfg.floor.rewardWeights = [35, 25, 20, on ? 20 : 0]; }
+  private recoveryMode = false;
+  /** The party stands in a Recovery room it has not used yet: revive one fallen hero or heal the party (director Dec 7). */
+  inRecovery(): boolean {
+    return this.recoveryMode && this.run.active && !this.pendingFight && this.run.floor.nodes[this.run.currentNode]?.type === RoomType.Rest && !this.isCleared(this.run.currentNode);
+  }
+  /** The party has taken its recovery (the caller applied it to the sim): the room is spent and its doors open. */
+  finishRecovery(): boolean {
+    if (!this.inRecovery()) return false;
+    this.markCleared(this.run.currentNode);
+    ++this.roomsCleared;
+    return true;
+  }
   /** The party stands in this floor's Shop room (a pending fight cannot be: the room has no pack). */
   inShop(): boolean {
     return this.shopMode && this.run.active && !this.pendingFight && this.run.floor.nodes[this.run.currentNode]?.type === RoomType.Shop;
@@ -711,18 +726,29 @@ export class RunFlow {
     const perRoom = RunFlow.scaled(this.cfg.essencePerRoom, this.luck.essencePerRoom);
     this.run.essence += perRoom;
     this.essenceEarned += perRoom;
-    let gold: number;
-    switch (this.pending.room) {
-      case RoomType.Elite: gold = this.cfg.goldElite; break;
-      case RoomType.Boss: gold = this.cfg.goldBoss; this.bossKilled = true; break;
-      default: gold = this.cfg.goldCombat; break;
-    }
+    // Rooms pay their previewed reward (director Dec 7); an Elite room pays double, and its Essence is rarer. Boss rooms and rooms with no
+    // reward (old saves, hand-built floors) pay as before.
+    const room = this.pending.room;
+    const reward = room === RoomType.Boss || room === RoomType.Treasure ? undefined : this.run.floor.nodes[this.pending.nodeId]?.reward;
+    const elite = room === RoomType.Elite;
+    let gold = 0;
+    if (room === RoomType.Boss) { gold = this.cfg.goldBoss; this.bossKilled = true; }
+    else if (reward === undefined) gold = elite ? this.cfg.goldElite : this.cfg.goldCombat;
+    else if (reward === 'gold') gold = this.cfg.goldCombat * this.cfg.goldRoomMult * (elite ? 2 : 1);
     this.pay(RunFlow.scaled(gold, this.luck.goldPerRoom));
     if (this.shopMode) {
       this.gems += this.pending.room === RoomType.Boss ? this.cfg.gemsBoss : this.pending.room === RoomType.Elite ? this.cfg.gemsElite : this.cfg.gemsCombat;
       for (const [id, n] of [...this.buffs]) { if (n <= 1) this.buffs.delete(id); else this.buffs.set(id, n - 1); }
     }
-    if (this.pending.room === RoomType.Elite || this.pending.room === RoomType.Boss) this.dropGear(this.pending.room === RoomType.Boss);
+    if (reward === undefined) {
+      if (elite || room === RoomType.Boss) this.dropGear(room === RoomType.Boss);
+    } else if (reward === 'essence') {
+      if (this.run.floor.nodes[this.pending.nodeId]?.copper) this.grantPick(0, 'rank');
+      else this.grantPick(elite ? 0.45 : 0.15);
+    } else if (reward === 'gear') {
+      this.dropGear();
+      if (elite) this.dropGear();
+    }
   }
 
   teleport(): TeleportResult {
@@ -862,7 +888,8 @@ export class RunFlow {
         this.dropGear();
         e.kind = EntryKind.Treasure;
         return e;
-      case RoomType.Rest:
+      case RoomType.Rest:   // a Recovery room: it stays open until the party picks what it gets (finishRecovery); with the mode off it is an empty room
+        if (this.recoveryMode) { e.kind = EntryKind.Recovery; return e; }
         this.markCleared(node.id);
         e.kind = EntryKind.Passed;
         return e;

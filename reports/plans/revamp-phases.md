@@ -14,11 +14,17 @@ Route generator (built): a tree of rooms by depth, 8 deep by default (Rooms tab 
 - Balance note: the first-run bot's floor distribution changed; the bot-distribution test numbers were re-recorded.
 - OPEN: room types offered per choice.
 
-## Phase 2: Elites and recovery rooms
-- Optional elite doors, plus one forced, pre-marked elite per floor.
-- Recovery rooms: revive one hero or heal the party.
-- Free post-fight revive removed (lands in the same phase so revives are never missing).
-- OPEN: elite reward, recovery room frequency.
+## Phase 2: Reward rooms, elites and recovery rooms (BUILT, awaiting director review)
+Director Dec 7: rooms are framed like Hades. Each door shows the reward behind it before the party goes in, and every room is a fight unless noted. An Essence room is chosen as a room that gives an Essence, not as gold that happens to include one.
+- Rewards on a door: Gold, Essence, Gear, Recovery, Shop. Recovery and Shop are the only rooms with no fight. Chest rooms are gone from the generator: the old gold chest is a Gear room, silver and copper chests are Essence rooms (copper is a rank-up).
+- Elite is a modifier on a fighting room, shown as a red ring round the reward icon: tougher pack, double reward (twice the gold, two gear pieces, a rarer Essence offer: rare bonus 0.45 against 0.15).
+- One pre-marked Elite door on every route, somewhere in the middle of the floor (30 to 70 percent of the depth); other Elites roll as before (floor 2 up, capped per route). Rolled and forced Elites are never under another Elite and always leave a normal fight beside them.
+- Recovery rooms (type Rest, no fight): the party picks one of: revive one fallen hero at half health, or heal every living hero by half. About 1 in 5 doors where allowed (not before room 3, not in the last room, never the only door); Auto waits for the player.
+- Free post-fight revive removed from the game (live game, auto-run bot and bot sim). The Exit-room revive after a boss stays.
+- Rewards are rolled on their own random stream, so map shapes and packs do not move. Gold rooms pay 1.5 x the old combat gold and other rooms pay no gold (placeholder `goldRoomMult`, the reward weights 35/25/20/20 and the recovery and heal fractions of 0.5 are all PLACEHOLDERS for playtest).
+- Balance note: soak and bot distributions were re-recorded. A party with no Priestess now dies on floor 1 in the live Auto test, because nothing revives a fallen hero except a recovery room.
+- Left dormant, not removed: the chest sequence in the run manager and scene (chest mode off, no chest rooms generated), the `postWinRevive` sim function and the FragileFaith vow that switches it off, and the Treasure room type.
+- OPEN: whether to strip the dormant chest, post-fight revive and FragileFaith code; Gear room reward strength (now one piece, as the old gold chest).
 
 ## Phase 3: Temporary group buffs replace miracles
 - Random buffs with random cost and duration (counted in rooms); no duplicate offers; a used buff is replaced by a different one.

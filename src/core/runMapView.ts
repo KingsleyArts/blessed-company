@@ -2,7 +2,7 @@
 //   * only known rooms are listed (visited ones plus their neighbours); type is shown for every known room
 //   * a visited room shows all its doors; a known, unvisited room only the doors to visited rooms
 //   * crystal icon only once the crystal is found
-import { RoomType, kDirCount, liveNodes } from './floorGenerator';
+import { RoomType, kDirCount, liveNodes, type Reward } from './floorGenerator';
 import type { RunFlow } from './runFlow';
 
 export interface RoomView {
@@ -54,7 +54,8 @@ export interface MapView {
   exits: ExitView[];
 }
 
-export interface ExitView { dir: number; node: number; type: RoomType; silver: boolean; copper: boolean }
+/** `reward` is what the room behind the door pays (undefined for the boss and exit rooms); `elite` marks a tougher pack paying double. */
+export interface ExitView { dir: number; node: number; type: RoomType; silver: boolean; copper: boolean; reward?: Reward; elite: boolean }
 
 export function buildMapView(flow: RunFlow): MapView {
   const f = flow.currentFloor();
@@ -90,7 +91,7 @@ export function buildMapView(flow: RunFlow): MapView {
       const nb = cur.door[d];
       if (nb < 0) continue;
       const c = f.nodes[nb];
-      v.exits.push({ dir: d, node: nb, type: c.type, silver: c.silver === true, copper: c.copper === true });
+      v.exits.push({ dir: d, node: nb, type: c.type, silver: c.silver === true, copper: c.copper === true, reward: c.reward, elite: c.type === RoomType.Elite });
     }
   }
   for (const n of liveNodes(f)) {

@@ -4,7 +4,7 @@ import { data } from './combatTestKit';
 import { FightState } from './combatSim';
 import { Dir } from './floorGenerator';
 import { parseMeta } from './metaSave';
-import { MemoryMetaStore, RunChange, RunManager, type TransitionHook, type WalkStep } from './runManager';
+import { MemoryMetaStore, RunChange, RunManager, makeRunManagerOptions, type TransitionHook, type WalkStep } from './runManager';
 
 /** Ticks at 60 fps until `until` holds or the time runs out (game seconds). */
 function runFor(rm: RunManager, seconds: number, until: () => boolean = () => false): number {
@@ -105,9 +105,10 @@ describe('RunManager (live)', () => {
     }
   });
 
-  it('auto keeps going after a teleport into a start room with no fight (seeds 7 and 99 stalled before; beta seed 1)', () => {
-    for (const seed of [1]) {   // beta: floor 1 is eight rooms with no kill shortcut, so most bot seeds now end there
-      const rm = new RunManager(data, new MemoryMetaStore());
+  it('auto keeps going after a teleport into a start room with no fight (seeds 7 and 99 stalled before) and never idles: every run ends', () => {
+    let reachedFloor2 = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {   // beta: no kill shortcut and no free revive, so some bot seeds end on floor 1
+      const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true }));   // a party with no healer dies on floor 1 now
       const hook = new DelayHook(1);
       rm.setTransitionHook(hook);
       rm.startRunWithFights(seed);
@@ -117,11 +118,14 @@ describe('RunManager (live)', () => {
       for (let t = 0; t < 4000 && rm.getFlow().active(); t += 1 / 30) {
         hook.advance(1 / 30);
         rm.tick(1 / 30);
+        if (rm.getFlow().cardsEnabled() && rm.getFlow().currentOffer().length > 0) rm.pickCard(0);   // Auto never answers a pick or a Recovery room itself
+        if (rm.inRecovery()) rm.chooseRecovery(rm.recoveryFallen()[0]?.id);
         if (rm.getFlow().getRun().floorNumber >= 2) floor2 = true;
       }
-      expect(floor2).toBe(true);
-      expect(rm.getFlow().active()).toBe(false);   // the run reached its end instead of idling on floor 2
+      if (floor2) ++reachedFloor2;
+      expect(rm.getFlow().active(), `seed ${seed}: the run reached its end instead of idling`).toBe(false);
     }
+    expect(reachedFloor2).toBeGreaterThan(0);
   });
 
   it('temple purchases and the party picker are saved and survive a reload', () => {

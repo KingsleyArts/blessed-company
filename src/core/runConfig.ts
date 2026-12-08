@@ -8,6 +8,8 @@ export interface RunConfig {
   essencePerRoom: number;
   goldCombat: number;
   goldElite: number;
+  /** Gold a Gold-reward room pays, as a multiple of goldCombat (other reward rooms pay no gold; PLACEHOLDER, beta phase 2). */
+  goldRoomMult: number;
   goldBoss: number;
   goldTreasure: number;
   /** The gold goblin's prices on floor 1 (DRAFT, director Nov 29); each later floor adds shopPriceGrowth of the base. */
@@ -41,6 +43,7 @@ export function defaultRunConfig(): RunConfig {
     essencePerRoom: 10,
     goldCombat: 10,
     goldElite: 25,
+    goldRoomMult: 1.5,
     goldBoss: 50,
     goldTreasure: 15,
     shopGearPrice: 40,

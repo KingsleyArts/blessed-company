@@ -181,21 +181,51 @@ describe('route generator', () => {
     expect(withShop).toBeGreaterThan(150);   // a floor of lone corridors may have no choice to offer it at
   });
 
-  it('scheduled chests are offered along the route (one gold, one copper, one silver), never forced and never in the last room', () => {
-    const cfg = cfgPriest({ chestSchedule: true, silverShare: 0.0001 });
-    let silver = 0, copper = 0, gold = 0;
+  it('every fighting room shows a reward; scheduled chests became Gold-chest (gear), silver and copper (Essence) rooms; no chest rooms remain', () => {
+    const cfg = cfgPriest({ chestSchedule: true, silverShare: 0.0001, copperShare: 0.3 });
+    const seen = new Set<string>();
     forEachFloor(120, 3, cfg, (f) => {
-      const t = f.nodes.filter((n) => n.type === RoomType.Treasure);
-      expect(t.length).toBeGreaterThan(0);
-      silver += t.filter((n) => n.silver).length;
-      copper += t.filter((n) => n.copper).length;
-      gold += t.filter((n) => !n.silver && !n.copper).length;
-      for (const n of t) expect(n.depth).toBeLessThan(f.routeLength);
-      for (const n of f.nodes) if (n.next.length > 0) expect(n.next.some((c) => f.nodes[c].type !== RoomType.Treasure)).toBe(true);
+      for (const n of f.nodes) {
+        expect(n.type).not.toBe(RoomType.Treasure);
+        if (n.type === RoomType.Combat || n.type === RoomType.Elite) { expect(n.reward, `room ${n.id}`).toBeDefined(); seen.add(n.reward!); }
+        if (n.silver || n.copper) expect(n.reward).toBe('essence');
+        if (n.type === RoomType.Elite) expect(n.reward).not.toBe('recovery');
+      }
     });
-    expect(silver).toBeGreaterThan(0);
-    expect(copper).toBeGreaterThan(0);
-    expect(gold).toBeGreaterThan(0);
+    for (const r of ['gold', 'essence', 'gear']) expect(seen.has(r), r).toBe(true);
+    expect(seen.has('recovery')).toBe(false);   // recovery rooms are off unless the flow turns them on
+  });
+
+  it('recovery rooms: about one door in five when on, never in the first rooms or the last, never beside only recovery or shop doors', () => {
+    const cfg = cfgPriest({ rewardWeights: [35, 25, 20, 20] });
+    let rooms = 0, recovery = 0;
+    forEachFloor(150, 3, cfg, (f) => {
+      for (const n of f.nodes) {
+        if (n.isStart || n.depth < 3 || n.depth >= f.routeLength) continue;   // only the rooms a recovery door can be at
+        ++rooms;
+        if (n.reward !== 'recovery') continue;
+        ++recovery;
+        expect(n.type).toBe(RoomType.Rest);
+        expect(n.pack.size).toBe(0);
+        expect(n.depth).toBeGreaterThanOrEqual(3);
+        expect(n.depth).toBeLessThan(f.routeLength);
+        for (const pid of n.parents) expect(f.nodes[pid].next.some((id) => id !== n.id && (f.nodes[id].type === RoomType.Combat || f.nodes[id].type === RoomType.Elite))).toBe(true);
+      }
+    });
+    expect(recovery / rooms).toBeGreaterThan(0.1);
+    expect(recovery / rooms).toBeLessThan(0.3);
+  });
+
+  it('every route has a pre-marked Elite door in the middle of the floor (from the first floor Elites are allowed)', () => {
+    const cfg = cfgPriest({ eliteMinFloor: 1, eliteMaxFraction: 0 });
+    let floors = 0, withElite = 0;
+    forEachFloor(150, 3, cfg, (f) => {
+      if (f.routeLength < 4) return;
+      ++floors;
+      const e = f.nodes.filter((n) => n.type === RoomType.Elite);
+      if (e.some((n) => n.depth >= 2 && n.depth < f.routeLength)) ++withElite;
+    });
+    expect(withElite / floors).toBeGreaterThan(0.9);
   });
 
   it('fog: entering the start room shows the rooms through its doors and no others', () => {

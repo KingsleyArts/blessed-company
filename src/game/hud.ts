@@ -3,7 +3,7 @@
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
 import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
-import { RoomType } from '../core/floorGenerator';
+import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
 import { kAutoModes } from '../core/runAuto';
 import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
@@ -356,7 +356,7 @@ export class Hud {
     this.drawGearToast(L, S);
     const picking = this.drawCardPick(L, S);
     if (!picking) this.drawGearChoice(L, S);
-    if (!picking && this.rm.getPendingGear().length === 0) this.drawShop(L, S);
+    if (!picking && this.rm.getPendingGear().length === 0) { this.drawShop(L, S); this.drawRecovery(L, S); }
     this.hideUnusedFaces();
   }
 
@@ -791,13 +791,16 @@ export class Hud {
   }
 
   // ------------------------------------------------------------------------------------------ rooms panel
-  private drawRoomIcon(type: RoomType, crystal: boolean, R: Rect, a: number, S: number, key: string, silver = false, copper = false): void {
+  private drawRoomIcon(type: RoomType, crystal: boolean, R: Rect, a: number, S: number, key: string, silver = false, copper = false, reward?: Reward, elite = false): void {
     const g = this.g;
     const cx = R.x + R.w / 2, cy = R.y + R.h / 2;
     const H = 0.3 * R.h;
     const th = Math.max(1, 0.12 * R.h);
     {
-      switch (type) {
+      if (reward !== undefined && (type === RoomType.Combat || type === RoomType.Elite || type === RoomType.Rest || type === RoomType.Shop)) {
+        this.drawRewardIcon(reward, cx, cy, H, a, copper);   // the reward behind the door is what is shown; Elite rings it in red
+        if (elite) g.lineStyle(th, lin(0.95, 0.15, 0.15), a).strokeCircle(cx, cy, 1.45 * H);
+      } else switch (type) {
         case RoomType.Combat:
           g.lineStyle(th, lin(0.92, 0.92, 0.97), a).lineBetween(cx - H, cy - H, cx + H, cy + H).lineBetween(cx - H, cy + H, cx + H, cy - H);
           break;
@@ -829,6 +832,35 @@ export class Hud {
     }
   }
 
+  /** Reward glyphs: gold coin, purple Essence gem (blue-green when it is a rank-up), steel shield for gear, green cross for recovery, brown stall for the shop. */
+  private drawRewardIcon(reward: Reward, cx: number, cy: number, H: number, a: number, rank: boolean): void {
+    const g = this.g;
+    switch (reward) {
+      case 'gold':
+        g.fillStyle(lin(1, 0.82, 0.2), a).fillCircle(cx, cy, 0.9 * H);
+        g.fillStyle(lin(0.72, 0.5, 0.08), a).fillCircle(cx, cy, 0.5 * H);
+        break;
+      case 'essence':
+        this.diamond(cx, cy, 0.95 * H, 1.25 * H, rank ? lin(0.25, 0.8, 0.8) : lin(0.7, 0.35, 0.95), a);
+        this.diamond(cx, cy, 0.4 * H, 0.55 * H, lin(0.95, 0.85, 1), a);
+        break;
+      case 'gear':
+        g.fillStyle(lin(0.72, 0.76, 0.82), a).fillPoints([
+          new Phaser.Geom.Point(cx - H, cy - H), new Phaser.Geom.Point(cx + H, cy - H), new Phaser.Geom.Point(cx + H, cy + 0.1 * H),
+          new Phaser.Geom.Point(cx, cy + 1.2 * H), new Phaser.Geom.Point(cx - H, cy + 0.1 * H)], true);
+        g.fillStyle(lin(0.35, 0.4, 0.5), a).fillRect(cx - 0.15 * H, cy - 0.8 * H, 0.3 * H, 1.5 * H);
+        break;
+      case 'recovery':
+        g.fillStyle(lin(0.3, 0.85, 0.4), a).fillRect(cx - 0.35 * H, cy - H, 0.7 * H, 2 * H).fillRect(cx - H, cy - 0.35 * H, 2 * H, 0.7 * H);
+        break;
+      case 'shop':
+        g.fillStyle(lin(0.6, 0.38, 0.15), a).fillRect(cx - H, cy - 0.3 * H, 2 * H, 1.1 * H);
+        g.fillStyle(lin(0.9, 0.3, 0.25), a).fillRect(cx - 1.15 * H, cy - 0.9 * H, 2.3 * H, 0.6 * H);
+        g.fillStyle(lin(1, 0.82, 0.2), a).fillCircle(cx, cy + 0.25 * H, 0.3 * H);
+        break;
+    }
+  }
+
   private diamond(cx: number, cy: number, rx: number, ry: number, color: number, alpha = 1): void {
     this.g.fillStyle(color, alpha).fillPoints([
       new Phaser.Geom.Point(cx, cy - ry), new Phaser.Geom.Point(cx + rx, cy), new Phaser.Geom.Point(cx, cy + ry), new Phaser.Geom.Point(cx - rx, cy),
@@ -847,7 +879,7 @@ export class Hud {
       const R = new Rect(p.x - side / 2, p.y - side / 2, side, side);
       const hover = R.contains(this.mouse.x, this.mouse.y);
       plate(this.g, R, S, kHud.well, { edge: hover ? kHud.goldLit : kHud.gold, radius: 6 * S, sheen: 0.05 });
-      this.drawRoomIcon(e.type, false, R, 1, S, `ex${e.dir}`, e.silver, e.copper);
+      this.drawRoomIcon(e.type, false, R, 1, S, `ex${e.dir}`, e.silver, e.copper, e.reward, e.elite);
       const dir = e.dir;
       this.hit(R, 2, () => { if (this.arrowOk(dir)) this.rm.moveDirection(dir); });
     }
@@ -1332,6 +1364,28 @@ export class Hud {
     this.frame(leave, lin(0.1, 0.09, 0.2), 0.95, lh, false);
     this.texts.centered('sh.leave', 'Leave shop', leave, kBaseFontPx * 1.3 * S, kTextLight);
     this.hit(leave, 3, () => this.rm.closeShop());
+  }
+
+  /** A Recovery room (director Dec 7): revive one fallen hero or heal the whole party. The game holds still until the party chooses. */
+  private drawRecovery(L: Layout, S: number): void {
+    if (!this.snap.runActive || this.snap.runEnded || this.overlayOpen || !this.rm.inRecovery()) return;
+    const fallen = this.rm.recoveryFallen();
+    const opts: { key: string; label: string; sub: string; id?: number }[] = fallen.map((f) => ({ key: `rc${f.id}`, label: `Revive ${heroLabel(f.name)}`, sub: 'Back on their feet at half health', id: f.id }));
+    opts.push({ key: 'rch', label: 'Heal the party', sub: 'Every living hero recovers half their health' });
+    const w = Math.min(0.94 * L.roomArea.w, 260 * S * opts.length + 20 * S), h = 190 * S;
+    const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 0.5 * (L.roomArea.h - h), w, h);   // centred in the room, clear of the top bar
+    plate(this.g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
+    this.hit(r, 2, () => undefined);
+    this.texts.centered('rc.title', 'A quiet place to recover. Choose one:', new Rect(r.x, r.y + 4 * S, r.w, 26 * S), kBaseFontPx * 1.3 * S, lin(0.5, 0.95, 0.6));
+    const pad = 8 * S, bw = (r.w - pad * (opts.length + 1)) / opts.length, bh = r.h - 36 * S - pad;
+    opts.forEach((o, i) => {
+      const b = new Rect(r.x + pad + i * (bw + pad), r.y + 34 * S, bw, bh);
+      const hover = b.contains(this.mouse.x, this.mouse.y);
+      this.frame(b, lin(0.1, 0.09, 0.2), 0.95, hover, false);
+      this.texts.fit(`${o.key}.n`, o.label, new Rect(b.x + 8 * S, b.y + 8 * S, b.w - 16 * S, b.h * 0.3), kBaseFontPx * 1.4 * S, kTextLight);
+      this.wrap(`${o.key}.t`, o.sub, b.x + 10 * S, b.y + b.h * 0.42, b.w - 20 * S, kBaseFontPx * 1.1 * S, kTextDim);
+      this.hit(b, 3, () => { this.rm.chooseRecovery(o.id); this.sideDirty = true; });
+    });
   }
 
   private drawGearChoice(L: Layout, S: number): void {

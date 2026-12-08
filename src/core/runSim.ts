@@ -5,7 +5,6 @@ import type { CombatData } from './combatData';
 import { CombatSim, FightState, fightStateName } from './combatSim';
 import { lround } from './cstd';
 import { applyEssenceToSim, classAllowedStats } from './essenceApply';
-import { RoomType } from './floorGenerator';
 import type { MetaSave } from './metaSave';
 import { u64 } from './rng';
 import { RunBot } from './runBot';
@@ -71,9 +70,29 @@ export function exitRoomRevive(sim: CombatSim): number {
   return n;
 }
 
-/** After a won fight: a living Priest revives the fallen at 1 HP, except after the boss fight. */
-export function postFightRevive(sim: CombatSim, room: RoomType): number {
-  return room === RoomType.Boss ? 0 : sim.postWinRevive();
+/** Recovery room (director Dec 7): the party revives ONE fallen hero at this share of max health, or every living hero heals this share. PLACEHOLDERS. */
+export const kRecoveryReviveFraction = 0.5;
+export const kRecoveryHealFraction = 0.5;
+
+/** Ids of the fallen heroes, in party order. */
+export function fallenHeroes(sim: CombatSim): number[] {
+  return sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && !u.alive).map((u) => u.id);
+}
+
+/** A Recovery room: revive the fallen hero `reviveId`, or (undefined) heal every living hero. True when something happened. */
+export function recoveryRoom(sim: CombatSim, reviveId?: number): boolean {
+  if (reviveId !== undefined) return sim.reviveUnit(reviveId, kRecoveryReviveFraction, 'Recovery room revive');
+  for (const u of sim.getUnits()) {
+    if (u.enemy || u.summon || u.removed || !u.alive) continue;
+    const m = sim.mutableUnit(u.id)!;
+    m.hp = Math.min(sim.maxHp(m), m.hp + kRecoveryHealFraction * sim.maxHp(m));
+  }
+  return true;
+}
+
+/** What the bots and Auto do in a Recovery room: bring back the first fallen hero, else heal. */
+export function botRecovery(sim: CombatSim): boolean {
+  return recoveryRoom(sim, fallenHeroes(sim)[0]);
 }
 
 export function runResultsText(r: RunResults): string {
@@ -87,6 +106,7 @@ export function simulateBotRun(data: CombatData, meta: MetaSave, opt: RunSimOpti
     results: makeRunResults(), log: [], fights: 0, ranksBought: 0, essenceSpent: 0, exitRevived: 0,
   };
   const flow = new RunFlow(cloneRunConfig(opt.cfg));
+  flow.setRecoveryMode(true);
   const bot = new RunBot(opt.seed);
   let sim: CombatSim | undefined;
 
@@ -127,7 +147,6 @@ export function simulateBotRun(data: CombatData, meta: MetaSave, opt: RunSimOpti
         const k = sim.getUnit(fd.killer);
         if (k) killer = k.name;
       }
-      if (won) postFightRevive(sim, spec.room);
       flow.onFightFinished(won ? FightResult.Won : st === FightState.TimedOut ? FightResult.TimedOut : FightResult.Wiped, cause, killer);
       saveGold();
       if (won && flow.active()) {
@@ -150,6 +169,7 @@ export function simulateBotRun(data: CombatData, meta: MetaSave, opt: RunSimOpti
     const floorNo = flow.getRun().floorNumber;
     const e = flow.travel(c.node);
     if (e.kind === EntryKind.Exit && sim) out.exitRevived += exitRoomRevive(sim);
+    if (e.kind === EntryKind.Recovery) { if (sim) botRecovery(sim); flow.finishRecovery(); }
     saveGold();
     if (e.kind === EntryKind.Treasure || e.kind === EntryKind.Exit) {
       const n = flow.currentFloor().nodes[c.node];

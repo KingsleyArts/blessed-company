@@ -29,7 +29,7 @@ import { parseRunSave, serializeRunSave } from './runSave';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
-import { exitRoomRevive, partyHpFraction } from './runSim';
+import { exitRoomRevive, fallenHeroes, partyHpFraction, recoveryRoom } from './runSim';
 import { ModKind, ModSource } from './statResolver';
 import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, statUnlocked } from './temple';
 import { shippedEssenceConfig } from './essenceConfig';
@@ -403,6 +403,7 @@ export class RunManager {
     this.bossMults = debug ? { health: debug.bossHealthMult, damage: debug.bossDamageMult } : { health: 1, damage: 1 };
     this.stats.reset();
     this.flow.setGearChoice(this.opts.gearChoice);
+    this.flow.setRecoveryMode(true);
     this.flow.setChestMode(this.opts.treasureChest);
     this.flow.setCardMode(this.opts.cards);
     this.ensureMetaLoaded();
@@ -663,7 +664,7 @@ export class RunManager {
       t.fn();
     }
     if (this.pickWaiting()) return;   // director Nov 29: the game holds still while a card pick is open
-    if (this.flow.shopOpen()) return;   // the shop panel is open: nothing moves
+    if (this.flow.shopOpen() || this.flow.inRecovery()) return;   // the shop or recovery panel is open: nothing moves
     if (this.teleporting) {
       if (!this.paused) { this.teleporting.t += dt; if (this.teleporting.t >= this.teleportDelay) { this.teleporting = undefined; this.doTeleport(); } }
       return;
@@ -684,6 +685,36 @@ export class RunManager {
     }
     if (this.accumulator >= step) this.accumulator = 0;
     if (sim.finished()) this.finishFight();
+  }
+
+  // ------------------------------------------------------------------------------------------ Recovery rooms (director Dec 7)
+  /** The party stands in a Recovery room it has not used: the panel offers a revive for one fallen hero or a heal for everyone. */
+  inRecovery(): boolean { return this.flow.inRecovery(); }
+  recoveryFallen(): { id: number; name: string }[] {
+    return this.sim ? fallenHeroes(this.sim).map((id) => ({ id, name: this.sim!.getUnit(id)!.name })) : [];
+  }
+  /** Takes the recovery: revive the fallen hero `reviveId`, or heal the party when it is undefined. Auto never does this itself. */
+  chooseRecovery(reviveId?: number): boolean {
+    if (!this.flow.inRecovery()) return false;
+    if (this.sim) {
+      if (reviveId !== undefined && !fallenHeroes(this.sim).includes(reviveId)) return false;
+      recoveryRoom(this.sim, reviveId);
+      if (reviveId !== undefined) {
+        const u = this.sim.getUnit(reviveId)!;
+        this.despawnedParty.delete(u.name);
+        const slot = this.sim.getUnits().filter((o) => !o.enemy && !o.summon && !o.removed).findIndex((o) => o.id === reviveId);
+        const p = this.sim.partySlotPosition(Math.max(0, slot));
+        const m = this.sim.mutableUnit(reviveId)!;
+        m.x = p.x;
+        m.y = p.y;
+      }
+    }
+    this.flow.finishRecovery();
+    this.syncMeta();
+    this.notify(RunChange.MapChanged);
+    this.takeRunSave(true);
+    if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
+    return true;
   }
 
   // ------------------------------------------------------------------------------------------ the gold goblin's shop (director, Nov 29)
@@ -826,6 +857,7 @@ export class RunManager {
     this.bossMults = { health: 1, damage: 1 };
     const flow = this.newFlow();
     flow.setGearChoice(this.opts.gearChoice);
+    flow.setRecoveryMode(true);
     flow.setChestMode(this.opts.treasureChest);
     flow.setCardMode(this.opts.cards);
     flow.setShopMode(this.opts.shop && !vowEffects(this.meta).noShop);
@@ -982,7 +1014,7 @@ export class RunManager {
       this.startPendingFight();
       return false;
     }
-    if (this.pickWaiting() || this.flow.shopOpen()) return true;   // director Nov 29: Auto never chooses a card or buys; it waits for the player
+    if (this.pickWaiting() || this.flow.shopOpen() || this.flow.inRecovery()) return true;   // director Nov 29: Auto never chooses a card or buys; it waits for the player
     // Nov 14: the Auto button never spends Gold (buying upgrades stays the player's input); only the soak bot does.
     const choice = this.bot.choose(this.flow, this.sim ? partyHpFraction(this.sim) : 1.0, this.autoMode);
     if (choice.teleport) {
@@ -1172,7 +1204,7 @@ export class RunManager {
     let killer = '';
     if (won) {
       if (spec.room !== RoomType.Boss) {
-        if (sim.postWinRevive() === 0) this.despawnDeadParty();
+        this.despawnDeadParty();   // no free revive after a fight: the fallen wait for a Recovery room
       }
     } else {
       const fd = sim.getFirstDeath();
