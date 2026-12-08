@@ -19,9 +19,7 @@ export interface PortraitSlot { portrait: Rect; ability: Rect; whole: Rect; hp: 
 
 export interface Layout {
   topBar: Rect;
-  pause: Rect; speed: Rect; autoBtn: Rect;
-  /** The three auto-option buttons beside Auto (their jobs are wired later). */
-  autoOpts: Rect[];
+  pause: Rect; speed: Rect;
   /** The miracle column over the room's bottom-left corner: three buttons stacked, the vertical gauge beside them and the cast count under it. */
   healBtn: Rect; shieldBtn: Rect; smiteBtn: Rect;
   gauge: Rect; gaugeCount: Rect;
@@ -55,8 +53,6 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const bgap = 0.008 * h;
   const pause = new Rect(bx, by, bh * 1.25, bh);
   const speed = new Rect(pause.right() + bgap, by, bh * 2.2, bh);
-  const autoBtn = new Rect(speed.right() + bgap, by, bh * 2.2, bh);
-  const autoOpts = [0, 1, 2].map((k) => new Rect(autoBtn.right() + bgap * (k + 1) + k * bh * 1.1, by, bh * 1.1, bh));
 
   const barGap = 0.004 * h;
   const hpH = 0.014 * h;
@@ -103,7 +99,7 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const gw = bh * 0.34;
   const gauge = new Rect(mx + mw + bgap * 2.2, stackTop + bh * 0.3, gw, stackH - bh * 0.3);
   const gaugeCount = new Rect(gauge.x - bh * 0.3, gauge.bottom() + bgap * 0.4, gw + bh * 0.6, countH);
-  return { topBar, pause, speed, autoBtn, autoOpts, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, essence, roomArea, ascend, roomIndicator, portraitStrip, reservedRight, slots, slotCount };
+  return { topBar, pause, speed, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, essence, roomArea, ascend, roomIndicator, portraitStrip, reservedRight, slots, slotCount };
 }
 
 export function portraitAt(L: Layout, px: number, py: number): number {
@@ -126,7 +122,6 @@ export const kSpeedSteps = [1, 2, 4, 10];
 export class UiState {
   speedIndex = 0;
   paused = false;
-  autoOn = false;
   selected = 0;
   amountMode = 0;
   speedMultiplier(): number { return kSpeedSteps[Math.max(0, Math.min(3, this.speedIndex))]; }

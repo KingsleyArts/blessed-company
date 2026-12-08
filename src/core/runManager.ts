@@ -494,7 +494,7 @@ export class RunManager {
     cfg.swingBodyguard = new Map([['CrushingBlow', 600]]);   // director Nov 29 (DRAFT: 600 units): a tank near the marked hero takes the blow instead, highest threat first
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
     cfg.abilityReachMult = new Map([['Execute', 1.6]]);   // director Nov 28: Execute reaches 40% past melee (DRAFT) so an Assassin chasing a target just out of reach still casts
-    cfg.autoActives = this.auto;   // director Nov 23: heroes cast their actives by themselves only while Auto is on; otherwise the player taps them (castActives)
+    cfg.autoActives = true;   // director Dec 8: abilities are automatic by default (the player can still tap one: castActives)
     cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);   // director Nov 23, Barbarian passive Primal Fury: +30% attack speed and 20% lifesteal below half health (effect rows PrimalFury_1/2)
     cfg.tauntCastRange = 450;   // director Nov 28: Taunt casts when an enemy is within 450 (draft), not only in melee reach, so it lands before enemies reach the squishies
     cfg.holdCooldowns = true;   // director Nov 23: cooldown timers hold between rooms; the tank's Taunt is ready at the start of every room
@@ -1081,12 +1081,11 @@ export class RunManager {
     this.finishRun();
   }
 
-  /** What Auto optimizes (the HUD's shield / scales / swords buttons); balanced until chosen. */
+  /** Headless room-walking bot for tests (director Dec 8: the player-facing Auto button is gone; nothing in the HUD calls setAuto). */
   autoMode: AutoMode = 'balanced';
   setAutoMode(m: AutoMode): void { this.autoMode = m; }
 
   setAuto(on: boolean): void {
-    if (this.sim) this.sim.mutableConfig().autoActives = on && this.flow.active();
     if (on) {
       if (!this.flow.active() || this.auto) return;
       this.auto = true;
@@ -1233,9 +1232,9 @@ export class RunManager {
     return true;
   }
 
-  /** In the live game a fight room pauses first (not under Auto). True when it did. */
+  /** In the live game every fight room pauses first (director Dec 8: no Auto exception). True when it did. */
   private maybePlace(): boolean {
-    if (!this.placementOn || this.auto) return false;
+    if (!this.placementOn) return false;
     this.beginPlacement();
     return true;
   }

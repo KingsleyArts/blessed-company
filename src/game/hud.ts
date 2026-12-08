@@ -1,4 +1,4 @@
-// The combat HUD (UI/TolHud.cpp) drawn on the canvas: top bar (floor, room, Faith and Essence), pause / speed / Auto, the three miracle
+// The combat HUD (UI/TolHud.cpp) drawn on the canvas: top bar (floor, room, Faith and Essence), pause / speed, the three miracle
 // buttons and the Miracle Gauge, the mini-map with fog, the arrow pad and Teleport, the Essence menu, the portrait strip, the gear toast
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
 import { hexCorners, hexKey, sameHex, worldToHex, type Hex } from '../core/hexGrid';
@@ -6,7 +6,6 @@ import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, kDefaultHexRange, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
-import { kAutoModes } from '../core/runAuto';
 import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
@@ -299,7 +298,6 @@ export class Hud {
     this.viewH = h;
     if (this.ui.paused && !this.wasPaused) this.menu.open();
     this.wasPaused = this.ui.paused;
-    if (this.snap.runActive || this.snap.runEnded) this.ui.autoOn = this.snap.auto;
     const party = this.party();
     this.ui.clampSelection(party.length);
     this.layout = computeLayout(w, h, party.length);
@@ -311,7 +309,7 @@ export class Hud {
     this.refreshSidebar(dt);
     if (this.armed !== undefined && !this.rm.miracleReady(this.armed)) this.armed = undefined;
     if (this.armedGround !== undefined && !this.rm.groundAbilityReady(this.armedGround)) this.armedGround = undefined;
-    // The HUD owns the combat speed (0 while paused) and holds the Auto bot while paused.
+    // The HUD owns the combat speed (0 while paused).
     this.rm.setCombatSpeed(this.ui.effectiveSpeed());
     this.rm.setPaused(this.ui.paused);
     this.tunePush();
@@ -684,25 +682,8 @@ export class Hud {
     this.frame(L.speed, btn, 1, hov(L.speed), false);
     this.texts.centered('b.speed', `${this.ui.speedMultiplier()}x`, new Rect(L.speed.x, L.speed.y, L.speed.w * 0.72, L.speed.h), kBaseFontPx * 1.4 * S, kTextLight);
     this.triangle(L.speed.x + L.speed.w * 0.79, L.speed.y + L.speed.h / 2, L.speed.h * 0.11, 2, kTextLight);
-    const autoOn = this.ui.autoOn;
-    this.frame(L.autoBtn, autoOn ? 0x2d5a35 : 0x4a3d45, 1, hov(L.autoBtn), autoOn);
-    const dot = L.autoBtn.h * 0.11;
-    g.fillStyle(autoOn ? lin(0.3, 1, 0.4) : kHud.muted, 1).fillCircle(L.autoBtn.x + 0.3 * L.autoBtn.h, L.autoBtn.y + L.autoBtn.h / 2, dot);
-    this.texts.centered('b.auto', 'Auto', new Rect(L.autoBtn.x + 0.42 * L.autoBtn.h, L.autoBtn.y, L.autoBtn.w - 0.5 * L.autoBtn.h, L.autoBtn.h), kBaseFontPx * 1.35 * S, kTextLight);
-    // The three auto options (shield, scales, swords): drawn now, wired to their jobs next.
-    const optIcons: [IconName, number][] = [['shield', 0x9fc4ff], ['scales', 0xf1dc8c], ['swords', 0xffb070]];
-    L.autoOpts.forEach((r, k) => {
-      const on = this.rm.autoMode === kAutoModes[k];
-      this.frame(r, on ? 0x2d5a35 : btn, 1, hov(r), on);
-      icon(g, optIcons[k][0], r.x + r.w / 2, r.y + r.h / 2, r.h * 0.3, on ? optIcons[k][1] : lin(0.55, 0.52, 0.58));
-      this.hit(r, 1, () => this.rm.setAutoMode(kAutoModes[k]));
-    });
     this.hit(L.pause, 1, () => this.ui.togglePause());
     this.hit(L.speed, 1, () => this.ui.cycleSpeed(this.opts.testing ? 4 : 3));
-    this.hit(L.autoBtn, 1, () => {
-      if (this.snap.runActive) this.rm.setAuto(!this.snap.auto);
-      else this.ui.autoOn = !this.ui.autoOn;
-    });
     // Miracles and the gauge.
     const sim = this.sim();
     const gv = sim ? sim.getGauge().value() : 0;

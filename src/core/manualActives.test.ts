@@ -1,4 +1,4 @@
-// Director Nov 23: heroes cast their active abilities by themselves only while Auto is on; otherwise the player taps them (RunManager.castActives).
+// Director Dec 8: heroes cast their active abilities by themselves in the run (no Auto switch); a tap still casts one (RunManager.castActives).
 import { describe, expect, it } from 'vitest';
 import { RunManager, MemoryMetaStore, makeRunManagerOptions } from './runManager';
 import { data } from './combatTestKit';
@@ -6,16 +6,10 @@ import { defaultCombatConfig } from './combatSim';
 
 describe('manual actives in the run', () => {
   const newRm = () => new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ priestFromStart: true }));
-  it('autoActives follows Auto and a tap casts the Warrior active when Auto is off', () => {
+  it('abilities are automatic from the start of a run, with no Auto switch', () => {
     const rm = newRm();
     rm.startRunWithFights(3);
-    const sim = rm.getSim()!;
-    expect(rm.isAuto()).toBe(false);
-    expect(sim.config().autoActives).toBe(false);
-    rm.setAuto(true);
-    expect(sim.config().autoActives).toBe(true);
-    rm.setAuto(false);
-    expect(sim.config().autoActives).toBe(false);
+    expect(rm.getSim()!.config().autoActives).toBe(true);
   });
 });
 
