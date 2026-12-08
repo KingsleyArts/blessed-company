@@ -2029,6 +2029,22 @@ export class CombatSim {
     }
     return out;
   }
+  /** Intent lines for the party: the foe each living hero would pick first from where everyone stands now (no change to real targets). */
+  heroIntents(): { hero: UnitId; target: UnitId }[] {
+    const out: { hero: UnitId; target: UnitId }[] = [];
+    for (const u of this.units) {
+      if (u.enemy || !u.alive || u.removed || u.summon) continue;
+      if (this.foes(u).length === 0) continue;
+      const saved = u.target, savedForced = u.tauntForced;
+      u.target = kNoUnit;
+      this.updateTarget(u);
+      const t = u.target;
+      u.target = saved;
+      u.tauntForced = savedForced;
+      if (t !== kNoUnit) out.push({ hero: u.id, target: t });
+    }
+    return out;
+  }
   private updateTarget(u: Unit): void {
     const foes = this.foes(u);
     if (foes.length === 0) { u.target = kNoUnit; return; }

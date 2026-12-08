@@ -1440,25 +1440,28 @@ export class Hud {
     if (sel) outline(sel, lin(1, 0.95, 0.6), 0.2, lin(1, 1, 0.85), 1, 3.5);
     if (hover && inZone.has(hexKey(hover)) && this.placeSel && !taken.has(hexKey(hover))) outline(hover, lin(0.6, 1, 0.7), 0.4, lin(0.8, 1, 0.85), 1, 3);
     // Intent lines: each enemy's first target, an arrow from its feet to the hero's.
-    for (const it of this.rm.placementIntents()) {
+    const arrow = (it: { from: { x: number; y: number }; to: { x: number; y: number } }, col: number): void => {
       const a = this.room.project(it.from.x, it.from.y, 6), b = this.room.project(it.to.x, it.to.y, 6);
       const dx = b.x - a.x, dy = b.y - a.y, len = Math.max(1, Math.hypot(dx, dy)), ux = dx / len, uy = dy / len;
       const ex = b.x - ux * 18 * S, ey = b.y - uy * 18 * S, sx = a.x + ux * 18 * S, sy = a.y + uy * 18 * S;
-      if (len < 40 * S) continue;
-      this.gGridHi.lineStyle(2.5 * S, lin(1, 0.35, 0.3), 0.85);
+      if (len < 40 * S) return;
+      this.gGridHi.lineStyle(2.5 * S, col, 0.85);
       this.gGridHi.beginPath();
       this.gGridHi.moveTo(sx, sy);
       this.gGridHi.lineTo(ex, ey);
       this.gGridHi.strokePath();
-      this.gGridHi.fillStyle(lin(1, 0.35, 0.3), 0.9);
+      this.gGridHi.fillStyle(col, 0.9);
       this.gGridHi.fillTriangle(ex, ey, ex - ux * 11 * S - uy * 6 * S, ey - uy * 11 * S + ux * 6 * S, ex - ux * 11 * S + uy * 6 * S, ey - uy * 11 * S - ux * 6 * S);
-    }
+    };
+    for (const it of this.rm.placementIntents()) arrow(it, lin(1, 0.35, 0.3));
+    // Hero intents: a blue arrow from each hero to the enemy it would attack first.
+    for (const it of this.rm.placementHeroIntents()) arrow(it, lin(0.4, 0.7, 1));
     const w = Math.min(0.9 * L.roomArea.w, 620 * S), h = 44 * S;
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
-    this.texts.fit('pl.t', 'Place heroes on green hexes. Yellow: heroes. Arrows: first targets', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.texts.fit('pl.t', 'Place heroes on green hexes. Yellow: heroes. Red arrows: enemy first targets. Blue: hero first targets', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });

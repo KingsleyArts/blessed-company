@@ -282,6 +282,20 @@ describe('hex placement (director Dec 8)', () => {
     expect(rm.placementIntents()[0].hero).toBe(hero.name);
   });
 
+  it('hero intent lines match the targets the heroes take once the fight starts', () => {
+    const rm = start();
+    const sim = rm.getSim()!;
+    const lines = rm.placementHeroIntents();
+    expect(lines.length).toBeGreaterThan(0);
+    const expected = sim.heroIntents().map((i) => [i.hero, i.target]);
+    rm.confirmPlacement();
+    rm.tick(0.1);
+    for (const [h, t] of expected) {
+      const u = sim.getUnit(h)!;
+      expect(u.target).toBe(t);
+    }
+  });
+
   it('Start Fight begins the fight from the placed positions', () => {
     const rm = start();
     const [a] = rm.placementHeroes();
