@@ -39,7 +39,7 @@ export function readParams(search: string, debug = kDebugBuild): Params {
     boss: flag('boss', false),
     bossHp: Math.max(0.01, num('bossHp', 1)),
     bossDmg: Math.max(0, num('bossDmg', 1)),
-    enemyMult: Math.max(0.1, num('mult', 1.3)),
+    enemyMult: Math.max(0.1, num('mult', 1.1)),
     castTimes: flag('cast', true),
     testing: flag('test', debug),
     reset: flag('reset', false),
