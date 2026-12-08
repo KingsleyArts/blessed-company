@@ -123,7 +123,7 @@ Two slots per hero (weapon: Damage, armor: Health), permanent per class and slot
 ### Company Office
 A full-screen page between runs with tabs: Heroes, Equipment, Sanctum, Vows, Expedition Report and Settings.
 - **Sanctum:** Deeper Gauge (larger miracle gauge), Opening Blessing (free Essence picks at the start), stat unlocks that then grow with hero level, and Epic Essence unlocks.
-- **Vows:** optional difficulty modifiers unlocked by best floor (Hasted Foes, Iron Hide, No Shop, Heavy Blows, Fragile Faith). Each adds heat; heat raises Faith and XP, capped at double.
+- **Vows:** optional difficulty modifiers unlocked by best floor (Hasted Foes, Iron Hide, No Shop, Heavy Blows). Each adds heat; heat raises Faith and XP, capped at double.
 
 ### Persistence
 Save slots with an autosaved run in each, plus best floor, Faith, purchases, gear, hero XP, class upgrades, vows and settings. Settings has a two-tap reset-progress button.
