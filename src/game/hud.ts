@@ -1,6 +1,7 @@
 // The combat HUD (UI/TolHud.cpp) drawn on the canvas: top bar (floor, room, Faith and Essence), pause / speed / Auto, the three miracle
 // buttons and the Miracle Gauge, the mini-map with fog, the arrow pad and Teleport, the Essence menu, the portrait strip, the gear toast
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
+import { hexCorners, hexKey, sameHex, worldToHex, type Hex } from '../core/hexGrid';
 import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType, type Reward } from '../core/floorGenerator';
@@ -202,6 +203,8 @@ export class Hud {
   private g: Phaser.GameObjects.Graphics;
   private hits: Hit[] = [];
   private mouse = { x: -1, y: -1 };
+  /** Hex placement: the hero picked up (by a click or a drag) and whether the button is still down. */
+  private placeSel: { name: string; down: boolean } | undefined;
   private snap!: FloorSnapshot;
   private side: SidebarSnapshot | undefined;
   private previewCost: number[] = [];
@@ -356,7 +359,7 @@ export class Hud {
     this.drawGearToast(L, S);
     const picking = this.drawCardPick(L, S);
     if (!picking) this.drawGearChoice(L, S);
-    if (!picking && this.rm.getPendingGear().length === 0) { this.drawShop(L, S); this.drawRecovery(L, S); }
+    if (!picking && this.rm.getPendingGear().length === 0) { this.drawShop(L, S); this.drawRecovery(L, S); this.drawPlacement(L, S); }
     this.hideUnusedFaces();
   }
 
@@ -400,6 +403,7 @@ export class Hud {
     if (p.moved) this.essScroll = Math.max(0, Math.min(E.maxFirst, p.scroll0 - (y - p.y0) / Math.max(1, E.slotH)));
   }
   pointerUp(): void {
+    this.placementUp();
     const tp = this.tunePress;
     this.tunePress = undefined;
     this.tuneThumb = undefined;
@@ -441,6 +445,7 @@ export class Hud {
         return true;
       }
     }
+    if (this.placementDown(x, y)) return true;
     // Smite: a click anywhere in the room strikes there.
     if (!this.overlayOpen && this.armed !== undefined && miracleTargetsEnemy(this.armed) && this.layout.roomArea.contains(x, y)) {
       const gp = this.room.groundAt(x, y, 100);
@@ -1386,6 +1391,68 @@ export class Hud {
       this.wrap(`${o.key}.t`, o.sub, b.x + 10 * S, b.y + b.h * 0.42, b.w - 20 * S, kBaseFontPx * 1.1 * S, kTextDim);
       this.hit(b, 3, () => { this.rm.chooseRecovery(o.id); this.sideDirty = true; });
     });
+  }
+
+  /** Hex placement (director Dec 8): the room's hexes are drawn, the party's zone lit; the fight waits for the Start Fight button. */
+  private drawPlacement(L: Layout, S: number): void {
+    if (!this.rm.isPlacing() || !this.snap.runActive || this.snap.runEnded || this.overlayOpen) { this.placeSel = undefined; return; }
+    const g = this.g;
+    const zone = this.rm.placementZone();
+    const inZone = new Set(zone.map(hexKey));
+    const heroes = this.rm.placementHeroes();
+    const hover = this.hexAt(this.mouse.x, this.mouse.y);
+    const sel = this.placeSel ? heroes.find((h) => h.name === this.placeSel!.name)?.hex : undefined;
+    const outline = (h: Hex, fill: number, fa: number, line: number, la: number, w: number): void => {
+      const pts = hexCorners(h).map((p) => this.room.project(p.x, p.y, 2));
+      g.fillStyle(fill, fa);
+      g.lineStyle(w * S, line, la);
+      g.beginPath();
+      pts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
+      g.closePath();
+      if (fa > 0) g.fillPath();
+      g.strokePath();
+    };
+    for (const h of zone) outline(h, lin(0.3, 0.7, 0.4), 0.16, lin(0.5, 0.95, 0.6), 0.55, 1.5);
+    for (const h of this.rm.placementEnemies()) outline(h, lin(0.8, 0.2, 0.2), 0.14, lin(1, 0.45, 0.4), 0.6, 1.5);
+    for (const h of heroes) outline(h.hex, lin(0.4, 0.8, 1), 0.12, lin(0.55, 0.85, 1), 0.7, 1.5);
+    if (sel) outline(sel, lin(1, 0.9, 0.4), 0.3, lin(1, 0.92, 0.5), 1, 3);
+    if (hover && inZone.has(hexKey(hover)) && this.placeSel) outline(hover, lin(1, 0.9, 0.4), 0.28, lin(1, 0.92, 0.5), 1, 2.5);
+    const w = Math.min(0.9 * L.roomArea.w, 620 * S), h = 44 * S;
+    const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
+    plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
+    this.hit(r, 2, () => undefined);
+    const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
+    this.texts.fit('pl.t', 'Place your party: drag heroes onto the green hexes', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
+    this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
+    this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });
+  }
+
+  private hexAt(x: number, y: number): Hex | undefined {
+    if (!this.layout.roomArea.contains(x, y)) return undefined;
+    const gp = this.room.groundAt(x, y, 2);
+    return gp ? worldToHex(gp.x, gp.y) : undefined;
+  }
+
+  /** A press in the room while placing: picks up the hero on that hex, or sets the picked-up hero down on a zone hex. */
+  private placementDown(x: number, y: number): boolean {
+    if (!this.rm.isPlacing() || this.overlayOpen) return false;
+    const hex = this.hexAt(x, y);
+    if (!hex) return false;
+    const hero = this.rm.placementHeroes().find((h) => sameHex(h.hex, hex));
+    if (this.placeSel && !hero && this.rm.placeHero(this.placeSel.name, hex)) { this.placeSel = undefined; return true; }
+    if (hero) this.placeSel = { name: hero.name, down: true };
+    else this.placeSel = undefined;
+    return true;
+  }
+
+  private placementUp(): void {
+    const sel = this.placeSel;
+    if (!sel || !sel.down) return;
+    sel.down = false;
+    const hex = this.hexAt(this.mouse.x, this.mouse.y);
+    const from = this.rm.placementHeroes().find((h) => h.name === sel.name)?.hex;
+    if (hex && from && !sameHex(hex, from) && this.rm.placeHero(sel.name, hex)) this.placeSel = undefined;   // dropped on another hex; a click on its own hex keeps it picked up
   }
 
   private drawGearChoice(L: Layout, S: number): void {

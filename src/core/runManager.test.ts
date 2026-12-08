@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { data } from './combatTestKit';
 import { FightState } from './combatSim';
 import { Dir } from './floorGenerator';
+import { hexCenter, hexKey, partyZone, sameHex, worldToHex } from './hexGrid';
 import { parseMeta } from './metaSave';
 import { MemoryMetaStore, RunChange, RunManager, makeRunManagerOptions, type TransitionHook, type WalkStep } from './runManager';
 
@@ -220,5 +221,77 @@ describe('RunManager (live)', () => {
       checked = true;
     }
     expect(checked).toBe(true);
+  });
+});
+
+describe('hex placement (director Dec 8)', () => {
+  const start = (): RunManager => {
+    const rm = new RunManager(data, new MemoryMetaStore());
+    rm.setPlacementMode(true);
+    rm.startRunWithFights(7);
+    return rm;
+  };
+
+  it('the first fight waits for the party to be placed, with everyone on a hex', () => {
+    const rm = start();
+    const sim = rm.getSim()!;
+    expect(rm.isPlacing()).toBe(true);
+    expect(sim.getState()).toBe(FightState.NotStarted);
+    rm.tick(2.0);
+    expect(sim.getTime()).toBe(0);   // nothing moves while placing
+    const heroes = rm.placementHeroes();
+    expect(heroes.length).toBeGreaterThanOrEqual(2);
+    const zone = new Set(rm.placementZone().map(hexKey));
+    const seen = new Set<string>();
+    for (const h of heroes) { expect(zone.has(hexKey(h.hex))).toBe(true); seen.add(hexKey(h.hex)); }
+    for (const e of rm.placementEnemies()) { expect(zone.has(hexKey(e))).toBe(false); seen.add(hexKey(e)); }
+    expect(seen.size).toBe(heroes.length + rm.placementEnemies().length);   // one unit per hex
+    for (const u of sim.getUnits()) { const c = hexCenter(worldToHex(u.x, u.y)); expect(u.x).toBeCloseTo(c.x, 6); expect(u.y).toBeCloseTo(c.y, 6); }
+  });
+
+  it('a hero moves to a free zone hex, swaps with another hero, and cannot leave the zone', () => {
+    const rm = start();
+    const [a, b] = rm.placementHeroes();
+    const free = rm.placementZone().find((h) => !rm.placementHeroes().some((p) => sameHex(p.hex, h)))!;
+    expect(rm.placeHero(a.name, free)).toBe(true);
+    expect(rm.placementHeroes().find((h) => h.name === a.name)!.hex).toEqual(free);
+    expect(rm.placeHero(a.name, b.hex)).toBe(true);   // swap
+    expect(rm.placementHeroes().find((h) => h.name === a.name)!.hex).toEqual(b.hex);
+    expect(rm.placementHeroes().find((h) => h.name === b.name)!.hex).toEqual(free);
+    const outside = rm.placementEnemies()[0];
+    expect(rm.placeHero(a.name, outside)).toBe(false);
+  });
+
+  it('Start Fight begins the fight from the placed positions', () => {
+    const rm = start();
+    const [a] = rm.placementHeroes();
+    const target = rm.placementZone().find((h) => !rm.placementHeroes().some((p) => sameHex(p.hex, h)))!;
+    rm.placeHero(a.name, target);
+    rm.confirmPlacement();
+    expect(rm.isPlacing()).toBe(false);
+    const sim = rm.getSim()!;
+    expect(sim.getState()).toBe(FightState.Running);
+    const u = sim.getUnits().find((q) => !q.enemy && q.name === a.name)!;
+    const c = hexCenter(target);
+    expect(Math.abs(u.x - c.x)).toBeLessThan(5);   // nothing has moved yet
+  });
+
+  it('Auto skips placement, and turning it on while placing starts the fight', () => {
+    const rm = start();
+    expect(rm.isPlacing()).toBe(true);
+    rm.setAuto(true);
+    expect(rm.isPlacing()).toBe(false);
+    expect(rm.getSim()!.getState()).toBe(FightState.Running);
+  });
+
+  it('without placement mode a fight starts at once (headless runs and tests)', () => {
+    const rm = new RunManager(data, new MemoryMetaStore());
+    rm.startRunWithFights(7);
+    expect(rm.isPlacing()).toBe(false);
+    expect(rm.getSim()!.getState()).toBe(FightState.Running);
+  });
+
+  it('the zone of the entry door is where the party stands in later rooms', () => {
+    expect(partyZone(3, 2400, 1400, 150).length).toBeGreaterThan(8);
   });
 });

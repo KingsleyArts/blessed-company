@@ -57,9 +57,12 @@ Director Dec 7: rooms are framed like Hades. Each door shows the reward behind i
 - Armor and weapon upgrades earlier; sacrifice levels for effect sockets.
 - OPEN: socket cost, effect source.
 
-## Phase 9: Tactical combat
-- Unit abilities fire automatically; pause on entering a room to position; a button starts the fight; role-based target priority.
-- Leaning only, not decided.
+## Phase 9: Tactical combat (step 1 BUILT: hex grid and placement pause, awaiting director review)
+- Director Dec 8: threat cannot be solved without starting positions, so this phase starts with the grid.
+- Built: every fighting room has a pointy-top hex grid (`src/core/hexGrid.ts`, hex size 110, 25 hexes in the party zone). When the party has entered a fight room the game pauses: enemies stand on their hexes, the party's zone (the third of the room nearest the entry door) is lit, heroes are dragged (or clicked) onto free zone hexes, and Start Fight begins the fight. Placement only: once the fight runs, units move freely as before. Auto skips the pause (default formation); turning Auto on while placing starts the fight.
+- Headless runs, tests and the soak bot do not place (`setPlacementMode`, off by default; the live game turns it on), so soak pins did not move.
+- Placeholders: hex size, margin from the walls (enemyEdgeMargin), the one-third zone, enemies snapped to the nearest free hex outside the zone.
+- Still to do: role-based target priority; unit abilities firing automatically; deciding how threat uses the starting hexes.
 
 ## Not scheduled
 Story reduction, more dungeons and difficulty settings, rest of meta progression, goddess theme, and the 3D/Unity engine checkpoint (course releases 2026-12-22) are decided or opened separately. The checkpoint should happen before Phase 6.

@@ -7,6 +7,7 @@
 //     has walked in, and stages the next fight's enemies in the room meanwhile (StageNextFight / BeginStagedFight)
 //   * Auto: the bot walks the party room by room; it never spends Gold (only the soak bot does, Nov 14)
 //   * the saved meta through a MetaStore (the browser keeps it in localStorage); the Temple and the party picker between runs
+import { hexCenter, nearestFreeHex, partyZone, roomHexes, worldToHex, hexKey, sameHex, type Hex } from './hexGrid';
 import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
@@ -251,6 +252,10 @@ export class RunManager {
   private finishHandled = true;
   private staged = false;
   private entryDoor = -1;
+  /** Hex placement (director Dec 8): the live game turns it on; a fight room then pauses before it starts so the party can be placed. */
+  private placementOn = false;
+  private placing = false;
+  private zone: Hex[] = [];
   /** Bumped whenever unit ids are reused (new sim, PrepareNextFight): the view keys enemy visuals by (serial, id). */
   fightSerial = 0;
   /** Dead party units whose body is hidden until a revive (DespawnDeadParty). */
@@ -284,6 +289,7 @@ export class RunManager {
   isPaused(): boolean { return this.paused; }
   isTransitioning(): boolean { return this.transitioning; }
   isStaged(): boolean { return this.staged; }
+  isPlacing(): boolean { return this.placing; }
   getPartyEntry(): number { return this.entryDoor; }
   time(): number { return this.clock; }
   setTransitionHook(h: TransitionHook | undefined): void { this.hook = h; }
@@ -552,6 +558,78 @@ export class RunManager {
   private setPartyEntry(door: number): void {
     this.entryDoor = door;
     this.sim?.setPartyEntry(door);
+  }
+
+  // ------------------------------------------------------------------------------------------ hex placement (director Dec 8)
+  setPlacementMode(on: boolean): void { this.placementOn = on; }
+  /** The hexes the party may stand on while placing. */
+  placementZone(): readonly Hex[] { return this.zone; }
+  /** Where each living hero stands (in party order) while placing. */
+  placementHeroes(): { name: string; hex: Hex }[] {
+    const out: { name: string; hex: Hex }[] = [];
+    if (!this.sim) return out;
+    for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed && u.alive) out.push({ name: u.name, hex: worldToHex(u.x, u.y) });
+    return out;
+  }
+  placementEnemies(): Hex[] {
+    const out: Hex[] = [];
+    if (!this.sim) return out;
+    for (const u of this.sim.getUnits()) if (u.enemy && !u.removed && u.alive) out.push(worldToHex(u.x, u.y));
+    return out;
+  }
+
+  /** Snaps the room's enemies and the party onto hexes and holds the fight until confirmPlacement. */
+  private beginPlacement(): void {
+    const sim = this.sim!, cfg = sim.config();
+    this.zone = partyZone(this.entryDoor, cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin);
+    const inZone = new Set(this.zone.map(hexKey));
+    const enemyHexes = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin).filter((h) => !inZone.has(hexKey(h)));
+    const taken = new Set<string>();
+    for (const u of sim.getUnits()) {
+      if (!u.enemy || u.removed || !u.alive) continue;
+      const h = nearestFreeHex(u.x, u.y, enemyHexes, taken);
+      if (!h) continue;
+      taken.add(hexKey(h));
+      const m = sim.mutableUnit(u.id)!, p = hexCenter(h);
+      m.x = p.x;
+      m.y = p.y;
+    }
+    for (const u of sim.getUnits()) {
+      if (u.enemy || u.summon || u.removed || !u.alive) continue;
+      const h = nearestFreeHex(u.x, u.y, this.zone, taken);
+      if (!h) continue;
+      taken.add(hexKey(h));
+      const m = sim.mutableUnit(u.id)!, p = hexCenter(h);
+      m.x = p.x;
+      m.y = p.y;
+    }
+    this.placing = true;
+  }
+
+  /** Moves a hero to a hex of the party's zone; a hero already there swaps places. */
+  placeHero(name: string, hex: Hex): boolean {
+    const sim = this.sim;
+    if (!this.placing || !sim || !this.zone.some((h) => sameHex(h, hex))) return false;
+    const heroes = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
+    const me = heroes.find((u) => u.name === name);
+    if (!me) return false;
+    const from = worldToHex(me.x, me.y);
+    if (sameHex(from, hex)) return true;
+    const other = heroes.find((u) => u !== me && sameHex(worldToHex(u.x, u.y), hex));
+    const to = hexCenter(hex), back = hexCenter(from);
+    if (other) { const o = sim.mutableUnit(other.id)!; o.x = back.x; o.y = back.y; }
+    const m = sim.mutableUnit(me.id)!;
+    m.x = to.x;
+    m.y = to.y;
+    return true;
+  }
+
+  /** The Start Fight button: the fight begins with the party where it was placed. */
+  confirmPlacement(): void {
+    if (!this.placing) return;
+    this.placing = false;
+    this.beginFight();
+    this.afterFightBegan();
   }
 
   private beginFight(): void {
@@ -906,7 +984,7 @@ export class RunManager {
     return true;
   }
 
-  private stopTimers(): void { this.stepTimer = undefined; this.chest = undefined; this.teleporting = undefined; }
+  private stopTimers(): void { this.placing = false; this.stepTimer = undefined; this.chest = undefined; this.teleporting = undefined; }
 
   private canMoveManually(): boolean {
     if (!this.flow.active() || this.transitioning || this.flow.fightPending() || this.chest || this.teleporting) return false;
@@ -984,6 +1062,7 @@ export class RunManager {
     if (on) {
       if (!this.flow.active() || this.auto) return;
       this.auto = true;
+      if (this.placing) this.confirmPlacement();   // Auto takes the default formation
       if (!this.bot) this.bot = new RunBot(this.flow.getRun().seed);
       this.notify(RunChange.AutoChanged);
       if (!this.flow.fightPending()) this.scheduleStep(kAutoFirstStepDelay);
@@ -1092,7 +1171,7 @@ export class RunManager {
   }
 
   private startPendingFight(): boolean {
-    if (!this.flow.fightPending()) return false;
+    if (!this.flow.fightPending() || this.placing) return false;
     const spec = this.flow.pendingFightSpec();
     if (this.inFirstFight || !this.sim) {
       const sim = new CombatSim(this.data, spec.seed, this.combatConfig());
@@ -1107,24 +1186,36 @@ export class RunManager {
       this.despawnedParty.clear();
       this.staged = false;
       this.addWave(spec);
-      this.beginFight();
+      if (!this.maybePlace()) this.beginFight();
       this.inFirstFight = false;
     } else {
       const sim = this.sim;
       if (this.staged) {
-        this.beginFight();
+        if (!this.maybePlace()) this.beginFight();
       } else {
         if (sim.getState() === FightState.Running) return false;
         if (sim.getState() !== FightState.NotStarted) this.prepareNextFight();
         for (const e of spec.enemies) sim.addEnemy(e, spec.floor);
         this.addWave(spec);
-        this.beginFight();
+        if (!this.maybePlace()) this.beginFight();
       }
     }
+    if (this.placing) { this.notify(RunChange.RoomChanged); return true; }   // the fight waits for the Start Fight button
+    this.afterFightBegan();
+    return true;
+  }
+
+  /** In the live game a fight room pauses first (not under Auto). True when it did. */
+  private maybePlace(): boolean {
+    if (!this.placementOn || this.auto) return false;
+    this.beginPlacement();
+    return true;
+  }
+
+  private afterFightBegan(): void {
     this.pushEssenceToSim();   // ranks apply at the start of every fight (a character that just joined has zero ranks)
     this.applyDebugArrival();
     this.notify(RunChange.FightStarted);
-    return true;
   }
 
   /** Floor 10 debug start: heroes arrive at the loadout's health fraction and the miracle gauge at its fraction (once, after Essence and gear are on them). */

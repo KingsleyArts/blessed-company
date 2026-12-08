@@ -63,6 +63,7 @@ export class RunScene extends Phaser.Scene {
     this.store.migrateLegacy();
     if (this.params.reset) for (let i = 0; i < kSlotCount; ++i) this.store.erase(i);
     this.rm = new RunManager(data, this.store, makeRunManagerOptions({ enemyMult: this.params.enemyMult, castTimes: this.params.castTimes, priestFromStart: true, gearChoice: true, permanentGear: true, treasureChest: true, cards: true, shop: true }));
+    this.rm.setPlacementMode(true);   // fight rooms pause on a hex grid so the party can be placed (director Dec 8)
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());
     this.room = new RoomView(this.rm);
     this.rm.setTransitionHook(this.room);
