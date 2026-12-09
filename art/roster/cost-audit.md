@@ -65,4 +65,48 @@ Revised or rejected designs: ftr_01 (withdrawn approval, novice Warrior), ftr_04
 
 ## Phase Two
 
-Phase Two costs will be added as a separate section of this file, with the same split between measured and estimated figures.
+Scope: Phase Two (kits, passive engine, workbook and import, integration, sprites, portraits, VFX, review, tests), 2026-12-09,
+19:09-19:46 UTC (measured window; it ends with the Phase Two commits `2f6c95b` and `64ab04f`).
+Same method as Phase One: token counts read from the session transcripts (deduplicated by message id), priced at the same Opus 5.5 rates.
+
+### Totals (Phase Two only)
+
+| Item | Measured | API-equivalent estimate |
+|---|---|---|
+| Orchestrator model calls (Opus 5.5) | 167 | |
+| Orchestrator output tokens | 152,500 | $3.05 |
+| Orchestrator cache-read tokens | 37,620,666 | $7.52 |
+| Orchestrator 1-hour cache-write tokens | 501,396 | $4.01 |
+| Orchestrator uncached input tokens | 338 | $0.00 |
+| Code-review subagent (Opus 5.5), model calls | 41 | |
+| Subagent output / cache-read / 5-min cache-write tokens | 37,846 / 5,124,388 / 173,402 | $2.65 |
+| **Claude total, Phase Two** | | **$17.24** |
+| Codex images generated | 65 | covered by the ChatGPT plan, no per-image price |
+| Codex tokens | 1,321,120 | not priced (plan) |
+
+### Codex by asset kind
+
+| Kind | Images | Codex tokens |
+|---|---|---|
+| idle | 20 | 383,807 |
+| ko | 20 | 381,195 |
+| portrait | 20 | 449,612 |
+| vfx | 5 | 106,506 |
+
+Every image was accepted on its first generation (no regeneration). Each sprite, KO pose and portrait attached the approved Phase One sheet; no approved design was regenerated.
+
+### Cumulative
+
+| | Phase One | Phase Two | Total |
+|---|---|---|---|
+| Claude, API-equivalent estimate | $8.47 | $17.24 | $25.71 |
+| Codex images | 28 | 65 | 93 |
+| Codex tokens | 704,599 | 1,321,120 | 2,025,719 |
+
+### Not measured (estimates or gaps)
+
+- The context-compaction call partway through Phase Two writes no usage record to the transcript, so it is not counted. A summary of a context this size is roughly 150-200 k input tokens, about $0.60-0.80 if uncached (estimate).
+- The calls made after the measured window (writing this section and the final summary) are not counted: a handful of calls, under $1.50 by the per-call average above (estimate).
+- As in Phase One, nothing was billed per token: the session runs on a subscription and Codex on the ChatGPT plan. The dollar figures are what the same tokens would cost on the API.
+
+Compared with the Dragoon audit: Phase Two made 65 assets for 20 characters plus 5 class VFX in one pass. Cache reads are again the largest cost line (52% of the orchestrator estimate), because every call re-reads the long working context.
