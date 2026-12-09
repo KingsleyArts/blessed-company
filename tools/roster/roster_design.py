@@ -54,6 +54,11 @@ def prompt(m, cid):
     c = char(m, cid); d = c['design']; k = m['classes'][c['class']]
     pron = 'she' if c['gender'] == 'Female' else 'he'
     who = 'woman' if c['gender'] == 'Female' else 'man'
+    lin = d.get('lineage')
+    lineage_ref = (f"4. lineage.png: the design sheet of the {lin['hero']}, the hero this character grows into later in the game. "
+                   f"Draw the SAME PERSON as a novice: same face, hairstyle, hair colour, eye colour, skin tone and expression style, "
+                   f"and echo the {lin['hero']}'s colour scheme in simpler clothes. Do NOT copy the {lin['hero']}'s armour, robes, "
+                   f"weapon, halo or other advanced gear; use the basic class gear described below.\n") if lin else ''
     txt = f"""Use the built-in image generation tool (never drawing code, scripts or SVG). Make ONE image, landscape 3:2, saved as art_raw.png in the current directory.
 
 Task: an anime character design sheet for {c['name']}, an adult {who} ({d['age']}), a basic {k['name']} in a fantasy party-battler game. {d['description']}
@@ -62,7 +67,7 @@ Attached images, in order:
 1. sheet_raw.png: the house design sheet. Copy its LAYOUT, presentation, line weight, cel shading, finish and adult body proportions (about 7 heads tall). Do NOT copy that character.
 2. character-sheet-reference.webp: a second layout and rendering reference. Do NOT copy its character, outfit or colours.
 3. warrior_art.webp: a portrait already in the game. Match its anime finish.
-
+{lineage_ref}
 Layout: a large waist-up view on the left; a full-body turnaround (front, side, back) in a row at the top; four face expressions on the right (neutral, smiling, angry or determined, surprised); {k.get('sheetItems', 'the weapon')} drawn separately in the middle; two or three detail crops of the outfit at the lower right. Plain WHITE background. NO colour swatches, NO text, NO labels, NO frame or border, NO watermark, no floor or ground shadow.
 
 Rendering: clean anime cel shading, thin dark line, soft two-tone shadows, attractive modern anime character design.
@@ -85,8 +90,12 @@ Design rules:
 """
     p = work_dir(c) / 'prompt.txt'
     p.write_text(txt, encoding='utf-8')
+    attach = [Path(r).name for r in REFS]
     for r in REFS:
         shutil.copy(ROOT / r, p.parent / Path(r).name)
+    if lin:
+        shutil.copy(ROOT / lin['sheet'], p.parent / 'lineage.png'); attach.append('lineage.png')
+    (p.parent / 'attach.txt').write_text(' '.join(f'-i {a}' for a in attach), encoding='utf-8')
     print(p)
 
 
@@ -186,7 +195,10 @@ def approve(m, cid, note=''):
 def reject(m, cid, feedback, status):
     c = char(m, cid)
     if c['status'] == 'Approved':
-        sys.exit(f'{cid} is approved; changes need an explicit request')
+        if not feedback.startswith('DIRECTOR:'):
+            sys.exit(f'{cid} is approved; reopening it needs feedback starting with DIRECTOR: (an explicit request)')
+        (ROOT / c['approvedSheet']).unlink(missing_ok=True)
+        c['approvedSheet'] = None
     move_to_rejected(c); c['status'] = status; set_hist(c, status, feedback)
 
 

@@ -67,29 +67,33 @@
       "gender": "Male",
       "class": "fighter",
       "starter": true,
-      "status": "Approved",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/ftr_01_r1.png",
-      "approvedSheet": "art/roster/designs/approved/ftr_01.png",
+      "status": "Pending Review",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/ftr_01_r2.png",
+      "approvedSheet": null,
       "design": {
         "age": "adult, early twenties",
-        "hairstyle": "Short tousled hair with a cowlick at the crown and a few strands over the forehead",
-        "hairColor": "Chestnut brown",
-        "eyeShape": "Upturned, bright and wide",
-        "eyeColor": "Amber",
-        "skinTone": "Light tan",
-        "outfitColor": "Rust red",
-        "outfitVariant": "Long-sleeved rust-red padded gambeson tunic under a brown leather brigandine vest, dark brown trousers, frayed rust-red neckerchief",
-        "build": "Lean, athletic young man, average height",
-        "personality": "Earnest, brave, a little reckless; the company's first recruit",
-        "detail": "Small healed scar across the bridge of the nose",
-        "description": "The everyman who leads the company: an eager young swordsman in a patched rust-red gambeson and leather vest, sword and painted shield at the ready.",
+        "lineage": {
+          "hero": "Warrior",
+          "sheet": "art/roster/refs/warrior_sheet.png"
+        },
+        "hairstyle": "Short spiky, messy hair with a single upright strand on top and ragged bangs falling over the eyes (same cut as the Warrior)",
+        "hairColor": "Silver white",
+        "eyeShape": "Sharp and narrow, serious",
+        "eyeColor": "Crimson red",
+        "skinTone": "Tan",
+        "outfitColor": "Crimson",
+        "outfitVariant": "Black high-collared padded gambeson with brass buttons, a crimson cloth tabard panel hanging from the belt at the front, a short crimson shoulder mantle with a little grey fur trim at the collar, dark trousers. A small brass cross-star emblem on the chest. No plate armour beyond the class pauldron and knee cops.",
+        "build": "Broad-shouldered, athletic young man, average height",
+        "personality": "Stern, steady and protective; the novice who will one day become the company Warrior",
+        "detail": "A thin vertical scar across the right eye and cheek, like the Warrior",
+        "description": "The company Warrior before his plate and cape: a silver-haired, scarred young swordsman in a black gambeson with a crimson tabard and short fur-trimmed mantle.",
         "palette": {
-          "hair": "#7A4A2A",
-          "eyes": "#D08A2E",
-          "skin": "#E6B48E",
-          "outfit": "#A83A2A",
-          "outfit2": "#3E2C22",
+          "hair": "#D9D6DE",
+          "eyes": "#A3262E",
+          "skin": "#C99A72",
+          "outfit": "#8E1F2B",
+          "outfit2": "#24201F",
           "leather": "#6B4A32",
           "steel": "#A9B2BC",
           "brass": "#C9A24A"
@@ -98,12 +102,19 @@
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/ftr_01_r1.png",
-          "status": "Approved",
-          "feedback": "Approved r1. Neckerchief is drawn tan, not rust red; the art is the source of truth.",
+          "sheet": "art/roster/designs/rejected/ftr_01_r1.png",
+          "status": "Rejected",
+          "feedback": "DIRECTOR: approval withdrawn. Bram should look like a novice version of the Warrior currently in the game (silver-white hair, scar, red eyes, black/crimson/steel/gold scheme).",
           "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/ftr_01_r2.png",
+          "status": "Pending Review",
+          "feedback": ""
         }
-      ]
+      ],
+      "costNote": "r2 = novice Warrior"
     },
     {
       "id": "ftr_02",
@@ -334,33 +345,37 @@
     },
     {
       "id": "hlr_03",
-      "name": "Amara",
+      "name": "Solenne",
       "gender": "Female",
       "class": "healer",
       "starter": false,
       "status": "Pending Review",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/hlr_03_r1.png",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/hlr_03_r2.png",
       "approvedSheet": null,
       "design": {
-        "age": "adult, late twenties",
-        "hairstyle": "Long box braids tied half-up into a high bun, the rest falling past the shoulders, small gold cuffs on several braids",
-        "hairColor": "Dark brown",
-        "eyeShape": "Soft and round",
-        "eyeColor": "Hazel",
-        "skinTone": "Medium-deep brown",
-        "outfitColor": "Marigold",
-        "outfitVariant": "Cropped sleeveless marigold top with a bare midriff, long marigold wrap skirt with a high slit, beaded belt chain over the leather belt, bare arms with gold bangles",
-        "build": "Voluptuous and full-figured, medium height",
-        "personality": "Warm, motherly and loud-laughing; a midwife who treats the whole company like family",
-        "detail": "Gold bangles on both wrists and a small gold ear cuff",
-        "description": "A warm, voluptuous midwife with long box braids in a half-up bun, in a cropped marigold top and slit wrap skirt.",
+        "age": "adult, mid twenties",
+        "lineage": {
+          "hero": "Priestess",
+          "sheet": "art/roster/refs/priest_sheet.png"
+        },
+        "hairstyle": "Short messy bob with side-swept bangs over one eye (same cut as the Priestess)",
+        "hairColor": "Deep violet-black",
+        "eyeShape": "Half-lidded, calm",
+        "eyeColor": "Amber gold",
+        "skinTone": "Dark brown",
+        "outfitColor": "White",
+        "outfitVariant": "White sleeveless high-collared dress with a diamond cut-out over the chest and bare shoulders, detached white sleeves, a long skirt slit to the hip with one royal-blue front panel, white thigh-high stockings with a brown garter strap. Simple gold trim only, no halo, no veil.",
+        "build": "Curvy, voluptuous figure, medium height",
+        "personality": "Serene and devout with a quiet teasing streak; the acolyte who will become the company Priestess",
+        "detail": "Small brass cross-star drop earrings",
+        "description": "The Priestess before her halo and vestments: a dark-skinned acolyte with a violet-black bob and amber eyes, in a white high-collared dress with a blue panel under the healer's capelet.",
         "palette": {
-          "hair": "#3A2418",
-          "eyes": "#9A7A3A",
-          "skin": "#8A5A3A",
-          "outfit": "#E8A23A",
-          "outfit2": "#C8742A",
+          "hair": "#2A1E2E",
+          "eyes": "#E0A030",
+          "skin": "#5A3A28",
+          "outfit": "#F3EFE8",
+          "outfit2": "#3A4FA0",
           "cream": "#EFE6D2",
           "leather": "#7A5A3C",
           "brass": "#C9A24A"
@@ -369,7 +384,14 @@
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/hlr_03_r1.png",
+          "sheet": "art/roster/designs/rejected/hlr_03_r1.png",
+          "status": "Rejected",
+          "feedback": "DIRECTOR: slot replaced by the novice Priestess (the in-game Priestess as a beginner). Not a quality rejection of Amara.",
+          "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/hlr_03_r2.png",
           "status": "Pending Review",
           "feedback": ""
         }
@@ -525,7 +547,7 @@
     {
       "id": "rog_01",
       "name": null,
-      "gender": "Male",
+      "gender": "Female",
       "class": "rogue",
       "starter": true,
       "status": "Not Started",
@@ -564,7 +586,7 @@
     {
       "id": "rog_04",
       "name": null,
-      "gender": "Female",
+      "gender": "Male",
       "class": "rogue",
       "starter": false,
       "status": "Not Started",
@@ -700,6 +722,36 @@
       "measured": true,
       "source": "art/roster/work/hlr_04_r1/codex.log",
       "note": "Codex image generation, covered by the ChatGPT plan"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "fighter",
+      "id": "ftr_01",
+      "revision": 2,
+      "kind": "redesign (novice Warrior, approval withdrawn)",
+      "images": 1,
+      "codexTokens": 36101,
+      "measured": true,
+      "source": "art/roster/work/ftr_01_r2/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "healer",
+      "id": "hlr_03",
+      "revision": 2,
+      "kind": "replacement (novice Priestess, director slot change)",
+      "images": 1,
+      "codexTokens": 35942,
+      "measured": true,
+      "source": "art/roster/work/hlr_03_r2/codex.log"
     }
-  ]
+  ],
+  "lineagePlan": {
+    "ftr_01": "Warrior (art/roster/refs/warrior_sheet.png)",
+    "hlr_03": "Priestess (art/roster/refs/priest_sheet.png) - director 2026-12-09: replaces Amara, recruit slot; Elowen stays the Healer starter",
+    "cst_01": "Mage (art/roster/refs/mage_sheet.png) - Caster starter",
+    "rog_01": "Assassin (art/roster/refs/assassin_sheet.png) - director 2026-12-09: female starter; the one male Rogue is a recruit (rog_04)"
+  }
 }
