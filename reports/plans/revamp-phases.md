@@ -52,12 +52,11 @@ Director Dec 7: rooms are framed like Hades. Each door shows the reward behind i
 ## Phase 6: Roster, collecting and the death model (PLANNING, rethought Dec 9)
 Director: the old plan (roster of 8, random recruits) would lock a player out of heroes for good, so acquisition is redesigned first. 5 basic classes, 2 advanced classes each, 15 collectable heroes in all.
 - No roster cap. Only the party of 4 is capped; everyone else sits on a bench.
-- Heroes are individuals, not one-time class unlocks (director Dec 9: "never a class you own" ran dry after three recruits). Basic classes can be recruited again and again, so duplicates are allowed. Each Company Office visit offers 3 random basic classes; the player chooses one and pays Faith; a reroll costs Faith; a "Special order" buys a named basic class at a higher price, so luck never blocks a goal.
-- Advanced classes are the collection: a basic hero is promoted into one of its two advanced classes (the player chooses the branch) once that hero meets a milestone. Promotion converts the hero. A collection log tracks the 10 advanced classes. Needs approved base-class art (Phase 7).
-- Fresh save: one basic Fighter is owned; the first visit offers 3 random basic classes and the player takes 2 free; the first run goes out with three basics.
+- Basic classes: each Company Office visit offers 3 candidates drawn only from basic classes the player does not own yet, so every offer moves the collection forward. The player chooses one and pays Faith. A reroll costs Faith. A "Special order" buys any one named unowned basic class at a higher price, so luck can never block a goal.
+- Advanced classes: unlocked by a milestone (not chosen at random) with a choice of the two branches. Promotion needs approved base-class art (Phase 7).
 - Free basic recruit: if no one on the roster can go out, the office offers a level 1 adventurer for free, so a run can always start.
-- Death: a fallen hero can be revived in a Recovery room (stays). Heroes still down when the party gets home return injured and sit out the next run. A hero lost in a wipe is gone; a basic one is replaced by recruiting another, an advanced one by promoting a new hero.
-- OPEN: what a wipe costs (how many heroes are lost), Faith prices for recruits, rerolls and special orders, the promotion milestone.
+- Death: a fallen hero can be revived in a Recovery room (stays). Heroes still down when the party gets home return injured and sit out the next run. Heroes lost in a wipe go to a Fallen list and can be re-recruited for Faith, so a class is never out of reach.
+- OPEN: what a wipe costs (how many heroes are lost, re-recruit price), Faith prices for recruits, rerolls and special orders, the milestones for advanced classes.
 
 ## Phase 7: Basic adventurers and promotion
 - Fighter, healer, caster, rogue, archer upgrade into the current heroes. Needs approved base-class art (idle test made 2026-12-05, not approved).
