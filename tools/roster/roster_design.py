@@ -63,7 +63,7 @@ Attached images, in order:
 2. character-sheet-reference.webp: a second layout and rendering reference. Do NOT copy its character, outfit or colours.
 3. warrior_art.webp: a portrait already in the game. Match its anime finish.
 
-Layout: a large waist-up view on the left; a full-body turnaround (front, side, back) in a row at the top; four face expressions on the right (neutral, smiling, angry or determined, surprised); the weapon and shield drawn separately in the middle; two or three detail crops of the outfit at the lower right. Plain WHITE background. NO colour swatches, NO text, NO labels, NO frame or border, NO watermark, no floor or ground shadow.
+Layout: a large waist-up view on the left; a full-body turnaround (front, side, back) in a row at the top; four face expressions on the right (neutral, smiling, angry or determined, surprised); {k.get('sheetItems', 'the weapon')} drawn separately in the middle; two or three detail crops of the outfit at the lower right. Plain WHITE background. NO colour swatches, NO text, NO labels, NO frame or border, NO watermark, no floor or ground shadow.
 
 Rendering: clean anime cel shading, thin dark line, soft two-tone shadows, attractive modern anime character design.
 
@@ -79,7 +79,7 @@ The character (same person in every view):
 Class foundation shared by every {k['name']} (must appear exactly like this): {k['foundation']}
 
 Design rules:
-- {pron.capitalize()} is a beginning adventurer, not a seasoned knight: practical, light gear with no full plate, no helmet, no cape, no glowing effects. Leave room for later upgrades.
+- {pron.capitalize()} is a beginning adventurer, not a seasoned veteran: practical, light gear with no full plate, no helmet, no long cloak, no glowing effects. Leave room for later upgrades.
 - The outfit may be form-fitting or show skin as described; keep it a believable fantasy adventurer outfit that reads as a {k['name']}.
 - The face and hairstyle are clearly visible and identical in every view; the outfit colours match the hex values given.
 """

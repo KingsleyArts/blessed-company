@@ -2,7 +2,7 @@
   "schema": 1,
   "notes": "Character design approval manifest (Phase One). Source of truth for design status across sessions. Edit only through review rounds; render manifest.md with: python tools/roster/manifest.py render",
   "phase": "one",
-  "currentBatch": "fighter",
+  "currentBatch": "healer",
   "batchOrder": [
     "fighter",
     "healer",
@@ -26,13 +26,20 @@
         "steel": "#A9B2BC",
         "brass": "#C9A24A"
       },
-      "weapon": "Arming sword and round shield (shared)"
+      "weapon": "Arming sword and round shield (shared)",
+      "sheetItems": "the sword and the shield"
     },
     "healer": {
       "name": "Healer",
-      "foundation": "",
-      "palette": {},
-      "weapon": ""
+      "foundation": "Village-healer gear, not temple vestments (room left for promotion to the white-and-gold Priestess line). Shared: a short cream hooded capelet over the shoulders (hood down) fastened at the throat by a round brass sun-disc clasp, a brown leather belt carrying a herb pouch and two small corked glass vials of green tonic, a brown satchel strap worn across the body, soft brown leather boots. Shared weapon: a plain oak walking staff, about shoulder height, its top bent into an open hoop that holds a small pale green crystal, with a strip of white cloth wrapped below the head.",
+      "palette": {
+        "cream": "#EFE6D2",
+        "brass": "#C9A24A",
+        "leather": "#7A5A3C",
+        "crystal": "#9FD8B8"
+      },
+      "weapon": "Oak staff with a green crystal (shared)",
+      "sheetItems": "the staff and the sun-disc clasp"
     },
     "caster": {
       "name": "Caster",
@@ -193,10 +200,10 @@
       "gender": "Female",
       "class": "fighter",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/ftr_04_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/ftr_04.png",
       "design": {
         "age": "adult, early twenties",
         "hairstyle": "Long wavy twin tails tied with plum ribbons, side-swept fringe",
@@ -232,63 +239,184 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/ftr_04_r2.png",
-          "status": "Pending Review",
-          "feedback": "",
-          "note": "r1 art kept unchanged except the lower-right boot close-up, replaced by a hair ribbon detail cropped from the r1 waist-up view (scripted crop, no new generation)."
+          "status": "Approved",
+          "feedback": "Approved r2.",
+          "note": "r1 art kept unchanged except the lower-right boot close-up, replaced by a hair ribbon detail cropped from the r1 waist-up view (scripted crop, no new generation).",
+          "date": "2026-12-09"
         }
       ]
     },
     {
       "id": "hlr_01",
-      "name": null,
+      "name": "Elowen",
       "gender": "Female",
       "class": "healer",
       "starter": true,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/hlr_01_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, early twenties",
+        "hairstyle": "Very long hair in one loose side braid over the right shoulder, soft wispy fringe",
+        "hairColor": "Honey blonde",
+        "eyeShape": "Gentle, slightly downturned",
+        "eyeColor": "Warm brown",
+        "skinTone": "Light",
+        "outfitColor": "Sky blue",
+        "outfitVariant": "Long-sleeved sky-blue dress with a sweetheart neckline and a laced front, the long skirt split high at the front of the left thigh, white stockings",
+        "build": "Slender, soft curvy figure, medium height",
+        "personality": "Kind and a little shy; a village herbalist's apprentice who joined to keep the company alive",
+        "detail": "A small sprig of white flowers tucked into the braid",
+        "description": "The company's gentle first healer: a honey-blonde herbalist with a long side braid, in a sky-blue laced dress under the cream healer's capelet.",
+        "palette": {
+          "hair": "#E2B868",
+          "eyes": "#7A4E2E",
+          "skin": "#F7DCC6",
+          "outfit": "#7FB2DC",
+          "cream": "#EFE6D2",
+          "leather": "#7A5A3C",
+          "brass": "#C9A24A",
+          "crystal": "#9FD8B8"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/hlr_01_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "hlr_02",
-      "name": null,
+      "name": "Nerys",
       "gender": "Female",
       "class": "healer",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/hlr_02_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, mid twenties",
+        "hairstyle": "Long straight hime cut: blunt-cut side locks at the cheeks, hair down to the waist, eyebrow-length bangs parted in the middle",
+        "hairColor": "Jet black",
+        "eyeShape": "Upswept, cat-like",
+        "eyeColor": "Red-violet",
+        "skinTone": "Light olive",
+        "outfitColor": "Crimson",
+        "outfitVariant": "White wrap blouse with a deep V neckline and wide sleeves, crimson high-waisted corset skirt with tall slits on both sides, black thigh-high stockings",
+        "build": "Tall and slim, elegant, curvy",
+        "personality": "Cool, blunt and sharp-tongued; a battlefield surgeon who patches people up without sympathy",
+        "detail": "A thin red cord choker and a small mole under the left eye",
+        "description": "A tall, aloof battlefield medic with a long black hime cut and red-violet eyes, in a white wrap blouse and slit crimson skirt.",
+        "palette": {
+          "hair": "#16141A",
+          "eyes": "#A0305A",
+          "skin": "#EBC9A8",
+          "outfit": "#A3232E",
+          "outfit2": "#F4F1EA",
+          "cream": "#EFE6D2",
+          "leather": "#7A5A3C",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/hlr_02_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "hlr_03",
-      "name": null,
+      "name": "Amara",
       "gender": "Female",
       "class": "healer",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/hlr_03_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, late twenties",
+        "hairstyle": "Long box braids tied half-up into a high bun, the rest falling past the shoulders, small gold cuffs on several braids",
+        "hairColor": "Dark brown",
+        "eyeShape": "Soft and round",
+        "eyeColor": "Hazel",
+        "skinTone": "Medium-deep brown",
+        "outfitColor": "Marigold",
+        "outfitVariant": "Cropped sleeveless marigold top with a bare midriff, long marigold wrap skirt with a high slit, beaded belt chain over the leather belt, bare arms with gold bangles",
+        "build": "Voluptuous and full-figured, medium height",
+        "personality": "Warm, motherly and loud-laughing; a midwife who treats the whole company like family",
+        "detail": "Gold bangles on both wrists and a small gold ear cuff",
+        "description": "A warm, voluptuous midwife with long box braids in a half-up bun, in a cropped marigold top and slit wrap skirt.",
+        "palette": {
+          "hair": "#3A2418",
+          "eyes": "#9A7A3A",
+          "skin": "#8A5A3A",
+          "outfit": "#E8A23A",
+          "outfit2": "#C8742A",
+          "cream": "#EFE6D2",
+          "leather": "#7A5A3C",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/hlr_03_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "hlr_04",
-      "name": null,
+      "name": "Oren",
       "gender": "Male",
       "class": "healer",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/hlr_04_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, mid twenties",
+        "hairstyle": "Shoulder-length wavy hair tied in a low loose ponytail, a few strands framing the face",
+        "hairColor": "Sandy blond",
+        "eyeShape": "Calm, narrow, behind round wire spectacles",
+        "eyeColor": "Soft green",
+        "skinTone": "Fair with rosy cheeks",
+        "outfitColor": "Sage green",
+        "outfitVariant": "Knee-length sage-green buttoned coat with rolled sleeves over a cream shirt with an open collar, dark brown trousers tucked into the boots",
+        "build": "Tall and lanky man",
+        "personality": "Soft-spoken and bookish; a physician's son who reads anatomy texts by the campfire",
+        "detail": "Round brass wire spectacles and ink-stained fingers",
+        "description": "A tall, bookish physician with spectacles and a low sandy ponytail, in a sage-green coat with rolled sleeves.",
+        "palette": {
+          "hair": "#C9A66B",
+          "eyes": "#7FA97A",
+          "skin": "#F4D3BE",
+          "outfit": "#8FA77E",
+          "outfit2": "#4A3A2C",
+          "cream": "#EFE6D2",
+          "leather": "#7A5A3C",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/hlr_04_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "cst_01",
@@ -520,6 +648,58 @@
       "codexTokens": 0,
       "measured": true,
       "note": "Done by script from the r1 art; no image generation. Counts as revision work on a rejected panel."
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "healer",
+      "id": "hlr_01",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 35218,
+      "measured": true,
+      "source": "art/roster/work/hlr_01_r1/codex.log",
+      "note": "Codex image generation, covered by the ChatGPT plan"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "healer",
+      "id": "hlr_02",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 22884,
+      "measured": true,
+      "source": "art/roster/work/hlr_02_r1/codex.log",
+      "note": "Codex image generation, covered by the ChatGPT plan"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "healer",
+      "id": "hlr_03",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 19817,
+      "measured": true,
+      "source": "art/roster/work/hlr_03_r1/codex.log",
+      "note": "Codex image generation, covered by the ChatGPT plan"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "healer",
+      "id": "hlr_04",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 42683,
+      "measured": true,
+      "source": "art/roster/work/hlr_04_r1/codex.log",
+      "note": "Codex image generation, covered by the ChatGPT plan"
     }
   ]
 }
