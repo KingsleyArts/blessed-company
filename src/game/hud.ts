@@ -1,7 +1,7 @@
 // The combat HUD (UI/TolHud.cpp) drawn on the canvas: top bar (floor, room, Faith and Essence), pause / speed, the three miracle
 // buttons and the Miracle Gauge, the mini-map with fog, the arrow pad and Teleport, the Essence menu, the portrait strip, the gear toast
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
-import { hexCorners, hexKey, sameHex, worldToHex, type Hex } from '../core/hexGrid';
+import { hexCenter, hexCorners, hexKey, kHexSize, sameHex, worldToHex, type Hex } from '../core/hexGrid';
 import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, kDefaultAbilityHexRadius, kDefaultAbilityHexReach, kDefaultHexRange, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType, type Reward } from '../core/floorGenerator';
@@ -1410,6 +1410,16 @@ export class Hud {
       else outline({ q, r }, lin(1, 0.85, 0.15), 0.34, lin(1, 0.9, 0.3), 0.95, 2);
     }
     if (sel) outline(sel, lin(1, 0.95, 0.6), 0.2, lin(1, 1, 0.85), 1, 3.5);
+    // Positional passives (Dec 9): a light-blue ring on each hero a Shield Wall covers; under each hero whose passive depends on where
+    // they stand, its name in green while it works and grey while it does not.
+    let ai = 0;
+    for (const au of this.rm.placementAuras()) {
+      if (!au.owner) { outline(au.hex, lin(0.45, 0.8, 1), 0.22, lin(0.6, 0.9, 1), 1, 4); continue; }
+      const c = hexCenter(au.hex);
+      const p = this.room.project(c.x, c.y + kHexSize * 0.62, 2);
+      const tw = 170 * S, th = 18 * S;
+      this.texts.centered(`pa${ai++}`, au.label, new Rect(p.x - tw / 2, p.y - th / 2, tw, th), kBaseFontPx * 0.95 * S, au.on ? lin(0.6, 1, 0.65) : lin(0.7, 0.7, 0.7));
+    }
     if (hover && inZone.has(hexKey(hover)) && this.placeSel && !taken.has(hexKey(hover))) outline(hover, lin(0.6, 1, 0.7), 0.4, lin(0.8, 1, 0.85), 1, 3);
     // Intent lines: each enemy's first target, an arrow from its feet to the hero's.
     const arrow = (it: { from: { x: number; y: number }; to: { x: number; y: number } }, col: number): void => {
@@ -1436,7 +1446,7 @@ export class Hud {
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
-    this.texts.fit('pl.t', 'Place heroes on green hexes. Yellow: heroes. Red: enemy targets. Blue: hero targets. Purple: both', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.texts.fit('pl.t', 'Place heroes on green hexes. Red: enemy targets. Blue: hero targets. Light-blue ring: guarded by Shield Wall', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });

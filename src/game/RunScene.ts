@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { loadCombatData } from '../core/combatData';
 import { RunChange, RunManager, makeRunManagerOptions } from '../core/runManager';
-import { amountValue, formatResultLines } from '../core/uiText';
+import { amountValue, formatResultLines, type ResultLine } from '../core/uiText';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../data/generated';
 import { Overlay } from '../ui/overlay';
 import { TextPool } from './draw';
@@ -17,6 +17,7 @@ import { parseReport, serializeReport, type ExpeditionReport } from '../core/exp
 import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
 import { TipTracker, type TipContext } from '../core/helpTips';
 import { HelpTipView } from '../ui/helpTipView';
+import { CoachView } from '../ui/coachView';
 import { SlotStore, defaultSlotName, kSlotCount, kSlotsPerPage, type SlotInfo } from './saveSlots';
 import { Music } from './music';
 import type { Params } from './params';
@@ -39,6 +40,7 @@ export class RunScene extends Phaser.Scene {
   private hudTexts!: TextPool;
   private overlay!: Overlay;
   private tips!: HelpTipView;
+  private coach!: CoachView;
   private params!: Params;
   private store!: SlotStore;
   /** Play time not yet written to the slot card (seconds), and when it was last written. */
@@ -78,6 +80,7 @@ export class RunScene extends Phaser.Scene {
       quit: () => { this.writeSlotInfo(); this.rm.leaveRun(); this.showTitle(); },   // the run save stays in its slot; Continue picks it up
     });
     this.overlay = new Overlay(document.getElementById('ui-root')!);
+    this.coach = new CoachView(document.getElementById('ui-root')!, () => this.rm.tutorialRetry());
     this.tips = new HelpTipView(document.getElementById('ui-root')!, new TipTracker(loadDismissedTips()), saveDismissedTips);
     this.applyCamera();
     this.registry.events.on('changedata-dpr', () => this.applyCamera());
@@ -232,7 +235,7 @@ export class RunScene extends Phaser.Scene {
     const r = this.rm.getRunResults();
     if (r.valid) {
       const report: ExpeditionReport = {
-        victory: r.victory, lines: formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp),
+        victory: r.victory, lines: this.resultLines(),
         damage: r.damage, rooms: r.rooms,
       };
       if (slot !== undefined) {
@@ -251,7 +254,8 @@ export class RunScene extends Phaser.Scene {
     if (!t.valid) return;
     const report = this.currentReport();
     this.overlay.showTemple(t, this.hud.ui.amountMode, this.music.getVolume(), report, {
-      buy: (id) => { this.rm.templeBuy(id, amountValue(this.hud.ui.amountMode)); },
+      buy: (id) => this.rm.templeBuy(id, amountValue(this.hud.ui.amountMode)),
+      recruit: () => this.rm.getRecruitView(),
       amount: (m) => { this.hud.ui.amountMode = m; this.showTemple(); },
       newRun: () => this.newRun(),
       reset: () => {
@@ -303,11 +307,35 @@ export class RunScene extends Phaser.Scene {
   private showResults(): void {
     const r = this.rm.getRunResults();
     if (!r.valid) return;
-    const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp);
-    this.overlay.showResults(r.victory, lines, [
+    const lines = this.resultLines();
+    this.overlay.showResults(r.victory, lines, r.tutorial ? [
+      { label: 'Company Office', cls: 'go', onClick: () => this.showTemple() },
+    ] : [
       { label: 'Company Office', cls: 'blue', onClick: () => this.showTemple() },
       { label: 'New Run', cls: 'go', onClick: () => this.newRun() },
     ]);
+  }
+
+  /** The results card's lines: Training's own summary, or the run's lines plus Renown, permits and the fourth slot (company roster). */
+  private resultLines(): ResultLine[] {
+    const r = this.rm.getRunResults();
+    if (r.tutorial) {
+      return r.victory ? [
+        { label: 'Training complete', value: '', wide: false },
+        { label: '', value: 'Recruitment is open and your first recruitment permit is waiting in the Recruit tab.', wide: true },
+        { label: '', value: 'From now on, expeditions earn Renown, and Renown earns more permits.', wide: true },
+      ] : [{ label: 'Training left unfinished', value: '', wide: false }, { label: '', value: 'Begin it again from the Office whenever you are ready.', wide: true }];
+    }
+    const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp);
+    const rn = r.renown;
+    if (rn) {
+      lines.push({ label: 'Renown', value: `+${rn.gained}`, wide: false });
+      if (rn.lines.length > 0) lines.push({ label: '', value: rn.lines.join(', '), wide: true });
+      if (rn.permits > 0) lines.push({ label: 'Recruitment permits earned', value: `+${rn.permits}`, wide: false });
+      lines.push({ label: 'Next permit', value: `${rn.have} / ${rn.need} Renown`, wide: false });
+      if (rn.slotUnlocked) lines.push({ label: '', value: 'Milestone: a fourth party slot is open for good!', wide: true });
+    }
+    return lines;
   }
 
   /** What the first-run tips can see: the party screen, or an unpaused expedition with nothing over it. */
@@ -350,6 +378,7 @@ export class RunScene extends Phaser.Scene {
     if (!covered) this.hud.draw();
     this.overlay.setArea(area);
     this.tips.sync(this.tipContext());
+    this.coach.sync(this.rm.isTutorialRun() ? this.rm.tutorialView() : undefined, this.overlay.isOpen() || covered || this.hud.ui.paused, area);
     const run = this.rm.getFlow().getRun();
     this.music.update(this.rm.getFlow().active(), run.floorNumber);
     this.unitTexts.end();

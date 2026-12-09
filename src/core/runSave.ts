@@ -17,6 +17,9 @@ export interface RunCheckpoint {
   gauge: number;
   /** Group buffs (Dec 8): the three on offer, the ones running, and the offer generator's state. Absent in older saves. */
   groupBuffs?: { offers: (BuffOffer | null)[]; active: ActiveBuff[]; rng: bigint };
+  /** The best floor when the run began and whether it pays Renown (Dec 9). Absent in older saves. */
+  bestAtStart?: number;
+  renownOk?: boolean;
 }
 
 type Json = Record<string, unknown>;
@@ -28,6 +31,8 @@ export function serializeRunSave(cp: RunCheckpoint): string {
     flow: { ...f, seed: f.seed.toString(), gearRng: f.gearRng.toString(), ...(f.cards ? { cards: { ...f.cards, rng: f.cards.rng.toString() } } : {}) },
     units: cp.units,
     gauge: cp.gauge,
+    ...(cp.bestAtStart !== undefined ? { bestAtStart: cp.bestAtStart } : {}),
+    ...(cp.renownOk !== undefined ? { renownOk: cp.renownOk } : {}),
     ...(cp.groupBuffs ? { groupBuffs: { ...cp.groupBuffs, rng: cp.groupBuffs.rng.toString() } } : {}),
   });
 }
@@ -152,10 +157,14 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
       ...(Array.isArray(f.shopSold) && f.shopSold.length > 0 ? { shopSold: [...(f.shopSold as number[])] } : {}),
       ...(isInt(f.gems) && f.gems > 0 ? { gems: f.gems } : {}),
       ...(isInt(f.potions) && f.potions > 0 ? { potions: f.potions } : {}),
+      ...(isInt(f.elitesCleared) && f.elitesCleared > 0 ? { elitesCleared: f.elitesCleared } : {}),
+      ...(isInt(f.bossesCleared) && f.bossesCleared > 0 ? { bossesCleared: f.bossesCleared } : {}),
       ...(isPairList(f.buffs) && f.buffs.length > 0 ? { buffs: f.buffs.map(([k, v]) => [k, v] as [string, number]) } : {}),
     },
     units,
     gauge: r.gauge,
     ...(gb ? { groupBuffs: gb } : {}),
+    ...(isInt(r.bestAtStart) && r.bestAtStart >= 0 ? { bestAtStart: r.bestAtStart } : {}),
+    ...(isBool(r.renownOk) ? { renownOk: r.renownOk } : {}),
   };
 }

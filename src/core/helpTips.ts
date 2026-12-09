@@ -3,18 +3,18 @@
 
 /** The Company Office how-to-play panel: 4 lines at most, each short enough not to wrap on a phone. */
 export const kHowToPlayLines: readonly string[] = [
-  'Pick up to 4 heroes, then Begin Expedition.',
+  'Pick your party (3 slots, 4 after Floor 3), then Begin Expedition.',
   'Heroes fight alone. You choose the rooms.',
   "Clear a room, pick a door, reach the crystal, Ascend.",
-  'Spend Faith here. Clear floor 10 to win.',
+  'Spend Faith here; hire heroes with permits. Clear floor 10 to win.',
 ];
 
 export type TipId = 'party' | 'essence' | 'miracles' | 'crystal';
 
 export const kTips: Record<TipId, { title: string; text: string }> = {
-  party: { title: 'Choose your party', text: 'Pick a hero, then Add to Party. Up to 4 can go. Press Begin Expedition when you are ready.' },
+  party: { title: 'Choose your party', text: 'Pick a hero, then Add to Party. Three can go; clearing Floor 3 opens a fourth slot for good. Press Begin Expedition when you are ready.' },
   essence: { title: 'Essences', text: 'Pick 1 of 3. Essences change how your heroes fight, and last for this expedition only.' },
-  miracles: { title: 'Miracles', text: 'The gauge fills as your party fights. Tap a miracle, then tap a hero portrait (Heal, Shield) or the ground (Smite).' },
+  miracles: { title: 'Buffs', text: 'The gauge fills as your party fights. Tap a buff to spend the gauge on it; it works on its own once bought.' },
   crystal: { title: 'Doors and crystal', text: 'Clear a room to open its doors, then pick a door (the marker shows the room beyond). There is no way back. The last room of the floor holds the crystal: clear it and press Ascend.' },
 };
 

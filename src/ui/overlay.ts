@@ -3,7 +3,7 @@
 // Everything is built with DOM calls, never innerHTML with game text.
 import type { HeroSheet } from '../core/heroSheet';
 import { kActiveSlots } from '../core/roster';
-import type { TempleSnapshot } from '../core/runManager';
+import type { RecruitView, TempleSnapshot } from '../core/runManager';
 import type { ResultLine } from '../core/uiText';
 import type { FloorSizeDebug } from './debugMenu';
 import { buildTemple, buildTempleBackdrop, type TempleTab, type TempleView } from './temple';
@@ -56,7 +56,8 @@ export function button(label: string, onClick: () => void, cls = 'bc-btn'): HTML
 export interface Area { x: number; y: number; w: number; h: number }
 
 export interface TempleHandlers {
-  buy: (id: string) => void;
+  /** A Temple action by id (purchases, recruitment, notices); false when it was refused. */
+  buy: (id: string) => boolean;
   amount: (mode: number) => void;
   newRun: () => void;
   reset: () => void;
@@ -66,6 +67,8 @@ export interface TempleHandlers {
   party: () => string[];
   setParty: (heroes: string[]) => boolean;
   autoParty: () => string[];
+  /** Company roster: permits, the offer, slots and Training (undefined in the shipped-heroes mode). */
+  recruit?: () => RecruitView;
   /** Testing builds only. */
   floorSize?: FloorSizeDebug;
 }
@@ -103,6 +106,11 @@ export class Overlay {
   private current: HTMLElement | undefined;
   private area: Area = { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight };
   private resetArmedUntil = 0;
+  /** A Temple action waiting for its confirming second tap, until when, and the last action's feedback line. */
+  private armedId = '';
+  private armedUntil = 0;
+  private armTimer = 0;
+  private flash = '';
   private resetTimer = 0;
   /** What is up: none, the title screen, the run-over card, or the Temple. */
   kind: 'none' | 'title' | 'saves' | 'results' | 'temple' = 'none';
@@ -186,7 +194,12 @@ export class Overlay {
     if (this.kind !== 'temple') {
       this.templeTab = 'heroes';
       this.heroDraft = undefined;
+      this.flash = '';
+      this.armedId = '';
     }
+    const recruit = h.recruit?.();
+    if (performance.now() >= this.armedUntil) this.armedId = '';
+    const slots = recruit?.valid ? recruit.slots : kActiveSlots;
     const sameTab = this.kind === 'temple' && this.shownTab === this.templeTab;
     const scroll = sameTab ? this.templeScroller?.scrollTop ?? 0 : 0;
     const onHeroes = this.templeTab === 'heroes';
@@ -201,18 +214,34 @@ export class Overlay {
     const built = buildTemple({
       floorSize: h.floorSize, debug: h.floorSize !== undefined, snapshot: t, amountMode, volume, report, tab: this.templeTab, resetArmed: performance.now() < this.resetArmedUntil,
       heroes, heroPick: this.heroPick, party, wasWide: this.kind === 'temple' && this.shownTab === 'heroes',
+      recruit, armed: this.armedId, flash: this.flash,
     }, {
-      buy: h.buy,
+      buy: (id) => { this.flash = ''; h.buy(id); },
+      confirm: (id, done) => {
+        if (this.armedId !== id || performance.now() >= this.armedUntil) {   // first tap: arm, and disarm after 4 s
+          this.armedId = id;
+          this.armedUntil = performance.now() + 4000;
+          window.clearTimeout(this.armTimer);
+          this.armTimer = window.setTimeout(() => { if (this.kind === 'temple' && this.armedId === id) { this.armedId = ''; this.onRerender?.(); } }, 4050);
+          this.onRerender?.();
+          return;
+        }
+        this.armedId = '';
+        this.flash = h.buy(id) ? done : 'That could not be done right now.';
+        this.onRerender?.();
+      },
       amount: h.amount,
       newRun: h.newRun,
       volume: h.volume,
       tab: (tab) => {
         this.templeTab = tab;
         this.heroDraft = undefined;
+        this.flash = '';
+        this.armedId = '';
         this.onRerender?.();
       },
       pickHero: (cls) => { this.heroPick = cls; this.onRerender?.(); },
-      toggleHero: (cls) => saveParty(party.includes(cls) ? party.filter((x) => x !== cls) : party.length < kActiveSlots ? [...party, cls] : party),
+      toggleHero: (cls) => saveParty(party.includes(cls) ? party.filter((x) => x !== cls) : party.length < slots ? [...party, cls] : party),
       autoParty: () => saveParty(h.autoParty()),
       clearParty: () => { this.heroDraft = []; this.onRerender?.(); },
       reset: () => {

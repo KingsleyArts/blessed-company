@@ -5,13 +5,13 @@
 import type { HeroSheet } from '../core/heroSheet';
 import { kHowToPlayLines } from '../core/helpTips';
 import { kActiveSlots } from '../core/roster';
-import type { TempleItem, TempleSnapshot } from '../core/runManager';
+import type { RecruitCard, RecruitView, TempleItem, TempleSnapshot } from '../core/runManager';
 import type { ExpeditionReport } from '../core/expeditionReport';
 import { kReportCss, reportDamageBody } from './reportView';
 import { formatCount } from '../core/uiText';
 import { buildDebugMenu, type FloorSizeDebug } from './debugMenu';
 
-export type TempleTab = 'equipment' | 'heroes' | 'sanctum' | 'vows' | 'report' | 'settings';
+export type TempleTab = 'equipment' | 'heroes' | 'recruit' | 'sanctum' | 'vows' | 'report' | 'settings';
 
 export interface TempleView {
   snapshot: TempleSnapshot;
@@ -32,6 +32,11 @@ export interface TempleView {
   wasWide: boolean;
   /** Testing builds only. */
   floorSize?: FloorSizeDebug;
+  /** Company roster (Dec 9): permits, the offer, slots, Training and notices. Undefined in the shipped-heroes mode. */
+  recruit?: RecruitView;
+  /** The action waiting for its confirming second tap (spending permits, skipping Training), and the last action's feedback line. */
+  armed: string;
+  flash: string;
 }
 
 export interface TempleActions {
@@ -46,6 +51,8 @@ export interface TempleActions {
   toggleHero: (cls: string) => void;
   autoParty: () => void;
   clearParty: () => void;
+  /** First tap arms the action; a second tap within 4 s does it and shows `done` as feedback. */
+  confirm: (id: string, done: string) => void;
 }
 
 const kCss = `
@@ -263,6 +270,37 @@ const kCss = `
 .pt-btns { display: flex; flex-direction: column; gap: 0.3em; flex: none; }
 .tp-party .tp-go { margin-left: auto; font-size: clamp(14px, 3.4vh, 32px); flex: none; }
 .tp-go:disabled { filter: grayscale(0.85) brightness(0.7); cursor: default; }
+.pt-slot.locked { cursor: default; opacity: 0.8; }
+.pt-slot.locked svg { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); width: 28%; height: auto; color: var(--gold-dim); }
+.pt-slot .req { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 0.72em; color: #d6cbbd; }
+.nb-wrap { display: flex; flex-direction: column; gap: 0.5em; margin-bottom: 0.8em; font-size: clamp(12px, 2.3vh, 19px); }
+.nb-flash { padding: 0.45em 0.8em; color: #1c3a1e; background: linear-gradient(180deg, #d9f5c8, #a9dc93); border: 1px solid #e8ffd8; border-radius: 4px; }
+.nb-train { padding: 0.7em 0.9em; background: rgba(60, 34, 86, 0.95); border: 1.5px solid var(--gold); border-radius: 4px; }
+.nb-train h3 { margin: 0 0 0.3em; font-style: italic; font-weight: 400; color: #fbf3df; font-size: 1.3em; }
+.nb-train p { margin: 0 0 0.6em; color: #e8dcc6; line-height: 1.3; }
+.nb-btns { display: flex; gap: 0.6em; flex-wrap: wrap; }
+.nb-go, .nb-skip, .nb-ok, .rc-btn, .rc-draw { font-size: 1em; padding: 0.35em 0.9em; cursor: pointer; border-radius: 3px; }
+.nb-go, .rc-draw, .rc-btn { color: #2a1608; background: linear-gradient(180deg, #f6dc94, #d9ae4f); border: 1px solid #fbe3a0; }
+.nb-skip, .nb-ok { color: #f3ecdf; background: rgba(60, 36, 84, 0.95); border: 1px solid var(--gold-dim); }
+.nb-skip.armed, .rc-btn.armed, .rc-draw.armed { color: #fff; background: #8a5a12; border-color: #ffe08a; }
+.rc-btn:disabled, .rc-draw:disabled { cursor: default; color: #a39a90; background: rgba(50, 36, 60, 0.9); border-color: var(--gold-dim); }
+.nb-note { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; padding: 0.45em 0.8em; color: #fbf3df;
+  background: rgba(90, 60, 20, 0.92); border: 1px solid var(--gold); border-radius: 4px; }
+.rc-wrap { display: flex; flex-direction: column; gap: 0.6em; font-size: clamp(12px, 2.2vh, 18px); }
+.rc-head { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.rc-stat { padding: 0.25em 0.7em; background: rgba(50, 28, 70, 0.9); border: 1px solid var(--gold-dim); border-radius: 999px; color: #f3ecdf; }
+.rc-help { margin: 0; color: #d6cbbd; line-height: 1.3; }
+.rc-draw { align-self: flex-start; font-size: 1.15em; }
+.rc-offer, .rc-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr)); gap: 0.5em; }
+.rc-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.3em 0.6em; align-items: start; padding: 0.5em;
+  background: rgba(44, 24, 62, 0.92); border: 1px solid var(--gold-dim); border-radius: 4px; }
+.rc-card.offer { border: 2px solid var(--gold); box-shadow: 0 0 10px rgba(255, 220, 150, 0.35); }
+.rc-card.owned { opacity: 0.7; } .rc-card.locked { opacity: 0.55; }
+.rc-face { width: 3.4em; height: 3.4em; border-radius: 50%; border: 1px solid var(--gold-dim); grid-row: span 2; }
+.rc-words b { color: #fbf3df; } .rc-cls { margin-left: 0.5em; color: #e8c877; font-size: 0.85em; }
+.rc-pas { color: #d6cbbd; font-size: 0.85em; line-height: 1.25; margin-top: 0.15em; }
+.rc-card .rc-btn, .rc-card .rc-tag { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
+.rc-tag { font-size: 0.85em; color: #bfb4a6; padding: 0.25em; }
 @media (max-width: 900px) { .pt-words p { display: none; } }
 @media (max-width: 700px) { .hr-wrap { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .hr-art { display: none; } }
 @media (max-height: 480px) { .tp-brand p { max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
@@ -354,6 +392,7 @@ function ensureStyle(): void {
 
 const kTabs: { id: TempleTab; label: string; icon: string; title: string }[] = [
   { id: 'heroes', label: 'Heroes', icon: 'heroes', title: 'Heroes' },
+  { id: 'recruit', label: 'Recruit', icon: 'hero', title: 'Recruit: grow the company' },
   { id: 'equipment', label: 'Equipment', icon: 'equipment', title: 'Equipment' },
   { id: 'sanctum', label: 'Sanctum', icon: 'blessing', title: 'Sanctum: spend Faith on how expeditions begin' },
   { id: 'vows', label: 'Vows', icon: 'flame', title: 'Vows: a harder expedition pays more' },
@@ -451,7 +490,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
 
   // Tabs.
   const nav = el('nav', 'tp-nav');
-  for (const t of kTabs) nav.appendChild(btn(`tp-tab${t.id === v.tab ? ' on' : ''}`, () => a.tab(t.id), icon(t.icon), t.label));
+  for (const t of kTabs) if (t.id !== 'recruit' || v.recruit?.valid) nav.appendChild(btn(`tp-tab${t.id === v.tab ? ' on' : ''}`, () => a.tab(t.id), icon(t.icon), t.label));
 
   // The framed panel.
   const panel = el('section', 'tp-panel');
@@ -459,6 +498,8 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   title.append(icon('blessing'), kTabs.find((t) => t.id === v.tab)?.title ?? '');
   panel.appendChild(title);
   const scroller = el('div', `tp-scroll${wide ? ' heroes' : ''}`);
+  const top = officeBanners(v, a);
+  if (top) scroller.appendChild(top);
   scroller.appendChild(tabBody(v, a));
   panel.appendChild(scroller);
   const up = btn('tp-arrow up', () => scroller.scrollBy({ top: -scroller.clientHeight * 0.8, behavior: 'smooth' }), icon('up'));
@@ -477,7 +518,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
 
   // Begin Expedition (in the party bar on the Heroes tab).
   const foot = wide ? partyBar(v, a) : el('div', 'tp-foot');
-  if (!wide) foot.appendChild(goButton(a, true));
+  if (!wide) foot.appendChild(goButton(a, true, training(v)));
 
   root.append(head, nav, panel, foot);
   const settle = (): void => {
@@ -488,8 +529,105 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   return { root, scroller, refreshArrows, settle };
 }
 
-function goButton(a: TempleActions, enabled: boolean): HTMLButtonElement {
-  const b = btn('tp-go', () => { if (enabled) a.newRun(); }, icon('swords'), 'Begin Expedition', el('span', 'chev', '»'));
+const training = (v: TempleView): boolean => !!v.recruit?.valid && !v.recruit.trainingDone;
+const slotsOf = (v: TempleView): number => (v.recruit?.valid ? v.recruit.slots : kActiveSlots);
+
+const kNoticeText: Record<string, string> = {
+  tutorial: 'Training complete! Recruitment is open: visit the Recruit tab to hire your first new hero.',
+  permit: 'You earned a recruitment permit from your expeditions. Spend it in the Recruit tab.',
+  slot4: 'A fourth party slot is open for good. Bring four heroes on every expedition from now on.',
+};
+
+/** The Training welcome card (before Training is done), saved notices, and the last action's feedback, over every tab. */
+function officeBanners(v: TempleView, a: TempleActions): HTMLElement | undefined {
+  const r = v.recruit;
+  const box = el('div', 'nb-wrap');
+  if (v.flash) box.appendChild(el('div', 'nb-flash', v.flash));
+  if (r?.valid && !r.trainingDone) {
+    const card = el('div', 'nb-train');
+    card.append(el('h3', '', 'Welcome to the Company'),
+      el('p', '', 'Your first expedition is Training: five short rooms with Bram, Elowen and Liriel that teach placement, enemy targets, protecting your Caster, choosing targets, buffs and finishing a run. A lost fight can be retried. Finishing it opens recruitment and grants your first recruitment permit.'));
+    const row = el('div', 'nb-btns');
+    row.append(btn('nb-go', a.newRun, 'Begin Training'),
+      btn(`nb-skip${v.armed === 'SkipTraining' ? ' armed' : ''}`, () => a.confirm('SkipTraining', 'Training skipped. Recruitment is open and your first permit is granted.'),
+        v.armed === 'SkipTraining' ? 'Tap again to skip Training' : 'Skip Training'));
+    card.appendChild(row);
+    box.appendChild(card);
+  }
+  for (const n of r?.notices ?? []) {
+    const note = el('div', 'nb-note');
+    note.append(el('span', '', kNoticeText[n] ?? n), btn('nb-ok', () => a.buy(`Notice:${n}`), 'OK'));
+    box.appendChild(note);
+  }
+  return box.childElementCount > 0 ? box : undefined;
+}
+
+const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function recruitTile(c: RecruitCard, v: TempleView, a: TempleActions, inOffer: boolean): HTMLElement {
+  const r = v.recruit!;
+  const card = el('div', `rc-card ${c.state}${inOffer ? ' offer' : ''}`);
+  const face = el('span', 'rc-face');
+  face.style.background = `url("${heroArt(c.id, 'face')}") center / cover no-repeat, #3a2a4a`;
+  face.setAttribute('aria-hidden', 'true');
+  const words = el('div', 'rc-words');
+  words.append(el('b', '', c.name), el('span', 'rc-cls', c.classLabel), el('div', 'rc-pas', `${c.passiveName}: ${c.passiveText}`));
+  card.append(face, words);
+  if (c.state === 'owned') { card.appendChild(el('span', 'rc-tag', 'In the company')); return card; }
+  if (c.state === 'locked') { card.appendChild(el('span', 'rc-tag', c.lockText || 'Not met yet')); return card; }
+  const id = inOffer ? `RecruitPick:${c.id}` : `Recruit:${c.id}`;
+  const done = `${c.name} joined the company! Add them to your party on the Heroes tab.`;
+  let label: string, ok: boolean;
+  if (inOffer) { label = v.armed === id ? `Tap again: hire ${c.name}` : `Hire ${c.name}`; ok = true; }
+  else {
+    ok = c.canHire;
+    label = !ok ? (c.hireWhy === 'not enough permits' ? `Direct hire: ${plural(r.costDirect, 'permit')}` : c.hireWhy)
+      : v.armed === id ? `Tap again: spend ${plural(r.costDirect, 'permit')}` : `Direct hire: ${plural(r.costDirect, 'permit')}`;
+  }
+  const b = btn(`rc-btn${v.armed === id ? ' armed' : ''}`, () => { if (ok) a.confirm(id, done); }, label);
+  b.disabled = !ok;
+  card.appendChild(b);
+  return card;
+}
+
+/** The Recruit tab: permits and Renown, the saved standard offer (or the button that draws one), and every recruit. */
+function recruitBody(v: TempleView, a: TempleActions): HTMLElement {
+  const r = v.recruit;
+  const wrap = el('div', 'rc-wrap');
+  if (!r?.valid) return wrap;
+  const head = el('div', 'rc-head');
+  head.append(
+    el('div', 'rc-stat', `Permits: ${r.permits}`),
+    el('div', 'rc-stat', `Renown: ${r.renown} / ${r.renownNeed} to the next permit`),
+    el('div', 'rc-stat', `Company: ${r.owned} of ${r.total} heroes`),
+    el('div', 'rc-stat', r.slot4 ? `Party slots: ${r.slots} of ${r.maxSlots}` : `Party slots: ${r.slots} of ${r.maxSlots}. Clear Floor ${r.slotFloor} to open the fourth for good.`),
+  );
+  wrap.appendChild(head);
+  wrap.appendChild(el('p', 'rc-help', `Expeditions earn Renown for rooms, Elites, floors and new depths; Renown becomes permits. A standard recruitment costs ${plural(r.costStandard, 'permit')} and shows three candidates: hire one and the others go back to the pool. A direct hire picks exactly who you want for ${plural(r.costDirect, 'permit')}.`));
+  if (!r.trainingDone) {
+    wrap.appendChild(el('p', 'tp-empty', 'Recruitment opens once Training is finished (or skipped).'));
+  } else if (r.offer.length > 0) {
+    wrap.appendChild(el('p', 'tp-sub', 'Your candidates: choose one'));
+    const offer = el('div', 'rc-offer');
+    for (const c of r.offer) offer.appendChild(recruitTile(c, v, a, true));
+    wrap.appendChild(offer);
+  } else {
+    const id = 'RecruitDraw';
+    const b = btn(`rc-draw${v.armed === id ? ' armed' : ''}`, () => { if (r.canDraw) a.confirm(id, 'Three candidates have arrived. Choose one to hire.'); },
+      r.canDraw ? (v.armed === id ? `Tap again: spend ${plural(r.costStandard, 'permit')}` : `Standard recruitment: ${plural(r.costStandard, 'permit')}`)
+        : `Standard recruitment: ${r.drawWhy}`);
+    b.disabled = !r.canDraw;
+    wrap.appendChild(b);
+  }
+  wrap.appendChild(el('p', 'tp-sub', 'All heroes'));
+  const all = el('div', 'rc-all');
+  for (const c of r.cards) all.appendChild(recruitTile(c, v, a, false));
+  wrap.appendChild(all);
+  return wrap;
+}
+
+function goButton(a: TempleActions, enabled: boolean, train = false): HTMLButtonElement {
+  const b = btn('tp-go', () => { if (enabled) a.newRun(); }, icon('swords'), train ? 'Begin Training' : 'Begin Expedition', el('span', 'chev', '»'));
   b.disabled = !enabled;
   return b;
 }
@@ -582,11 +720,16 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
   let label = 'Add to Party';
   let ok = true;
   if (!h.owned) { label = h.note; ok = false; }
+  else if (training(v)) { label = 'Training party is fixed'; ok = false; }
   else if (inParty) label = 'Remove from Party';
-  else if (v.party.length >= kActiveSlots) { label = 'Party is full'; ok = false; }
-  const recruitable = !h.owned && (h.recruitCost ?? 0) > 0;   // a company recruit not hired yet: the button hires them for Faith
-  if (recruitable) { label = h.canRecruit ? `Recruit for ${formatCount(h.recruitCost!)} Faith` : `Recruit: ${formatCount(h.recruitCost!)} Faith needed`; ok = !!h.canRecruit; }
-  const act = btn(`hr-act${inParty ? ' rem' : ''}`, () => { if (!ok) return; if (recruitable) a.buy(`Recruit:${h.className}`); else a.toggleHero(h.className); }, label);
+  else if (v.party.length >= slotsOf(v)) { label = `Party is full (${slotsOf(v)} slots)`; ok = false; }
+  const recruitable = !h.owned && (h.recruitCost ?? 0) > 0;   // a company recruit not hired yet: a direct hire for permits
+  const hireId = `Recruit:${h.className}`;
+  if (recruitable) {
+    ok = !!h.canRecruit;
+    label = !ok ? `Hire: ${plural(h.recruitCost!, 'permit')} (Recruit tab)` : v.armed === hireId ? `Tap again: spend ${plural(h.recruitCost!, 'permit')}` : `Direct hire: ${plural(h.recruitCost!, 'permit')}`;
+  }
+  const act = btn(`hr-act${inParty ? ' rem' : ''}`, () => { if (!ok) return; if (recruitable) a.confirm(hireId, `${h.label} joined the company!`); else a.toggleHero(h.className); }, label);
   act.disabled = !ok;
   card.appendChild(act);
 
@@ -613,9 +756,18 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
 function partyBar(v: TempleView, a: TempleActions): HTMLElement {
   const bar = el('div', 'tp-party');
   const words = el('div', 'pt-words');
-  words.append(el('h3', '', 'Expedition Party'), el('p', '', 'Select up to 4 heroes for your next run.'));
+  const open = slotsOf(v), shown = v.recruit?.valid ? v.recruit.maxSlots : kActiveSlots;
+  words.append(el('h3', '', training(v) ? 'Training Party' : 'Expedition Party'),
+    el('p', '', training(v) ? 'Training uses Bram, Elowen and Liriel.' : `Select up to ${open} heroes for your next run.`));
   const slots = el('div', 'pt-slots');
-  for (let i = 0; i < kActiveSlots; ++i) {
+  for (let i = 0; i < shown; ++i) {
+    if (i >= open) {   // the fourth slot before it is earned: shown, locked, with what opens it
+      const s = el('div', 'pt-slot empty locked');
+      s.title = `Clear Floor ${v.recruit?.slotFloor ?? 3} to open this slot for good`;
+      s.append(el('span', 'ring'), icon('lock'), el('span', 'req', `Clear Floor ${v.recruit?.slotFloor ?? 3}`), el('span', 'n', String(i + 1)));
+      slots.appendChild(s);
+      continue;
+    }
     const cls = v.party[i];
     const h = cls === undefined ? undefined : v.heroes.find((x) => x.className === cls);
     const s = h ? btn('pt-slot', () => a.pickHero(h.className)) : el('div', 'pt-slot empty');
@@ -633,8 +785,8 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
     slots.appendChild(s);
   }
   const btns = el('div', 'pt-btns');
-  btns.append(btn('pt-btn', a.autoParty, 'Auto Party'), btn('pt-btn', a.clearParty, 'Clear Party'));
-  bar.append(words, slots, btns, goButton(a, v.party.length > 0));
+  if (!training(v)) btns.append(btn('pt-btn', a.autoParty, 'Auto Party'), btn('pt-btn', a.clearParty, 'Clear Party'));
+  bar.append(words, slots, btns, goButton(a, v.party.length > 0 || training(v), training(v)));
   return bar;
 }
 
@@ -665,6 +817,7 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
     return grid;
   }
   if (v.tab === 'heroes') return heroesBody(v, a);
+  if (v.tab === 'recruit') return recruitBody(v, a);
   if (v.tab === 'report') {
     const box = el('div', 'tp-rows');
     if (!v.report) {

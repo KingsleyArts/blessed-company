@@ -86,6 +86,9 @@ export interface FlowCheckpoint {
   gearRng: bigint;
   /** Gear found but not yet given to a hero (choice mode, director Nov 21); absent in older saves. */
   pendingGear?: PendingGear[];
+  /** Elite and boss rooms won so far (Renown, Dec 9); absent in older saves and when zero. */
+  elitesCleared?: number;
+  bossesCleared?: number;
   /** Roguelite cards (card mode only): the taken cards, picks waiting with their rare bonus, the offer on screen and the offer stream. */
   cards?: { taken: [string, string[]][]; bonus: number[]; kinds?: ('new' | 'rank')[]; ranks?: [string, number][]; offerKind?: 'new' | 'rank'; offer: string[]; rng: bigint };
   /** Shop stock already bought on this floor, by item index (absent in older saves). */
@@ -388,6 +391,8 @@ export class RunFlow {
       ...(this.gems > 0 ? { gems: this.gems } : {}),
       ...(this.buffs.size > 0 ? { buffs: [...this.buffs.entries()] } : {}),
       ...(this.potions > 0 ? { potions: this.potions } : {}),
+      ...(this.elitesCleared > 0 ? { elitesCleared: this.elitesCleared } : {}),
+      ...(this.bossesCleared > 0 ? { bossesCleared: this.bossesCleared } : {}),
     };
   }
 
@@ -429,6 +434,8 @@ export class RunFlow {
     this.floorKills = cp.floorKills;
     this.runKills = cp.runKills;
     this.roomsCleared = cp.roomsCleared;
+    this.elitesCleared = cp.elitesCleared ?? 0;
+    this.bossesCleared = cp.bossesCleared ?? 0;
     this.unsavedGold = 0;
     this.gems = Math.max(0, Math.floor(cp.gems ?? 0));
     this.potions = Math.min(this.cfg.potionMax, Math.max(0, Math.floor(cp.potions ?? 0)));

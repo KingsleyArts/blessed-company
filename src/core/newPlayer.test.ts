@@ -293,6 +293,23 @@ describe('save v4', () => {
   });
 });
 
+describe('review fixes', () => {
+  it('drops unknown or already-hired ids from a saved offer so recruitment never jams', () => {
+    const m = parseMeta(['TolMeta=4', 'faith=0', 'tutorial=1', 'recruits=ftr_02', 'recruitOffer=nobody|ftr_02|hlr_03', ''].join(String.fromCharCode(10))).meta;
+    expect(m.recruitOffer).toEqual(['hlr_03']);
+  });
+
+  it('a reset gets a new save seed (new offers)', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ companyRoster: true }));
+    rm.getRecruitView();
+    const before = rm.getMeta().saveSeed;
+    expect(before).not.toBe(0);
+    rm.resetProgressOnly();
+    expect(rm.getMeta().saveSeed).not.toBe(0);
+    expect(rm.getMeta().saveSeed).not.toBe(before);
+  });
+});
+
 describe('the Training expedition', () => {
   const liveish = () => new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ companyRoster: true, priestFromStart: true, cards: true, shop: true, gearChoice: true, permanentGear: true }));
   const play = (rm: RunManager, seconds: number): void => { rm.setCombatSpeed(8); for (let t = 0; t < seconds && rm.getFlow().active(); t += 1 / 30) rm.tick(1 / 30); };
@@ -368,6 +385,16 @@ describe('the Training expedition', () => {
     expect(rm.getHeroes().find((h) => h.className === pick)!.owned).toBe(true);
     expect(rm.setParty([pick, ...kStarterIds.slice(0, 2)])).toBe(true);
     expect(rm.setParty([pick, ...kStarterIds.slice(0, 3)])).toBe(false);   // three slots
+  });
+
+  it('Training never writes permanent gear into the save', () => {
+    const rm = liveish();
+    rm.startNewRun(3);
+    expect(rm.getFlow().getRun().floor.nodes.length).toBeGreaterThan(0);
+    const before = JSON.stringify([...rm.getMeta().gearLevels]);
+    rm.setAuto(true);
+    for (let i = 0; i < 30 * 600 && rm.getFlow().active(); i++) { rm.tick(1 / 30); if (rm.tutorialView()?.phase === 'failed') rm.tutorialRetry(); }
+    expect(JSON.stringify([...rm.getMeta().gearLevels])).toBe(before);
   });
 
   it('an abandoned Training pays nothing and Training stays ahead', () => {

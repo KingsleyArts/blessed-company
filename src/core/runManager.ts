@@ -7,7 +7,7 @@
 //     has walked in, and stages the next fight's enemies in the room meanwhile (StageNextFight / BeginStagedFight)
 //   * Auto: the bot walks the party room by room; it never spends Gold (only the soak bot does, Nov 14)
 //   * the saved meta through a MetaStore (the browser keeps it in localStorage); the Temple and the party picker between runs
-import { hexCenter, kHexSize, nearestFreeHex, partyZone, roomHexes, worldToHex, hexKey, sameHex, type Hex } from './hexGrid';
+import { hexCenter, hexDistance, kHexSize, nearestFreeHex, partyZone, roomHexes, worldToHex, hexKey, sameHex, type Hex } from './hexGrid';
 import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
@@ -151,6 +151,9 @@ export interface TutorialView {
   phase: 'place' | 'fight' | 'after' | 'failed';
   text: string;
 }
+
+/** Placement: a positional passive's state on a hex (Shield Wall cover, Steady Aim, Least Effort), so the player sees it before the fight. */
+export interface PlacementAura { hex: Hex; hero: string; label: string; on: boolean; owner: boolean }
 
 export interface SidebarRowView {
   stat: string;
@@ -417,7 +420,11 @@ export class RunManager {
     if (!this.noPayout() && floor > this.meta.bestFloor) {
       this.meta.bestFloor = floor;
       changed = true;
-      if (checkSlotUnlock(this.meta)) this.slotJustUnlocked = true;   // the fourth slot: saved now, shown on the HUD and in the Office
+      if (checkSlotUnlock(this.meta)) {   // the fourth slot: saved now, announced on the HUD, on the results card and in the Office
+        this.slotJustUnlocked = true;
+        this.lastGearDropText = 'Milestone: a fourth party slot is open for good!';
+        this.lastGearDropTime = this.clock;
+      }
     }
     if (changed) this.saveMeta();
     const drops = this.flow.consumeGearDrops();
@@ -460,6 +467,8 @@ export class RunManager {
 
   /** The best floor and the party when the run began (for the new-best XP bonus and who earns the XP). */
   private bestAtStart = 0;
+  /** This run pays Renown at its end (false for test starts past Floor 1 and the shop test room). Saved with the run. */
+  private renownOk = true;
   private runParty: string[] = [];
   /** What the last expedition paid each hero (for the results card). */
   private lastXp: { gained: number; levelUps: string[] } = { gained: 0, levelUps: [] };
@@ -494,7 +503,8 @@ export class RunManager {
     const priest = testSetup && this.nextRun.priest;
     const startFloor = testSetup ? this.nextRun.startFloor : 1;
     if (testSetup) this.nextRun = { startFloor: 1, priest: false };
-    if (debug) this.flow.setPermanentGear(undefined);   // levels found in a debug run live in the run only, never in the save
+    if (debug || this.tutorial) this.flow.setPermanentGear(undefined);   // levels found in a debug run or in Training live in the run only, never in the save
+    this.renownOk = startFloor === 1 && !this.armedShop;   // a test start past Floor 1 (or the shop test room) earns no Renown
     this.flow.start(seed, priest, startFloor);
     if (debug) applyFloor10Loadout(this.flow, debug);
   }
@@ -670,6 +680,38 @@ export class RunManager {
     for (const i of sim.heroIntents()) {
       const h = sim.getUnit(i.hero), e = sim.getUnit(i.target);
       if (h && e) out.push({ from: { x: h.x, y: h.y }, to: { x: e.x, y: e.y } });
+    }
+    return out;
+  }
+
+  /** Positional passives (Aura passives with an adjacency selector) as the party stands now: who a Fighter's Shield Wall covers, and
+   *  whether a hero that needs room (Steady Aim, Least Effort) has it. Read from the passive's own effect row, so new data rows work. */
+  placementAuras(): PlacementAura[] {
+    const out: PlacementAura[] = [];
+    const sim = this.sim;
+    if (!sim || !this.placing) return out;
+    const live = sim.getUnits().filter((u) => !u.removed && u.alive && !u.summon);
+    const heroes = live.filter((u) => !u.enemy), enemies = live.filter((u) => u.enemy);
+    const hx = (u: { x: number; y: number }): Hex => worldToHex(u.x, u.y);
+    const adj = (a: { x: number; y: number }, b: { x: number; y: number }): boolean => hexDistance(hx(a), hx(b)) === 1;
+    for (const h of heroes) {
+      for (const id of [this.data.findClassRow(h.name)?.PassiveId ?? '', characterById(h.name)?.PersonalPassiveId ?? '']) {
+        const p = passiveById(id);
+        if (!p || p.Trigger !== 'Aura') continue;
+        const eff = this.data.effects.find((e) => e.AbilityId === id);
+        if (!eff) continue;
+        if (eff.TargetSelector === 'AdjacentAllies') {
+          const cov = heroes.filter((o) => o !== h && adj(o, h));
+          for (const o of cov) out.push({ hex: hx(o), hero: o.name, label: p.Name, on: true, owner: false });
+          out.push({ hex: hx(h), hero: h.name, label: cov.length > 0 ? `${p.Name}: covers ${cov.length}` : `${p.Name}: no one beside him`, on: cov.length > 0, owner: true });
+        } else if (eff.TargetSelector === 'SelfIfNoEnemyAdjacent') {
+          const on = !enemies.some((e) => adj(e, h));
+          out.push({ hex: hx(h), hero: h.name, label: on ? p.Name : `${p.Name}: enemy beside`, on, owner: true });
+        } else if (eff.TargetSelector === 'SelfIfNoAllyAdjacent') {
+          const on = !heroes.some((o) => o !== h && adj(o, h));
+          out.push({ hex: hx(h), hero: h.name, label: on ? p.Name : `${p.Name}: needs room`, on, owner: true });
+        }
+      }
     }
     return out;
   }
@@ -1033,7 +1075,7 @@ export class RunManager {
       for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) units.push({ name: u.name, hp: u.hp, alive: u.alive });
     }
     const gauge = withUnits && this.sim ? this.sim.getGauge().value() : 0;
-    this.runSaveText = serializeRunSave({ flow: this.flow.checkpoint(), units, gauge, groupBuffs: { offers: this.buffOffers.map((o) => o ?? null), active: this.buffActive.map((b) => ({ ...b })), rng: this.buffRng.getState() } });
+    this.runSaveText = serializeRunSave({ flow: this.flow.checkpoint(), units, gauge, groupBuffs: { offers: this.buffOffers.map((o) => o ?? null), active: this.buffActive.map((b) => ({ ...b })), rng: this.buffRng.getState() }, bestAtStart: this.bestAtStart, renownOk: this.renownOk });
     this.notify(RunChange.RunSaved);
   }
 
@@ -1063,6 +1105,11 @@ export class RunManager {
       this.flow = this.newFlow();
       return false;
     }
+    // The best floor when the run began (saved with the run since Dec 9): without it every floor of a resumed run would count as new.
+    this.bestAtStart = cp.bestAtStart ?? this.meta.bestFloor;
+    this.renownOk = cp.renownOk ?? true;
+    this.tutorial = false;   // Training is never saved, so a saved run is never Training
+    this.lastRenown = undefined;
     this.bot = new RunBot(Number(cp.flow.seed % 2n ** 52n) || 1);
     this.auto = false;
     this.inFirstFight = false;
@@ -1447,7 +1494,8 @@ export class RunManager {
     if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
   }
 
-  /** Renown for what the expedition achieved (never for failing): rooms, elites, floors cleared, new best floors, bosses, victory. */
+  /** Renown for what the expedition achieved before it ended (however it ended): rooms, Elites, floors cleared, new best floors, bosses,
+   *  victory. Nothing is paid for the failure itself; an expedition that clears nothing earns nothing. */
   private awardRenown(r: RunResults): RenownResult {
     const c = kProgression, victory = r.outcome === RunOutcome.Victory;
     const floors = Math.max(0, r.floorReached - 1) + (victory ? 1 : 0);
@@ -1491,7 +1539,7 @@ export class RunManager {
       if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
       if (checkSlotUnlock(this.meta)) this.slotJustUnlocked = true;
       this.awardRunXp(r);
-      if (this.opts.companyRoster) this.lastRenown = this.awardRenown(r);
+      if (this.opts.companyRoster && this.renownOk && !this.shopDebugRun) this.lastRenown = { ...this.awardRenown(r), slotUnlocked: this.consumeSlotUnlock() };
       this.saveMeta();
       this.runSaveText = undefined;   // an ended run has nothing to continue
       this.notify(RunChange.RunSaved);
@@ -1847,7 +1895,7 @@ export class RunManager {
       out.push({
         className: cls, label: heroLabel(cls), role: roleLabel(row.RoleTag), owned, active: owned && rosterIsActive(this.meta, cls),
         note: owned ? '' : kLockedHeroes.includes(cls) ? heroLockNote : isCharacter(cls) ? recruitNote(cls) : roster ? 'Not owned yet' : 'Cannot be recruited yet',
-        recruitCost: owned ? 0 : kProgression.permitCostDirect, canRecruit: hireRefusal(this.meta, cls) === '',
+        recruitCost: owned || !this.opts.companyRoster ? 0 : kProgression.permitCostDirect, canRecruit: hireRefusal(this.meta, cls) === '',
         level: heroLevel(this.meta, cls), xp: (({ have, need, capped }) => ({ have, need, capped }))(heroXpProgress(this.meta, cls)),
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
@@ -1971,12 +2019,15 @@ export class RunManager {
   tutorialRetry(): boolean {
     if (!this.tutorial || this.tutorialFail === undefined || !this.flow.fightPending()) return false;
     this.tutorialFail = undefined;
+    const gauge = this.sim?.getGauge().value() ?? 0;   // the gauge the room began with comes back too (a lost fight drains nothing)
     this.sim = undefined;
     this.killSubSim = undefined;
     this.inFirstFight = true;
     this.finishHandled = true;
     this.placing = false;
     const ok = this.startPendingFight();
+    const g = (this.sim as CombatSim | undefined)?.getGauge();   // startPendingFight made a new one
+    if (g && gauge > g.value()) g.restore(gauge - g.value());
     this.notify(RunChange.RoomChanged);
     return ok;
   }
@@ -1987,6 +2038,7 @@ export class RunManager {
   resetProgressOnly(): void {
     this.ensureMetaLoaded();
     resetProgress(this.meta);
+    this.ensureSaveSeed();   // a fresh seed: a reset save does not see the same offers again
     this.saveMeta();
     this.notify(RunChange.MetaChanged);
   }

@@ -6,6 +6,7 @@ import { cTrim, parseLongStrict, strtod } from './cstd';
 import { fmtF } from './printf';
 import { legacyIsEmpty, legacyRefund, makeLegacy } from './legacyBlessings';
 import { kProgression } from './progression';
+import { characterById } from './characters';
 
 export interface MetaSave {
   /** Permanent currency, shown as FAITH, saved as "faith" (v1: "gold"). */
@@ -82,6 +83,7 @@ export function resetProgress(m: MetaSave): void {
   m.permitsEarned = 0;
   m.recruitOffer = [];
   m.recruitRolls = 0;
+  m.saveSeed = 0;
   m.notices = [];
   m.priestUnlocked = false;
   m.bestFloor = 0;
@@ -293,6 +295,8 @@ export function parseMeta(text: string): MetaParseResult {
     r.meta.gold = Math.min(kMetaMaxGold, r.meta.gold + legacyRefund(legacy));
     r.warnings.push('stat blessings refunded as Faith');
   }
+  // A saved offer keeps only real recruits not hired yet (a damaged or hand-edited save could otherwise block recruitment for good).
+  r.meta.recruitOffer = r.meta.recruitOffer.filter((id) => { const c = characterById(id); return !!c && !c.Starter && !r.meta.recruits.includes(id); });
   if (version < 4) migrateV3(r.meta);   // not a warning: nothing was wrong with the file
   r.ok = true;
   return r;
