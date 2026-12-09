@@ -49,3 +49,11 @@ export const kBasicClassFx: readonly BasicClassFx[] = [
   { ability: 'Backstab', strip: s('basic_rogue_stab', 148, 120, 6), at: 'target', seconds: 0.35, uuPerPx: 0.9 },
 ];
 export const kBasicClassFxByAbility = new Map(kBasicClassFx.map((e) => [e.ability, e] as const));
+
+// Roster basic-attack projectiles (director Dec 9): one still sprite per ranged class, drawn pointing right and turned toward the target in flight.
+// No cast animation (that waits for the 3D build). Keyed by the unit's basic class (Unit.kit).
+export const kBasicProjectiles: ReadonlyMap<string, { key: string; file: string }> = new Map([
+  ['BasicHealer', { key: 'fx_basic_healer_proj', file: 'assets/fx/basic_healer_proj.png' }],
+  ['BasicCaster', { key: 'fx_basic_caster_proj', file: 'assets/fx/basic_caster_proj.png' }],
+  ['BasicArcher', { key: 'fx_basic_archer_proj', file: 'assets/fx/basic_archer_proj.png' }],
+]);

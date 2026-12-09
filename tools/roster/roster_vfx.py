@@ -4,6 +4,9 @@ Usage:
   tools/roster/run_codex.sh vfx 5 vfx_fighter vfx_healer vfx_caster vfx_archer vfx_rogue
   python tools/roster/roster_vfx.py process           make_vfx.py -> public/assets/fx/basic_<class>_<name>.png, prints the strip table lines
   python tools/roster/roster_vfx.py contact           art/roster/assets/contact_vfx.png (each strip beside the closest shipped effect, rule X9)
+  python tools/roster/roster_vfx.py prompt-proj       basic-attack projectiles (one still frame each, pointing right): art/roster/assets/proj_<class>/
+  tools/roster/run_codex.sh proj 3 proj_healer proj_caster proj_archer
+  python tools/roster/roster_vfx.py process-proj      -> public/assets/fx/basic_<class>_proj.png (the game rotates it toward the target)
 Rules: Assignments/Assignment_7/style-guide.md part 2 (X1-X10)."""
 import os, subprocess, sys
 from PIL import Image
@@ -64,6 +67,40 @@ def process():
                            capture_output=True, text=True, cwd=ROOT)
         print(cls, (r.stdout or r.stderr).strip().splitlines()[-1] if (r.stdout or r.stderr) else r.returncode)
 
+# Basic-attack projectiles (director Dec 9: just the projectile as a visual indicator, no cast animation). class, height px, colours, the picture.
+PROJ = [
+    ('healer', 15, 'pale mint green, leaf green, cream white, one dark green outline',
+     'a small diamond-shaped green crystal shard of healing light flying to the right, with a short tapered tail of two leaf-green streaks behind it'),
+    ('caster', 16, 'violet, light lilac, white core, one dark purple outline',
+     'a small crackling arcane spark bolt flying to the right: a white-cored violet four-pointed star at the front with a short jagged violet tail behind it'),
+    ('archer', 8, 'ash-wood tan, steel grey arrowhead, white highlight, leaf green fletching, one dark brown outline',
+     'a single wooden arrow flying to the right, perfectly horizontal: steel arrowhead at the right end, straight ash shaft, green feather fletching at the left end'),
+]
+
+def prompt_proj():
+    for cls, h, colours, picture in PROJ:
+        d = os.path.join(ASSETS, f'proj_{cls}'); os.makedirs(d, exist_ok=True)
+        text = f"""Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as proj_raw.png.
+Background: one flat pure magenta colour (#FF00FF) everywhere. No text, labels, frame lines or grid.
+
+Subject: ONE projectile for a 2D pixel-art fantasy game (the {cls} class's basic attack): {picture}.
+It points exactly to the RIGHT and is centred in the image, large (filling about two thirds of the image width), with magenta margins on every side.
+Colours (at most 6 flat colours plus the outline): {colours}.
+
+Style rules (strict): pixel art with hard crisp edges; every area one flat colour; no gradients, blur, soft shadow, glow, haze, smoke, sparks or particles;
+a single dark outline. Match the finish of attached image 1, a projectile already in the game (shown on transparency).
+"""
+        open(os.path.join(d, 'prompt_proj.txt'), 'w', encoding='utf-8').write(text)
+        open(os.path.join(d, 'attach_proj.txt'), 'w').write('-i ' + os.path.relpath(os.path.join(FX, 'arcane_proj.png'), d).replace(os.sep, '/'))
+        print(cls, 'projectile prompt written')
+
+def process_proj():
+    for cls, h, *_ in PROJ:
+        raw = os.path.join(ASSETS, f'proj_{cls}', 'proj_raw.png')
+        if not os.path.exists(raw): print(cls, 'no raw yet'); continue
+        r = subprocess.run([sys.executable, os.path.join(TOOLS, 'make_vfx.py'), raw, f'basic_{cls}_proj', '1', FX, '--height', str(h)], capture_output=True, text=True, cwd=ROOT)
+        print(cls, (r.stdout or r.stderr).strip().splitlines()[-1])
+
 def contact():
     rows = []
     for cls, ability, name, n, h, pivot, where, ref, *_ in VFX:
@@ -79,4 +116,4 @@ def contact():
     path = os.path.join(ASSETS, 'contact_vfx.png'); out.save(path); print(path)
 
 if __name__ == '__main__':
-    {'prompt': prompt, 'process': process, 'contact': contact}[sys.argv[1]]()
+    {'prompt': prompt, 'process': process, 'contact': contact, 'prompt-proj': prompt_proj, 'process-proj': process_proj}[sys.argv[1]]()

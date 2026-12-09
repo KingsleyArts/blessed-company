@@ -1,0 +1,9 @@
+Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as proj_raw.png.
+Background: one flat pure magenta colour (#FF00FF) everywhere. No text, labels, frame lines or grid.
+
+Subject: ONE projectile for a 2D pixel-art fantasy game (the caster class's basic attack): a small crackling arcane spark bolt flying to the right: a white-cored violet four-pointed star at the front with a short jagged violet tail behind it.
+It points exactly to the RIGHT and is centred in the image, large (filling about two thirds of the image width), with magenta margins on every side.
+Colours (at most 6 flat colours plus the outline): violet, light lilac, white core, one dark purple outline.
+
+Style rules (strict): pixel art with hard crisp edges; every area one flat colour; no gradients, blur, soft shadow, glow, haze, smoke, sparks or particles;
+a single dark outline. Match the finish of attached image 1, a projectile already in the game (shown on transparency).

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { artKeys, kThemes } from '../ui/roomTheme';
 import { enemyKoTextureKey, enemyTextureKey, heroFaceKey, heroKoTextureKey, heroTextureKey, kEnemyKoNames, kEnemySpriteNames, kHeroKoClasses, kHeroSpriteClasses, kSpiritTextures, spiritTextureKey } from './heroMotion';
 import { goblinFrames } from './unitView';
-import { kExecuteStrips, kShieldStrips, kTauntStrips, kSearingStrips, kArcaneStrips, kDiveStrips, kBasicClassFx } from './executeFxAssets';
+import { kExecuteStrips, kShieldStrips, kTauntStrips, kSearingStrips, kArcaneStrips, kDiveStrips, kBasicClassFx, kBasicProjectiles } from './executeFxAssets';
 
 /** Loads what exists of the optional art and music (public/assets/vendor, copied by `npm run assets`), then starts the run scene.
  *  Missing files are skipped: the goblin falls back to a cube and the game plays silent. */
@@ -45,6 +45,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('fx_group_heal', `${import.meta.env.BASE_URL}assets/fx/group_heal.png`, { frameWidth: 384, frameHeight: 415 });   // the Priestess's Healing Chorus, 8 frames left to right, top to bottom
     this.load.spritesheet('fx_arcane_bloom', `${import.meta.env.BASE_URL}assets/fx/arcane_bloom.png`, { frameWidth: 384, frameHeight: 430 });   // Arcane Bloom, 8 frames left to right, top to bottom
     for (const e of [...kExecuteStrips, ...kShieldStrips, ...kTauntStrips, ...kSearingStrips, ...kArcaneStrips, ...kDiveStrips, ...kBasicClassFx.map((f) => f.strip)]) this.load.spritesheet(e.key, `${import.meta.env.BASE_URL}${e.file}`, { frameWidth: e.w, frameHeight: e.h });   // Execute: reticle, slash(es) and ground effect, base and Blade Dance
+    for (const p of kBasicProjectiles.values()) this.load.image(p.key, `${import.meta.env.BASE_URL}${p.file}`);   // roster basic-attack projectiles
     for (const k of ['goblin_shop', 'anvil']) this.load.image(`npc_${k}`, `${import.meta.env.BASE_URL}assets/npc/${k}.png`);   // the gold goblin shopkeeper (an NPC, never an enemy) and her anvil
     for (const name of kEnemySpriteNames) {
       this.load.image(enemyTextureKey(name), `${import.meta.env.BASE_URL}assets/enemies/${name.toLowerCase()}_sprite.png`);

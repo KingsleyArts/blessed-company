@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
-import { kBasicClassFxByAbility, kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey, type BasicClassFx } from './executeFxAssets';
+import { kBasicClassFxByAbility, kBasicProjectiles, kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey, type BasicClassFx } from './executeFxAssets';
 import { kArcaneStripByKey, kDiveStripByKey, kSearingStripByKey } from './executeFxAssets';
 import { arcaneCastFrame, arcaneImpactFrame, arcaneProjFrame, kArcaneFps, kArcaneVfx } from '../core/arcaneVfx';
 import { kSearingVfx, searingCastFrame, searingImpactFrame, searingTravelFrame } from '../core/searingVfx';
@@ -122,6 +122,8 @@ export class UnitView {
   private classFx: { fx: BasicClassFx; unit: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
   private classFxPending = new Map<number, BasicClassFx>();
   private classFxSim: CombatSim | undefined;
+  /** Roster basic-attack projectile sprites in flight, by projectile id. */
+  private projImgs = new Map<number, Phaser.GameObjects.Image>();
   /** Priestess Searing Light: a casting effect per Priestess, a fireball per projectile in flight, and impacts (sim time). */
   private searCast = new Map<number, Phaser.GameObjects.Image>();
   private searProj = new Map<number, { img: Phaser.GameObjects.Image; x0: number; y0: number }>();
@@ -319,6 +321,7 @@ export class UnitView {
     this.drawDive(sim);
     this.drawClassFx(sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
+    else this.clearProjImgs();
     this.drawChest(scale);
     this.drawShopNpc();
     this.drawCrystal();
@@ -927,10 +930,25 @@ export class UnitView {
   private drawProjectiles(sim: CombatSim, scale: number): void {
     const g = this.overlay;
     const off = this.rm.isStaged() ? this.room.stagedOffset() : { x: 0, y: 0 };
+    const flying = new Set<number>();
     for (const p of sim.getProjectiles()) {
       const src = sim.getUnit(p.source);
       const tgt = sim.getUnit(p.target);
       if (!src || !tgt) continue;
+      const art = src.enemy ? undefined : kBasicProjectiles.get(src.kit);
+      if (art && this.scene.textures.exists(art.key)) {   // a roster class's projectile: its sprite, turned along the flight, in place of the glow
+        const here = this.room.project(p.x + off.x, p.y + off.y, 100);
+        if (here.depth <= 0) continue;
+        const dx = src.x - p.x, dy = src.y - p.y, d = Math.hypot(dx, dy) || 1;
+        const back = this.room.project(p.x + off.x + (dx / d) * 40, p.y + off.y + (dy / d) * 40, 100);
+        const pxPerUu = Math.abs(this.room.project(p.x + off.x + 100, p.y + off.y, 100).x - here.x) / 100;
+        let img = this.projImgs.get(p.id);
+        if (!img) this.projImgs.set(p.id, (img = this.scene.add.image(0, 0, art.key).setOrigin(0.5, 0.5)));
+        img.setPosition(here.x, here.y).setRotation(Math.atan2(here.y - back.y, here.x - back.x)).setScale(kHeroMotion.uuPerPx * pxPerUu)
+          .setDepth(100 + (p.y + 5000) / 100 + 0.8).setVisible(true);
+        flying.add(p.id);
+        continue;
+      }
       const holy = src.name === 'Priest', spirit = src.name === 'Summoner';
       if (holy && this.scene.textures.exists('fx_searing_travel')) continue;
       if (src.name === 'Mage' && !src.enemy && this.scene.textures.exists('fx_arcane_proj')) continue;   // the fireball sprite replaces the glow
@@ -944,7 +962,9 @@ export class UnitView {
       g.fillStyle(glow, 0.35).fillCircle(here.x, here.y, 13 * scale);
       g.fillStyle(core, 1).fillCircle(here.x, here.y, 6 * scale);
     }
+    for (const [id, img] of this.projImgs) if (!flying.has(id)) { img.destroy(); this.projImgs.delete(id); }
   }
+  private clearProjImgs(): void { for (const img of this.projImgs.values()) img.destroy(); this.projImgs.clear(); }
 
   private drawOverlays(sim: CombatSim, scale: number): void {
     const g = this.overlay;
