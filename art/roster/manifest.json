@@ -2,7 +2,7 @@
   "schema": 1,
   "notes": "Character design approval manifest (Phase One). Source of truth for design status across sessions. Edit only through review rounds; render manifest.md with: python tools/roster/manifest.py render",
   "phase": "one",
-  "currentBatch": "healer",
+  "currentBatch": "caster",
   "batchOrder": [
     "fighter",
     "healer",
@@ -43,9 +43,14 @@
     },
     "caster": {
       "name": "Caster",
-      "foundation": "",
-      "palette": {},
-      "weapon": ""
+      "foundation": "Apprentice-mage gear, not a full archmage robe (room left for promotion to the purple Mage line). Shared: a small brown leather spellbook with a brass corner clasp, carried in a holster on the right hip on a short brass chain; a brown belt with a leather scroll case and an ink pouch; a small amethyst crystal pendant in a brass setting on a cord around the neck; brown fingerless gloves; brown ankle boots. Shared weapon: a short straight wand-rod of dark wood about forearm length, with a brass ferrule and a small faceted amethyst crystal set on the tip.",
+      "palette": {
+        "leather": "#6B4A32",
+        "brass": "#C9A24A",
+        "amethyst": "#9A6AD0"
+      },
+      "weapon": "Dark wood wand with an amethyst tip (shared)",
+      "sheetItems": "the wand and the spellbook"
     },
     "archer": {
       "name": "Archer",
@@ -67,10 +72,10 @@
       "gender": "Male",
       "class": "fighter",
       "starter": true,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/ftr_01_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/ftr_01.png",
       "design": {
         "age": "adult, early twenties",
         "lineage": {
@@ -110,8 +115,9 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/ftr_01_r2.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r2 (novice Warrior).",
+          "date": "2026-12-09"
         }
       ],
       "costNote": "r2 = novice Warrior"
@@ -263,10 +269,10 @@
       "gender": "Female",
       "class": "healer",
       "starter": true,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 1,
       "sheet": "art/roster/designs/review/hlr_01_r1.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/hlr_01.png",
       "design": {
         "age": "adult, early twenties",
         "hairstyle": "Very long hair in one loose side braid over the right shoulder, soft wispy fringe",
@@ -295,8 +301,9 @@
         {
           "revision": 1,
           "sheet": "art/roster/designs/review/hlr_01_r1.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r1.",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -306,10 +313,10 @@
       "gender": "Female",
       "class": "healer",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 1,
       "sheet": "art/roster/designs/review/hlr_02_r1.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/hlr_02.png",
       "design": {
         "age": "adult, mid twenties",
         "hairstyle": "Long straight hime cut: blunt-cut side locks at the cheeks, hair down to the waist, eyebrow-length bangs parted in the middle",
@@ -338,8 +345,9 @@
         {
           "revision": 1,
           "sheet": "art/roster/designs/review/hlr_02_r1.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r1.",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -349,10 +357,10 @@
       "gender": "Female",
       "class": "healer",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/hlr_03_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/hlr_03.png",
       "design": {
         "age": "adult, mid twenties",
         "lineage": {
@@ -392,8 +400,9 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/hlr_03_r2.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r2 (novice Priestess).",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -403,10 +412,10 @@
       "gender": "Male",
       "class": "healer",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 1,
       "sheet": "art/roster/designs/review/hlr_04_r1.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/hlr_04.png",
       "design": {
         "age": "adult, mid twenties",
         "hairstyle": "Shoulder-length wavy hair tied in a low loose ponytail, a few strands framing the face",
@@ -435,62 +444,187 @@
         {
           "revision": 1,
           "sheet": "art/roster/designs/review/hlr_04_r1.png",
+          "status": "Approved",
+          "feedback": "Approved r1.",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "cst_01",
+      "name": "Liriel",
+      "gender": "Female",
+      "class": "caster",
+      "starter": true,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/cst_01_r1.png",
+      "approvedSheet": null,
+      "design": {
+        "age": "adult, early twenties",
+        "lineage": {
+          "hero": "Mage",
+          "sheet": "art/roster/refs/mage_sheet.png"
+        },
+        "hairstyle": "Very long wavy hair to the hips with a thin braid along one side and soft bangs (same as the Mage)",
+        "hairColor": "Lilac",
+        "eyeShape": "Large, soft and dreamy",
+        "eyeColor": "Violet",
+        "skinTone": "Fair",
+        "outfitColor": "Purple",
+        "outfitVariant": "A smaller, floppier purple witch hat with a violet ribbon (no gold ornament). Off-shoulder black-and-purple short dress with a laced corset front and a white ruffled underskirt, detached purple sleeves, dark thigh-high stockings with a thigh strap.",
+        "build": "Slender with a curvy figure, medium height",
+        "personality": "Dreamy, curious and kind; the apprentice who will become the company Mage",
+        "detail": "Small amethyst drop earrings",
+        "description": "The Mage before her great hat and gold staff: a dreamy lilac-haired apprentice in a floppy witch hat and frilled black-and-purple dress.",
+        "palette": {
+          "hair": "#CBB8DA",
+          "eyes": "#9A5AC8",
+          "skin": "#F7E0D6",
+          "outfit": "#5A2E7A",
+          "outfit2": "#1E1626",
+          "leather": "#6B4A32",
+          "brass": "#C9A24A",
+          "amethyst": "#9A6AD0"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/cst_01_r1.png",
           "status": "Pending Review",
           "feedback": ""
         }
       ]
     },
     {
-      "id": "cst_01",
-      "name": null,
-      "gender": "Female",
-      "class": "caster",
-      "starter": true,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
-      "approvedSheet": null,
-      "design": {},
-      "history": []
-    },
-    {
       "id": "cst_02",
-      "name": null,
+      "name": "Wren",
       "gender": "Female",
       "class": "caster",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/cst_02_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, early twenties",
+        "hairstyle": "Two round buns high on the head with long straight tails falling from each, short choppy bangs",
+        "hairColor": "Icy cyan",
+        "eyeShape": "Big and round, sparkling",
+        "eyeColor": "Sky blue",
+        "skinTone": "Pale",
+        "outfitColor": "Teal",
+        "outfitVariant": "Cropped teal jacket with a tall stiff collar and puffed short sleeves, open over a white bandeau top with a bare midriff, short pleated teal skirt, white knee socks with teal bands",
+        "build": "Petite and slim, small and energetic",
+        "personality": "A smug academy prodigy who never stops talking about theory, secretly eager to impress",
+        "detail": "Round teal hair ties on the buns and a quill tucked behind one ear",
+        "description": "A petite, smug academy prodigy with icy cyan twin buns, in a cropped high-collared teal jacket and pleated skirt.",
+        "palette": {
+          "hair": "#9FE3EA",
+          "eyes": "#6FB8F0",
+          "skin": "#FBE8DF",
+          "outfit": "#1F8A8A",
+          "outfit2": "#F5F3EE",
+          "leather": "#6B4A32",
+          "brass": "#C9A24A",
+          "amethyst": "#9A6AD0"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/cst_02_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "cst_03",
-      "name": null,
+      "name": "Zahra",
       "gender": "Female",
       "class": "caster",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/cst_03_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, late twenties",
+        "hairstyle": "Very long straight hair with a braided crown around the head, the rest flowing to the waist, thin gold chains woven into it",
+        "hairColor": "Deep burgundy",
+        "eyeShape": "Long almond, kohl-lined, half-lidded",
+        "eyeColor": "Emerald green",
+        "skinTone": "Olive brown",
+        "outfitColor": "Emerald",
+        "outfitVariant": "Emerald wrap top with a deep neckline and a bare midriff, sheer flowing emerald trousers gathered at the ankles, a gold-coined hip scarf over the belt, bare arms with gold armlets",
+        "build": "Tall, voluptuous hourglass figure",
+        "personality": "Confident, sultry and theatrical; a travelling fortune-teller who discovered real magic",
+        "detail": "A gold forehead chain with a small emerald, kohl-lined eyes",
+        "description": "A tall, sultry fortune-teller with a burgundy braided crown and kohl-lined emerald eyes, in an emerald wrap top and sheer flowing trousers with a coined hip scarf.",
+        "palette": {
+          "hair": "#6E1F33",
+          "eyes": "#2FA36B",
+          "skin": "#B07850",
+          "outfit": "#1F7A55",
+          "outfit2": "#D8B860",
+          "leather": "#6B4A32",
+          "brass": "#C9A24A",
+          "amethyst": "#9A6AD0"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/cst_03_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "cst_04",
-      "name": null,
+      "name": "Ilan",
       "gender": "Male",
       "class": "caster",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/cst_04_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, mid twenties",
+        "hairstyle": "Messy jaw-length hair with long bangs swept to one side, the back loosely tied in a short stub",
+        "hairColor": "Blue-black",
+        "eyeShape": "Heavy-lidded and sleepy, faint dark circles",
+        "eyeColor": "Storm grey",
+        "skinTone": "Medium brown",
+        "outfitColor": "Ochre",
+        "outfitVariant": "Sleeveless hooded ochre tunic, open at the collar and belted, over a dark long-sleeved undershirt with the forearms wrapped in cloth strips, a long dark scarf, dark fitted trousers",
+        "build": "Slim, wiry man, average height",
+        "personality": "Sardonic, lazy-seeming hedge wizard who is sharper than he lets on",
+        "detail": "Faint ink-drawn rune marks on the back of one hand",
+        "description": "A sleepy-eyed, sardonic hedge wizard with messy blue-black hair, in a sleeveless hooded ochre tunic, cloth-wrapped forearms and a long scarf.",
+        "palette": {
+          "hair": "#1C2333",
+          "eyes": "#8A95A3",
+          "skin": "#A0704A",
+          "outfit": "#C08A2A",
+          "outfit2": "#2A2A30",
+          "leather": "#6B4A32",
+          "brass": "#C9A24A",
+          "amethyst": "#9A6AD0"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/cst_04_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "arc_01",
@@ -746,6 +880,54 @@
       "codexTokens": 35942,
       "measured": true,
       "source": "art/roster/work/hlr_03_r2/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "caster",
+      "id": "cst_01",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 31407,
+      "measured": true,
+      "source": "art/roster/work/cst_01_r1/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "caster",
+      "id": "cst_02",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 17980,
+      "measured": true,
+      "source": "art/roster/work/cst_02_r1/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "caster",
+      "id": "cst_03",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 19006,
+      "measured": true,
+      "source": "art/roster/work/cst_03_r1/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "caster",
+      "id": "cst_04",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 18091,
+      "measured": true,
+      "source": "art/roster/work/cst_04_r1/codex.log"
     }
   ],
   "lineagePlan": {
@@ -753,5 +935,8 @@
     "hlr_03": "Priestess (art/roster/refs/priest_sheet.png) - director 2026-12-09: replaces Amara, recruit slot; Elowen stays the Healer starter",
     "cst_01": "Mage (art/roster/refs/mage_sheet.png) - Caster starter",
     "rog_01": "Assassin (art/roster/refs/assassin_sheet.png) - director 2026-12-09: female starter; the one male Rogue is a recruit (rog_04)"
-  }
+  },
+  "openQuestions": [
+    "Healer staff head differs between the four approved sheets; standard for sprites not chosen yet (recommended: closed hoop with the crystal in the centre, as on the first hlr_03 sheet)."
+  ]
 }
