@@ -1,0 +1,502 @@
+{
+  "schema": 1,
+  "notes": "Character design approval manifest (Phase One). Source of truth for design status across sessions. Edit only through review rounds; render manifest.md with: python tools/roster/manifest.py render",
+  "phase": "one",
+  "currentBatch": "fighter",
+  "batchOrder": [
+    "fighter",
+    "healer",
+    "caster",
+    "archer",
+    "rogue"
+  ],
+  "statuses": [
+    "Not Started",
+    "Pending Review",
+    "Rejected",
+    "Revision Requested",
+    "Approved"
+  ],
+  "classes": {
+    "fighter": {
+      "name": "Fighter",
+      "foundation": "Adventurer-grade gear, not knightly plate (room left for promotion). Shared: one steel pauldron on the LEFT shoulder with a brass rim, brown leather bracers, wide brown leather belt with a brass buckle and a side pouch, knee-high brown leather boots with small steel knee cops. Shared weapons: a straight steel arming sword (brass crossguard, brown leather grip, round brass pommel) and a round wooden shield with a steel rim and steel boss, its face painted in the character's outfit colour.",
+      "palette": {
+        "leather": "#6B4A32",
+        "steel": "#A9B2BC",
+        "brass": "#C9A24A"
+      },
+      "weapon": "Arming sword and round shield (shared)"
+    },
+    "healer": {
+      "name": "Healer",
+      "foundation": "",
+      "palette": {},
+      "weapon": ""
+    },
+    "caster": {
+      "name": "Caster",
+      "foundation": "",
+      "palette": {},
+      "weapon": ""
+    },
+    "archer": {
+      "name": "Archer",
+      "foundation": "",
+      "palette": {},
+      "weapon": ""
+    },
+    "rogue": {
+      "name": "Rogue",
+      "foundation": "",
+      "palette": {},
+      "weapon": ""
+    }
+  },
+  "characters": [
+    {
+      "id": "ftr_01",
+      "name": "Bram",
+      "gender": "Male",
+      "class": "fighter",
+      "starter": true,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/ftr_01_r1.png",
+      "approvedSheet": null,
+      "design": {
+        "age": "adult, early twenties",
+        "hairstyle": "Short tousled hair with a cowlick at the crown and a few strands over the forehead",
+        "hairColor": "Chestnut brown",
+        "eyeShape": "Upturned, bright and wide",
+        "eyeColor": "Amber",
+        "skinTone": "Light tan",
+        "outfitColor": "Rust red",
+        "outfitVariant": "Long-sleeved rust-red padded gambeson tunic under a brown leather brigandine vest, dark brown trousers, frayed rust-red neckerchief",
+        "build": "Lean, athletic young man, average height",
+        "personality": "Earnest, brave, a little reckless; the company's first recruit",
+        "detail": "Small healed scar across the bridge of the nose",
+        "description": "The everyman who leads the company: an eager young swordsman in a patched rust-red gambeson and leather vest, sword and painted shield at the ready.",
+        "palette": {
+          "hair": "#7A4A2A",
+          "eyes": "#D08A2E",
+          "skin": "#E6B48E",
+          "outfit": "#A83A2A",
+          "outfit2": "#3E2C22",
+          "leather": "#6B4A32",
+          "steel": "#A9B2BC",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/ftr_01_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
+    },
+    {
+      "id": "ftr_02",
+      "name": "Kestra",
+      "gender": "Female",
+      "class": "fighter",
+      "starter": false,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/ftr_02_r1.png",
+      "approvedSheet": null,
+      "design": {
+        "age": "adult, mid twenties",
+        "hairstyle": "Very long straight hair in a high ponytail, blunt straight bangs",
+        "hairColor": "Platinum blonde",
+        "eyeShape": "Narrow almond, sharp",
+        "eyeColor": "Ice blue",
+        "skinTone": "Fair porcelain",
+        "outfitColor": "Navy blue",
+        "outfitVariant": "Sleeveless high-neck navy halter top with a keyhole neckline, brown leather corset belt, short pleated navy skirt with two steel tassets, dark thigh-high stockings under the boots",
+        "build": "Tall, slender and toned, long legs, curvy figure",
+        "personality": "Cool, disciplined, sparing with words; a former caravan guard",
+        "detail": "Small silver stud earrings",
+        "description": "A tall, poised swordswoman with a platinum ponytail and an icy stare, in a sleeveless navy halter and pleated skirt with steel tassets.",
+        "palette": {
+          "hair": "#E8E2D0",
+          "eyes": "#7FB8E0",
+          "skin": "#F6DCCB",
+          "outfit": "#2C3E6B",
+          "outfit2": "#1C2238",
+          "leather": "#6B4A32",
+          "steel": "#A9B2BC",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/ftr_02_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
+    },
+    {
+      "id": "ftr_03",
+      "name": "Maren",
+      "gender": "Female",
+      "class": "fighter",
+      "starter": false,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/ftr_03_r1.png",
+      "approvedSheet": null,
+      "design": {
+        "age": "adult, late twenties",
+        "hairstyle": "Short voluminous curly bob, shaved on the left side",
+        "hairColor": "Black with copper-dyed tips",
+        "eyeShape": "Large and round",
+        "eyeColor": "Gold",
+        "skinTone": "Deep brown",
+        "outfitColor": "Forest green",
+        "outfitVariant": "Cropped forest-green wrap top with a bare midriff, fingerless leather gloves, high-waisted fitted dark trousers with leather thigh wraps, green sash at the hip",
+        "build": "Strong and muscular, broad shoulders, defined abs, curvy",
+        "personality": "Loud, warm, loves a brawl; a dockside boxer turned adventurer",
+        "detail": "Gold hoop earrings and a gold nose stud",
+        "description": "A muscular, grinning brawler-swordswoman with a copper-tipped curly bob, in a cropped forest-green wrap top and fitted trousers.",
+        "palette": {
+          "hair": "#1E1A1A",
+          "hair2": "#B5652B",
+          "eyes": "#E0B040",
+          "skin": "#6E4529",
+          "outfit": "#3F6B3A",
+          "outfit2": "#2A2A2A",
+          "leather": "#6B4A32",
+          "steel": "#A9B2BC",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/ftr_03_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
+    },
+    {
+      "id": "ftr_04",
+      "name": "Tamsin",
+      "gender": "Female",
+      "class": "fighter",
+      "starter": false,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/ftr_04_r1.png",
+      "approvedSheet": null,
+      "design": {
+        "age": "adult, early twenties",
+        "hairstyle": "Long wavy twin tails tied with plum ribbons, side-swept fringe",
+        "hairColor": "Copper red",
+        "eyeShape": "Soft, slightly droopy",
+        "eyeColor": "Emerald green",
+        "skinTone": "Peach with freckles",
+        "outfitColor": "Plum",
+        "outfitVariant": "Cream off-shoulder blouse under a plum laced bodice with a low neckline, short flared plum skirt over dark shorts, plum ribbons",
+        "build": "Petite and curvy",
+        "personality": "Playful, quick-tongued, a tavern keeper's daughter who left to see the world",
+        "detail": "Freckles across the nose and shoulders",
+        "description": "A petite, cheeky swordswoman with copper twin tails and freckles, in a cream off-shoulder blouse, plum laced bodice and flared skirt.",
+        "palette": {
+          "hair": "#C2502E",
+          "eyes": "#3FA36B",
+          "skin": "#F2C4A6",
+          "outfit": "#6B3A6E",
+          "outfit2": "#EDE3CF",
+          "leather": "#6B4A32",
+          "steel": "#A9B2BC",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/ftr_04_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
+    },
+    {
+      "id": "hlr_01",
+      "name": null,
+      "gender": "Female",
+      "class": "healer",
+      "starter": true,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "hlr_02",
+      "name": null,
+      "gender": "Female",
+      "class": "healer",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "hlr_03",
+      "name": null,
+      "gender": "Female",
+      "class": "healer",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "hlr_04",
+      "name": null,
+      "gender": "Male",
+      "class": "healer",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "cst_01",
+      "name": null,
+      "gender": "Female",
+      "class": "caster",
+      "starter": true,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "cst_02",
+      "name": null,
+      "gender": "Female",
+      "class": "caster",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "cst_03",
+      "name": null,
+      "gender": "Female",
+      "class": "caster",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "cst_04",
+      "name": null,
+      "gender": "Male",
+      "class": "caster",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "arc_01",
+      "name": null,
+      "gender": "Female",
+      "class": "archer",
+      "starter": true,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "arc_02",
+      "name": null,
+      "gender": "Female",
+      "class": "archer",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "arc_03",
+      "name": null,
+      "gender": "Female",
+      "class": "archer",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "arc_04",
+      "name": null,
+      "gender": "Female",
+      "class": "archer",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "rog_01",
+      "name": null,
+      "gender": "Male",
+      "class": "rogue",
+      "starter": true,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "rog_02",
+      "name": null,
+      "gender": "Female",
+      "class": "rogue",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "rog_03",
+      "name": null,
+      "gender": "Female",
+      "class": "rogue",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    },
+    {
+      "id": "rog_04",
+      "name": null,
+      "gender": "Female",
+      "class": "rogue",
+      "starter": false,
+      "status": "Not Started",
+      "revision": 0,
+      "sheet": null,
+      "approvedSheet": null,
+      "design": {},
+      "history": []
+    }
+  ],
+  "costLog": [
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "fighter",
+      "id": "ftr_01",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 16843,
+      "measured": true,
+      "source": "art/roster/work/ftr_01_r1/codex.log",
+      "note": "Codex image generation, covered by the ChatGPT plan (no per-image price)"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "fighter",
+      "id": "ftr_02",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 25407,
+      "measured": true,
+      "source": "art/roster/work/ftr_02_r1/codex.log",
+      "note": "Codex image generation, covered by the ChatGPT plan (no per-image price)"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "fighter",
+      "id": "ftr_03",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 31545,
+      "measured": true,
+      "source": "art/roster/work/ftr_03_r1/codex.log",
+      "note": "Codex image generation, covered by the ChatGPT plan (no per-image price)"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "fighter",
+      "id": "ftr_04",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 17984,
+      "measured": true,
+      "source": "art/roster/work/ftr_04_r1/codex.log",
+      "note": "Codex image generation, covered by the ChatGPT plan (no per-image price)"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "fighter",
+      "kind": "orchestrator session (audit, tooling, prompts, review)",
+      "claudeTokens": null,
+      "measured": false,
+      "note": "Main Claude Code session; measure from the session transcript usage fields at the cost audit. No subagents used in this batch."
+    }
+  ]
+}
