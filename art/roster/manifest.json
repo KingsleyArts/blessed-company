@@ -65,7 +65,7 @@
     },
     "rogue": {
       "name": "Rogue",
-      "foundation": "Street-thief gear, not a master assassin's outfit (room left for promotion to the black-and-teal Assassin line). Shared: a short charcoal hooded neck cowl (hood down) covering the shoulders, a brown leather chest harness crossing the body with three small throwing knives, a belt with a rolled lockpick case and a coin pouch, dark fingerless gloves, soft-soled dark knee boots with buckles. Shared weapons: a pair of matching short steel daggers with small brass crossguards and dark leather grips, worn in sheaths at the small of the back.",
+      "foundation": "Street-thief gear, not a master assassin's outfit (room left for promotion to the black-and-teal Assassin line). Shared: a short charcoal hooded neck cowl (hood down) covering the shoulders, a brown leather chest harness crossing the body with three small throwing knives, a belt with a coin pouch (no rolled leather case), dark fingerless gloves, soft-soled dark knee boots with buckles. Shared weapons: a pair of matching short steel daggers with small brass crossguards and dark leather grips, worn in sheaths at the small of the back.",
       "palette": {
         "charcoal": "#2E2C30",
         "leather": "#6B4A32",
@@ -839,8 +839,8 @@
       "class": "rogue",
       "starter": true,
       "status": "Pending Review",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/rog_01_r1.png",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/rog_01_r2.png",
       "approvedSheet": null,
       "design": {
         "age": "adult, early twenties",
@@ -873,7 +873,14 @@
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/rog_01_r1.png",
+          "sheet": "art/roster/designs/rejected/rog_01_r1.png",
+          "status": "Revision Requested",
+          "feedback": "Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional.",
+          "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/rog_01_r2.png",
           "status": "Pending Review",
           "feedback": ""
         }
@@ -886,8 +893,8 @@
       "class": "rogue",
       "starter": false,
       "status": "Pending Review",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/rog_02_r1.png",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/rog_02_r2.png",
       "approvedSheet": null,
       "design": {
         "age": "adult, early twenties",
@@ -916,7 +923,14 @@
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/rog_02_r1.png",
+          "sheet": "art/roster/designs/rejected/rog_02_r1.png",
+          "status": "Revision Requested",
+          "feedback": "Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional.",
+          "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/rog_02_r2.png",
           "status": "Pending Review",
           "feedback": ""
         }
@@ -929,8 +943,8 @@
       "class": "rogue",
       "starter": false,
       "status": "Pending Review",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/rog_03_r1.png",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/rog_03_r2.png",
       "approvedSheet": null,
       "design": {
         "age": "adult, late twenties",
@@ -959,7 +973,14 @@
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/rog_03_r1.png",
+          "sheet": "art/roster/designs/rejected/rog_03_r1.png",
+          "status": "Revision Requested",
+          "feedback": "Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional.",
+          "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/rog_03_r2.png",
           "status": "Pending Review",
           "feedback": ""
         }
@@ -972,8 +993,8 @@
       "class": "rogue",
       "starter": false,
       "status": "Pending Review",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/rog_04_r1.png",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/rog_04_r2.png",
       "approvedSheet": null,
       "design": {
         "age": "adult, mid twenties",
@@ -1002,7 +1023,14 @@
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/rog_04_r1.png",
+          "sheet": "art/roster/designs/rejected/rog_04_r1.png",
+          "status": "Revision Requested",
+          "feedback": "Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional.",
+          "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/rog_04_r2.png",
           "status": "Pending Review",
           "feedback": ""
         }
@@ -1326,6 +1354,54 @@
       "codexTokens": 33587,
       "measured": true,
       "source": "art/roster/work/rog_04_r1/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "rogue",
+      "id": "rog_01",
+      "revision": 2,
+      "kind": "revision (image edit: leather roll removed)",
+      "images": 1,
+      "codexTokens": 14077,
+      "measured": true,
+      "source": "art/roster/work/rog_01_r2/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "rogue",
+      "id": "rog_02",
+      "revision": 2,
+      "kind": "revision (image edit: leather roll removed)",
+      "images": 1,
+      "codexTokens": 69548,
+      "measured": true,
+      "source": "art/roster/work/rog_02_r2/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "rogue",
+      "id": "rog_03",
+      "revision": 2,
+      "kind": "revision (image edit: leather roll removed)",
+      "images": 1,
+      "codexTokens": 19762,
+      "measured": true,
+      "source": "art/roster/work/rog_03_r2/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "rogue",
+      "id": "rog_04",
+      "revision": 2,
+      "kind": "revision (image edit: leather roll removed)",
+      "images": 1,
+      "codexTokens": 14608,
+      "measured": true,
+      "source": "art/roster/work/rog_04_r2/codex.log"
     }
   ],
   "lineagePlan": {

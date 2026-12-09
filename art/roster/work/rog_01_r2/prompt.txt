@@ -1,0 +1,5 @@
+Use the built-in image generation tool to EDIT the attached image source.png (never drawing code, scripts or SVG). Make ONE image, the same size and layout, saved as art_raw.png in the current directory.
+
+Edit: remove the ROLLED LEATHER CASE (the cylindrical roll of brown leather with buckled straps, a lockpick roll) from her or his belt in EVERY view where it appears: the large waist-up view, the front, side and back turnaround, and any detail crop. Where it was, show the belt, clothing and body continuing naturally, as if it had never been there. If a detail crop showed the roll, keep that crop but show the same belt area without it.
+
+Keep EVERYTHING else exactly as it is: the same face, expressions, hair, outfit, colours, coin pouch, harness and throwing knives, daggers, boots, poses, layout, white background and art style. No text, labels, swatches or frame.

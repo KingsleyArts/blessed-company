@@ -22,10 +22,10 @@ Phase: **one** · current batch: **rogue**
 | arc_02 | Celeste | Female | Archer |  | 1 | Approved | art/roster/designs/review/arc_02_r1.png | art/roster/designs/approved/arc_02.png | Approved r1. |
 | arc_03 | Kaya | Female | Archer |  | 2 | Approved | art/roster/designs/review/arc_03_r2.png | art/roster/designs/approved/arc_03.png | Approved r2 (no face paint). |
 | arc_04 | Rook | Female | Archer |  | 1 | Approved | art/roster/designs/review/arc_04_r1.png | art/roster/designs/approved/arc_04.png | Approved r1. |
-| rog_01 | Nadira | Female | Rogue | yes | 1 | Pending Review | art/roster/designs/review/rog_01_r1.png | - |  |
-| rog_02 | Lark | Female | Rogue |  | 1 | Pending Review | art/roster/designs/review/rog_02_r1.png | - |  |
-| rog_03 | Vesper | Female | Rogue |  | 1 | Pending Review | art/roster/designs/review/rog_03_r1.png | - |  |
-| rog_04 | Ren | Male | Rogue |  | 1 | Pending Review | art/roster/designs/review/rog_04_r1.png | - |  |
+| rog_01 | Nadira | Female | Rogue | yes | 2 | Pending Review | art/roster/designs/review/rog_01_r2.png | - | Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. |
+| rog_02 | Lark | Female | Rogue |  | 2 | Pending Review | art/roster/designs/review/rog_02_r2.png | - | Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. |
+| rog_03 | Vesper | Female | Rogue |  | 2 | Pending Review | art/roster/designs/review/rog_03_r2.png | - | Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. |
+| rog_04 | Ren | Male | Rogue |  | 2 | Pending Review | art/roster/designs/review/rog_04_r2.png | - | Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. |
 
 Totals: Approved 16, Pending Review 4
 
@@ -52,7 +52,11 @@ Totals: Approved 16, Pending Review 4
 - arc_03 r1: Revision Requested (2026-12-09) - Remove the face paint; keep the rest of the design. · `art/roster/designs/rejected/arc_03_r1.png`
 - arc_03 r2: Approved (2026-12-09) - Approved r2 (no face paint). · `art/roster/designs/review/arc_03_r2.png`
 - arc_04 r1: Approved (2026-12-09) - Approved r1. · `art/roster/designs/review/arc_04_r1.png`
-- rog_01 r1: Pending Review · `art/roster/designs/review/rog_01_r1.png`
-- rog_02 r1: Pending Review · `art/roster/designs/review/rog_02_r1.png`
-- rog_03 r1: Pending Review · `art/roster/designs/review/rog_03_r1.png`
-- rog_04 r1: Pending Review · `art/roster/designs/review/rog_04_r1.png`
+- rog_01 r1: Revision Requested (2026-12-09) - Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. · `art/roster/designs/rejected/rog_01_r1.png`
+- rog_01 r2: Pending Review · `art/roster/designs/review/rog_01_r2.png`
+- rog_02 r1: Revision Requested (2026-12-09) - Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. · `art/roster/designs/rejected/rog_02_r1.png`
+- rog_02 r2: Pending Review · `art/roster/designs/review/rog_02_r2.png`
+- rog_03 r1: Revision Requested (2026-12-09) - Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. · `art/roster/designs/rejected/rog_03_r1.png`
+- rog_03 r2: Pending Review · `art/roster/designs/review/rog_03_r2.png`
+- rog_04 r1: Revision Requested (2026-12-09) - Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. · `art/roster/designs/rejected/rog_04_r1.png`
+- rog_04 r2: Pending Review · `art/roster/designs/review/rog_04_r2.png`
