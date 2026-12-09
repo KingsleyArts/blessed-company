@@ -604,8 +604,8 @@ export class Hud {
     poly(g, hexPts(0), kHud.gold);
     poly(g, hexPts(Math.max(1.5, 2 * S)), kHud.banner);
     this.texts.centered('tb.plaque', run.active ? `Floor ${run.floorNumber}` : 'Floor -', new Rect(fx + n, fy, fw - 2 * n, fh), kBaseFontPx * 1.6 * S, kTextLight);
-    const pill = (key: string, right: number, label: string, value: number, blue: boolean): number => {
-      const text = `${label}  ${formatCount(value)}`;
+    const pill = (key: string, right: number, label: string, value: number, blue: boolean, shown?: string): number => {
+      const text = `${label}  ${shown ?? formatCount(value)}`;
       const h = 0.68 * B.h;
       const t = this.texts.at(key, text, 0, 0, Math.min(kBaseFontPx * 1.4 * S, 0.74 * h), kTextLight, 0, 0.5);
       const w = t.width + h + 20 * S;
@@ -618,7 +618,7 @@ export class Hud {
     };
     let edge = B.w - pad;
     if (this.rm.shopEnabled()) edge = pill('tb.gems', edge, 'Gems', this.snap.runActive ? this.snap.gems : 0, true) - 10 * S;
-    if (this.rm.shopEnabled() && this.snap.runActive) edge = pill('tb.pot', edge, 'Potions', this.rm.getFlow().getPotions(), false) - 10 * S;
+    if (this.rm.shopEnabled() && this.snap.runActive) edge = pill('tb.pot', edge, 'Potions', this.rm.getFlow().getPotions(), false, `${this.rm.getFlow().getPotions()}/${this.rm.getFlow().config().potionMax}`) - 10 * S;
     if (!this.rm.cardsEnabled()) edge = pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false) - 10 * S;
     pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
   }
