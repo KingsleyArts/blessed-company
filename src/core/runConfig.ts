@@ -24,8 +24,15 @@ export interface RunConfig {
   shopGemEssence: number;
   shopGemRareEssence: number;
   shopGemBuff: number;
-  /** Rooms a shop buff lasts (combat rooms won). */
-  buffRooms: number;
+  /** Run-long shop perks (director Dec 8): each purchase adds a stack; the price rises by this share of the base per stack owned; stacks are capped. */
+  perkPriceStep: number;
+  perkMaxStacks: number;
+  /** The party potion belt (director Dec 8): gems per purchase, charges a purchase adds, charges the belt holds, the health share a hero drops below, and the heal. */
+  shopGemPotion: number;
+  potionsPerBuy: number;
+  potionMax: number;
+  potionBelow: number;
+  potionHeal: number;
   startParty: string[];
   rescueClass: string;
   waveMinSeconds: number;
@@ -56,7 +63,13 @@ export function defaultRunConfig(): RunConfig {
     shopGemEssence: 12,
     shopGemRareEssence: 20,
     shopGemBuff: 8,
-    buffRooms: 5,
+    perkPriceStep: 0.25,
+    perkMaxStacks: 5,
+    shopGemPotion: 6,
+    potionsPerBuy: 2,
+    potionMax: 6,
+    potionBelow: 0.35,
+    potionHeal: 0.4,
     startParty: ['Warrior', 'Mage'],
     rescueClass: 'Priest',
     waveMinSeconds: 6,

@@ -91,7 +91,10 @@ export interface FlowCheckpoint {
   shopSold?: number[];
   /** Gems in hand and the shop buffs running (rooms left each); absent in older saves. */
   gems?: number;
+  /** Run-long shop perks: stacks owned each. */
   buffs?: [string, number][];
+  /** Potion belt charges (Dec 8); absent in older saves. */
+  potions?: number;
 }
 
 /** What the combat layer needs to run one fight room. */
@@ -165,13 +168,13 @@ export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: num
 export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** Bought in the shop: the upgrade always lands. */ sure?: boolean }
 
 /** One thing the gold goblin sells. `kind` is what it gives: a weapon or armor upgrade (the player picks the hero), an Essence pick, or a better Essence pick. */
-export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rankUp' | 'buff'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
+export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rankUp' | 'buff' | 'potion'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
 
-/** The shop's temporary buffs (director Nov 29): they last cfg.buffRooms combat rooms won. Strengths are DRAFT. */
-export const kShopBuffs: { id: string; name: string; text: string }[] = [
-  { id: 'might', name: 'Might', text: 'The party deals 15% more damage.' },
-  { id: 'ward', name: 'Ward', text: 'The party takes 15% less damage.' },
-  { id: 'vigor', name: 'Vigor', text: 'Healing is 25% stronger.' },
+/** The shop's run-long perks (director Dec 8): bought with gems, they last the whole run and stack. Strengths per stack are DRAFT. */
+export const kShopBuffs: { id: string; name: string; text: string; per: number }[] = [
+  { id: 'might', name: 'Might', text: 'The party deals 5% more damage.', per: 0.05 },
+  { id: 'ward', name: 'Ward', text: 'The party takes 5% less damage.', per: 0.05 },
+  { id: 'vigor', name: 'Vigor', text: 'Healing is 8% stronger.', per: 0.08 },
 ];
 export interface BuffTotals { damage: number; guard: number; heal: number }
 
@@ -179,7 +182,7 @@ const FIGHT_SEED_MUL = 0xa24baed4963ee407n;
 /** Roguelite cards: a pick every this many cleared ordinary rooms (DRAFT), on top of floor clears, Elites, bosses and chests. */
 const CARD_SEED_XOR = 0xc0de5eed1234abcdn;
 /** Items the goblin sells on a floor (getShopStock). */
-const kShopSlots = 6;
+const kShopSlots = 7;
 const CHEST_SEED_MUL = 0x9fb21c651e98df25n;
 const GEAR_SEED_XOR = 0x6ea2d40f5eedc0den;
 
@@ -196,6 +199,7 @@ export class RunFlow {
   private unsavedGold = 0;
   private gems = 0;
   private buffs = new Map<string, number>();
+  private potions = 0;
   private priestOwned = false;
   private pendingFight = false;
   private pending: FightSpec = makeFightSpec();
@@ -265,6 +269,7 @@ export class RunFlow {
     this.results.outcome = RunOutcome.InProgress;
     this.runKills = this.roomsCleared = this.unsavedGold = this.essenceEarned = this.essenceSpent = 0;
     this.gems = 0;
+    this.potions = 0;
     this.buffs.clear();
     this.sidebar.reset(this.run.party);
     this.dungeonGear.clear();
@@ -366,6 +371,7 @@ export class RunFlow {
       ...(this.shopSold.size > 0 ? { shopSold: [...this.shopSold] } : {}),
       ...(this.gems > 0 ? { gems: this.gems } : {}),
       ...(this.buffs.size > 0 ? { buffs: [...this.buffs.entries()] } : {}),
+      ...(this.potions > 0 ? { potions: this.potions } : {}),
     };
   }
 
@@ -409,6 +415,7 @@ export class RunFlow {
     this.roomsCleared = cp.roomsCleared;
     this.unsavedGold = 0;
     this.gems = Math.max(0, Math.floor(cp.gems ?? 0));
+    this.potions = Math.min(this.cfg.potionMax, Math.max(0, Math.floor(cp.potions ?? 0)));
     this.buffs.clear();
     for (const [id, n] of cp.buffs ?? []) if (kShopBuffs.some((b) => b.id === id) && Number.isInteger(n) && n > 0) this.buffs.set(id, n);
     this.essenceEarned = cp.essenceEarned;
@@ -525,7 +532,7 @@ export class RunFlow {
   /** Every other floor has a Shop room. Off, the generator makes none and the soaks never see one. */
   setShopMode(on: boolean): void {
     this.shopMode = on;
-    this.cfg.floor.shopEvery = on ? 2 : 0;
+    this.cfg.floor.shopEvery = on ? 1 : 0;
   }
   shopEnabled(): boolean { return this.shopMode; }
   /** Recovery rooms (director Dec 7): about 1 door in 5. Off, the generator rolls none, so flow tests that walk rooms by hand never meet one;
@@ -555,33 +562,40 @@ export class RunFlow {
     this.shopPanel = false;
     this.markCleared(this.run.currentNode);
   }
-  /** What the goblin has on this floor (6 slots, director Nov 29): two gear upgrades for gold, two Essence picks for gems, two temporary
-   *  buffs for gems. Prices rise a little each floor. */
+  /** What the goblin has on this floor (7 slots): two gear upgrades for gold; for gems an Essence pick, a Rank Up, two run-long perks (rotating with the
+   *  floor, the price rising with the stacks owned) and potion charges for the party belt. Prices rise a little each floor. */
   getShopStock(): ShopItem[] {
     const f = this.run.floorNumber;
     const grow = 1 + Math.max(0, this.cfg.shopPriceGrowth) * Math.max(0, f - 1);
     const px = (n: number): number => Math.max(1, Math.round(n * grow));
-    const gear = px(this.cfg.shopGearPrice), ess = px(this.cfg.shopGemEssence), rare = px(this.cfg.shopGemRareEssence), buff = px(this.cfg.shopGemBuff);
-    const b0 = kShopBuffs[(f - 1) % kShopBuffs.length], b1 = kShopBuffs[f % kShopBuffs.length];   // the two buffs on offer rotate with the floor
+    const gear = px(this.cfg.shopGearPrice), ess = px(this.cfg.shopGemEssence), rare = px(this.cfg.shopGemRareEssence);
+    const perkPrice = (id: string): number => Math.max(1, Math.round(this.cfg.shopGemBuff * (1 + this.cfg.perkPriceStep * (this.buffs.get(id) ?? 0))));
+    const perkText = (b: { id: string; text: string }): string => `${b.text} Lasts the run; you have ${this.buffs.get(b.id) ?? 0}.`;
+    const b0 = kShopBuffs[(f - 1) % kShopBuffs.length], b1 = kShopBuffs[f % kShopBuffs.length];   // the two perks on offer rotate with the floor
     const base: Omit<ShopItem, 'sold'>[] = [
       { kind: 'weapon', name: 'Weapon upgrade', text: "One hero's weapon gets stronger.", price: gear, currency: 'gold' },
       { kind: 'armor', name: 'Armor upgrade', text: "One hero's armor gets stronger.", price: gear, currency: 'gold' },
       { kind: 'essence', name: 'Essence', text: 'Choose 1 of 3 ability-changing Essences.', price: ess, currency: 'gems' },
       { kind: 'rankUp', name: 'Rank Up', text: 'Choose 1 of 3 of your Essences to raise a rank.', price: rare, currency: 'gems' },
-      { kind: 'buff', name: b0.name, text: `${b0.text} Lasts ${this.cfg.buffRooms} rooms.`, price: buff, currency: 'gems', buff: b0.id },
-      { kind: 'buff', name: b1.name, text: `${b1.text} Lasts ${this.cfg.buffRooms} rooms.`, price: buff, currency: 'gems', buff: b1.id },
+      { kind: 'buff', name: b0.name, text: perkText(b0), price: perkPrice(b0.id), currency: 'gems', buff: b0.id },
+      { kind: 'buff', name: b1.name, text: perkText(b1), price: perkPrice(b1.id), currency: 'gems', buff: b1.id },
+      { kind: 'potion', name: 'Healing potions', text: `+${this.cfg.potionsPerBuy} charges. When a hero falls below ${Math.round(this.cfg.potionBelow * 100)}% health a charge heals them ${Math.round(this.cfg.potionHeal * 100)}%. Belt: ${this.potions}/${this.cfg.potionMax}.`, price: this.cfg.shopGemPotion, currency: 'gems' },
     ];
-    return base.map((x, i) => ({ ...x, sold: this.shopSold.has(i) }));
+    return base.map((x, i) => ({ ...x, sold: this.shopSold.has(i) || (x.kind === 'potion' && this.potions >= this.cfg.potionMax) || (x.kind === 'buff' && (this.buffs.get(x.buff ?? '') ?? 0) >= this.cfg.perkMaxStacks) }));
   }
+  /** The potion belt: charges held; the sim spends them in a fight and the run manager writes back what is left. */
+  getPotions(): number { return this.potions; }
+  setPotions(n: number): void { this.potions = Math.min(this.cfg.potionMax, Math.max(0, Math.floor(n))); }
   getGems(): number { return this.gems; }
   /** Adds gems (tests and the tuning menu). */
   grantGems(n: number): void { this.gems = Math.max(0, this.gems + Math.floor(n)); }
-  /** The shop buffs running, with the rooms each has left. */
-  getBuffs(): { id: string; name: string; rooms: number }[] {
-    return [...this.buffs.entries()].map(([id, rooms]) => ({ id, name: kShopBuffs.find((b) => b.id === id)?.name ?? id, rooms }));
+  /** The shop perks owned, with the stacks of each. */
+  getBuffs(): { id: string; name: string; stacks: number }[] {
+    return [...this.buffs.entries()].map(([id, stacks]) => ({ id, name: kShopBuffs.find((b) => b.id === id)?.name ?? id, stacks }));
   }
   buffTotals(): BuffTotals {
-    return { damage: this.buffs.has('might') ? 0.15 : 0, guard: this.buffs.has('ward') ? 0.15 : 0, heal: this.buffs.has('vigor') ? 0.25 : 0 };
+    const s = (id: string): number => (this.buffs.get(id) ?? 0) * (kShopBuffs.find((b) => b.id === id)?.per ?? 0);
+    return { damage: s('might'), guard: Math.min(0.75, s('ward')), heal: s('vigor') };
   }
   /** Buys item `index` (gold for gear, gems for Essence and buffs). False, changing nothing, when it is sold, too dear, or the party is not in the shop. */
   buyShopItem(index: number): boolean {
@@ -598,7 +612,9 @@ export class RunFlow {
       if (this.gearChoice) this.pendingGear.push({ slot, suggested, sure: true });
       else if (suggested !== '') this.applyGear(suggested, slot, true);
     } else if (it.kind === 'buff' && it.buff) {
-      this.buffs.set(it.buff, this.cfg.buffRooms);
+      this.buffs.set(it.buff, Math.min(this.cfg.perkMaxStacks, (this.buffs.get(it.buff) ?? 0) + 1));
+    } else if (it.kind === 'potion') {
+      this.setPotions(this.potions + this.cfg.potionsPerBuy);
     } else {
       if (it.kind === 'rankUp') this.grantPick(0, 'rank'); else this.grantPick(0.1);
     }
@@ -738,7 +754,6 @@ export class RunFlow {
     this.pay(RunFlow.scaled(gold, this.luck.goldPerRoom));
     if (this.shopMode) {
       this.gems += this.pending.room === RoomType.Boss ? this.cfg.gemsBoss : this.pending.room === RoomType.Elite ? this.cfg.gemsElite : this.cfg.gemsCombat;
-      for (const [id, n] of [...this.buffs]) { if (n <= 1) this.buffs.delete(id); else this.buffs.set(id, n - 1); }
     }
     if (reward === undefined) {
       if (elite || room === RoomType.Boss) this.dropGear(room === RoomType.Boss);

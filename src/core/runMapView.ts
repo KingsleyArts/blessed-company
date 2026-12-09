@@ -49,7 +49,7 @@ export interface MapView {
   essence: number;
   /** The in-run currency (shop mode) and the shop buffs running. */
   gems: number;
-  buffs: { id: string; name: string; rooms: number }[];
+  buffs: { id: string; name: string; stacks: number }[];
   /** The doors on from the current room, with the type of room behind each (the party can see what is through an open doorway). Empty until the room is cleared. */
   exits: ExitView[];
 }

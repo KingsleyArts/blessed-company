@@ -665,6 +665,9 @@ export class RunManager {
     const sim = this.sim!;
     this.staged = false;
     sim.partyBuff = this.flow.buffTotals();
+    sim.potions = this.flow.getPotions();
+    sim.potionBelow = this.flow.config().potionBelow;
+    sim.potionHeal = this.flow.config().potionHeal;
     sim.startFight();
     this.trackStats(sim);
     this.pushBuffsToSim();
@@ -1327,6 +1330,7 @@ export class RunManager {
       }
     }
     if (won) sim.cardRoomWon();
+    this.flow.setPotions(sim.potions);
     this.tickBuffRooms();
     this.flow.onFightFinished(result, cause, killer);
     this.syncMeta();

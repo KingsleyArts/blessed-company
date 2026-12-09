@@ -1,6 +1,7 @@
 // Director Nov 29: every other floor has the gold goblin's Shop room; buying spends run gold, Auto never buys, the stock survives a save.
 import { describe, expect, it } from 'vitest';
 import { data } from './combatTestKit';
+import { CombatSim } from './combatSim';
 import { RoomType, defaultConfig, generate, isBossFloor } from './floorGenerator';
 import { FightResult } from './runFlow';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
@@ -56,8 +57,8 @@ describe('the goblin\'s shop in a run', () => {
     expect(rm.shopOpen()).toBe(true);
     flow.getRun().gold = 500;
     const stock = rm.getShopStock();
-    expect(stock.map((s) => s.kind)).toEqual(['weapon', 'armor', 'essence', 'rankUp', 'buff', 'buff']);
-    expect(stock.map((s) => s.currency)).toEqual(['gold', 'gold', 'gems', 'gems', 'gems', 'gems']);
+    expect(stock.map((s) => s.kind)).toEqual(['weapon', 'armor', 'essence', 'rankUp', 'buff', 'buff', 'potion']);
+    expect(stock.map((s) => s.currency)).toEqual(['gold', 'gold', 'gems', 'gems', 'gems', 'gems', 'gems']);
     flow.grantGems(100);
     expect(rm.buyShopItem(0)).toBe(true);
     expect(flow.getRun().gold).toBe(500 - stock[0].price);
@@ -74,7 +75,7 @@ describe('the goblin\'s shop in a run', () => {
     expect(rm.buyShopItem(1)).toBe(false);   // too dear
     expect(flow.getRun().gold).toBe(1);
   });
-  it('buffs cost gems, run for the set number of combat rooms won, and survive a save', () => {
+  it('perks cost gems, last the run, stack with a rising price, and survive a save (director Dec 8)', () => {
     const rm = shopRun();
     const flow = rm.getFlow();
     const shop = flow.currentFloor().nodes.find((n) => n.type === RoomType.Shop)!;
@@ -86,13 +87,35 @@ describe('the goblin\'s shop in a run', () => {
     flow.grantGems(100);
     expect(rm.buyShopItem(4)).toBe(true);
     const id = stock[4].buff!;
-    expect(flow.getBuffs()).toEqual([{ id, name: expect.any(String), rooms: 5 }]);
+    expect(flow.getBuffs()).toEqual([{ id, name: expect.any(String), stacks: 1 }]);
     const cp = flow.checkpoint();
     const back = parseRunSave(serializeRunSave({ flow: cp, units: [], gauge: 0 }));
-    expect(back?.flow.buffs).toEqual([[id, 5]]);
+    expect(back?.flow.buffs).toEqual([[id, 1]]);
     expect(back?.flow.gems).toBe(flow.getGems());
     const t = flow.buffTotals();
     expect(t.damage + t.guard + t.heal).toBeGreaterThan(0);
+    expect(rm.getShopStock()[4].price).toBeGreaterThan(stock[4].price);   // the next stack costs more
+  });
+  it('potions fill the belt, which the sim spends when a hero falls low', () => {
+    const rm = shopRun();
+    const flow = rm.getFlow();
+    const shop = flow.currentFloor().nodes.find((n) => n.type === RoomType.Shop)!;
+    flow.getRun().currentNode = shop.id;
+    flow.openShop();
+    flow.grantGems(100);
+    expect(rm.buyShopItem(6)).toBe(true);
+    expect(flow.getPotions()).toBe(flow.config().potionsPerBuy);
+    const back = parseRunSave(serializeRunSave({ flow: flow.checkpoint(), units: [], gauge: 0 }));
+    expect(back?.flow.potions).toBe(flow.getPotions());
+    const sim = new CombatSim(data, 5);
+    const w = sim.addPartyUnit('Warrior');
+    sim.addEnemy('Grunt', 1);
+    sim.startFight();
+    sim.potions = 2;
+    sim.mutableUnit(w)!.hp = sim.maxHp(sim.getUnit(w)!) * 0.2;
+    sim.step();
+    expect(sim.potions).toBe(1);
+    expect(sim.getUnit(w)!.hp).toBeGreaterThan(sim.maxHp(sim.getUnit(w)!) * 0.5);
   });
   it('the stock bought survives a run save, and closing the panel marks the room visited', () => {
     const rm = shopRun();

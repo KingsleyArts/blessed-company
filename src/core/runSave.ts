@@ -107,6 +107,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
   }
   if (f.shopSold !== undefined && (!Array.isArray(f.shopSold) || !(f.shopSold as unknown[]).every(isInt))) return undefined;
   if (f.gems !== undefined && !isInt(f.gems)) return undefined;
+  if (f.potions !== undefined && !isInt(f.potions)) return undefined;
   if (f.buffs !== undefined && !isPairList(f.buffs)) return undefined;
   if (!Array.isArray(f.sidebar)) return undefined;
   const sidebar: FlowCheckpoint['sidebar'] = [];
@@ -150,6 +151,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
       ...(cards ? { cards } : {}),
       ...(Array.isArray(f.shopSold) && f.shopSold.length > 0 ? { shopSold: [...(f.shopSold as number[])] } : {}),
       ...(isInt(f.gems) && f.gems > 0 ? { gems: f.gems } : {}),
+      ...(isInt(f.potions) && f.potions > 0 ? { potions: f.potions } : {}),
       ...(isPairList(f.buffs) && f.buffs.length > 0 ? { buffs: f.buffs.map(([k, v]) => [k, v] as [string, number]) } : {}),
     },
     units,

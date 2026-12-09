@@ -33,10 +33,11 @@ Director Dec 7: rooms are framed like Hades. Each door shows the reward behind i
 - Code: `src/core/buffs.ts`, `buffFx` in the sim, offers and running buffs in `RunManager` (own Rng stream, saved in run saves). The three miracles, Smite aiming and the held-shield logic are removed. Tuning: "Buff gauge costs x" and gauge fill per hit remain; the Smite radius row is gone.
 - Not yet checked in the browser (the pane needed a save slot overwritten); unit tests, lint, build pass.
 
-## Phase 4: Shop
-- Run-long group items; shop appears more often.
-- Healing potions: heal X when a party member drops below Y%, Z uses.
-- OPEN: price scale, potion numbers.
+## Phase 4: Shop (BUILT, awaiting director review)
+- The Shop door can appear on every non-boss floor (was every other floor); it is still an optional door, never first or last.
+- Gold buys the two gear upgrades only (they persist between runs). Everything else costs gems (in-run): Essence (12), Rank Up (20), two run-long perks and potions. Prices rise 10% per floor except potions and perks.
+- Perks replace the three-room buffs: Might (+5% damage), Ward (-5% damage taken), Vigor (+8% healing) per stack, lasting the whole run, up to 5 stacks, base 8 gems and +25% of that per stack owned. Two of the three are on offer per floor, rotating.
+- Potion belt: 6 gems buys 2 charges (belt holds 6). When a hero falls below 35% health a charge heals them 40% of max health, automatically. The belt is saved with the run. Placeholders in `RunConfig` (`shopGemPotion`, `potionsPerBuy`, `potionMax`, `potionBelow`, `potionHeal`, `perkPriceStep`, `perkMaxStacks`).
 
 ## Phase 5: Healing and character info (BUILT, awaiting director review)
 - Healing weaker (Group Heal cooldown); healer prioritises attacking more.

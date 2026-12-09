@@ -1087,6 +1087,12 @@ export class CombatSim {
   mutableGauge(): MiracleGauge { return this.gauge; }
   /** Group buffs (director Dec 8): what the running timed buffs add up to; set by the run manager whenever a buff starts or ends. */
   buffFx: BuffEffects = noBuffEffects();
+  /** The party potion belt (director Dec 8): when a hero falls below `potionBelow` of max health a charge heals them `potionHeal` of it. The run manager loads and reads back `potions`. */
+  potions = 0;
+  potionBelow = 0.35;
+  potionHeal = 0.4;
+  /** Charges spent this fight (for the log and tests). */
+  potionsUsed = 0;
   setBuffEffects(fx: BuffEffects): void { this.buffFx = { ...fx }; }
   /** An instant buff: Smite hits every enemy for a share of its max health, Shield gives every hero an absorb, Healing heals every hero. False when it has nothing to act on. */
   applyInstantBuff(kind: BuffKind, amount: number): boolean {
@@ -1534,6 +1540,14 @@ export class CombatSim {
     if (u.tauntEnemiesLeft > 0.0) u.tauntEnemiesLeft = Math.max(0.0, u.tauntEnemiesLeft - dt);
     const regen = u.stats.get(StatId.HealthRegen);
     if (regen > 0.0) u.hp = Math.min(this.maxHp(u), u.hp + regen * dt);
+    if (this.potions > 0 && !u.enemy && !u.summon && !u.removed && u.alive && this.state === FightState.Running && u.hp < this.potionBelow * this.maxHp(u)) {
+      const heal = Math.min(this.potionHeal * this.maxHp(u), this.maxHp(u) - u.hp);
+      --this.potions;
+      ++this.potionsUsed;
+      u.hp += heal;
+      this.bus.raise('HealApplied', { source: kNoUnit, target: u.id, effectiveAmount: heal });
+      this.note(`A potion steadies ${u.name}`);
+    }
     if (this.buffFx.regen > 0.0 && !u.enemy && !u.summon && u.alive) u.hp = Math.min(this.maxHp(u), u.hp + this.buffFx.regen * this.maxHp(u) * dt);
     const interval = 1.0 / this.speedOf(u);
     // The timer may hold up to one tick beyond the interval so the remainder of a shot is carried; no burst.
