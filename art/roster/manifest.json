@@ -2,7 +2,7 @@
   "schema": 1,
   "notes": "Character design approval manifest (Phase One). Source of truth for design status across sessions. Edit only through review rounds; render manifest.md with: python tools/roster/manifest.py render",
   "phase": "one",
-  "currentBatch": "archer",
+  "currentBatch": "rogue",
   "batchOrder": [
     "fighter",
     "healer",
@@ -65,9 +65,15 @@
     },
     "rogue": {
       "name": "Rogue",
-      "foundation": "",
-      "palette": {},
-      "weapon": ""
+      "foundation": "Street-thief gear, not a master assassin's outfit (room left for promotion to the black-and-teal Assassin line). Shared: a short charcoal hooded neck cowl (hood down) covering the shoulders, a brown leather chest harness crossing the body with three small throwing knives, a belt with a rolled lockpick case and a coin pouch, dark fingerless gloves, soft-soled dark knee boots with buckles. Shared weapons: a pair of matching short steel daggers with small brass crossguards and dark leather grips, worn in sheaths at the small of the back.",
+      "palette": {
+        "charcoal": "#2E2C30",
+        "leather": "#6B4A32",
+        "steel": "#A9B2BC",
+        "brass": "#C9A24A"
+      },
+      "weapon": "Twin short daggers (shared)",
+      "sheetItems": "the pair of daggers and the chest harness with throwing knives"
     }
   },
   "characters": [
@@ -641,10 +647,10 @@
       "gender": "Female",
       "class": "archer",
       "starter": true,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/arc_01_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/arc_01.png",
       "design": {
         "age": "adult, early twenties",
         "hairstyle": "Shaggy shoulder-length hair with one long thin braid at the back and a green feather tied into it",
@@ -681,8 +687,9 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/arc_01_r2.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r2 (elf).",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -736,10 +743,10 @@
       "gender": "Female",
       "class": "archer",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/arc_03_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/arc_03.png",
       "design": {
         "age": "adult, mid twenties",
         "hairstyle": "Very long hair in two low braids over the front of the shoulders, wooden beads at the ends, a centre parting",
@@ -775,8 +782,9 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/arc_03_r2.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r2 (no face paint).",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -826,55 +834,179 @@
     },
     {
       "id": "rog_01",
-      "name": null,
+      "name": "Nadira",
       "gender": "Female",
       "class": "rogue",
       "starter": true,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/rog_01_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, early twenties",
+        "lineage": {
+          "hero": "Assassin",
+          "sheet": "art/roster/refs/assassin_sheet.png"
+        },
+        "hairstyle": "Short messy layered hair with a thin braid running along the top like a headband and an upright strand (same as the Assassin)",
+        "hairColor": "White",
+        "eyeShape": "Half-lidded, sly",
+        "eyeColor": "Amber gold",
+        "skinTone": "Dark brown",
+        "outfitColor": "Black and teal",
+        "outfitVariant": "Black halter crop top with a deep neckline and a bare midriff, short black shorts, black thigh-high stockings with brown thigh straps, a teal-lined cowl lining and teal cloth wrap on one forearm. No long cloak, no glowing blades.",
+        "build": "Slim and athletic with a curvy figure, medium height",
+        "personality": "Sly, playful and confident; the street thief who will become the company Assassin",
+        "detail": "Small teal diamond drop earrings",
+        "description": "The Assassin before her cloak and runed blades: a sly, white-haired street thief with amber eyes, in a black halter crop top and shorts with teal accents.",
+        "palette": {
+          "hair": "#EEEAF0",
+          "eyes": "#D8A040",
+          "skin": "#5A3828",
+          "outfit": "#1E1C22",
+          "outfit2": "#2A9A9A",
+          "charcoal": "#2E2C30",
+          "leather": "#6B4A32",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/rog_01_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "rog_02",
-      "name": null,
+      "name": "Lark",
       "gender": "Female",
       "class": "rogue",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/rog_02_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, early twenties",
+        "hairstyle": "Short tousled pixie cut with a long swoop of bangs, a few strands sticking up, a small hair clip shaped like a key",
+        "hairColor": "Bright orange",
+        "eyeShape": "Big, round and mischievous",
+        "eyeColor": "Golden yellow",
+        "skinTone": "Light tan",
+        "outfitColor": "Olive green",
+        "outfitVariant": "Cropped olive hooded vest worn open over a cream crop tank, loose rolled-up olive shorts with many small pockets, striped knee socks under the boots, a bandage plaster on one cheek",
+        "build": "Small, lithe and wiry, petite",
+        "personality": "A cheeky, fast-talking pickpocket who steals snacks as often as coins and means well",
+        "detail": "Key-shaped brass hair clip and a plaster on her cheek",
+        "description": "A cheeky, petite pickpocket with a bright orange pixie cut, in a cropped open olive vest, crop tank and pocketed shorts.",
+        "palette": {
+          "hair": "#F07A2A",
+          "eyes": "#E8C040",
+          "skin": "#E6B890",
+          "outfit": "#6E7A3A",
+          "outfit2": "#EFE6D0",
+          "charcoal": "#2E2C30",
+          "leather": "#6B4A32",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/rog_02_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "rog_03",
-      "name": null,
+      "name": "Vesper",
       "gender": "Female",
       "class": "rogue",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/rog_03_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, late twenties",
+        "hairstyle": "Long sleek wavy hair in a low loose chignon at the nape with long loose strands framing the face, one wave falling over the right eye",
+        "hairColor": "Dark auburn",
+        "eyeShape": "Heavy-lidded, long lashes, seductive",
+        "eyeColor": "Honey gold",
+        "skinTone": "Fair cool",
+        "outfitColor": "Midnight blue",
+        "outfitVariant": "Midnight-blue fitted bodysuit-style top with a deep plunging neckline and long sleeves, a short tailored black waist jacket, a midnight-blue wrap skirt slit high on the left over the boots, silver pin-striped trim",
+        "build": "Tall and slender with an hourglass figure",
+        "personality": "A poised, smooth-talking con artist who charms first and picks pockets second",
+        "detail": "A small silver crescent earring and dark red lipstick",
+        "description": "A poised, tall con artist with a dark auburn chignon and honey eyes, in a plunging midnight-blue top, short black jacket and slit wrap skirt.",
+        "palette": {
+          "hair": "#6A2A20",
+          "eyes": "#D8A050",
+          "skin": "#F6DED4",
+          "outfit": "#1E2A4A",
+          "outfit2": "#141418",
+          "charcoal": "#2E2C30",
+          "leather": "#6B4A32",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/rog_03_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     },
     {
       "id": "rog_04",
-      "name": null,
+      "name": "Ren",
       "gender": "Male",
       "class": "rogue",
       "starter": false,
-      "status": "Not Started",
-      "revision": 0,
-      "sheet": null,
+      "status": "Pending Review",
+      "revision": 1,
+      "sheet": "art/roster/designs/review/rog_04_r1.png",
       "approvedSheet": null,
-      "design": {},
-      "history": []
+      "design": {
+        "age": "adult, mid twenties",
+        "hairstyle": "Shaggy medium-length hair to the nape with long bangs, pushed back by a crimson headband",
+        "hairColor": "Ash brown",
+        "eyeShape": "Narrow, sharp and smiling",
+        "eyeColor": "Hazel gold",
+        "skinTone": "Light",
+        "outfitColor": "Slate blue",
+        "outfitVariant": "Open slate-blue short jacket with the sleeves pushed up, a fitted black high-neck shirt, dark slim trousers with a crimson sash at the waist, a long crimson headband tail",
+        "build": "Lean, agile man, average height",
+        "personality": "A grinning, easygoing rooftop burglar who never takes anything seriously except a locked door",
+        "detail": "A crimson headband and a thin silver chain earring",
+        "description": "A grinning rooftop burglar with shaggy ash-brown hair and a crimson headband, in an open slate-blue jacket over a black high-neck shirt.",
+        "palette": {
+          "hair": "#7A6A5C",
+          "eyes": "#C8A040",
+          "skin": "#F3D8C0",
+          "outfit": "#4E6A8A",
+          "outfit2": "#B02A2A",
+          "charcoal": "#2E2C30",
+          "leather": "#6B4A32",
+          "brass": "#C9A24A"
+        }
+      },
+      "history": [
+        {
+          "revision": 1,
+          "sheet": "art/roster/designs/review/rog_04_r1.png",
+          "status": "Pending Review",
+          "feedback": ""
+        }
+      ]
     }
   ],
   "costLog": [
@@ -1146,6 +1278,54 @@
       "codexTokens": 32069,
       "measured": true,
       "source": "art/roster/work/arc_03_r2/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "rogue",
+      "id": "rog_01",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 19925,
+      "measured": true,
+      "source": "art/roster/work/rog_01_r1/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "rogue",
+      "id": "rog_02",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 18678,
+      "measured": true,
+      "source": "art/roster/work/rog_02_r1/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "rogue",
+      "id": "rog_03",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 24836,
+      "measured": true,
+      "source": "art/roster/work/rog_03_r1/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "rogue",
+      "id": "rog_04",
+      "revision": 1,
+      "kind": "design sheet",
+      "images": 1,
+      "codexTokens": 33587,
+      "measured": true,
+      "source": "art/roster/work/rog_04_r1/codex.log"
     }
   ],
   "lineagePlan": {
@@ -1156,6 +1336,7 @@
   },
   "openQuestions": [
     "Healer staff head differs between the four approved sheets; standard for sprites not chosen yet (recommended: closed hoop with the crystal in the centre, as on the first hlr_03 sheet).",
-    "Caster wand differs on cst_01 (longer, plain crystal top); recommended standard: the short brass-ferrule wand shared by cst_02-04."
+    "Caster wand differs on cst_01 (longer, plain crystal top); recommended standard: the short brass-ferrule wand shared by cst_02-04.",
+    "Archer bow differs on arc_03 (horn-like curve) and arc_02 wears two full gloves; sprites will use one shared ash recurve and a single shooting glove."
   ]
 }
