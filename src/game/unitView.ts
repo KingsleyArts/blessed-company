@@ -17,7 +17,7 @@ import { formatAmount } from '../core/uiText';
 import { fillFraction, floatAnimAt, jitter } from '../ui/hudLayout';
 import { barVisible, kHealOffsetPx, kHealSize, pushFloat, readability, type FloatEntry, type FloatKind } from './combatText';
 import { TextPool, classColor, lin } from './draw';
-import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, kHeroFootDropPx, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, kBossSpriteScale, type HeroFx } from './heroMotion';
+import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, kHeroFootDropPx, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, kHeroKoFacesLeft, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, kBossSpriteScale, type HeroFx } from './heroMotion';
 import type { RoomView } from './roomView';
 
 const kBodyXY = 1.7;
@@ -916,7 +916,8 @@ export class UnitView {
     img.setOrigin(0.5, down ? 0.5 : 1);
     img.setPosition(lifted.x, down ? lifted.y - img.width * sc * 0.5 * Math.abs(Math.sin((pose.angle * Math.PI) / 180)) - (img.height * sc * 0.5) * Math.abs(Math.cos((pose.angle * Math.PI) / 180)) : lifted.y + (koSprite ? 0 : kHeroFootDropPx[u.name] ?? 0) * sc);   // the foot drop belongs to the standing art only
     img.setScale(sc, sc * pose.scaleY).setAngle(pose.angle).setAlpha(pose.alpha).setDepth(depth);
-    img.setFlipX((koSprite && u.enemy ? kEnemyKoFacesLeft[u.name] === true : kSpriteFacesLeft) === v.faceRight);
+    const drawnLeft = koSprite ? (u.enemy ? kEnemyKoFacesLeft[u.name] === true : kHeroKoFacesLeft[u.name] === true) : kSpriteFacesLeft;   // KO art can face either way
+    img.setFlipX(drawnLeft === v.faceRight);
     if (pose.flash) img.setTintFill(0xffffff);
     else if (koSprite) img.setTint(0xffffff).setAlpha(1);   // KO art keeps normal brightness
     else img.setTint(pose.tint);

@@ -112,6 +112,9 @@ export const heroTextureKey = (cls: string): string => `hero_${cls}`;
  *  All are drawn facing right, as the standing sprites are. */
 export const kHeroKoClasses: readonly string[] = ['Warrior', 'Mage', 'Priest', 'Barbarian', 'Assassin', 'Summoner', 'Dragoon', ...kCharacterIds];
 export const heroKoTextureKey = (cls: string): string => `hero_ko_${cls}`;
+/** Hero KO sprites drawn facing LEFT (head on the left). Every other hero KO is drawn facing right; this sets the flip so the body falls the way the
+ *  hero was facing. Fenna (arc_01, director Dec 9): her generated KO art lies head-left, unlike the other 19 roster characters. */
+export const kHeroKoFacesLeft: Readonly<Record<string, boolean>> = { arc_01: true };
 /** The Summoner's spirits: the standard (weapon) spirit and the greater spirit. */
 export const kSpiritTextures = ['standard', 'greater'] as const;
 export const spiritTextureKey = (greater: boolean): string => (greater ? 'spirit_greater' : 'spirit_standard');

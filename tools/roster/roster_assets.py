@@ -20,6 +20,7 @@ TOOLS = os.path.join(ROOT, 'Assignments', 'Assignment_7', 'tools')
 REFG = os.path.join(ROOT, 'art', 'roster', 'refs', 'game')
 SPRITE_H = 68          # style guide F3: hero 57-75 px
 KO_W = 70              # matches the shipped KO poses (66-76 px wide, 30-54 tall)
+# KO facing: the game assumes a KO sprite lies head-right. One drawn head-left must be listed in kHeroKoFacesLeft (src/game/heroMotion.ts): arc_01 (Fenna).
 KO_MIN_H = 30          # style guide F3: a KO pose is at least 30 px tall, so a flat pose is sized by height instead (wider than 70)
 
 # Weapon standards settled for Phase Two (manifest openQuestions, recommended defaults).
