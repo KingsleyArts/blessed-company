@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "notes": "Character design approval manifest (Phase One). Source of truth for design status across sessions. Edit only through review rounds; render manifest.md with: python tools/roster/manifest.py render",
-  "phase": "one",
-  "currentBatch": "rogue",
+  "phase": "one-complete",
+  "currentBatch": null,
   "batchOrder": [
     "fighter",
     "healer",
@@ -838,10 +838,10 @@
       "gender": "Female",
       "class": "rogue",
       "starter": true,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/rog_01_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/rog_01.png",
       "design": {
         "age": "adult, early twenties",
         "lineage": {
@@ -881,8 +881,9 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/rog_01_r2.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r2 (leather roll removed).",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -892,10 +893,10 @@
       "gender": "Female",
       "class": "rogue",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/rog_02_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/rog_02.png",
       "design": {
         "age": "adult, early twenties",
         "hairstyle": "Short tousled pixie cut with a long swoop of bangs, a few strands sticking up, a small hair clip shaped like a key",
@@ -931,8 +932,9 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/rog_02_r2.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r2 (leather roll removed).",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -942,10 +944,10 @@
       "gender": "Female",
       "class": "rogue",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/rog_03_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/rog_03.png",
       "design": {
         "age": "adult, late twenties",
         "hairstyle": "Long sleek wavy hair in a low loose chignon at the nape with long loose strands framing the face, one wave falling over the right eye",
@@ -981,8 +983,9 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/rog_03_r2.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r2 (leather roll removed).",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -992,10 +995,10 @@
       "gender": "Male",
       "class": "rogue",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 2,
       "sheet": "art/roster/designs/review/rog_04_r2.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/rog_04.png",
       "design": {
         "age": "adult, mid twenties",
         "hairstyle": "Shaggy medium-length hair to the nape with long bangs, pushed back by a crimson headband",
@@ -1031,8 +1034,9 @@
         {
           "revision": 2,
           "sheet": "art/roster/designs/review/rog_04_r2.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r2 (leather roll removed).",
+          "date": "2026-12-09"
         }
       ]
     }
@@ -1414,5 +1418,6 @@
     "Healer staff head differs between the four approved sheets; standard for sprites not chosen yet (recommended: closed hoop with the crystal in the centre, as on the first hlr_03 sheet).",
     "Caster wand differs on cst_01 (longer, plain crystal top); recommended standard: the short brass-ferrule wand shared by cst_02-04.",
     "Archer bow differs on arc_03 (horn-like curve) and arc_02 wears two full gloves; sprites will use one shared ash recurve and a single shooting glove."
-  ]
+  ],
+  "phaseOneCompleted": "2026-12-09"
 }
