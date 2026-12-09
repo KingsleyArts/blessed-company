@@ -887,8 +887,7 @@ export class RunFlow {
     const e: RoomEntry = { kind: EntryKind.Rejected, gold: 0 };
     this.shopPanel = false;
     if (this.shopMode && node.type === RoomType.Shop) {   // the goblin is always at home, whether or not the party has been before
-      this.shopPanel = true;
-      e.kind = EntryKind.Shop;
+      e.kind = EntryKind.Shop;   // the panel opens when the player taps the Shop button
       return e;
     }
     if (this.isCleared(node.id)) {

@@ -167,8 +167,8 @@ describe('tuning menu: start inside a Shop room', () => {
     const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ shop: true }));
     rm.armShopRoom();
     rm.startNewRun();
-    expect(rm.inShop()).toBe(true);
-    expect(rm.shopOpen()).toBe(true);
+    expect(rm.inShop()).toBe(true);   // the panel stays shut until the player taps the Shop button
+    expect(rm.shopOpen()).toBe(false);
     expect(rm.getFlow().getGems()).toBeGreaterThan(0);
     expect(rm.getFlow().fightPending()).toBe(false);
     expect(rm.getRunSave()).toBeUndefined();

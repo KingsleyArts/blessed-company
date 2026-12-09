@@ -618,6 +618,7 @@ export class Hud {
     };
     let edge = B.w - pad;
     if (this.rm.shopEnabled()) edge = pill('tb.gems', edge, 'Gems', this.snap.runActive ? this.snap.gems : 0, true) - 10 * S;
+    if (this.rm.shopEnabled() && this.snap.runActive) edge = pill('tb.pot', edge, 'Potions', this.rm.getFlow().getPotions(), false) - 10 * S;
     if (!this.rm.cardsEnabled()) edge = pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false) - 10 * S;
     pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
   }
@@ -1311,7 +1312,13 @@ export class Hud {
   private drawShop(L: Layout, S: number): void {
     if (!this.snap.runActive || this.snap.runEnded || this.overlayOpen || !this.rm.inShop()) return;
     if (!this.rm.shopOpen()) {
-      const b = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - 170 * S), L.roomArea.bottom() - 54 * S, 170 * S, 38 * S);
+      // The button hangs just below the goblin on screen (her feet), kept inside the room.
+      const gob = this.rm.shopInfo()?.goblin;
+      const foot = gob ? this.room.project(gob.x, gob.y, 0) : undefined;
+      const bw = 170 * S, bh = 38 * S;
+      const bx = foot && foot.depth > 0 ? foot.x - bw / 2 : L.roomArea.x + 0.5 * (L.roomArea.w - bw);
+      const by = foot && foot.depth > 0 ? foot.y + 14 * S : L.roomArea.bottom() - 54 * S;
+      const b = new Rect(Math.min(Math.max(bx, L.roomArea.x + 4 * S), L.roomArea.right() - bw - 4 * S), Math.min(by, L.roomArea.bottom() - bh - 4 * S), bw, bh);
       const hover = b.contains(this.mouse.x, this.mouse.y);
       this.frame(b, lin(0.1, 0.09, 0.2), 0.95, hover, false);
       this.texts.centered('sh.reopen', 'Shop', b, kBaseFontPx * 1.4 * S, lin(1, 0.92, 0.6));
