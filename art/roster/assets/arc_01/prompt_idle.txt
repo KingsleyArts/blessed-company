@@ -1,0 +1,16 @@
+Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as idle_raw.png.
+Background: one flat pure magenta colour (#FF00FF) everywhere behind the figure. No text, frame, floor, ground shadow or glow.
+
+Subject: a chibi pixel-art game sprite of the character in attached image 1. Image 1 is the approved design sheet and the only source for who she is:
+match her face, hair, colours, outfit, weapon and accessories exactly (the front view is authoritative). Leave out the sheet's close-up panels and any text.
+Character: Fenna (adult, early twenties), a female archer, a novice adventurer.
+Hair: Shaggy shoulder-length hair with one long thin braid at the back and a green feather tied into it, Golden blonde. Eyes: Leaf green. Skin: Sun-kissed light. Build: Athletic, slim and toned with a curvy figure.
+Outfit: Forest green; Sleeveless forest-green tunic-dress with laced open sides and a short hem, a cream underbust shirt with a low scoop neckline, dark green leggings to the knee, a short green shoulder scarf. Detail: Long pointed elf ears and a small leaf-shaped brass earring.
+Shared archer kit: Scout-ranger gear, not an elite ranger's outfit (room left for promotion). Shared: a brown leather back quiver with a brass rim holding arrows with white-and-brown fletching, worn on a strap across the chest; a brown leather archer's bracer on the left forearm; a single brown shooting glove on the right hand; a brown belt with a small hunting knife and a pouch; brown knee-high laced leather boots. Shared weapon: a recurve shortbow of pale ash wood with a dark leather-wrapped grip and small brass tips.
+Ancestry: Elf.
+
+Style: match attached images 2 and 3, which are sprites from the game enlarged 10x. Detailed pixel art with several shades per material (not flat vector,
+not a smooth painting, not 8-bit). Chibi proportions: the head with hair is about 45% of the height; short body and limbs, small hands and feet.
+A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
+Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
+Make the figure large: about 900 px tall, centred, with magenta margin on every side.

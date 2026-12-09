@@ -1,0 +1,11 @@
+Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as vfx_raw.png.
+Background: one flat pure magenta colour (#FF00FF) everywhere. No text, labels, frame lines, grid or numbers.
+
+Subject: a game ability effect for a 2D pixel-art fantasy game, laid out as ONE horizontal row of exactly 5 equal frames (animation frames left to right), evenly spaced
+with plenty of magenta between them. The effect is centred on the same point in every frame. It plays on the target for the archer class ability "PinningShot".
+The animation: a pinning arrow strike: frame 1 a short golden arrow flying in from the upper left, frame 2 it strikes the centre with a cross-shaped white flash, frames 3-4 a small golden ring with four short pin marks around the arrow, frame 5 only the ring, thinner.
+Colours (at most 7 flat colours plus the outline): warm gold, ash-wood brown, white highlight, leaf green fletching, one dark brown outline.
+
+Style rules (strict): pixel art with hard crisp edges; every area one flat colour; no gradients, blur, soft shadow, glow, haze, smoke, dust, mist, sparks or particles;
+a single dark outline around each shape. Match the weight and finish of attached image 1, an effect already in the game (shown on transparency).
+Make each frame large (about 400 px tall) so the whole row fills the image width with magenta margins.

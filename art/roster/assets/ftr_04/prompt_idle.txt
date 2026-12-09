@@ -1,0 +1,15 @@
+Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as idle_raw.png.
+Background: one flat pure magenta colour (#FF00FF) everywhere behind the figure. No text, frame, floor, ground shadow or glow.
+
+Subject: a chibi pixel-art game sprite of the character in attached image 1. Image 1 is the approved design sheet and the only source for who she is:
+match her face, hair, colours, outfit, weapon and accessories exactly (the front view is authoritative). Leave out the sheet's close-up panels and any text.
+Character: Tamsin (adult, early twenties), a female fighter, a novice adventurer.
+Hair: Long wavy twin tails tied with plum ribbons, side-swept fringe, Copper red. Eyes: Emerald green. Skin: Peach with freckles. Build: Petite and curvy.
+Outfit: Plum; Cream off-shoulder blouse under a plum laced bodice with a low neckline, short flared plum skirt over dark shorts, plum ribbons. Detail: Freckles across the nose and shoulders.
+Shared fighter kit: Adventurer-grade gear, not knightly plate (room left for promotion). Shared: one steel pauldron on the LEFT shoulder with a brass rim, brown leather bracers, wide brown leather belt with a brass buckle and a side pouch, knee-high brown leather boots with small steel knee cops. Shared weapons: a straight steel arming sword (brass crossguard, brown leather grip, round brass pommel) and a round wooden shield with a steel rim and steel boss, its face painted in the character's outfit colour.
+
+Style: match attached images 2 and 3, which are sprites from the game enlarged 10x. Detailed pixel art with several shades per material (not flat vector,
+not a smooth painting, not 8-bit). Chibi proportions: the head with hair is about 45% of the height; short body and limbs, small hands and feet.
+A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
+Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
+Make the figure large: about 900 px tall, centred, with magenta margin on every side.

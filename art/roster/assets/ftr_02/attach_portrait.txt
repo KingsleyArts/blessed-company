@@ -1,0 +1,1 @@
+-i ../../work/ftr_02_r1/art_raw.png -i ../../../../public/assets/heroes/priest_art.webp -i ../../../../public/assets/heroes/warrior_art.webp

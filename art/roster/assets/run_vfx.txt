@@ -1,0 +1,5 @@
+vfx_fighter vfx ok (try 1)
+vfx_caster vfx ok (try 1)
+vfx_rogue vfx ok (try 1)
+vfx_healer vfx ok (try 1)
+vfx_archer vfx ok (try 1)

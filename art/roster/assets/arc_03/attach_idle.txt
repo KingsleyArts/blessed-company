@@ -1,0 +1,1 @@
+-i ../../work/arc_03_r2/art_raw.png -i ../../refs/game/priest_sprite_x10.png -i ../../refs/game/mage_sprite_x10.png

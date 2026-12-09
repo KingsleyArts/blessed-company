@@ -1,0 +1,14 @@
+Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as portrait_raw.png.
+Background: one flat pure magenta colour (#FF00FF) everywhere behind the figure. No text, frame, floor, ground shadow or glow.
+
+Subject: a waist-up anime portrait of the character in attached image 1. Image 1 is the approved design sheet and the only source for who she is:
+match her face, hair, eye colour, skin tone, outfit and accessories exactly.
+Character: Elowen (adult, early twenties), a female healer, a novice adventurer.
+Hair: Very long hair in one loose side braid over the right shoulder, soft wispy fringe, Honey blonde. Eyes: Warm brown. Skin: Light. Build: Slender, soft curvy figure, medium height.
+Outfit: Sky blue; Long-sleeved sky-blue dress with a sweetheart neckline and a laced front, the long skirt split high at the front of the left thigh, white stockings. Detail: A small sprig of white flowers tucked into the braid.
+Shared healer kit: Village-healer gear, not temple vestments (room left for promotion to the white-and-gold Priestess line). Shared: a short cream hooded capelet over the shoulders (hood down) fastened at the throat by a round brass sun-disc clasp, a brown leather belt carrying a herb pouch and two small corked glass vials of green tonic, a brown satchel strap worn across the body, soft brown leather boots. Shared weapon: a plain oak walking staff, about shoulder height, its top bent into an open hoop that holds a small pale green crystal, with a strip of white cloth wrapped below the head.
+
+Style: match attached images 2 and 3 (portraits already in the game): the same line weight, cel shading, colour finish and level of detail.
+Framing: from the top of the head (hair and any headgear fully in view) down to the belt line. No legs. Hands and the weapon may be partly in view.
+The face is never cut. Three-quarter or front view, turned slightly to the right, looking toward the viewer, calm confident expression.
+Fill the height of the image with the figure, centred, with a little magenta margin on every side.

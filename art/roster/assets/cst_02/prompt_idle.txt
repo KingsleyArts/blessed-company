@@ -1,0 +1,15 @@
+Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as idle_raw.png.
+Background: one flat pure magenta colour (#FF00FF) everywhere behind the figure. No text, frame, floor, ground shadow or glow.
+
+Subject: a chibi pixel-art game sprite of the character in attached image 1. Image 1 is the approved design sheet and the only source for who she is:
+match her face, hair, colours, outfit, weapon and accessories exactly (the front view is authoritative). Leave out the sheet's close-up panels and any text.
+Character: Wren (adult, early twenties), a female caster, a novice adventurer.
+Hair: Two round buns high on the head with long straight tails falling from each, short choppy bangs, Icy cyan. Eyes: Sky blue. Skin: Pale. Build: Petite and slim, small and energetic.
+Outfit: Teal; Cropped teal jacket with a tall stiff collar and puffed short sleeves, open over a white bandeau top with a bare midriff, short pleated teal skirt, white knee socks with teal bands. Detail: Round teal hair ties on the buns and a quill tucked behind one ear.
+Shared caster kit: Apprentice-mage gear, not a full archmage robe (room left for promotion to the purple Mage line). Shared: a small brown leather spellbook with a brass corner clasp, carried in a holster on the right hip on a short brass chain; a brown belt with a leather scroll case and an ink pouch; a small amethyst crystal pendant in a brass setting on a cord around the neck; brown fingerless gloves; brown ankle boots. Shared weapon: a short straight wand-rod of dark wood about forearm length, with a brass ferrule and a small faceted amethyst crystal set on the tip.
+
+Style: match attached images 2 and 3, which are sprites from the game enlarged 10x. Detailed pixel art with several shades per material (not flat vector,
+not a smooth painting, not 8-bit). Chibi proportions: the head with hair is about 45% of the height; short body and limbs, small hands and feet.
+A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
+Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
+Make the figure large: about 900 px tall, centred, with magenta margin on every side.

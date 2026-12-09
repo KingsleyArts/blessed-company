@@ -1,0 +1,1 @@
+-i ../../work/ftr_01_r2/art_raw.png -i ../../refs/game/warrior_sprite_x10.png -i ../../refs/game/priest_sprite_x10.png

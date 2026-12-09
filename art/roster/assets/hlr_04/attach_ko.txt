@@ -1,0 +1,1 @@
+-i idle_x10.png -i ../../refs/game/warrior_ko_x10.png -i ../../refs/game/priest_ko_x10.png

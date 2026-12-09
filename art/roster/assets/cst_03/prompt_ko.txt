@@ -1,0 +1,8 @@
+Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as ko_raw.png.
+Background: one flat pure magenta colour (#FF00FF) everywhere behind the figure. No text, frame, floor, ground shadow or glow.
+
+Subject: the knocked-out pose of the pixel-art character in attached image 1 (the game sprite of Zahra, enlarged 10x).
+Same character, same colours, gear, hair and pixel style. She lies flat on her back or side, horizontal, eyes closed, as if asleep;
+the weapon lies beside her. No blood, wounds or tears. Match the knocked-out poses in attached images 2 and 3 (game sprites enlarged 10x):
+pixel art with several shades per material, dark tinted outline, the figure much wider than tall.
+Make the figure large: about 900 px wide, centred, with magenta margin on every side.
