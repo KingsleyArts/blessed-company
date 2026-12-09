@@ -3,6 +3,7 @@
 // walks back into that fight. The text is JSON with a version; 64-bit values are written as decimal strings. Pure rules code.
 import type { FloorSize } from './floorGenerator';
 import type { FlowCheckpoint } from './runFlow';
+import type { ActiveBuff, BuffOffer } from './buffs';
 
 export const kRunSaveVersion = 1;
 
@@ -14,6 +15,8 @@ export interface RunCheckpoint {
   /** Party units at the save; empty means "as a new run starts" (full health), used before the first fight has made any units. */
   units: SavedUnit[];
   gauge: number;
+  /** Group buffs (Dec 8): the three on offer, the ones running, and the offer generator's state. Absent in older saves. */
+  groupBuffs?: { offers: (BuffOffer | null)[]; active: ActiveBuff[]; rng: bigint };
 }
 
 type Json = Record<string, unknown>;
@@ -25,6 +28,7 @@ export function serializeRunSave(cp: RunCheckpoint): string {
     flow: { ...f, seed: f.seed.toString(), gearRng: f.gearRng.toString(), ...(f.cards ? { cards: { ...f.cards, rng: f.cards.rng.toString() } } : {}) },
     units: cp.units,
     gauge: cp.gauge,
+    ...(cp.groupBuffs ? { groupBuffs: { ...cp.groupBuffs, rng: cp.groupBuffs.rng.toString() } } : {}),
   });
 }
 
@@ -123,6 +127,15 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
     if (!isStr(uj.name) || !isNum(uj.hp) || !isBool(uj.alive)) return undefined;
     units.push({ name: uj.name, hp: uj.hp, alive: uj.alive });
   }
+  let gb: RunCheckpoint['groupBuffs'];
+  if (r.groupBuffs !== undefined) {
+    const g = r.groupBuffs as Json;
+    const okOffer = (o: unknown): boolean => typeof o === 'object' && o !== null && isStr((o as Json).id) && isInt((o as Json).power) && isInt((o as Json).rooms);
+    if (typeof g === 'object' && g !== null && Array.isArray(g.offers) && Array.isArray(g.active) && isStr(g.rng)
+      && (g.offers as unknown[]).every((o) => o === null || okOffer(o)) && (g.active as unknown[]).every((o) => okOffer(o) && isInt((o as Json).left))) {
+      gb = { offers: g.offers as (BuffOffer | null)[], active: g.active as ActiveBuff[], rng: BigInt(g.rng) };
+    }
+  }
   return {
     flow: {
       ...(floorSize ? { floorSize } : {}),
@@ -141,5 +154,6 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
     },
     units,
     gauge: r.gauge,
+    ...(gb ? { groupBuffs: gb } : {}),
   };
 }

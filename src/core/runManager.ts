@@ -11,7 +11,7 @@ import { hexCenter, kHexSize, nearestFreeHex, partyZone, roomHexes, worldToHex, 
 import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
-import { kNoUnit, type UnitId } from './eventBus';
+import type { UnitId } from './eventBus';
 import { applyEssenceToSim, kEssenceAppliesToRunningFight } from './essenceApply';
 import { StatId } from './statResolver';
 import { normalizeFloorSize, type FloorSize } from './floorGenerator';
@@ -19,7 +19,8 @@ import { BuyRefusal, type BuyResult } from './essenceSidebar';
 import { RoomType, type Dir } from './floorGenerator';
 import { applyGearToSim, gearLevel } from './gearApply';
 import { kMetaMaxGold, makeMeta, parseMeta, resetProgress, serializeMeta, type MetaSave } from './metaSave';
-import { MiracleKind, MiracleResult } from './miracleGauge';
+import { Rng } from './rng';
+import { buffCost, buffDef, buffAmount, kBuffMaxActive, kBuffSlots, rollOffer, sumBuffs, type ActiveBuff, type BuffOffer } from './buffs';
 import { RosterResult, activeParty, ownedHeroes, heroLockNote, kActiveSlots, kLockedHeroes, rosterIsActive, rosterOwns, rosterPriestClass, toggleActiveHero } from './roster';
 import { RunBot } from './runBot';
 import type { AutoMode } from './runAuto';
@@ -262,7 +263,6 @@ export class RunManager {
   /** Dead party units whose body is hidden until a revive (DespawnDeadParty). */
   readonly despawnedParty = new Set<string>();
   /** Heroes given Divine Shield between fights: the shield is kept through PrepareNextFight and starts with the next fight. */
-  private readonly heldShields = new Set<string>();
   /** The latest run save (runSave.ts), taken at the last safe moment; undefined with no run. */
   private runSaveText: string | undefined;
   /** ClearNonPartyActors ran: the finished fight's enemy bodies stay behind in the room the party left. */
@@ -667,7 +667,7 @@ export class RunManager {
     sim.partyBuff = this.flow.buffTotals();
     sim.startFight();
     this.trackStats(sim);
-    this.heldShields.clear();   // held shields now tick down in this fight
+    this.pushBuffsToSim();
     this.accumulator = 0;
     this.finishHandled = false;
     this.bodiesCleared = false;
@@ -697,13 +697,7 @@ export class RunManager {
 
   private prepareNextFight(): void {
     if (!this.sim || this.sim.getState() === FightState.Running) return;
-    const held = new Map<string, number>();
-    for (const u of this.sim.getUnits()) if (this.heldShields.has(u.name) && !u.enemy && !u.summon && u.alive) held.set(u.name, u.shieldLeft);
     this.sim.prepareNextFight();
-    for (const u of this.sim.getUnits()) {
-      const s = held.get(u.name);
-      if (s !== undefined && !u.enemy && !u.summon) u.shieldLeft = s;
-    }
     ++this.fightSerial;
   }
 
@@ -923,7 +917,7 @@ export class RunManager {
     this.inFirstFight = true;
     this.auto = false;
     this.despawnedParty.clear();
-    this.heldShields.clear();
+    this.resetBuffs(seed);
     if (!this.debugRun && this.opts.cards) for (let i = 0; i < sanctumRank(this.meta, 'Opening'); ++i) this.flow.grantPick(0);   // Sanctum: Opening Blessing
     this.syncMeta();
     this.notify(RunChange.RunStarted);
@@ -946,7 +940,7 @@ export class RunManager {
       for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) units.push({ name: u.name, hp: u.hp, alive: u.alive });
     }
     const gauge = withUnits && this.sim ? this.sim.getGauge().value() : 0;
-    this.runSaveText = serializeRunSave({ flow: this.flow.checkpoint(), units, gauge });
+    this.runSaveText = serializeRunSave({ flow: this.flow.checkpoint(), units, gauge, groupBuffs: { offers: this.buffOffers.map((o) => o ?? null), active: this.buffActive.map((b) => ({ ...b })), rng: this.buffRng.getState() } });
     this.notify(RunChange.RunSaved);
   }
 
@@ -980,7 +974,7 @@ export class RunManager {
     this.auto = false;
     this.inFirstFight = false;
     this.despawnedParty.clear();
-    this.heldShields.clear();
+    this.restoreBuffs(cp.groupBuffs, cp.flow.seed);
     // A fresh sim with the party standing in the room (no fight yet), as the first fight would make it.
     const sim = new CombatSim(this.data, (cp.flow.seed ^ 0x9e3779b97f4a7c15n) & 0xffffffffffffffffn, this.combatConfig());
     this.entryDoor = -1;
@@ -1333,6 +1327,7 @@ export class RunManager {
       }
     }
     if (won) sim.cardRoomWon();
+    this.tickBuffRooms();
     this.flow.onFightFinished(result, cause, killer);
     this.syncMeta();
     this.notify(RunChange.FightFinished);
@@ -1470,23 +1465,83 @@ export class RunManager {
     return this.flow.getSidebar().preview(ch, stat, amount, essence ?? this.flow.getRun().essence);
   }
 
-  // ------------------------------------------------------------------------------------------ miracles (the HUD calls these)
-  /** Whether the HUD may offer this miracle now: a live run, the gauge can pay, and a fight is running or (Healing, Shield) the party is between fights. */
-  miracleReady(kind: MiracleKind): boolean {
-    const sim = this.sim;
-    return !!sim && this.flow.active() && sim.miracleWindowOpen(kind, true) && sim.getGauge().canAfford(kind);
-  }
+  // ------------------------------------------------------------------------------------------ group buffs (the HUD calls these)
+  // Director Dec 8: three buffs are on offer; using one spends gauge in proportion to its benefit and a different buff takes its slot.
+  private buffOffers: (BuffOffer | undefined)[] = [];
+  private buffActive: ActiveBuff[] = [];
+  private buffRng = new Rng(1);
 
-  castMiracle(kind: MiracleKind, target: UnitId): { result: MiracleResult; on: UnitId } {
-    if (!this.sim) return { result: MiracleResult.FightNotRunning, on: kNoUnit };
-    const on = { id: kNoUnit };
-    const between = this.sim.getState() !== FightState.Running;
-    const result = this.sim.castMiracle(kind, target, on, this.flow.active());
-    if (result === MiracleResult.Cast && between && kind === MiracleKind.DivineShield) {
-      const u = this.sim.getUnit(on.id);
-      if (u) this.heldShields.add(u.name);
+  private resetBuffs(seed: bigint | number): void {
+    this.buffRng = new Rng(BigInt(seed) ^ 0x5bd1e9955bd1e995n);   // its own stream: map shapes, rewards and packs do not move
+    this.buffActive = [];
+    this.buffOffers = [];
+    for (let i = 0; i < kBuffSlots; ++i) this.buffOffers.push(rollOffer(this.buffRng, this.buffOffers.filter((o): o is BuffOffer => !!o).map((o) => o.id)));
+    this.pushBuffsToSim();
+  }
+  private restoreBuffs(gb: { offers: (BuffOffer | null)[]; active: ActiveBuff[]; rng: bigint } | undefined, seed: bigint | number): void {
+    if (!gb) { this.resetBuffs(seed); return; }
+    this.buffRng = new Rng(gb.rng);
+    this.buffActive = gb.active.filter((b) => buffDef(b.id) && b.left > 0).map((b) => ({ ...b }));
+    this.buffOffers = [];
+    for (let i = 0; i < kBuffSlots; ++i) { const o = gb.offers[i]; this.buffOffers.push(o && buffDef(o.id) ? { ...o } : undefined); }
+    this.refillBuffSlots();
+    this.pushBuffsToSim();
+  }
+  private refillBuffSlots(): void {
+    for (let i = 0; i < kBuffSlots; ++i) {
+      if (this.buffOffers[i]) continue;
+      const skip = [...this.buffOffers.filter((o): o is BuffOffer => !!o).map((o) => o.id), ...this.buffActive.map((b) => b.id)];
+      this.buffOffers[i] = rollOffer(this.buffRng, skip);
     }
-    return { result, on: on.id };
+  }
+  private pushBuffsToSim(): void { this.sim?.setBuffEffects(sumBuffs(this.buffActive)); }
+
+  /** The three offer slots as the HUD shows them: what is on offer, what it costs in gauge now, and whether it can be used right now. */
+  buffSlots(): { offer: BuffOffer | undefined; cost: number; ready: boolean; reason: string }[] {
+    const sim = this.sim;
+    return Array.from({ length: kBuffSlots }, (_, i) => {
+      const offer = this.buffOffers[i];
+      if (!offer) return { offer, cost: 0, ready: false, reason: '' };
+      const gauge = sim?.getGauge();
+      const cost = gauge ? gauge.priced(buffCost(offer, gauge.capacity())) : buffCost(offer);
+      const reason = this.buffBlock(offer, cost);
+      return { offer, cost, ready: reason === '', reason };
+    });
+  }
+  /** The timed buffs running, with the rooms each has left. */
+  activeBuffs(): readonly ActiveBuff[] { return this.buffActive; }
+  private buffBlock(offer: BuffOffer, cost: number): string {
+    const sim = this.sim, d = buffDef(offer.id);
+    if (!sim || !d || !this.flow.active()) return 'No expedition';
+    if (sim.getGauge().value() + 1e-9 < cost) return 'Not enough gauge';
+    if (d.timed && this.buffActive.length >= kBuffMaxActive) return 'Three buffs already running';
+    if (this.buffActive.some((b) => b.id === offer.id)) return 'Already running';
+    const st = sim.getState();
+    if ((d.kind === 'Smite' || d.kind === 'Shield') && st !== FightState.Running) return 'Only in a fight';
+    return '';
+  }
+  /** Uses the buff in a slot: spends the gauge, starts it (timed) or applies it (instant) and puts a different buff in the slot. False when it cannot be used now. */
+  useBuff(slot: number): boolean {
+    const offer = this.buffOffers[slot], sim = this.sim;
+    if (!offer || !sim) return false;
+    const gauge = sim.getGauge(), cost = buffCost(offer, gauge.capacity());
+    if (this.buffBlock(offer, gauge.priced(cost)) !== '') return false;
+    const d = buffDef(offer.id)!;
+    if (d.timed) this.buffActive.push({ ...offer, left: offer.rooms });
+    else if (!sim.applyInstantBuff(d.kind, buffAmount(offer))) return false;   // nothing for it to act on: nothing spent
+    gauge.spend(cost);
+    this.buffOffers[slot] = undefined;
+    this.refillBuffSlots();
+    this.pushBuffsToSim();
+    return true;
+  }
+  /** A room was fought: every running buff has one room less; the ones used up end. */
+  private tickBuffRooms(): void {
+    if (this.buffActive.length === 0) return;
+    for (const b of this.buffActive) b.left -= 1;
+    this.buffActive = this.buffActive.filter((b) => b.left > 0);
+    this.refillBuffSlots();
+    this.pushBuffsToSim();
   }
 
   /** The player's second tap on a hero: casts that hero's ready active abilities (sim castActives); the ids cast. */
@@ -1498,12 +1553,6 @@ export class RunManager {
 
   castActives(unitId: UnitId): string[] {
     return this.sim ? this.sim.castActives(unitId) : [];
-  }
-
-  castSmiteAt(x: number, y: number): { result: MiracleResult; hit: UnitId[] } {
-    if (!this.sim) return { result: MiracleResult.FightNotRunning, hit: [] };
-    const hit: UnitId[] = [];
-    return { result: this.sim.castSmiteAt(x, y, hit), hit };
   }
 
   // ------------------------------------------------------------------------------------------ Temple and party picker

@@ -21,7 +21,8 @@ export interface Layout {
   topBar: Rect;
   pause: Rect; speed: Rect;
   /** The miracle column over the room's bottom-left corner: three buttons stacked, the vertical gauge beside them and the cast count under it. */
-  healBtn: Rect; shieldBtn: Rect; smiteBtn: Rect;
+  /** The three group-buff offer cards (director Dec 8) and the chips for the buffs running. */
+  buffBtns: Rect[]; buffChips: Rect[];
   gauge: Rect; gaugeCount: Rect;
   /** The hero info panel: it opens over the right side of the room when a portrait is tapped. */
   essence: Rect;
@@ -87,19 +88,19 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   const ascend = new Rect(Math.max(reservedRight + 0.02 * w, (w - aw) / 2), h - margin - ah, aw, ah);
   const iw2 = Math.min(0.16 * w, 3.6 * bh);
   const roomIndicator = new Rect((w - iw2) / 2, topH + gap, iw2, bh * 0.8);
-  // The miracle column sits in the room's bottom-left corner, just above the portraits: three stacked buttons, then the vertical gauge.
-  const mw = bh * 1.9, mh = bh * 0.95, mgap = bgap * 0.8;
+  // The buff column sits in the room's bottom-left corner, just above the portraits: three stacked offer cards, then the vertical gauge, then the running buffs.
+  const mw = bh * 4.3, mh = bh * 1.2, mgap = bgap * 0.8;
   const stackH = 3 * mh + 2 * mgap;
   const countH = bh * 0.55;
   const stackTop = stripTop - 0.012 * h - countH - stackH;
   const mx = roomArea.x + 0.02 * w;
-  const healBtn = new Rect(mx, stackTop, mw, mh);
-  const shieldBtn = new Rect(mx, stackTop + mh + mgap, mw, mh);
-  const smiteBtn = new Rect(mx, stackTop + 2 * (mh + mgap), mw, mh);
+  const buffBtns = [0, 1, 2].map((k) => new Rect(mx, stackTop + k * (mh + mgap), mw, mh));
   const gw = bh * 0.34;
   const gauge = new Rect(mx + mw + bgap * 2.2, stackTop + bh * 0.3, gw, stackH - bh * 0.3);
   const gaugeCount = new Rect(gauge.x - bh * 0.3, gauge.bottom() + bgap * 0.4, gw + bh * 0.6, countH);
-  return { topBar, pause, speed, healBtn, shieldBtn, smiteBtn, gauge, gaugeCount, essence, roomArea, ascend, roomIndicator, portraitStrip, reservedRight, slots, slotCount };
+  const cw = bh * 3.4, ch = bh * 0.8;
+  const buffChips = [0, 1, 2].map((k) => new Rect(gauge.right() + bgap * 1.6, stackTop + k * (ch + mgap), cw, ch));
+  return { topBar, pause, speed, buffBtns, buffChips, gauge, gaugeCount, essence, roomArea, ascend, roomIndicator, portraitStrip, reservedRight, slots, slotCount };
 }
 
 export function portraitAt(L: Layout, px: number, py: number): number {

@@ -251,10 +251,10 @@ describe('what the cards do', () => {
   });
   it('Fortune\'s Edge and Gauge Surge change the Miracle Gauge', () => {
     const { sim } = makeSim(['Warrior'], []);
-    const base = sim.getGauge().cost(0);
+    const base = sim.getGauge().priced(100);
     const fill = sim.getGauge().config().fillPerHit;
     sim.setPartyCards(['fortunes_edge', 'gauge_surge']);
-    expect(sim.getGauge().cost(0)).toBeCloseTo(base * (1 - CARD_NUM.edgeDiscount), 6);
+    expect(sim.getGauge().priced(100)).toBeCloseTo(base * (1 - CARD_NUM.edgeDiscount), 6);
     expect(sim.getGauge().config().fillPerHit).toBeCloseTo(fill * (1 + CARD_NUM.surgeGauge), 6);
   });
 });

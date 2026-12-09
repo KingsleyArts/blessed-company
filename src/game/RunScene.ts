@@ -16,7 +16,6 @@ import { parseReport, serializeReport, type ExpeditionReport } from '../core/exp
 import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
 import { TipTracker, type TipContext } from '../core/helpTips';
 import { HelpTipView } from '../ui/helpTipView';
-import { MiracleKind } from '../core/miracleGauge';
 import { SlotStore, defaultSlotName, kSlotCount, kSlotsPerPage, type SlotInfo } from './saveSlots';
 import { Music } from './music';
 import type { Params } from './params';
@@ -316,7 +315,7 @@ export class RunScene extends Phaser.Scene {
     return {
       screen: this.overlay.onHeroesTab() ? 'heroes' : inRun ? 'run' : 'other',
       essencePick: inRun && this.rm.cardsEnabled() && this.rm.getCardOffer().ids.length > 0,
-      miracleReady: inRun && [MiracleKind.DivineHealing, MiracleKind.DivineShield, MiracleKind.DivineSmite].some((k) => this.rm.miracleReady(k)),
+      miracleReady: inRun && this.rm.buffSlots().some((b) => b.ready),
     };
   }
 

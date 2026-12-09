@@ -2,8 +2,9 @@
 import { describe, it } from 'vitest';
 import { installShippedCastTimes } from './castTimes';
 import { CastKind, CombatSim, FightState, defaultCombatConfig, kHealBase } from './combatSim';
-import { DamageTag, kNoUnit, type UnitId } from './eventBus';
-import { MiracleGauge, MiracleKind, MiracleResult, defaultMiracleConfig } from './miracleGauge';
+import { DamageTag, type UnitId } from './eventBus';
+import { MiracleGauge, defaultMiracleConfig } from './miracleGauge';
+import { noBuffEffects } from './buffs';
 import { CHECK, EffectValue, Freeze, NEAR, Place, data, oldAbilityData } from './combatTestKit';
 
 const H = (x: number, y: number): number => Math.sqrt(x * x + y * y);
@@ -76,12 +77,12 @@ describe('combat: Miracle Gauge and miracles', () => {
     const c = defaultMiracleConfig();
     const g = new MiracleGauge(c);
     NEAR(g.value(), 0, 1e-9);
-    CHECK(!g.canAfford(MiracleKind.DivineShield) && !g.spend(MiracleKind.DivineShield));
-    for (let i = 0; i < 120; ++i) g.addHit();   // 36 at 0.3 per hit: shield (30) yes, healing (50) no
+    CHECK(!g.canAfford(30) && !g.spend(30));
+    for (let i = 0; i < 120; ++i) g.addHit();   // 36 at 0.3 per hit
     NEAR(g.value(), 120 * c.fillPerHit, 1e-9);
-    CHECK(g.canAfford(MiracleKind.DivineShield) && !g.canAfford(MiracleKind.DivineHealing));
-    CHECK(g.spend(MiracleKind.DivineShield));
-    NEAR(g.value(), 120 * c.fillPerHit - c.shieldCost, 1e-9);
+    CHECK(g.canAfford(30) && !g.canAfford(50));
+    CHECK(g.spend(30));
+    NEAR(g.value(), 120 * c.fillPerHit - 30, 1e-9);
     for (let i = 0; i < 500; ++i) g.addHit();
     NEAR(g.value(), c.capacity, 1e-9);
     NEAR(g.fraction(), 1, 1e-9);
@@ -105,102 +106,32 @@ describe('combat: Miracle Gauge and miracles', () => {
     NEAR(sim.getGauge().value(), before + sim.config().miracle.fillPerHeal, 1e-9);
     NEAR(sim.config().miracle.fillPerHeal, 0, 1e-12);
   });
-  it('DivineSmiteHitsAnEnemyForAShareOfItsMaxHp', () => {
-    const sim = new CombatSim(data, 15);
-    const w = sim.addPartyUnit('Warrior');
-    const g = sim.addEnemy('Grunt', 1);
-    sim.startFight();
-    sim.mutableGauge().add(100);
-    CHECK(sim.castMiracle(MiracleKind.DivineSmite, w) === MiracleResult.NoTarget);
-    CHECK(sim.castMiracle(MiracleKind.DivineHealing, g) === MiracleResult.NoTarget);
-    NEAR(sim.getGauge().value(), 100, 1e-9);
-    const maxHp = sim.maxHp(sim.getUnit(g)!);
-    const on = { id: kNoUnit as UnitId };
-    CHECK(sim.castMiracle(MiracleKind.DivineSmite, g, on) === MiracleResult.Cast);
-    CHECK(on.id === g);
-    NEAR(sim.getUnit(g)!.hp, maxHp * (1 - sim.config().miracle.smiteFractionOfMax), 1e-6);
-    NEAR(sim.getGauge().value(), 100 - sim.config().miracle.smiteCost, 1e-9);
-    sim.mutableUnit(g)!.hp = 1;
-    sim.mutableGauge().add(100);
-    CHECK(sim.castMiracle(MiracleKind.DivineSmite, g) === MiracleResult.Cast);
-    CHECK(!sim.getUnit(g)!.alive);
-  });
-  it('DivineSmiteGroundAreaHitsOnlyEnemiesInsideTheRing', () => {
-    const sim = new CombatSim(data, 16);
-    sim.addPartyUnit('Warrior');
-    const g1 = sim.addEnemy('Grunt', 1);
-    const g2 = sim.addEnemy('Grunt', 1);
-    sim.startFight();
-    sim.mutableGauge().add(100);
-    const x1 = sim.getUnit(g1)!.x, y1 = sim.getUnit(g1)!.y;
-    const none: UnitId[] = [];
-    CHECK(sim.castSmiteAt(x1 + 1e6, y1, none) === MiracleResult.Cast && none.length === 0);
-    NEAR(sim.getGauge().value(), 100 - sim.config().miracle.smiteCost, 1e-9);
-    sim.mutableGauge().add(100);
-    sim.mutableUnit(g2)!.x = x1 + 10 * sim.config().miracle.smiteRadius;
-    sim.mutableUnit(g2)!.y = y1;
-    const hit: UnitId[] = [];
-    CHECK(sim.castSmiteAt(x1, y1, hit) === MiracleResult.Cast);
-    CHECK(hit.length === 1 && hit[0] === g1);
-    CHECK(sim.getUnit(g2)!.hp >= sim.maxHp(sim.getUnit(g2)!) - 1e-9);
-    sim.mutableUnit(g2)!.x = x1 + 1;
-    sim.mutableUnit(g2)!.y = y1;
-    sim.mutableGauge().add(100);
-    CHECK(sim.castSmiteAt(x1, y1, hit) === MiracleResult.Cast && hit.length === 2);
-  });
-  it('DivineHealingGoesToTheMostInjuredHeroAndCostsGauge', () => {
-    const sim = new CombatSim(data, 12);
-    const w = sim.addPartyUnit('Warrior');
-    const m = sim.addPartyUnit('Mage');
-    sim.addEnemy('Grunt', 1);
-    sim.startFight();
-    CHECK(sim.castMiracle(MiracleKind.DivineHealing) === MiracleResult.NotEnoughGauge);
-    sim.mutableGauge().add(100);
-    CHECK(sim.castMiracle(MiracleKind.DivineHealing) === MiracleResult.NoTarget);
-    NEAR(sim.getGauge().value(), 100, 1e-9);
-    sim.mutableUnit(w)!.hp = 0.5 * sim.maxHp(sim.getUnit(w)!);
-    sim.mutableUnit(m)!.hp = 0.2 * sim.maxHp(sim.getUnit(m)!);
-    const mageMax = sim.maxHp(sim.getUnit(m)!);
-    CHECK(sim.castMiracle(MiracleKind.DivineHealing) === MiracleResult.Cast);
-    NEAR(sim.getUnit(m)!.hp, (0.2 + sim.config().miracle.healingFractionOfMax) * mageMax, 1e-6);
-    NEAR(sim.getUnit(w)!.hp, 0.5 * sim.maxHp(sim.getUnit(w)!), 1e-6);
-    NEAR(sim.getGauge().value(), 100 - sim.config().miracle.healingCost, 1e-9);
-    CHECK(sim.castMiracle(MiracleKind.DivineHealing, w) === MiracleResult.Cast);
-    sim.mutableGauge().add(100);
-    sim.mutableUnit(m)!.hp = sim.maxHp(sim.getUnit(m)!);
-    CHECK(sim.castMiracle(MiracleKind.DivineHealing, m) === MiracleResult.NoTarget);
-    const v = sim.getGauge().value();
-    sim.mutableUnit(w)!.hp = 1;
-    CHECK(sim.castMiracle(MiracleKind.DivineHealing) === MiracleResult.Cast);
-    NEAR(sim.getGauge().value(), v - sim.config().miracle.healingCost, 1e-9);
-  });
-  it('DivineShieldBlocksDamageThenExpires', () => {
-    const sim = new CombatSim(data, 13);
-    const w = sim.addPartyUnit('Warrior');
-    sim.addPartyUnit('Mage');
-    const g = sim.addEnemy('Grunt', 1);
-    sim.startFight();
-    sim.mutableGauge().add(100);
-    CHECK(sim.castMiracle(MiracleKind.DivineShield, w) === MiracleResult.Cast);
-    CHECK(sim.castMiracle(MiracleKind.DivineShield, w) === MiracleResult.NoTarget);
-    const hp = sim.getUnit(w)!.hp;
-    NEAR(sim.dealDamage(g, w, 1.0, DamageTag.None), 0, 1e-9);
-    NEAR(sim.getUnit(w)!.hp, hp, 1e-9);
-    const ticks = Math.ceil(sim.config().miracle.shieldSeconds / sim.config().dt) + 2;
-    for (let i = 0; i < ticks && sim.getState() === FightState.Running; ++i) sim.step();
-    NEAR(sim.getUnit(w)!.shieldLeft, 0, 1e-9);
-    CHECK(sim.dealDamage(g, w, 1.0, DamageTag.None) > 0 || sim.getUnit(w)!.hp < hp + 1e-9);
-  });
-  it('MiraclesRefuseOutsideAFightAndAfterTheGaugeResets', () => {
+  it('GroupBuffsAffectDamageDefenseAndInstantEffects', () => {
     const sim = new CombatSim(data, 14);
-    sim.addPartyUnit('Warrior');
-    sim.addEnemy('Grunt', 1);
-    sim.mutableGauge().add(100);
-    CHECK(sim.castMiracle(MiracleKind.DivineShield) === MiracleResult.FightNotRunning);
-    NEAR(sim.getGauge().value(), 100, 1e-9);
+    const w = sim.addPartyUnit('Warrior');
+    const g = sim.addEnemy('Grunt', 1);
     sim.startFight();
-    sim.runToEnd();
-    CHECK(sim.castMiracle(MiracleKind.DivineShield) === MiracleResult.FightNotRunning);
+    const hpBefore = (): number => sim.getUnit(g)!.hp;
+    let h0 = hpBefore();
+    sim.dealDamage(w, g, 0.1, DamageTag.None);
+    const plain = h0 - hpBefore();
+    sim.setBuffEffects({ ...noBuffEffects(), damage: 0.5 });
+    h0 = hpBefore();
+    sim.dealDamage(w, g, 0.1, DamageTag.None);
+    CHECK(h0 - hpBefore() > plain * 1.2 || sim.getUnit(g)!.hp <= 0);
+    sim.setBuffEffects(noBuffEffects());
+    // Smite: a share of every enemy's max health.
+    const g2 = sim.addEnemy('Grunt', 1);
+    const m2 = sim.maxHp(sim.getUnit(g2)!);
+    CHECK(sim.applyInstantBuff('Smite', 0.2));
+    NEAR(sim.getUnit(g2)!.hp, m2 * 0.8, 1e-6);
+    // Shield: an absorb on every hero; group heal needs someone hurt.
+    CHECK(!sim.applyInstantBuff('GroupHeal', 0.3));
+    CHECK(sim.applyInstantBuff('Shield', 0.3));
+    CHECK(sim.getUnit(w)!.mercyShield > 0);
+    sim.mutableUnit(w)!.hp = 10;
+    CHECK(sim.applyInstantBuff('GroupHeal', 0.3));
+    CHECK(sim.getUnit(w)!.hp > 10);
   });
 });
 

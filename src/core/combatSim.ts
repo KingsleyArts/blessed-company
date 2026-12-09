@@ -7,7 +7,8 @@ import type { CombatData } from './combatData';
 import { CombatLog, LogKind, logEntry, type LogEntry } from './combatSupport';
 import type { AbilityEffectRow, TargetType, TriggerMode } from './dataTypes';
 import { DamageTag, EventBus, kNoUnit, type UnitId } from './eventBus';
-import { MiracleGauge, MiracleKind, MiracleResult, defaultMiracleConfig, miracleName, type MiracleConfig } from './miracleGauge';
+import { MiracleGauge, defaultMiracleConfig, type MiracleConfig } from './miracleGauge';
+import { noBuffEffects, kShieldSeconds, type BuffEffects, type BuffKind } from './buffs';
 import { hypot } from './fmath';
 import { hexCenter, hexKey, hexNeighbours, kHexSize, roomHexes, worldToHex, type Hex } from './hexGrid';
 import { farthestFrom, pierceVictim } from './lance';
@@ -1084,68 +1085,39 @@ export class CombatSim {
   getGauge(): MiracleGauge { return this.gauge; }
   /** Tests and debug aids only. */
   mutableGauge(): MiracleGauge { return this.gauge; }
-  /**
-   * Casts a miracle by hand. `requested` is the clicked target (a living hero for Healing and Shield, a living enemy for Smite);
-   * kNoUnit lets the sim pick (tests and bots). Nothing is spent unless the result is Cast. `castOn` receives the chosen unit id.
-   * `betweenFights` (director, Nov 19; not in Unreal) also lets Healing and Shield go out between fights (Won or NotStarted).
-   */
-  castMiracle(kind: MiracleKind, requested: UnitId = kNoUnit, castOn?: { id: UnitId }, betweenFights = false): MiracleResult {
-    if (!this.miracleWindowOpen(kind, betweenFights)) return MiracleResult.FightNotRunning;
-    if (!this.gauge.canAfford(kind)) return MiracleResult.NotEnoughGauge;
-    if (kind === MiracleKind.DivineSmite) {
-      const c = this.pickMiracleTarget(kind, requested);
-      if (!c) return MiracleResult.NoTarget;
-      if (castOn) castOn.id = c.id;
-      return this.castSmiteAt(c.x, c.y);
-    }
-    const t = this.pickMiracleTarget(kind, requested);
-    if (!t) return MiracleResult.NoTarget;
-    this.gauge.spend(kind);
-    if (castOn) castOn.id = t.id;
-    if (kind === MiracleKind.DivineHealing) {
-      const amount = Math.min(this.cfg.miracle.healingFractionOfMax * this.maxHp(t), this.maxHp(t) - t.hp);
-      t.hp += amount;
-      this.bus.raise('HealApplied', { source: kNoUnit, target: t.id, effectiveAmount: amount });
-    } else {
-      t.shieldLeft = this.cfg.miracle.shieldSeconds;
-    }
-    const e = this.makeEntry(LogKind.Ability, kNoUnit, t.id, 0.0);
-    e.text = `The goddess casts ${miracleName(kind)} on ${this.label(t)}`;
-    this.log.add(e);
-    return MiracleResult.Cast;
-  }
-  /** Whether a miracle of this kind may be cast now: always in a running fight; Healing and Shield also between fights if allowed. */
-  miracleWindowOpen(kind: MiracleKind, betweenFights = false): boolean {
-    if (this.state === FightState.Running) return true;
-    return betweenFights && kind !== MiracleKind.DivineSmite && (this.state === FightState.Won || this.state === FightState.NotStarted);
-  }
-  /** Divine Smite on the ground: every living enemy within smiteRadius of (x, y) takes smiteFractionOfMax of its max HP. */
-  castSmiteAt(x: number, y: number, hit?: UnitId[]): MiracleResult {
-    if (this.state !== FightState.Running) return MiracleResult.FightNotRunning;
-    if (!this.gauge.canAfford(MiracleKind.DivineSmite)) return MiracleResult.NotEnoughGauge;
-    const ids: UnitId[] = [];
-    const r2 = this.cfg.miracle.smiteRadius * this.cfg.miracle.smiteRadius;
-    for (const u of this.units) {
-      if (!u.enemy || u.summon || u.removed || !u.alive) continue;
-      const dx = u.x - x;
-      const dy = u.y - y;
-      if (dx * dx + dy * dy <= r2) ids.push(u.id);
-    }
-    this.gauge.spend(MiracleKind.DivineSmite);
-    for (const id of ids) {
-      const t = this.getUnit(id);
-      if (!t || !t.alive) continue;
-      const applied = Math.min(this.cfg.miracle.smiteFractionOfMax * this.maxHp(t), t.hp);
-      t.hp -= applied;
-      this.bus.raise('DamageDealt', { source: kNoUnit, target: t.id, amount: applied, crit: false, tags: DamageTag.Ability });
-      this.bus.raise('DamageTaken', { target: t.id, source: kNoUnit, amount: applied, crit: false, tags: DamageTag.Ability });
-      if (t.hp <= 1e-9) this.kill(t, kNoUnit);
-    }
+  /** Group buffs (director Dec 8): what the running timed buffs add up to; set by the run manager whenever a buff starts or ends. */
+  buffFx: BuffEffects = noBuffEffects();
+  setBuffEffects(fx: BuffEffects): void { this.buffFx = { ...fx }; }
+  /** An instant buff: Smite hits every enemy for a share of its max health, Shield gives every hero an absorb, Healing heals every hero. False when it has nothing to act on. */
+  applyInstantBuff(kind: BuffKind, amount: number): boolean {
+    if (this.state !== FightState.Running && (kind !== 'GroupHeal' || (this.state !== FightState.Won && this.state !== FightState.NotStarted))) return false;   // Smite and Shield only in a fight; a heal also between fights
+    const party = this.units.filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
+    if (kind === 'GroupHeal') {
+      if (!party.some((u) => u.hp < this.maxHp(u) - 1e-9)) return false;
+      for (const u of party) {
+        const heal = Math.min(amount * this.maxHp(u), this.maxHp(u) - u.hp);
+        if (heal <= 0.0) continue;
+        u.hp += heal;
+        this.bus.raise('HealApplied', { source: kNoUnit, target: u.id, effectiveAmount: heal });
+      }
+    } else if (kind === 'Shield') {
+      if (party.length === 0) return false;
+      for (const u of party) { u.mercyShield = Math.max(u.mercyShield, amount * this.maxHp(u)); u.mercyLeft = Math.max(u.mercyLeft, kShieldSeconds); }
+    } else if (kind === 'Smite') {
+      const foes = this.units.filter((u) => u.enemy && !u.summon && !u.removed && u.alive);
+      if (foes.length === 0 || this.state !== FightState.Running) return false;
+      for (const t of foes) {
+        const applied = Math.min(amount * this.maxHp(t), t.hp);
+        t.hp -= applied;
+        this.bus.raise('DamageDealt', { source: kNoUnit, target: t.id, amount: applied, crit: false, tags: DamageTag.Ability });
+        this.bus.raise('DamageTaken', { target: t.id, source: kNoUnit, amount: applied, crit: false, tags: DamageTag.Ability });
+        if (t.hp <= 1e-9) this.kill(t, kNoUnit);
+      }
+    } else return false;
     const e = this.makeEntry(LogKind.Ability, kNoUnit, kNoUnit, 0.0);
-    e.text = `The goddess casts Divine Smite on ${ids.length} enemies`;
+    e.text = `The goddess grants ${kind}`;
     this.log.add(e);
-    if (hit) hit.splice(0, hit.length, ...ids);
-    return MiracleResult.Cast;
+    return true;
   }
   getLog(): CombatLog { return this.log; }
   getFirstDeath(): Readonly<CauseOfDeath> { return this.firstDeath; }
@@ -1187,16 +1159,16 @@ export class CombatSim {
       else if (opp) dmg *= 1.0 + bonus * this.rk(src, 'opportunist');
     }
     if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg);
-    if (!src.enemy && !src.summon) dmg *= 1.0 + this.partyBuff.damage;
-    if (!tgt.enemy) dmg *= 1.0 - this.partyBuff.guard;
+    if (!src.enemy && !src.summon) dmg *= (1.0 + this.partyBuff.damage) * (1.0 + this.buffFx.damage);
+    if (!tgt.enemy) dmg *= (1.0 - this.partyBuff.guard) * (1.0 - this.buffFx.guard);
     let crit = false;
-    const critChance = Math.min(1.0, Math.max(0.0, src.stats.get(StatId.CritChance)));
+    const critChance = Math.min(1.0, Math.max(0.0, src.stats.get(StatId.CritChance) + (!src.enemy && !src.summon ? this.buffFx.crit : 0.0)));
     if (this.rng.chance(critChance)) {
       crit = true;
       const factor = src.stats.get(StatId.CritFactor);
       dmg *= factor > 0.0 ? factor : this.cfg.baseCritFactor;
     }
-    const def = Math.min(this.cfg.defenseCap, Math.max(0.0, tgt.stats.get(StatId.DefensePercent)));
+    const def = Math.min(this.cfg.defenseCap, Math.max(0.0, tgt.stats.get(StatId.DefensePercent) + (!tgt.enemy && !tgt.summon ? this.buffFx.defense : 0.0)));
     dmg *= 1.0 - def / 100.0;
     if (tgt.dmgReduction > 0.0) dmg *= 1.0 - Math.min(this.cfg.damageReductionCap, tgt.dmgReduction);
     if (this.cardsOn) dmg = this.cardIn(tgt, dmg);
@@ -1274,28 +1246,6 @@ export class CombatSim {
     const e = this.makeEntry(LogKind.Note, kNoUnit, kNoUnit, 0.0);
     e.text = text;
     this.log.add(e);
-  }
-
-  private pickMiracleTarget(kind: MiracleKind, requested: UnitId): Unit | undefined {
-    const qualifies = (u: Unit): boolean => {
-      if (u.summon || u.removed || !u.alive) return false;
-      if (kind === MiracleKind.DivineSmite) return u.enemy;
-      if (u.enemy) return false;
-      if (kind === MiracleKind.DivineHealing) return u.hp < this.maxHp(u) - 1e-9;
-      return u.shieldLeft <= 0.0;
-    };
-    if (requested !== kNoUnit) {
-      const u = this.getUnit(requested);
-      return u && qualifies(u) ? u : undefined;
-    }
-    let best: Unit | undefined;
-    let bestFrac = 2.0;
-    for (const u of this.units) {
-      if (!qualifies(u)) continue;
-      const f = kind === MiracleKind.DivineSmite ? 1.0 / Math.max(1.0, this.maxHp(u)) : u.hp / Math.max(1.0, this.maxHp(u));
-      if (f < bestFrac - 1e-12) { bestFrac = f; best = u; }
-    }
-    return best;
   }
 
   // ------------------------------------------------------------------ listeners (subscription order matters: same as the C++)
@@ -1402,7 +1352,7 @@ export class CombatSim {
           tgt.damageFrom[ev.source] += ev.amount;
         }
       }
-      const steal = src ? src.lifesteal + src.rageLifesteal : 0.0;
+      const steal = src ? src.lifesteal + src.rageLifesteal + (!src.enemy && !src.summon ? this.buffFx.lifesteal : 0.0) : 0.0;
       if (src && src.alive && steal > 0.0) {
         this.pendingLifesteal.push({ source: src.id, target: src.id });
         if (this.applyHeal(src.id, src.id, ev.amount * steal) <= 0.0) this.pendingLifesteal.pop();
@@ -1454,6 +1404,7 @@ export class CombatSim {
     if (victim.summon) { this.retireSummon(victim, 'is destroyed'); return; }
     victim.alive = false;
     victim.hp = 0.0;
+    if (victim.enemy && this.buffFx.killHeal > 0.0) for (const a of this.units) if (!a.enemy && !a.summon && !a.removed && a.alive) a.hp = Math.min(this.maxHp(a), a.hp + this.buffFx.killHeal * this.maxHp(a));
     victim.castKind = CastKind.None;
     victim.target = kNoUnit;
     victim.tauntLeft = 0.0;
@@ -1583,10 +1534,11 @@ export class CombatSim {
     if (u.tauntEnemiesLeft > 0.0) u.tauntEnemiesLeft = Math.max(0.0, u.tauntEnemiesLeft - dt);
     const regen = u.stats.get(StatId.HealthRegen);
     if (regen > 0.0) u.hp = Math.min(this.maxHp(u), u.hp + regen * dt);
+    if (this.buffFx.regen > 0.0 && !u.enemy && !u.summon && u.alive) u.hp = Math.min(this.maxHp(u), u.hp + this.buffFx.regen * this.maxHp(u) * dt);
     const interval = 1.0 / this.speedOf(u);
     // The timer may hold up to one tick beyond the interval so the remainder of a shot is carried; no burst.
     u.attackTimer = Math.min(u.attackTimer + dt, interval + dt);
-    const cdr = 1.0 + u.stats.get(StatId.CooldownReduction) + (this.cardsOn && !u.enemy && this.partyCards.has('overtime') ? N.overtimeCdr * this.partyRk('overtime') : 0.0);
+    const cdr = 1.0 + u.stats.get(StatId.CooldownReduction) + (!u.enemy ? this.buffFx.cooldown : 0.0) + (this.cardsOn && !u.enemy && this.partyCards.has('overtime') ? N.overtimeCdr * this.partyRk('overtime') : 0.0);
     if (u.abilityId !== '') {
       const cd = this.cooldownOf(u.abilityId, u);
       u.abilityTimer = Math.min(u.abilityTimer + dt * cdr, cd);
@@ -1628,9 +1580,7 @@ export class CombatSim {
     const cheap = this.partyCards.has('fortunes_edge') ? 1.0 - N.edgeDiscount * this.partyRk('fortunes_edge') : 1.0;
     g.fillPerHit = base.fillPerHit * fill;
     g.fillPerHeal = base.fillPerHeal * fill;
-    g.healingCost = base.healingCost * cheap;
-    g.shieldCost = base.shieldCost * cheap;
-    g.smiteCost = base.smiteCost * cheap;
+    g.costMult = base.costMult * cheap;
   }
   private refreshCards(): void { this.cardsOn = this.partyCards.size > 0 || this.units.some((u) => u.cards.size > 0); }
   private anyHas(id: string): boolean { return this.units.some((o) => !o.enemy && o.cards.has(id)); }
@@ -2646,7 +2596,7 @@ export class CombatSim {
 
   /** Testing-menu multipliers (see CombatConfig). */
   private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(u.name) ?? 1.0; }
-  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(u.name) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : 1.0); }
+  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(u.name) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : 1.0) * (!u.enemy && !u.summon ? 1.0 + this.buffFx.attackSpeed : 1.0); }
   private abilityPower(name: string): number { return this.cfg.abilityPowerMult.get(name) ?? 1.0; }
   /** Boss phase 2's cooldown speed-up per ability (separate from the testing menu's abilityCooldownMult, which the HUD rewrites every frame). */
   private phaseCooldown = new Map<string, number>();

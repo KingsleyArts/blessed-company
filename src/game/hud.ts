@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, kDefaultAbilityHexRadius, kDefaultAbilityHexReach, kDefaultHexRange, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
-import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
+import { buffDef, buffLine, buffTierName, kBuffMaxActive } from '../core/buffs';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
 import { amountLabel, amountValue, formatBonusChange, formatBuyButton, formatCount, formatValueChange, roomLabel, statDisplayName } from '../core/uiText';
@@ -71,8 +71,8 @@ const kTune: TuneDef[] = [
   { id: 'castTime', name: 'Master cast time scale x (on top of the seconds set per ability; 0 = instant)', step: 0.25, min: 0, max: 3, tab: 2 },
   { id: 'partyHeal', name: 'Party healing x', step: 0.1, min: 0, max: 3, tab: 2 },
   { id: 'gaugeFill', name: 'Miracle gauge fill per hit', step: 0.05, min: 0.05, max: 2, tab: 2 },
-  { id: 'miracleCost', name: 'Miracle costs x', step: 0.25, min: 0.25, max: 3, tab: 2 },
-  { id: 'smiteRadius', name: 'Smite radius (world units)', step: 25, min: 100, max: 900, tab: 2 },
+  { id: 'miracleCost', name: 'Buff gauge costs x', step: 0.25, min: 0.25, max: 3, tab: 2 },
+  { id: 'smiteRadius', name: '(unused)', step: 1, min: 0, max: 1, tab: 9 },
   { id: 'hurtSeconds', name: 'Hurt sprite shows for (s)', step: 0.05, min: 0.05, max: 1.5, tab: 1, unit: kAllEnemies },
   { id: 'hurtCooldown', name: 'Hurt sprite cooldown (s between flinches)', step: 0.25, min: 0, max: 5, tab: 1, unit: kAllEnemies },
   { id: 'enemySprites', name: 'All enemy sprites x', step: 0.05, min: 0.5, max: 2, tab: 1, unit: kAllEnemies },
@@ -242,7 +242,6 @@ export class Hud {
   private essPress: { stat: string | undefined; y0: number; scroll0: number; moved: boolean } | undefined;
   private flashAge = 9;
   private flashRefused = false;
-  private armed: MiracleKind | undefined;
   /** The hero whose ground-aimed ability (Arcane Bloom) is armed: the next click in the room aims it (director Nov 23). */
   private armedGround: number | undefined;
   private tuneTab = 0;
@@ -318,7 +317,6 @@ export class Hud {
     if (this.opts.testing && !this.tuneInit) this.tuneClick('init');
     this.flashAge += dt;
     this.refreshSidebar(dt);
-    if (this.armed !== undefined && !this.rm.miracleReady(this.armed)) this.armed = undefined;
     if (this.armedGround !== undefined && !this.rm.groundAbilityReady(this.armedGround)) this.armedGround = undefined;
     // The HUD owns the combat speed (0 while paused).
     this.rm.setCombatSpeed(this.ui.effectiveSpeed());
@@ -327,9 +325,6 @@ export class Hud {
     // Smite aim ring follows the pointer over the room.
     this.units.smiteAim = undefined;
     this.units.groundAim = undefined;
-    if (this.armed !== undefined && miracleTargetsEnemy(this.armed) && this.layout.roomArea.contains(this.mouse.x, this.mouse.y)) {
-      this.units.smiteAim = this.room.groundAt(this.mouse.x, this.mouse.y, 100);
-    }
     if (this.armedGround !== undefined && this.layout.roomArea.contains(this.mouse.x, this.mouse.y)) {
       const gp = this.room.groundAt(this.mouse.x, this.mouse.y, 100);
       const ab = this.rm.groundAbilityOf(this.armedGround);
@@ -467,12 +462,6 @@ export class Hud {
       }
     }
     if (this.placementDown(x, y)) return true;
-    // Smite: a click anywhere in the room strikes there.
-    if (!this.overlayOpen && this.armed !== undefined && miracleTargetsEnemy(this.armed) && this.layout.roomArea.contains(x, y)) {
-      const gp = this.room.groundAt(x, y, 100);
-      if (gp) this.castSmite(gp.x, gp.y);
-      return true;
-    }
     // A hero's armed ground ability (Arcane Bloom): a click anywhere in the room aims it there.
     if (!this.overlayOpen && this.armedGround !== undefined && this.layout.roomArea.contains(x, y)) {
       const gp = this.room.groundAt(x, y, 100);
@@ -494,7 +483,6 @@ export class Hud {
   private runPauseAction(a: PauseAction): void {
     if (this.menu.go(a)) return;
     if (this.ui.paused) this.ui.togglePause();
-    this.armed = undefined;
     this.armedGround = undefined;
     if (a === 'giveUp') this.rm.abandonRun();
     else if (a === 'quit') this.opts.quit?.();
@@ -514,14 +502,14 @@ export class Hud {
     if (code === 'Escape' && this.heroInfoOpen) { this.closeHeroInfo(); return; }
     if (code === 'Escape' && this.snap.runActive && !this.snap.runEnded && !this.overlayOpen && !this.preRun) { this.ui.togglePause(); return; }
     if (this.overlayOpen) return;
-    // 1-4 press the hero ability buttons, left to right (director, Nov 28); the miracles moved to Q, E and R.
+    // 1-4 press the hero ability buttons, left to right (director, Nov 28); the three group buffs are on Q, E and R.
     const slot = /^(?:Digit|Numpad)([1-4])$/.exec(code);
     if (slot) {
       const u = this.party()[Number(slot[1]) - 1];
       if (u && u.alive && this.snap.runActive && !this.snap.runEnded) this.castHeroActives(u.id);
-    } else if (code === 'KeyQ') this.arm(MiracleKind.DivineHealing);
-    else if (code === 'KeyE') this.arm(MiracleKind.DivineShield);
-    else if (code === 'KeyR') this.arm(MiracleKind.DivineSmite);
+    } else if (code === 'KeyQ') this.useBuff(0);
+    else if (code === 'KeyE') this.useBuff(1);
+    else if (code === 'KeyR') this.useBuff(2);
     const dirs: Record<string, number> = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
     if (code in dirs && this.arrowOk(dirs[code])) this.rm.moveDirection(dirs[code]);
   }
@@ -699,23 +687,31 @@ export class Hud {
     const sim = this.sim();
     const gv = sim ? sim.getGauge().value() : 0;
     const gc = sim ? sim.getGauge().capacity() : 100;
-    const miracle = (r: Rect, name: string, kind: MiracleKind, ic: 'cross' | 'shield' | 'sun', accent: number): void => {
-      const can = this.rm.miracleReady(kind);
-      const armed = this.armed === kind;
-      this.frame(r, armed ? 0x6a4f16 : can ? kHud.plumLit : kHud.well, 1, can && hov(r), armed);
-      icon(g, ic, r.x + r.w * 0.27, r.y + r.h / 2, r.h * 0.3, can || armed ? accent : kHud.muted);
-      this.texts.centered(`b.m${kind}`, `${sim ? Math.trunc(sim.getGauge().cost(kind)) : 0}`, new Rect(r.x + r.w * 0.45, r.y, r.w * 0.5, r.h),
-        kBaseFontPx * 1.5 * S, can || armed ? kTextLight : lin(0.42, 0.4, 0.44));
-      this.hit(r, 1, () => this.arm(kind));
-    };
-    miracle(L.healBtn, 'Heal', MiracleKind.DivineHealing, 'cross', 0x6df27f);
-    miracle(L.shieldBtn, 'Shield', MiracleKind.DivineShield, 'shield', 0x69b8ff);
-    miracle(L.smiteBtn, 'Smite', MiracleKind.DivineSmite, 'sun', 0xffb13d);
-    if (this.armed !== undefined) {
-      const foe = miracleTargetsEnemy(this.armed);
-      const banner = new Rect(L.roomArea.x, L.roomArea.y, L.roomArea.w, L.roomArea.h * 0.06);
-      this.texts.centered('b.banner', `${miracleName(this.armed)}: click ${foe ? 'the ground to strike the area' : 'a hero portrait'} (press the button again to cancel)`,
-        banner, kBaseFontPx * 1.4 * S, lin(1, 0.95, 0.5));
+    // The three group buffs on offer (director Dec 8): name, effect and duration on the left, the gauge cost on the right; tap to use.
+    const slots = this.rm.buffSlots();
+    slots.forEach((sl, k) => {
+      const r = L.buffBtns[k];
+      const d = sl.offer ? buffDef(sl.offer.id) : undefined;
+      const can = sl.ready;
+      this.frame(r, can ? kHud.plumLit : kHud.well, 1, can && hov(r), false);
+      if (!sl.offer || !d) return;
+      const accent = d.group === 'Offense' ? 0xffb13d : d.group === 'Defense' ? 0x69b8ff : 0x6df27f;
+      icon(g, d.group === 'Offense' ? 'swords' : d.group === 'Defense' ? 'shield' : 'cross', r.x + r.w * 0.1, r.y + r.h / 2, r.h * 0.26, can ? accent : kHud.muted);
+      const tc = can ? kTextLight : lin(0.5, 0.48, 0.52);
+      this.texts.fit(`bf.n${k}`, `${d.name} (${buffTierName(sl.offer)})`, new Rect(r.x + r.w * 0.2, r.y + r.h * 0.06, r.w * 0.55, r.h * 0.44), kBaseFontPx * 1.3 * S, tc);
+      this.texts.fit(`bf.e${k}`, buffLine(sl.offer), new Rect(r.x + r.w * 0.2, r.y + r.h * 0.5, r.w * 0.58, r.h * 0.44), kBaseFontPx * 1.1 * S, can ? lin(0.85, 0.85, 0.7) : lin(0.42, 0.4, 0.44));
+      this.texts.centered(`bf.c${k}`, `${Math.ceil(sl.cost)}`, new Rect(r.x + r.w * 0.78, r.y, r.w * 0.2, r.h), kBaseFontPx * 1.6 * S, can ? kTextLight : lin(0.42, 0.4, 0.44));
+      this.hit(r, 1, () => this.useBuff(k));
+    });
+    // The buffs running, with the rooms each has left.
+    const running = this.rm.activeBuffs();
+    for (let k = 0; k < kBuffMaxActive; ++k) {
+      const b = running[k];
+      if (!b) continue;
+      const r = L.buffChips[k], d = buffDef(b.id);
+      if (!d) continue;
+      this.frame(r, 0x2d5a35, 1, false, true);
+      this.texts.fit(`bc.${k}`, `${d.name}: ${b.left} room${b.left === 1 ? '' : 's'} left`, new Rect(r.x + r.w * 0.05, r.y, r.w * 0.9, r.h), kBaseFontPx * 1.1 * S, kTextLight);
     }
     if (this.armedGround !== undefined) {
       const ab = this.rm.groundAbilityOf(this.armedGround);
@@ -749,23 +745,24 @@ export class Hud {
     this.texts.centered('b.gauge', `${Math.trunc(gv)}`, L.gaugeCount, kBaseFontPx * 1.5 * S, kTextLight);
   }
 
-  private arm(kind: MiracleKind): void {
-    if (this.armed === kind) {
-      this.armed = undefined;   // pressing the armed miracle again cancels it
+  /** Tap or key on a buff card: use it, or say why not on the card's first line is not shown, so a short label over the party explains it. */
+  private useBuff(slot: number): void {
+    const sl = this.rm.buffSlots()[slot];
+    if (!sl || !sl.offer) return;
+    if (!this.rm.useBuff(slot)) {
+      const hero = this.party().find((u) => u.alive);
+      if (hero && sl.reason) this.units.addLabel(hero.id, sl.reason, lin(0.85, 0.7, 0.7), 1.5);
       return;
     }
-    if (!this.rm.miracleReady(kind)) {
-      this.armed = undefined;
-      return;
-    }
-    this.armed = kind;
-    this.armedGround = undefined;
+    const d = buffDef(sl.offer.id);
+    const hero = this.party().find((u) => u.alive);
+    if (hero && d) this.units.addLabel(hero.id, d.name, lin(1, 0.9, 0.4), 1.5);
   }
 
   private castHeroActives(unitId: number): void {
     if (this.rm.groundAbilityOf(unitId) !== undefined) {   // Arcane Bloom: the button arms it, the next click in the room aims it
       if (this.armedGround === unitId) this.armedGround = undefined;   // pressing it again cancels
-      else if (this.rm.groundAbilityReady(unitId)) { this.armedGround = unitId; this.armed = undefined; }
+      else if (this.rm.groundAbilityReady(unitId)) { this.armedGround = unitId; }
       else this.units.addLabel(unitId, 'Recharging', lin(0.75, 0.75, 0.8), 1.0);
       return;
     }
@@ -777,26 +774,6 @@ export class Hud {
       return;
     }
     this.units.addLabel(unitId, cast.map((x) => skillOf(x, 'ability').name).join(' + '), lin(1, 0.9, 0.4), 1.5);
-  }
-
-  private castOnHero(unitId: number): void {
-    if (this.armed === undefined) return;
-    const kind = this.armed;
-    const r = this.rm.castMiracle(kind, unitId);
-    if (r.result === MiracleResult.Cast) {
-      this.armed = undefined;
-      this.units.addLabel(r.on, kind === MiracleKind.DivineHealing ? 'Divine Healing' : 'Divine Shield',
-        kind === MiracleKind.DivineShield ? lin(0.55, 0.85, 1) : lin(1, 0.9, 0.4), 1.5);
-    }
-  }
-
-  private castSmite(x: number, y: number): void {
-    const r = this.rm.castSmiteAt(x, y);
-    if (r.result === MiracleResult.Cast) {
-      this.armed = undefined;
-      this.units.smiteFlash = { x, y, age: 0 };
-      for (const id of r.hit) this.units.addLabel(id, 'SMITE', lin(1, 0.9, 0.4), 1.5);
-    }
   }
 
   // ------------------------------------------------------------------------------------------ rooms panel
@@ -932,7 +909,7 @@ export class Hud {
       this.essLayout = undefined;
       return;
     }
-    if (this.armed === undefined) this.hit(this.layout.roomArea, 0.1, () => this.closeHeroInfo());
+    this.hit(this.layout.roomArea, 0.1, () => this.closeHeroInfo());
     this.hit(L.essence, 0.5, () => undefined);   // a tap on the panel itself keeps it open
     if (this.rm.cardsEnabled()) this.drawHeroPanel(L, S); else this.drawEssence(L, S);
     const R = new Rect(L.essence.right() - 26 * S, L.essence.y + 6 * S, 20 * S, 20 * S);
@@ -1278,13 +1255,10 @@ export class Hud {
       }
       this.texts.centered(`pt.hp${i}`, `${Math.ceil(Math.max(0, u.hp))} / ${Math.round(maxHp)}`, new Rect(s.hpText.x, s.hp.bottom(), s.hpText.w, s.hpText.bottom() - s.hp.bottom() + 0.55 * s.hpText.h), kBaseFontPx * 1.1 * S, kTextLight);
       const whole = s.whole;
-      if (this.armed !== undefined && !miracleTargetsEnemy(this.armed) && !dead) outline(this.gTop, whole, lin(1, 0.85, 0.3), 3, 0.95);
-      else if (u.shieldLeft > 0) outline(this.gTop, whole, lin(0.45, 0.8, 1), 3, 0.95);
+      if (u.shieldLeft > 0) outline(this.gTop, whole, lin(0.45, 0.8, 1), 3, 0.95);
       else if (u.mercyShield > 0) outline(this.gTop, whole, lin(0.95, 0.9, 0.6), 2, 0.8);   // Priest Mercy shield
       const id = u.id;
       this.hit(whole, 1, () => {
-        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) this.castOnHero(id);
-        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) { this.sideDirty = true; return; }
         // Tapping the hero already open closes the info; tapping another switches to it.
         if (this.heroInfoOpen && this.ui.selected === i) this.heroInfoOpen = false;
         else { this.ui.select(i, party.length); this.heroInfoOpen = true; }
@@ -1292,7 +1266,6 @@ export class Hud {
       });
       // The ability button (director Nov 23): tapping it casts the hero's active once its bar is full; the portrait itself only opens the Essence menu.
       this.hit(s.ability, 2, () => {
-        if (this.armed !== undefined && !miracleTargetsEnemy(this.armed)) { this.castOnHero(id); return; }
         if (!dead) this.castHeroActives(id);
       });
     }
@@ -1570,10 +1543,7 @@ export class Hud {
     const base = defaultMiracle;
     const m = sim.getGauge().mutableConfig();
     m.fillPerHit = this.tuneValue[3];
-    m.healingCost = base.healingCost * this.tuneValue[4];
-    m.shieldCost = base.shieldCost * this.tuneValue[4];
-    m.smiteCost = base.smiteCost * this.tuneValue[4];
-    c.miracle.smiteRadius = this.tuneValue[5];
+    m.costMult = base.costMult * this.tuneValue[4];
     const threshold = this.tuneValue[tuneRow('smiteThreshold')];
     for (const u of sim.getUnits()) if (u.healer && !u.enemy && !u.summon) u.smiteThreshold = threshold;
     for (const u of sim.getUnits()) {
@@ -1627,7 +1597,7 @@ export class Hud {
         case 'floorHealth':
         case 'floorDamage': return defaultCombatConfig().floorScaling;
         case 'gaugeFill': return defaultMiracle.fillPerHit;
-        case 'smiteRadius': return defaultMiracle.smiteRadius;
+        case 'smiteRadius': return 0;
         case 'smiteThreshold': return 0.85; // CombatConfig smiteThreshold / the Priest's ClassData SmiteThreshold
         case 'hurtSeconds': return 0.3;
         case 'hazeDepth': return kHazeDefault.depth;
@@ -1689,12 +1659,10 @@ ${text}`);
       if (this.resetArmedLeft <= 0) { this.resetArmedLeft = 4; return; }
       this.resetArmedLeft = 0;
       if (this.ui.paused) this.ui.togglePause();
-      this.armed = undefined;
       this.rm.resetAllProgress();
     } else if (which === 'Floor10') {
       // Debug: a run that starts on floor 10 at the Goblin Champion with a representative loadout (debugLoadout.ts); it pays nothing into the save.
       if (this.ui.paused) this.ui.togglePause();
-      this.armed = undefined;
       this.rm.armFloor10();
       this.rm.startNewRun();
     } else if (which === 'Reset') {

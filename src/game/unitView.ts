@@ -1011,7 +1011,7 @@ export class UnitView {
     }
     // Smite: the aiming ring and the flash.
     const ring = (cx: number, cy: number, color: number, alpha: number, thick: number): void => {
-      const r = sim.config().miracle.smiteRadius;
+      const r = 400;
       const pts: Phaser.Geom.Point[] = [];
       for (let k = 0; k <= 40; ++k) {
         const a = (2 * Math.PI * k) / 40;
