@@ -5,6 +5,7 @@
 import { cTrim, parseLongStrict, strtod } from './cstd';
 import { fmtF } from './printf';
 import { legacyIsEmpty, legacyRefund, makeLegacy } from './legacyBlessings';
+import { kProgression } from './progression';
 
 export interface MetaSave {
   /** Permanent currency, shown as FAITH, saved as "faith" (v1: "gold"). */
@@ -30,6 +31,24 @@ export interface MetaSave {
   recruits: string[];
   /** Not saved: the run manager sets it from its options. True = the roster is the 20 characters (live game); false = the shipped heroes (tests, soaks). */
   companyRoster: boolean;
+  // ---- New-player progression (v4, Dec 9). Company roster only; ignored by the shipped-heroes mode.
+  /** The Training expedition was finished or skipped (normal expeditions and party choice open). */
+  tutorialDone: boolean;
+  /** Its permits were paid (once per save, whether finished or skipped). */
+  tutorialRewarded: boolean;
+  /** The fourth expedition slot is unlocked for good. */
+  slot4: boolean;
+  /** Recruitment permits held, Renown toward the next one, and permits earned from Renown so far (each needs more). */
+  permits: number;
+  renown: number;
+  permitsEarned: number;
+  /** The standard offer drawn and not yet chosen from (character ids; saved so reloading cannot reroll it). */
+  recruitOffer: string[];
+  /** Offers drawn so far and this save's seed: together they seed the next offer. */
+  recruitRolls: number;
+  saveSeed: number;
+  /** Things to tell the player in the Office once: 'tutorial', 'slot4', 'permit'. */
+  notices: string[];
   masterVolume: number;
   defaultSpeed: number;
 }
@@ -38,12 +57,14 @@ export function makeMeta(): MetaSave {
   return {
     gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
+    tutorialDone: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
   };
 }
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
     ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
+    recruitOffer: [...m.recruitOffer], notices: [...m.notices],
   };
 }
 
@@ -53,6 +74,15 @@ export function resetProgress(m: MetaSave): void {
   m.partyGold = 0;
   m.activeParty = [];
   m.recruits = [];
+  m.tutorialDone = false;
+  m.tutorialRewarded = false;
+  m.slot4 = false;
+  m.permits = 0;
+  m.renown = 0;
+  m.permitsEarned = 0;
+  m.recruitOffer = [];
+  m.recruitRolls = 0;
+  m.notices = [];
   m.priestUnlocked = false;
   m.bestFloor = 0;
   m.gearLevels = new Map();
@@ -76,10 +106,14 @@ export function metaEquals(a: MetaSave, b: MetaSave): boolean {
     mapsEqual(a.gearLevels, b.gearLevels) && mapsEqual(a.heroXp, b.heroXp) && a.masterVolume === b.masterVolume && a.defaultSpeed === b.defaultSpeed &&
     arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.recruits, b.recruits) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
     mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
-    a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v);
+    a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v) &&
+    a.tutorialDone === b.tutorialDone && a.tutorialRewarded === b.tutorialRewarded && a.slot4 === b.slot4 && a.permits === b.permits && a.renown === b.renown &&
+    a.permitsEarned === b.permitsEarned && arraysEqual(a.recruitOffer, b.recruitOffer) && a.recruitRolls === b.recruitRolls && a.saveSeed === b.saveSeed &&
+    arraysEqual(a.notices, b.notices);
 }
 
-export const kMetaVersion = 3;
+/** v4 (Dec 9): the new-player keys. A v3 file is migrated on load (see migrateV3). */
+export const kMetaVersion = 4;
 export const kMetaMaxGold = 2000000000;
 
 export function serializeMeta(m: MetaSave): string {
@@ -90,6 +124,17 @@ export function serializeMeta(m: MetaSave): string {
   out += `bestFloor=${m.bestFloor}\n`;
   out += `activeParty=${m.activeParty.join('|')}\n`;
   if (m.recruits.length > 0) out += `recruits=${m.recruits.join('|')}\n`;
+  // v4 keys, written only when they differ from a new save (so old fixtures keep their exact text).
+  if (m.tutorialDone) out += 'tutorial=1\n';
+  if (m.tutorialRewarded) out += 'tutorialReward=1\n';
+  if (m.slot4) out += 'slot4=1\n';
+  if (m.permits > 0) out += `permits=${m.permits}\n`;
+  if (m.renown > 0) out += `renown=${m.renown}\n`;
+  if (m.permitsEarned > 0) out += `permitsEarned=${m.permitsEarned}\n`;
+  if (m.recruitOffer.length > 0) out += `recruitOffer=${m.recruitOffer.join('|')}\n`;
+  if (m.recruitRolls > 0) out += `recruitRolls=${m.recruitRolls}\n`;
+  if (m.saveSeed !== 0) out += `saveSeed=${m.saveSeed}\n`;
+  if (m.notices.length > 0) out += `notices=${m.notices.join('|')}\n`;
   const levels = (key: string, mp: ReadonlyMap<string, number>): void => {
     const parts: string[] = [];
     for (const k of sortedKeys(mp)) {
@@ -111,6 +156,22 @@ export function serializeMeta(m: MetaSave): string {
   out += `masterVolume=${fmtF(m.masterVolume, 4)}\n`;
   out += `defaultSpeed=${m.defaultSpeed}\n`;
   return out;
+}
+
+/** A save from before the new-player keys (v3 or older). A save that has played (any floor, XP or recruit) counts as past the
+ *  Training expedition and gets its permits, so nobody loses the first recruitment; the fourth slot opens if its floor was already
+ *  cleared. A save that never played starts with Training like a new one. Nothing already in the save is removed. */
+export function migrateV3(m: MetaSave, notes: string[] = []): void {
+  const played = m.bestFloor > 0 || m.heroXp.size > 0 || m.recruits.length > 0;
+  if (played && !m.tutorialDone) {
+    m.tutorialDone = true;
+    if (!m.tutorialRewarded) { m.tutorialRewarded = true; m.permits += kProgression.tutorialPermits; }
+    notes.push('older save: Training marked done, its permits granted');
+  }
+  if (!m.slot4 && m.bestFloor > kProgression.fourthSlotFloor) {
+    m.slot4 = true;
+    notes.push('older save: fourth party slot unlocked by its best floor');
+  }
 }
 
 export interface MetaParseResult {
@@ -180,6 +241,26 @@ export function parseMeta(text: string): MetaParseResult {
       for (const t of cells(val)) if (t !== '' && !r.meta.unlockedStats.includes(t)) r.meta.unlockedStats.push(t);
     } else if (key === 'recruits') {
       for (const t of cells(val)) if (t !== '' && !r.meta.recruits.includes(t)) r.meta.recruits.push(t);
+    } else if (key === 'recruitOffer') {
+      for (const t of cells(val)) if (t !== '' && !r.meta.recruitOffer.includes(t) && r.meta.recruitOffer.length < 8) r.meta.recruitOffer.push(t);
+    } else if (key === 'notices') {
+      for (const t of cells(val)) if (t !== '' && !r.meta.notices.includes(t)) r.meta.notices.push(t);
+    } else if (key === 'tutorial' || key === 'tutorialReward' || key === 'slot4') {
+      const iv = parseLongStrict(val);
+      if (iv === undefined || (iv !== 0 && iv !== 1)) { bad(key); continue; }
+      if (key === 'tutorial') r.meta.tutorialDone = iv === 1;
+      else if (key === 'tutorialReward') r.meta.tutorialRewarded = iv === 1;
+      else r.meta.slot4 = iv === 1;
+    } else if (key === 'permits' || key === 'renown' || key === 'permitsEarned' || key === 'recruitRolls' || key === 'saveSeed') {
+      let iv = parseLongStrict(val);
+      if (iv === undefined) { bad(key); continue; }
+      const cap = key === 'saveSeed' ? 2147483647 : 1000000;
+      if (iv < 0 || iv > cap) { r.warnings.push(`${key} out of range, clamped`); iv = iv < 0 ? 0 : cap; }
+      if (key === 'permits') r.meta.permits = iv;
+      else if (key === 'renown') r.meta.renown = iv;
+      else if (key === 'permitsEarned') r.meta.permitsEarned = iv;
+      else if (key === 'recruitRolls') r.meta.recruitRolls = iv;
+      else r.meta.saveSeed = iv;
     } else if (key === 'activeParty') {
       for (const t of cells(val)) if (t !== '' && r.meta.activeParty.length < 8) r.meta.activeParty.push(t);
     } else if (key === 'gearLevels' || key === 'heroXp' || key === 'sanctum' || key === 'partyLuck' || key === 'statLevels') {
@@ -212,6 +293,7 @@ export function parseMeta(text: string): MetaParseResult {
     r.meta.gold = Math.min(kMetaMaxGold, r.meta.gold + legacyRefund(legacy));
     r.warnings.push('stat blessings refunded as Faith');
   }
+  if (version < 4) migrateV3(r.meta);   // not a warning: nothing was wrong with the file
   r.ok = true;
   return r;
 }

@@ -403,7 +403,7 @@ export interface ExtraAbility { id: string; timer: number }
 /** A caster's auto in flight (the Mage's Arcane Shot): it homes on its target and lands the hit on arrival; a target that dies first
  *  takes the bolt with it (no damage). Not part of the golden fixtures: with projectileSpeed 0 none is ever made. */
 export interface Projectile { id: number; source: UnitId; target: UnitId; x: number; y: number; scale: number; tags: number }
-interface BuffRef { source: UnitId; stat: StatId; id: ModifierId }
+interface BuffRef { source: UnitId; stat: StatId; id: ModifierId; /** The ability or passive id that applied it. */ tag?: string }
 
 export class Unit {
   id: UnitId = kNoUnit;
@@ -2641,7 +2641,7 @@ export class CombatSim {
 
   /** Testing-menu multipliers (see CombatConfig). */
   private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(this.kitKey(u)) ?? 1.0; }
-  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(this.kitKey(u)) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : 1.0) * (!u.enemy && !u.summon ? 1.0 + this.buffFx.attackSpeed : 1.0); }
+  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(this.kitKey(u)) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : u.slowLeft > 0.0 ? 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction) : 1.0) * (!u.enemy && !u.summon ? 1.0 + this.buffFx.attackSpeed : 1.0); }
   private abilityPower(name: string): number { return this.cfg.abilityPowerMult.get(name) ?? 1.0; }
   /** Boss phase 2's cooldown speed-up per ability (separate from the testing menu's abilityCooldownMult, which the HUD rewrites every frame). */
   private phaseCooldown = new Map<string, number>();
@@ -2669,7 +2669,7 @@ export class CombatSim {
   /** The unit that set off the passive being applied (TriggerUnit), kNoUnit otherwise. */
   private passiveTrigger: UnitId = kNoUnit;
   private inPassive = false;
-  private firePassive(u: Unit, p: PassiveState, trigger: UnitId = kNoUnit): void {
+  private firePassive(u: Unit, p: PassiveState, trigger: UnitId = kNoUnit, quiet = false): void {
     if (!u.alive || u.removed || u.hp <= 0.0 || p.icd > 1e-9) return;   // hp 0: the killing blow's DamageDealt arrives before kill()
     const effects = this.passiveEffects(p.row.Id);
     if (effects.length === 0) return;
@@ -2680,7 +2680,7 @@ export class CombatSim {
     const restore = (): void => { this.passiveTrigger = was; this.forcingCast = forcing; this.inPassive = inside; };
     if (this.effectTargets(u, effects[0]).length === 0) { restore(); return; }   // nothing in reach: the cooldown is not spent
     p.icd = p.row.InternalCooldown;
-    this.note(`${this.label(u)} passive ${p.row.Name}`);
+    if (!quiet) this.note(`${this.label(u)} passive ${p.row.Name}`);
     for (const eff of effects) this.applyEffect(u, eff);
     restore();
   }
@@ -2751,6 +2751,10 @@ export class CombatSim {
             this.firePassive(u, p);
             p.left = Math.max(dt, this.passiveHold(p.row.Id) - dt);
           }
+          break;
+        case 'Aura':   // positional passives: re-applied every TriggerValue seconds (0.25 when unset) while their first row finds a target
+          p.left -= dt;
+          if (p.left <= 1e-9) { p.left = line > 0.0 ? line : 0.25; this.firePassive(u, p, kNoUnit, true); }
           break;
         case 'AllyBelowHealth':
           for (const a of this.units) {   // no array per tick (this runs every tick for Bram, a starter)
@@ -2913,6 +2917,35 @@ export class CombatSim {
     this.note(`WARNING: effect ${effectName} is not configured in data (-1): it does nothing`);
   }
 
+  /** One hex apart (the next ring is 1.73 hex spacings away, so 1.25 leaves room for a unit that is mid-step). */
+  private adjacent(a: Unit, b: Unit): boolean { return dist(a, b) <= kHexSpacing * 1.25; }
+  /** Shadowstep's target and the hex she lands on: the weakest enemy in reach with a free hex beside it (the hex nearest her). */
+  private leapVictim(u: Unit, eff: AbilityEffectRow): Unit | undefined {
+    const hexes = eff.Duration >= 1.0 ? Math.round(eff.Duration) : 2;
+    const reach = hexes * kHexSpacing * 1.001;
+    let best: Unit | undefined;
+    for (const f of this.foes(u)) {
+      if (f.removed || f.summon || dist(u, f) > reach) continue;
+      if (!this.adjacent(u, f) && !this.leapSpot(u, f)) continue;
+      if (!best || f.hp < best.hp - 1e-9) best = f;
+    }
+    return best;
+  }
+  private leapSpot(u: Unit, t: Unit): { x: number; y: number } | undefined {
+    if (!this.cfg.hexMovement) {   // free movement: just short of the target on her side
+      const d = Math.max(1.0, dist(u, t)), off = Math.min(d, this.cfg.separation);
+      return { x: t.x + ((u.x - t.x) / d) * off, y: t.y + ((u.y - t.y) / d) * off };
+    }
+    const taken = this.hexTaken(u), room = this.hexRoom();
+    let best: Hex | undefined, bd = Infinity;
+    for (const h of hexNeighbours(worldToHex(t.x, t.y))) {
+      const k = hexKey(h);
+      if (!room.has(k) || taken.has(k)) continue;
+      const c = hexCenter(h), d = hypot(c.x - u.x, c.y - u.y);
+      if (d < bd - 1e-9) { bd = d; best = h; }
+    }
+    return best ? hexCenter(best) : undefined;
+  }
   private effectTargets(u: Unit, eff: AbilityEffectRow): Unit[] {
     const list = this.effectTargetsOf(u, eff);
     return this.inPassive ? list.filter((t) => t.hp > 0.0) : list;   // a passive set off by a killing blow never aims at the unit dying in it
@@ -2937,6 +2970,19 @@ export class CombatSim {
       const t = this.getUnit(this.passiveTrigger);
       if (!t || !t.alive || t.removed) return [];
       return t.enemy !== u.enemy && dist(u, t) > range * 1.5 ? [] : [t];
+    }
+    // Positional selectors (new-player session, Dec 9): "next to" is one hex (a little slack for units mid-step).
+    if (sel === 'AdjacentAllies') return this.allies(u).filter((a) => a.id !== u.id && this.adjacent(u, a));
+    if (sel === 'SelfIfNoEnemyAdjacent') return this.foes(u).some((f) => !f.removed && !f.summon && this.adjacent(u, f)) ? [] : [u];
+    if (sel === 'SelfIfNoAllyAdjacent') return this.allies(u).some((a) => a.id !== u.id && this.adjacent(u, a)) ? [] : [u];
+    if (sel === 'AllAlliesIfOneLow') {   // Soothing Wave: every ally, but only once one is below the row's Duration column (a health share; 0.7 when unset)
+      const line = eff.Duration > 0.0 && eff.Duration < 1.0 ? eff.Duration : 0.7;
+      const all = this.allies(u);
+      return all.some((a) => a.hp / this.maxHp(a) < line) ? all : [];
+    }
+    if (sel === 'LeapTarget') {   // Shadowstep: the weakest enemy within the row's Duration in hexes (2 when unset) with a free hex beside it
+      const t = this.leapVictim(u, eff);
+      return t ? [t] : [];
     }
     if (sel === 'LowestAlly') {
       let best: Unit | undefined;
@@ -3006,7 +3052,7 @@ export class CombatSim {
       let centre = this.getUnit(u.target);
       if (!centre || !centre.alive || dist(u, centre) > range) centre = this.closestOf(u, inRange)!;
       const c = centre;
-      return foes.filter((f) => dist(c, f) <= this.baseRadius(eff.AbilityId, eff));
+      return foes.filter((f) => dist(c, f) <= this.baseRadius(eff.AbilityId, eff.Type === 'Slow' ? undefined : eff));   // a Slow row's Duration is seconds, not a radius
     }
     return [];
   }
@@ -3441,9 +3487,10 @@ export class CombatSim {
         for (const id of ids) {
           const t = this.getUnit(id);
           if (!t) continue;
-          if (eff.Stat === 'DamageTakenReduction') {
+          if (eff.Stat === 'DamageTakenReduction') {   // the stronger live reduction is kept (Shield Wall must not cut a Shield Brace short)
+            if (t.dmgReductionLeft > 0.0 && t.dmgReduction > value + 1e-9) continue;
+            t.dmgReductionLeft = t.dmgReductionLeft > 0.0 && Math.abs(t.dmgReduction - value) < 1e-9 ? Math.max(t.dmgReductionLeft, duration) : duration;
             t.dmgReduction = value;
-            t.dmgReductionLeft = duration;
           } else if (eff.Stat === 'ThreatMult') {
             t.rageThreatMult = value;
             t.rageThreatLeft = duration;
@@ -3456,9 +3503,10 @@ export class CombatSim {
           } else {
             const st = CombatSim.statFromName(eff.Stat);
             if (st !== undefined) {
-              // Refresh by source and stat: a recast replaces the caster's live buff on that stat.
+              // Refresh by source, stat and ability: a recast replaces the caster's live buff on that stat from that ability (Celeste's
+              // Steady Aim must not replace her own Rallying Presence).
               for (let b = 0; b < t.buffRefs.length;) {
-                if (t.buffRefs[b].source === u.id && t.buffRefs[b].stat === st) {
+                if (t.buffRefs[b].source === u.id && t.buffRefs[b].stat === st && (t.buffRefs[b].tag ?? '') === eff.AbilityId) {
                   t.stats.removeModifier(t.buffRefs[b].id);
                   t.buffRefs.splice(b, 1);
                 } else {
@@ -3466,7 +3514,7 @@ export class CombatSim {
                 }
               }
               const mid = t.stats.addModifier(st, ModKind.Percent, value, ModSource.Buff, duration);
-              if (duration > 0.0) t.buffRefs.push({ source: u.id, stat: st, id: mid });
+              if (duration > 0.0) t.buffRefs.push({ source: u.id, stat: st, id: mid, tag: eff.AbilityId });
             } else {
               this.note(`ApplyModifier: unknown stat '${eff.Stat}' ignored`);
             }
@@ -3481,6 +3529,34 @@ export class CombatSim {
           t.mercyLeft = Math.max(t.mercyLeft, duration);
         }
         break;
+      case 'Slow':   // Value = share of move and attack speed lost, for Duration seconds (a stronger or longer slow is kept)
+        for (const id of ids) {
+          const t = this.getUnit(id);
+          if (!t || !t.alive) continue;
+          const v = Math.min(0.9, Math.max(0.0, r.value)) * (t.boss ? 0.5 : 1.0);
+          t.slowAmt = t.slowLeft > 0.0 ? Math.max(t.slowAmt, v) : v;
+          t.slowLeft = Math.max(t.slowLeft, duration);
+        }
+        break;
+      case 'Leap': {   // Shadowstep: she is beside the target at once and makes it her target (the next rows strike it as AttackTarget)
+        const t = ids.length ? this.getUnit(ids[0]) : undefined;
+        if (!t) break;
+        if (!this.adjacent(u, t)) {
+          const p = this.leapSpot(u, t);
+          if (!p) break;
+          this.bus.raise('DiveFx', { caster: u.id, phase: 'land', fromX: u.x, fromY: u.y, x: p.x, y: p.y, seconds: 0, target: t.id });
+          u.x = p.x;
+          u.y = p.y;
+          u.hexStepLeft = 0.0;
+          u.hexToX = p.x;
+          u.hexToY = p.y;
+        }
+        u.target = t.id;
+        u.blockedTarget = kNoUnit;
+        u.hasGoal = false;
+        this.note(`${this.label(u)} steps to ${this.label(t)}`);
+        break;
+      }
       case 'ReduceCooldown':   // roster passives: the target's active ability comes Value seconds closer (99 = ready)
         for (const id of ids) {
           const t = this.getUnit(id);

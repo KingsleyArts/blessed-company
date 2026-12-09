@@ -1,9 +1,9 @@
 Id,Name,Kind,Owner,Trigger,TriggerValue,InternalCooldown,Text
-SecondWind,Second Wind,Class,BasicFighter,OnceBelowHealth,0.5,0,"Once per fight, below half health, a shield worth 20% of max health soaks damage for 6 s."
+ShieldWall,Shield Wall,Class,BasicFighter,Aura,0.25,0,Heroes standing next to the Fighter take 15% less damage.
 LingeringRemedy,Lingering Remedy,Class,BasicHealer,OnAbilityCast,0,0,Soothing Wave also leaves every ally a shield worth 5% of max health for 4 s.
-Overcharge,Overcharge,Class,BasicCaster,EveryNthAttack,4,0,Every fourth Spark Bolt that lands releases an extra burst on its target for 60% damage.
-FirstVolley,First Volley,Class,BasicArcher,FightStart,0,0,Attacks 40% faster for the first 5 s of every fight.
-Momentum,Momentum,Class,BasicRogue,OnKill,0,0,A kill makes Backstab ready again at once.
+Overcharge,Overcharge,Class,BasicCaster,EveryNthAttack,4,0,Every fourth Spark Bolt that lands bursts on the target and every enemy next to it for 60% damage.
+SteadyAim,Steady Aim,Class,BasicArcher,Aura,0.25,0,Deals 20% more damage while no enemy stands next to the Archer.
+Momentum,Momentum,Class,BasicRogue,OnKill,0,0,A kill makes Shadowstep ready again at once.
 ShieldForTheCompany,Shield for the Company,Personal,ftr_01,AllyBelowHealth,0.4,10,"When an ally drops below 40% health, he throws a shield over them worth 15% of their max health for 5 s. Once every 10 s."
 Riposte,Riposte,Personal,ftr_02,OnHitTaken,0,3,"When an enemy in reach hits her, she strikes back for 80% damage. Once every 3 s."
 BrawlersBlood,Brawler's Blood,Personal,ftr_03,WhileBelowHealth,0.5,0,Below half health she attacks 35% faster and heals for 15% of the damage she deals.
@@ -15,11 +15,11 @@ PreciseIncision,Precise Incision,Personal,hlr_04,EveryNthAttack,3,0,Every third 
 EagerSpark,Eager Spark,Personal,cst_01,FightStart,0,0,Mana Burst is ready at the start of every fight.
 ProdigysProof,Prodigy's Proof,Personal,cst_02,OnKill,0,0,Each kill brings Mana Burst 3 s closer.
 Foretold,Foretold,Personal,cst_03,Periodic,10,0,"Every 10 s she reads the fight, and every ally attacks 10% faster for 4 s."
-LeastEffort,Least Effort,Personal,cst_04,FightStart,0,0,"He casts 30% slower, but every Spark Bolt hits 60% harder."
+LeastEffort,Least Effort,Personal,cst_04,Aura,0.25,0,"He does his best work with room to breathe: while no other hero stands next to him, he deals 35% more damage."
 HuntersRush,Hunter's Rush,Personal,arc_01,OnKill,0,0,Each kill makes her attack 40% faster for 4 s.
 RallyingPresence,Rallying Presence,Personal,arc_02,FightStart,0,0,"At the start of every fight, every ally deals 10% more damage for 8 s."
 PatientShot,Patient Shot,Personal,arc_03,EveryNthAttack,4,0,"Every fourth arrow she lands, she looses another at the weakest enemy in reach."
-Ricochet,Ricochet,Personal,arc_04,EveryNthAttack,5,0,"Every fifth arrow he lands splinters, hitting the target and every enemy next to it for 80% damage."
+Ricochet,Ricochet,Personal,arc_04,EveryNthAttack,5,0,"Every fifth arrow she lands splinters, hitting the target and every enemy next to it for 80% damage."
 Ambush,Ambush,Personal,rog_01,FightStart,0,0,For the first 4 s of every fight she deals 50% more damage.
 SnackBreak,Snack Break,Personal,rog_02,OnKill,0,0,"Each kill, she snacks on something she stole and heals."
 DisarmingSmile,Disarming Smile,Personal,rog_03,EveryNthAttack,4,0,Every fourth strike charms her target: it deals 25% less damage for 3 s.

@@ -4,6 +4,7 @@
   python tools/roster/roster_workbook.py check             validate the workbook; write nothing
   python tools/roster/roster_workbook.py import            validate, then rewrite the data/*.csv rows the workbook owns, all files or none
   python tools/roster/roster_workbook.py assets            refresh the Asset Registry sheet from the files on disk (nothing else changes)
+  python tools/roster/roster_workbook.py upgrade           add sheets and columns a newer layout needs to an existing workbook (nothing else changes)
 
 Import is atomic and repeatable: every output is computed and validated in memory, written to <file>.tmp, and only then
 moved into place; running it twice gives byte-identical files. Rows the workbook does not own (the shipped heroes, enemies)
@@ -20,10 +21,18 @@ GENDERS = ['Female', 'Male']
 YESNO = ['Yes', 'No']
 ROLES = ['Tank', 'Healer', 'MeleeDPS', 'RangedDPS', 'Support']
 TRIGGERS = ['FightStart', 'EveryNthAttack', 'OnHitTaken', 'OnceBelowHealth', 'WhileBelowHealth', 'AllyBelowHealth', 'OnKill',
-            'OnAbilityCast', 'OnAllyFall', 'OnHealGiven', 'Periodic']
-EFFECT_TYPES = ['Damage', 'Heal', 'Shield', 'ApplyModifier', 'ReduceCooldown']
+            'OnAbilityCast', 'OnAllyFall', 'OnHealGiven', 'Periodic', 'Aura']
+EFFECT_TYPES = ['Damage', 'Heal', 'Shield', 'ApplyModifier', 'ReduceCooldown', 'Slow', 'Leap']
 TARGETS = ['Self', 'SelfIfEnemyInRange', 'AllAllies', 'AllEnemies', 'CurrentTarget', 'AttackTarget', 'TriggerUnit', 'LowestAlly',
-           'WeakestEnemy', 'ClosestEnemy', 'AreaAroundSelf', 'AreaAroundTarget']
+           'WeakestEnemy', 'ClosestEnemy', 'AreaAroundSelf', 'AreaAroundTarget', 'AdjacentAllies', 'SelfIfNoEnemyAdjacent', 'SelfIfNoAllyAdjacent',
+           'AllAlliesIfOneLow', 'LeapTarget']
+ENEMIES = ['Grunt', 'Brute', 'Archer', 'Shaman']
+REWARDS = ['gold', 'essence', 'gear']
+# Progression keys the game reads (src/core/progression.ts). Value is a number unless noted.
+PROGRESSION_KEYS = ['StartingPartySlots', 'MaxPartySlots', 'FourthSlotFloor', 'PermitCostStandard', 'PermitCostDirect', 'OfferSize',
+                    'TutorialPermits', 'RenownPerRoom', 'RenownPerElite', 'RenownPerFloor', 'RenownNewBestFloor', 'RenownPerBoss',
+                    'RenownPerVictory', 'RenownBase', 'RenownStep', 'TutorialParty', 'TutorialEnemyMult']
+PROGRESSION_TEXT = {'TutorialParty'}
 STATS = ['', 'Damage', 'AttackSpeed', 'Health', 'DefensePct', 'HealthRegen', 'CooldownReduction', 'CritChance', 'CritFactor', 'Range',
          'HealPower', 'DamageTakenReduction', 'Lifesteal']
 ASSET_KINDS = ['design sheet', 'idle sprite', 'KO sprite', 'portrait', 'face', 'VFX']
@@ -41,6 +50,7 @@ TRIGGER_DOC = {
     'OnAllyFall': 'When another hero falls. Use InternalCooldown 999 for once per fight.',
     'OnHealGiven': 'When this hero heals an ally. TriggerUnit = the healed ally.',
     'Periodic': 'Every TriggerValue seconds of fight time.',
+    'Aura': 'Kept applied while its first effect finds a target, checked every TriggerValue seconds (0.25 when 0). Positional passives: give the effects a short Duration (0.5 s) so they lapse soon after the condition ends.',
 }
 EFFECT_DOC = {
     'Damage': 'Value x the hero\'s Damage to each target.',
@@ -48,6 +58,8 @@ EFFECT_DOC = {
     'Shield': 'A shield worth Value x the target\'s max health that soaks damage for Duration seconds (does not stack with a bigger one).',
     'ApplyModifier': 'Stat +Value as a fraction (0.2 = +20%, negative lowers it) for Duration seconds; a new cast replaces the same source\'s buff on that stat. DamageTakenReduction and Lifesteal are flat fractions.',
     'ReduceCooldown': 'Brings the hero\'s active ability Value seconds closer (99 = ready now).',
+    'Slow': 'The targets move and attack Value slower (0.3 = 30%) for Duration seconds (half on a boss; the stronger slow is kept).',
+    'Leap': 'The hero steps at once to a free hex beside the first target and makes it her attack target (use with LeapTarget; later rows can use AttackTarget).',
 }
 TARGET_DOC = {
     'Self': 'The hero.', 'SelfIfEnemyInRange': 'The hero, only with an enemy in reach (otherwise the cast waits).',
@@ -56,6 +68,11 @@ TARGET_DOC = {
     'LowestAlly': 'The living hero with the lowest health share.', 'WeakestEnemy': 'The enemy in reach with the least health.',
     'ClosestEnemy': 'The closest enemy in reach.', 'AreaAroundSelf': 'Enemies within Duration units of the hero (one hex ring in hex mode).',
     'AreaAroundTarget': 'The attack target and enemies within Duration units of it (one hex ring in hex mode).',
+    'AdjacentAllies': 'Every other hero standing next to the hero (one hex).',
+    'SelfIfNoEnemyAdjacent': 'The hero, only while no enemy stands next to them.',
+    'SelfIfNoAllyAdjacent': 'The hero, only while no other hero stands next to them.',
+    'AllAlliesIfOneLow': 'Every living hero, only once one is below Duration of max health (0.7 when 0); otherwise the cast waits.',
+    'LeapTarget': 'The weakest enemy within Duration hexes (2 when 0) that has a free hex beside it.',
 }
 
 EFX = ['Type', 'Target', 'Stat', 'Value', 'Duration']
@@ -70,12 +87,14 @@ SHEETS = {
     'Active Abilities': ['Id', 'Class', 'Name', 'Text', 'Cooldown', 'ThreatMultiplier', 'AllowedTriggerModes'] + efx_cols(1) + efx_cols(2) + ['Notes'],
     'Class Passives': ['Id', 'Owner', 'Name', 'Text', 'Trigger', 'TriggerValue', 'InternalCooldown'] + efx_cols(1) + efx_cols(2) + ['Notes'],
     'Personal Passives': ['Id', 'Owner', 'Name', 'Text', 'Trigger', 'TriggerValue', 'InternalCooldown'] + efx_cols(1) + efx_cols(2) + ['Notes'],
-    'Recruitment': ['Id', 'Name', 'Class', 'Starter', 'RecruitCost', 'DefaultParty', 'Order', 'Notes'],
+    'Recruitment': ['Id', 'Name', 'Class', 'Starter', 'DefaultParty', 'Order', 'UnlockFloor', 'Weight', 'Notes'],
+    'Progression': ['Key', 'Value', 'Notes'],
+    'Tutorial': ['Room', 'Title', 'Enemies', 'DoorRewards', 'PlaceTip', 'FightTip', 'AfterTip', 'FailHint', 'GaugeAfter', 'Notes'],
     'Asset Registry': ['Id', 'Name', 'Kind', 'Path', 'Status', 'Source'],
 }
 NUMERIC = {'BaseHP', 'BaseDamage', 'BaseAttackPerSec', 'BaseDefensePct', 'BaseThreat', 'ThreatMultiplier', 'MoveSpeed', 'AttackRange',
            'PreferredDistMin', 'PreferredDistMax', 'RetreatDistance', 'SmiteThreshold', 'HexReach', 'AutoCastTime', 'AutoWindup', 'Cooldown',
-           'TriggerValue', 'InternalCooldown', 'RecruitCost', 'Order'} | {f'Effect{n}{k}' for n in (1, 2) for k in ('Value', 'Duration')}
+           'TriggerValue', 'InternalCooldown', 'Order', 'UnlockFloor', 'Weight', 'Room', 'GaugeAfter'} | {f'Effect{n}{k}' for n in (1, 2) for k in ('Value', 'Duration')}
 WIDTH = {'Text': 60, 'Notes': 48, 'Personality': 44, 'AllowedStats': 40, 'AllowedTargetTypes': 30, 'AllowedTriggerModes': 34, 'DesignSheet': 34,
          'Path': 46, 'Source': 30, 'Name': 22, 'PersonalPassive': 22}
 
@@ -106,10 +125,12 @@ def build(force):
     for sheet, src in (('Class Passives', S.CLASS_PASSIVES), ('Personal Passives', S.PERSONAL_PASSIVES)):
         rows[sheet] = [dict(**{k: p[k] for k in ('Id', 'Owner', 'Name', 'Text', 'Trigger', 'TriggerValue', 'InternalCooldown')},
                             **eff(p['Effects'][0], 1), **eff(p['Effects'][1] if len(p['Effects']) > 1 else None, 2), Notes=p['Notes']) for p in src]
-    rows['Recruitment'] = [dict(Id=r['Id'], Name=r['Name'], Class=r['Class'], Starter=r['Starter'], RecruitCost=0 if r['Starter'] == 'Yes' else S.RECRUIT_COST,
+    rows['Recruitment'] = [dict(Id=r['Id'], Name=r['Name'], Class=r['Class'], Starter=r['Starter'], UnlockFloor=0, Weight=1,
                                 DefaultParty='Yes' if r['Id'] in S.DEFAULT_PARTY else 'No', Order=i + 1,
-                                Notes='Owned from the start' if r['Starter'] == 'Yes' else 'Recruited in the Temple for Faith (DRAFT cost)')
+                                Notes='Owned from the start' if r['Starter'] == 'Yes' else 'Recruited with permits')
                            for i, r in enumerate(rows['Roster'])]
+    rows['Progression'] = [dict(r) for r in S.PROGRESSION]
+    rows['Tutorial'] = [dict(r) for r in S.TUTORIAL]
     rows['Asset Registry'] = asset_rows(man)
 
     head_font, head_fill = Font(name='Arial', bold=True, color='FFFFFF'), PatternFill('solid', fgColor='4A3F35')
@@ -178,7 +199,7 @@ def doc_sheet(wb, head_font, head_fill, body, edit_fill):
         ('What this is', 'The source of truth for the 20 starting characters and the five basic class kits. The game reads data/*.csv; this workbook writes the rows it owns there.'),
         ('How to change something', '1. Edit a cell on any sheet (dropdowns show the allowed values). 2. Save. 3. Run: python tools/roster/roster_workbook.py import  4. Run: npm test (or npm run dev to play).'),
         ('Check without writing', 'python tools/roster/roster_workbook.py check  (lists every problem; nothing is written).'),
-        ('What import writes', 'data/ClassData.csv (Basic* rows), data/AbilityData.csv (active ability rows), data/AbilityEffectData.csv (effect rows of every kit and passive id), and the whole of data/CharacterData.csv, data/PassiveData.csv, data/BasicClassData.csv and data/SkillText.csv. Other rows (shipped heroes, enemies) are left alone.'),
+        ('What import writes', 'data/ClassData.csv (Basic* rows), data/AbilityData.csv (active ability rows), data/AbilityEffectData.csv (effect rows of every kit and passive id), and the whole of data/CharacterData.csv, data/PassiveData.csv, data/BasicClassData.csv, data/SkillText.csv, data/ProgressionData.csv (party slots, recruitment, Renown) and data/TutorialData.csv (the Training expedition). Other rows (shipped heroes, enemies) are left alone.'),
         ('Safety', 'Import validates everything first and writes all files or none. Running it twice gives identical files.'),
         ('Editable cells', 'Every cell below the header row on the data sheets. Ids are stable: do not rename an Id that is already in the game (saves store them).'),
         ('Example row', 'Personal Passives: Riposte | ftr_02 | Riposte | When an enemy in reach hits her... | OnHitTaken | 0 | 3 | Damage | TriggerUnit | | 0.8 | 0'),
@@ -211,6 +232,45 @@ def asset_rows(man):
             if f.startswith(f'basic_{cls}_'):
                 out.append(dict(Id=f'Basic{cls.capitalize()}', Name=cls.capitalize() + ' class', Kind='VFX', Path=f'public/assets/fx/{f}', Status='Installed', Source='Codex + make_vfx.py'))
     return out
+
+def upgrade():
+    """Brings an existing workbook up to the current layout without touching anything already in it: adds missing sheets (from
+    roster_seed.py), appends missing columns to the Recruitment sheet with their default values, extends the dropdown lists."""
+    from openpyxl import load_workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    sys.path.insert(0, os.path.dirname(__file__)); import roster_seed as S
+    wb = load_workbook(BOOK)
+    head_font, head_fill, body = Font(name='Arial', bold=True, color='FFFFFF'), PatternFill('solid', fgColor='4A3F35'), Font(name='Arial', size=10)
+    changed = []
+    ws = wb['Recruitment']; head = [c.value for c in ws[1]]
+    for col, default in (('UnlockFloor', 0), ('Weight', 1)):
+        if col in head: continue
+        j = len(head) + 1; head.append(col)
+        c = ws.cell(1, j, col); c.font = head_font; c.fill = head_fill
+        for i in range(2, ws.max_row + 1):
+            if ws.cell(i, 1).value: ws.cell(i, j, default).font = body
+        changed.append(f'Recruitment.{col}')
+    for sheet, src in (('Progression', S.PROGRESSION), ('Tutorial', S.TUTORIAL)):
+        if sheet in wb.sheetnames: continue
+        w = wb.create_sheet(sheet); cols = SHEETS[sheet]
+        for j, c in enumerate(cols, start=1):
+            cell = w.cell(1, j, c); cell.font = head_font; cell.fill = head_fill
+            w.column_dimensions[cell.column_letter].width = {'Notes': 48, 'PlaceTip': 60, 'FightTip': 50, 'AfterTip': 50, 'FailHint': 50, 'Enemies': 28}.get(c, max(12, len(c) + 3))
+        for i, r in enumerate(src, start=2):
+            for j, c in enumerate(cols, start=1):
+                cell = w.cell(i, j, r.get(c, '')); cell.font = body; cell.alignment = Alignment(vertical='top', wrap_text=c in ('Notes', 'PlaceTip', 'FightTip', 'AfterTip', 'FailHint'))
+        w.freeze_panes = 'B2'; changed.append(sheet)
+    lists = wb['Lists']; lhead = [c.value for c in lists[1]]
+    for name, vals in (('Trigger', TRIGGERS), ('EffectType', EFFECT_TYPES), ('Target', TARGETS)):
+        j = lhead.index(name) + 1
+        have = [lists.cell(i, j).value for i in range(2, lists.max_row + 2) if lists.cell(i, j).value]
+        for v in vals:
+            if v not in have: lists.cell(len(have) + 2, j, v).font = body; have.append(v); changed.append(f'Lists.{name}.{v}')
+        col = lists.cell(1, j).column_letter
+        for w in wb.worksheets:   # every dropdown on that list reaches the new last row
+            for dv in w.data_validations.dataValidation:
+                if dv.formula1 and f'Lists!${col}$2:' in dv.formula1: dv.formula1 = f'=Lists!${col}$2:${col}${len(have) + 1}'
+    wb.save(BOOK); print('upgraded:', ', '.join(changed) if changed else 'nothing to do')
 
 def assets():
     from openpyxl import load_workbook
@@ -329,9 +389,31 @@ def validate(b):
             e('Recruitment', r, 'Name, Class and Starter must match the Roster sheet')
         if r['DefaultParty'] not in YESNO: e('Recruitment', r, 'DefaultParty is Yes or No')
         if r['DefaultParty'] == 'Yes' and r['Starter'] != 'Yes': e('Recruitment', r, 'only a starter can be in the default party')
-        if r['Starter'] == 'No' and not (isinstance(r['RecruitCost'], (int, float)) and r['RecruitCost'] > 0): e('Recruitment', r, 'a recruit needs a RecruitCost above 0')
+        if not (isinstance(r['UnlockFloor'], (int, float)) and r['UnlockFloor'] >= 0): e('Recruitment', r, 'UnlockFloor is 0 (eligible from the start) or the floor to clear first')
+        if not (isinstance(r['Weight'], (int, float)) and r['Weight'] > 0): e('Recruitment', r, 'Weight must be above 0')
     dp = sum(1 for r in b['Recruitment'] if r['DefaultParty'] == 'Yes')
-    if not 1 <= dp <= 4: err.append(f'Recruitment: {dp} characters in the default party (1 to 4)')
+    if not 1 <= dp <= 3: err.append(f'Recruitment: {dp} characters in the default party (1 to 3: the starting party size)')
+    prog = {r['Key']: r for r in b['Progression']}
+    for k in PROGRESSION_KEYS:
+        if k not in prog: err.append(f'Progression: key {k} is missing')
+    for k, r in prog.items():
+        if k not in PROGRESSION_KEYS: e('Progression', r, f'unknown key {k!r} (keys: {PROGRESSION_KEYS})')
+        elif k not in PROGRESSION_TEXT and not (isinstance(r['Value'], (int, float)) and r['Value'] >= 0): e('Progression', r, f'{k} must be a number 0 or above')
+    if 'TutorialParty' in prog:
+        party = [x for x in str(prog['TutorialParty']['Value']).split('|') if x]
+        if not 1 <= len(party) <= 3 or any(x not in roster or roster[x]['Starter'] != 'Yes' for x in party): e('Progression', prog['TutorialParty'], 'TutorialParty is 1 to 3 starter ids joined by |')
+    if 'StartingPartySlots' in prog and 'MaxPartySlots' in prog and isinstance(prog['StartingPartySlots']['Value'], (int, float)):
+        if not 1 <= prog['StartingPartySlots']['Value'] <= prog['MaxPartySlots']['Value'] <= 4: e('Progression', prog['MaxPartySlots'], 'need 1 <= StartingPartySlots <= MaxPartySlots <= 4')
+    rooms = [t['Room'] for t in b['Tutorial']]
+    if rooms != list(range(1, len(rooms) + 1)) or not 2 <= len(rooms) <= 8: err.append('Tutorial: Room must count 1, 2, 3 ... (2 to 8 rooms)')
+    for t in b['Tutorial']:
+        en = [x for x in str(t['Enemies']).split('|') if x]
+        if not en or any(x not in ENEMIES for x in en): e('Tutorial', t, f'Enemies is a | list of {ENEMIES}')
+        rw = [x for x in str(t['DoorRewards']).split('|') if x]
+        if any(x not in REWARDS for x in rw): e('Tutorial', t, f'DoorRewards is a | list of {REWARDS} (empty = gold)')
+        if not (isinstance(t['GaugeAfter'], (int, float)) and 0 <= t['GaugeAfter'] <= 1): e('Tutorial', t, 'GaugeAfter is a share of the gauge, 0 to 1')
+        for k in ('PlaceTip', 'FightTip', 'AfterTip', 'FailHint', 'Title'):
+            if '\n' in str(t[k]): e('Tutorial', t, f'{k} may not hold a line break')
     return err
 
 # ------------------------------------------------------------------ import
@@ -404,9 +486,9 @@ def outputs(b):
         'BasicClassData.csv': quoted_table(['Class', 'DisplayName', 'HexReach', 'AutoCastTime', 'AutoWindup', 'Projectile'],
                                            [dict(Class=c['Class'], DisplayName=c['DisplayName'], HexReach=num(c['HexReach']), AutoCastTime=num(c['AutoCastTime'] or 0),
                                                  AutoWindup=num(c['AutoWindup'] or 0), Projectile='true' if c['Projectile'] == 'Yes' else 'false') for c in classes]),
-        'CharacterData.csv': quoted_table(['Id', 'Name', 'Gender', 'Class', 'Starter', 'PersonalPassiveId', 'RecruitCost', 'DefaultParty', 'Order'],
+        'CharacterData.csv': quoted_table(['Id', 'Name', 'Gender', 'Class', 'Starter', 'PersonalPassiveId', 'UnlockFloor', 'Weight', 'DefaultParty', 'Order'],
                                           [dict(Id=c['Id'], Name=c['Name'], Gender=c['Gender'], Class=c['Class'], Starter='true' if c['Starter'] == 'Yes' else 'false',
-                                                PersonalPassiveId=c['PersonalPassive'], RecruitCost=num(rec[c['Id']]['RecruitCost'] or 0),
+                                                PersonalPassiveId=c['PersonalPassive'], UnlockFloor=num(rec[c['Id']]['UnlockFloor'] or 0), Weight=num(rec[c['Id']]['Weight'] or 1),
                                                 DefaultParty='true' if rec[c['Id']]['DefaultParty'] == 'Yes' else 'false', Order=num(rec[c['Id']]['Order'] or 0))
                                            for c in sorted(b['Roster'], key=lambda c: rec[c['Id']]['Order'] or 0)]),
         'PassiveData.csv': quoted_table(['Id', 'Name', 'Kind', 'Owner', 'Trigger', 'TriggerValue', 'InternalCooldown', 'Text'],
@@ -416,6 +498,10 @@ def outputs(b):
         'SkillText.csv': quoted_table(['Id', 'Name', 'Text', 'Kind', 'Owner'],
                                       [dict(Id=a['Id'], Name=a['Name'], Text=a['Text'], Kind='attack', Owner=a['Class']) for a in b['Basic Attacks']] +
                                       [dict(Id=a['Id'], Name=a['Name'], Text=a['Text'], Kind='ability', Owner=a['Class']) for a in b['Active Abilities']]),
+        'ProgressionData.csv': quoted_table(['Key', 'Value', 'Notes'], [dict(Key=r['Key'], Value=(str(r['Value']) if r['Key'] in PROGRESSION_TEXT else num(r['Value'])), Notes=r['Notes'])
+                                                                        for r in b['Progression']]),
+        'TutorialData.csv': quoted_table(SHEETS['Tutorial'], [{**{k: t[k] for k in SHEETS['Tutorial']}, 'Room': num(t['Room']), 'GaugeAfter': num(t['GaugeAfter'])}
+                                                               for t in b['Tutorial']]),
     }
     return out
 
@@ -447,4 +533,5 @@ if __name__ == '__main__':
         err = validate(read_book()); print('\n'.join(err) if err else 'workbook OK'); sys.exit(1 if err else 0)
     elif a[0] == 'import': do_import()
     elif a[0] == 'assets': assets()
+    elif a[0] == 'upgrade': upgrade()
     else: sys.exit(__doc__)

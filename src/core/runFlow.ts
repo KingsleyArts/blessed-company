@@ -16,6 +16,7 @@ import { cloneRunConfig, defaultRunConfig, type RunConfig } from './runConfig';
 import { endRun, makeRunState, nextFloor, startRun, type RunState } from './runState';
 import { upgradeChance } from './gearUpgrade';
 import { GearSlot, gearKey } from './temple';
+import type { TutorialRoom } from './progression';
 
 export enum RunOutcome { InProgress, Wiped, Abandoned, Victory }
 export function runOutcomeName(o: RunOutcome): string {
@@ -135,11 +136,14 @@ export interface RunResults {
   killerName: string;
   kills: number;
   roomsCleared: number;
+  /** Elite rooms and boss rooms won (Renown, Dec 9). */
+  elitesCleared: number;
+  bossesCleared: number;
 }
 
 export const makeRunResults = (): RunResults => ({
   outcome: RunOutcome.InProgress, floorReached: 0, essenceEarned: 0, essenceCarryOver: 0, goldEarned: 0, seed: 0n,
-  causeOfDeath: '', killerName: '', kills: 0, roomsCleared: 0,
+  causeOfDeath: '', killerName: '', kills: 0, roomsCleared: 0, elitesCleared: 0, bossesCleared: 0,
 });
 
 /** Rooms joined to a room by a door (N, E, S, W order). */
@@ -212,6 +216,10 @@ export class RunFlow {
   private gearChoice = false;
   /** Live game: a Treasure room holds a chest the party walks to and opens (sometimes guarded); off = the room pays on entry (Unreal parity). */
   private chestMode = false;
+  /** The Training expedition (Dec 9): one floor whose rooms, by route depth, hold these packs and door rewards; Ascend ends it in victory. */
+  private tutorialRooms: readonly TutorialRoom[] | undefined;
+  private elitesCleared = 0;
+  private bossesCleared = 0;
   /** The Treasure room whose chest is closed and waiting for the party (-1 none); the room only counts as cleared once it is opened. */
   private chestNode = -1;
   /** Treasure rooms of this floor whose guards are already beaten. */
@@ -257,7 +265,14 @@ export class RunFlow {
     this.builtSize = floorSizeOf(this.cfg.floor);
     const party = [...this.cfg.startParty];
     if (priestUnlocked && !party.includes(this.cfg.rescueClass)) party.push(this.cfg.rescueClass);
+    if (this.tutorialRooms) {   // Training: one floor exactly as long as the table, no Elites or shop
+      const n = this.tutorialRooms.length;
+      this.cfg.floor = { ...this.cfg.floor, roomCountMin: n, roomCountMax: n, tutorialFloor: 0, eliteMinFloor: 1000, shopEvery: 0 };
+      this.builtSize = floorSizeOf(this.cfg.floor);
+      startFloor = 1;
+    }
     startRun(this.run, s, party, this.floorConfig(party.includes(this.cfg.rescueClass)));
+    this.applyTutorialFloor();
     if (startFloor > 1) {
       this.run.floorNumber = startFloor;
       this.run.floor = generate(s, startFloor, this.floorConfig(party.includes(this.cfg.rescueClass)));
@@ -268,6 +283,7 @@ export class RunFlow {
     this.results.seed = s;
     this.results.outcome = RunOutcome.InProgress;
     this.runKills = this.roomsCleared = this.unsavedGold = this.essenceEarned = this.essenceSpent = 0;
+    this.elitesCleared = this.bossesCleared = 0;
     this.gems = 0;
     this.potions = 0;
     this.buffs.clear();
@@ -530,6 +546,34 @@ export class RunFlow {
   setGearChoice(on: boolean): void { this.gearChoice = on; }
   // ---- the gold goblin's shop (director Nov 29) ----
   /** Every other floor has a Shop room. Off, the generator makes none and the soaks never see one. */
+  /** Training (or undefined for a normal run). Call before start(). */
+  setTutorial(rooms: readonly TutorialRoom[] | undefined): void { this.tutorialRooms = rooms && rooms.length > 0 ? rooms : undefined; }
+  isTutorial(): boolean { return this.tutorialRooms !== undefined; }
+  /** Rebuilds the generated Training floor's rooms from the Training table: every room a plain fight with the table's pack, its doors
+   *  showing the table's rewards, no Elites, reinforcements, shops, chests or recovery rooms. The route shape stays the generator's. */
+  private applyTutorialFloor(): void {
+    const rooms = this.tutorialRooms;
+    if (!rooms) return;
+    const f = this.run.floor;
+    const siblings = new Map<number, number[]>();
+    for (const n of f.nodes) if (n.parent >= 0) { const l = siblings.get(n.parent) ?? []; l.push(n.id); siblings.set(n.parent, l); }
+    for (const n of f.nodes) {
+      const room = rooms[Math.min(rooms.length, Math.max(1, n.depth)) - 1];
+      if (n.type !== RoomType.Exit) n.type = RoomType.Combat;
+      const counts: [number, number, number, number] = [0, 0, 0, 0];
+      for (const e of room.enemies) { const t = (['Grunt', 'Brute', 'Archer', 'Shaman'] as const).indexOf(e as 'Grunt'); if (t >= 0) ++counts[t]; }
+      n.pack = { size: counts.reduce((a, b) => a + b, 0), counts };
+      n.hasReinforcements = false;
+      n.reinforcements = { size: 0, counts: [0, 0, 0, 0] };
+      n.silver = false;
+      n.copper = false;
+      if (n.isStart) { n.reward = undefined; continue; }
+      const sib = siblings.get(n.parent) ?? [n.id];
+      const list = room.doorRewards.length > 0 ? room.doorRewards : ['gold' as const];
+      n.reward = list[Math.max(0, sib.indexOf(n.id)) % list.length];
+    }
+  }
+
   setShopMode(on: boolean): void {
     this.shopMode = on;
     this.cfg.floor.shopEvery = on ? 1 : 0;
@@ -761,6 +805,8 @@ export class RunFlow {
       this.markCleared(this.pending.nodeId);
     }
     ++this.roomsCleared;
+    if (this.pending.room === RoomType.Elite) ++this.elitesCleared;
+    if (this.pending.room === RoomType.Boss) ++this.bossesCleared;
     if (this.pending.room !== RoomType.Treasure) this.cardRoomWon(this.pending.room);
     const perRoom = RunFlow.scaled(this.cfg.essencePerRoom, this.luck.essencePerRoom);
     this.run.essence += perRoom;
@@ -791,6 +837,11 @@ export class RunFlow {
 
   teleport(): TeleportResult {
     if (!this.canTeleport()) return TeleportResult.Rejected;
+    if (this.tutorialRooms) {
+      this.results.causeOfDeath = 'Training complete';
+      this.finish(RunOutcome.Victory);
+      return TeleportResult.Victory;
+    }
     if (this.run.floor.isBoss && this.cfg.endRunAfterBossFloor) {
       this.results.causeOfDeath = 'Cleared the boss floor';
       this.finish(RunOutcome.Victory);
@@ -876,6 +927,8 @@ export class RunFlow {
     r.seed = this.run.seed;
     r.kills = this.runKills;
     r.roomsCleared = this.roomsCleared;
+    r.elitesCleared = this.elitesCleared;
+    r.bossesCleared = this.bossesCleared;
     endRun(this.run);
   }
   private static appendPack(out: string[], p: EnemyPack): void {

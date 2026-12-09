@@ -6,7 +6,7 @@ export type ClassRole = 'Tank' | 'Healer' | 'MeleeDPS' | 'RangedDPS' | 'Support'
 export type EnemyRole = 'Melee' | 'Tank' | 'Ranged' | 'Healer';
 export type TriggerMode = 'OnCooldown' | 'SaveForBossOrElite' | 'PackIsLarge' | 'AllyIsLow';
 export type TargetType = 'Closest' | 'Weakest' | 'Strongest' | 'HealerFirst' | 'ArcherFirst';
-export type EffectType = 'Damage' | 'Heal' | 'AddThreat' | 'ApplyModifier' | 'SpawnSummon' | 'Rush' | 'ThreatBurst' | 'Shield' | 'ReduceCooldown';
+export type EffectType = 'Damage' | 'Heal' | 'AddThreat' | 'ApplyModifier' | 'SpawnSummon' | 'Rush' | 'ThreatBurst' | 'Shield' | 'ReduceCooldown' | 'Slow' | 'Leap';
 
 export interface StatBlock { HP: number; Damage: number; AttackPerSec: number; DefensePct: number }
 

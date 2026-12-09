@@ -5,7 +5,7 @@ SparkBolt,Spark Bolt,A ranged cast: an amethyst spark flies from the wand to the
 ArrowShot,Arrow Shot,A quick arrow from the shortbow.,attack,BasicArcher
 TwinDaggers,Twin Daggers,Fast cuts with both daggers.,attack,BasicRogue
 ShieldBrace,Shield Brace,"Braces behind the shield when an enemy is close, taking 30% less damage for 4 s.",ability,BasicFighter
-SoothingWave,Soothing Wave,A wave of green light heals every ally.,ability,BasicHealer
-ManaBurst,Mana Burst,"Bursts arcane force on the target, hitting it and every enemy next to it for 160% damage.",ability,BasicCaster
-PinningShot,Pinning Shot,A carefully aimed arrow at the weakest enemy in reach for 220% damage.,ability,BasicArcher
-Backstab,Backstab,Drives both daggers into the weakest enemy in reach for 250% damage.,ability,BasicRogue
+SoothingWave,Soothing Wave,"Once an ally is below 70% health, a wave of green light heals every ally.",ability,BasicHealer
+ManaBurst,Mana Burst,Bursts arcane force on the target: it and every enemy next to it take 160% damage and are slowed by 30% for 2 s.,ability,BasicCaster
+PinningShot,Pinning Shot,"Pins the weakest enemy in reach with an arrow for 220% damage, slowing it by 50% for 2 s.",ability,BasicArcher
+Backstab,Shadowstep,Slips to the weakest enemy within 3 hexes and drives both daggers in for 250% damage. That enemy becomes the target.,ability,BasicRogue

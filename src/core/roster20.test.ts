@@ -5,10 +5,9 @@ import { CombatSim, FightState, defaultCombatConfig, runFightHeadless } from './
 import { data } from './combatTestKit';
 import { kCharacters, kDefaultCompanyParty, kPassives, kPassiveTriggers, kStarterIds, characterById, passiveById, skillTextById } from './characters';
 import { makeMeta, parseMeta, serializeMeta, cloneMeta, metaEquals } from './metaSave';
-import { activeParty, ownedHeroes, recruit, recruitRefusal, heroPool } from './roster';
+import { activeParty, ownedHeroes, hireDirect, hireRefusal, heroPool } from './roster';
 import { heroLabel, heroSkills } from './heroSheet';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
-import { StatId } from './statResolver';
 import { statAllowedFor } from './essenceConfig';
 import { shippedEssenceConfig } from './essenceConfig';
 
@@ -74,14 +73,14 @@ describe('passive engine', () => {
       ['ftr_04', 'hlr_04', 'cst_04', 'arc_04'], ['rog_01', 'rog_02', 'rog_03', 'rog_04']];
     for (const party of parties) {
       for (const seed of [3, 7, 11]) {
-        for (const [enemies, floor] of [[['Grunt', 'Grunt', 'Brute', 'Archer', 'Grunt'], 2], [['Brute', 'Brute', 'Brute', 'Shaman', 'Archer', 'Archer'], 5]] as const) {
+        for (const [enemies, floor] of [[['Grunt', 'Grunt', 'Brute', 'Archer', 'Grunt'], 2], [['Brute', 'Brute', 'Brute', 'Shaman', 'Archer', 'Archer'], 5], [['Brute', 'Brute', 'Brute', 'Brute', 'Shaman', 'Archer', 'Archer'], 8]] as const) {
           const { text } = fightLog(party, [...enemies], seed, floor);   // the hard fight drops allies low enough for the low-health triggers
           for (const p of kPassives) if (text.includes(`passive ${p.Name}`)) seen.add(p.Id);
         }
       }
     }
-    // Last Prayer needs an ally to fall; it is checked on its own below.
-    const missing = kPassives.filter((p) => !seen.has(p.Id) && p.Trigger !== 'OnAllyFall').map((p) => p.Id);
+    // Last Prayer needs an ally to fall; it is checked on its own below. Aura passives are quiet (no log line): newPlayer.test.ts checks them.
+    const missing = kPassives.filter((p) => !seen.has(p.Id) && p.Trigger !== 'OnAllyFall' && p.Trigger !== 'Aura').map((p) => p.Id);
     expect(missing).toEqual([]);
   });
 
@@ -100,19 +99,6 @@ describe('passive engine', () => {
     const anyFell = !sim.getUnit(ally)!.alive || !sim.getUnit(healer)!.alive;
     expect(anyFell).toBe(true);   // six floor-4 Brutes: the test needs a fall
     if (sim.getUnit(healer)!.alive || !sim.getUnit(ally)!.alive) expect(fired).toBe(1);
-  });
-
-  it('Least Effort trades attack speed for damage from the start of the fight', () => {
-    const sim = new CombatSim(data, 1, defaultCombatConfig());
-    const a = sim.getUnit(sim.addPartyUnit('cst_04'))!;
-    const b = sim.getUnit(sim.addPartyUnit('cst_01'))!;
-    sim.addEnemy('Grunt', 1);
-    const as0 = a.stats.get(StatId.AttackSpeed), dmg0 = a.stats.get(StatId.Damage);
-    expect(b.stats.get(StatId.AttackSpeed)).toBe(as0);
-    sim.startFight();
-    sim.step();
-    expect(a.stats.get(StatId.AttackSpeed)).toBeLessThan(as0);
-    expect(a.stats.get(StatId.Damage)).toBeGreaterThan(dmg0);
   });
 
   it('Eager Spark (ReduceCooldown at fight start) readies the active ability at once', () => {
@@ -149,6 +135,7 @@ describe('company roster mode', () => {
     const m = company();
     expect(ownedHeroes(m)).toEqual([...kStarterIds].sort((a, b) => kCharacters.findIndex((c) => c.Id === a) - kCharacters.findIndex((c) => c.Id === b)));
     expect(activeParty(m)).toEqual([...kDefaultCompanyParty]);
+    expect(kDefaultCompanyParty.length).toBe(3);
     expect(heroPool(m).length).toBe(20);
   });
 
@@ -158,19 +145,20 @@ describe('company roster mode', () => {
     expect(ownedHeroes(m)).not.toContain('ftr_01');
   });
 
-  it('recruits for Faith, refuses starters, repeats and short purses', () => {
+  it('hires directly with permits, refuses starters, repeats, short permits and Training not done', () => {
     const m = company();
     const id = kCharacters.find((c) => !c.Starter)!.Id;
-    const cost = characterById(id)!.RecruitCost;
-    expect(recruitRefusal(m, kStarterIds[0])).toBe('not a recruit');
-    expect(recruit(m, id)).toBe('not enough Faith');
-    m.gold = cost + 5;
-    expect(recruit(m, id)).toBe('');
-    expect(m.gold).toBe(5);
+    expect(hireRefusal(m, kStarterIds[0])).toBe('not a recruit');
+    expect(hireDirect(m, id)).toBe('finish Training first');
+    m.tutorialDone = true;
+    expect(hireDirect(m, id)).toBe('not enough permits');
+    m.permits = 4;
+    expect(hireDirect(m, id)).toBe('');
+    expect(m.permits).toBe(1);
     expect(ownedHeroes(m)).toContain(id);
-    expect(recruit(m, id)).toBe('already in the company');
-    const off = makeMeta(); off.gold = 9999;
-    expect(recruitRefusal(off, id)).toBe('not a recruit');
+    expect(hireDirect(m, id)).toBe('already in the company');
+    const off = makeMeta(); off.permits = 99;
+    expect(hireRefusal(off, id)).toBe('not a recruit');
   });
 
   it('saves recruits and reads them back; older saves without the key load with none', () => {
@@ -189,7 +177,9 @@ describe('company roster mode', () => {
     const heroes = rm.getHeroes();
     expect(heroes.length).toBe(20);
     const recruitId = heroes.find((h) => !h.owned)!.className;
-    rm.getMeta().gold = 1000;
+    expect(rm.templeBuy(`Recruit:${recruitId}`)).toBe(false);   // Training first, then permits
+    rm.getMeta().tutorialDone = true;
+    rm.getMeta().permits = 3;
     expect(rm.templeBuy(`Recruit:${recruitId}`)).toBe(true);
     expect(rm.getHeroes().find((h) => h.className === recruitId)!.owned).toBe(true);
     expect(store.load()).toContain(`recruits=${recruitId}`);

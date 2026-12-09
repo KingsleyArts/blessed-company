@@ -130,3 +130,52 @@ PERSONAL_PASSIVES = [
 # Recruitment: starters are owned from the first expedition; recruits cost Faith in the Temple (DRAFT: promotion costs 800).
 RECRUIT_COST = 250
 DEFAULT_PARTY = ['ftr_01', 'hlr_01', 'cst_01', 'arc_01']
+
+# ---- New-player session (Dec 9): party slots, recruitment and the Training expedition. Added to an existing workbook by
+# `roster_workbook.py upgrade` (new sheets only; nothing already in the workbook changes).
+PROGRESSION = [
+    dict(Key='StartingPartySlots', Value=3, Notes='Heroes per expedition on a new save.'),
+    dict(Key='MaxPartySlots', Value=4, Notes='Heroes per expedition once the fourth slot is unlocked (no more than 4).'),
+    dict(Key='FourthSlotFloor', Value=3, Notes='Clear this floor (Ascend from it) to unlock the fourth slot for good. DRAFT.'),
+    dict(Key='PermitCostStandard', Value=1, Notes='Permits for a standard recruitment: three candidates, pick one.'),
+    dict(Key='PermitCostDirect', Value=3, Notes='Permits to hire one chosen character directly (deterministic).'),
+    dict(Key='OfferSize', Value=3, Notes='Candidates in a standard offer (fewer when fewer are eligible).'),
+    dict(Key='TutorialPermits', Value=1, Notes='Permits for finishing (or skipping) the Training expedition, paid once per save.'),
+    dict(Key='RenownPerRoom', Value=1, Notes='Renown for each fight room cleared.'),
+    dict(Key='RenownPerElite', Value=2, Notes='Extra Renown for an Elite room.'),
+    dict(Key='RenownPerFloor', Value=5, Notes='Renown for each floor cleared (Ascend).'),
+    dict(Key='RenownNewBestFloor', Value=5, Notes='Extra Renown the first time the company reaches a floor.'),
+    dict(Key='RenownPerBoss', Value=10, Notes='Extra Renown for a boss room.'),
+    dict(Key='RenownPerVictory', Value=10, Notes='Extra Renown for a victory.'),
+    dict(Key='RenownBase', Value=20, Notes='Renown for the first earned permit.'),
+    dict(Key='RenownStep', Value=8, Notes='Each permit earned needs this much more Renown than the last.'),
+    dict(Key='TutorialParty', Value='ftr_01|hlr_01|cst_01', Notes='The Training party (starter ids joined by |).'),
+    dict(Key='TutorialEnemyMult', Value=0.8, Notes='Enemy health and damage in Training, against the normal game.'),
+]
+
+TUTORIAL = [
+    dict(Room=1, Title='First Steps', Enemies='Grunt|Grunt', DoorRewards='', GaugeAfter=0,
+         PlaceTip='Drag your heroes onto the lit hexes. Red arrows show who each enemy will attack first; blue arrows show who your heroes will attack. Press Start Fight when ready.',
+         FightTip='Heroes fight on their own: a basic attack, and an ability that fires by itself whenever it is ready.',
+         AfterTip='Room cleared. The icon over each door shows the reward in the room behind it. Pick one to move on.',
+         FailHint='Stand together on the lit hexes so the heroes can help each other.', Notes='The preparation-to-combat loop; very forgiving.'),
+    dict(Room=2, Title='Guard the Caster', Enemies='Grunt|Grunt|Grunt', DoorRewards='gold|essence', GaugeAfter=0,
+         PlaceTip='Enemies attack the closest hero. Liriel hits hard but cannot take many hits: put Bram between her and the enemies so the red arrows point at him.',
+         FightTip='Elowen heals whoever is hurt most, from up to 3 hexes away. Keep her close enough to reach Bram.',
+         AfterTip='Gold rooms pay Faith to spend in the Office. Essence rooms give an upgrade for this expedition. Choose the reward you want.',
+         FailHint='Move Bram in front, between the enemies and Liriel, until every red arrow points at him.', Notes='Protecting a fragile hero by intercepting enemy targeting.'),
+    dict(Room=3, Title='Shield Wall', Enemies='Brute|Grunt|Grunt', DoorRewards='essence|gear', GaugeAfter=1,
+         PlaceTip="Bram's passive, Shield Wall: heroes standing next to him take 15% less damage. A gold ring marks every hero it covers. The Brute's heavy blow hurts: keep it on Bram.",
+         FightTip='Tap a portrait to read that hero\'s ability and passives.',
+         AfterTip='The blessing gauge is full. Tap a blessing at the top of the screen to strengthen the party for the next rooms.',
+         FailHint='Keep Liriel and Elowen behind Bram and next to him, so Shield Wall covers them and the Brute goes for him.', Notes='Passives and positioning; then the buff system.'),
+    dict(Room=4, Title='Pick Your Targets', Enemies='Shaman|Archer|Grunt|Grunt', DoorRewards='gold|essence', GaugeAfter=0,
+         PlaceTip='Your heroes attack the closest enemy too. The Shaman heals the others and the Archer shoots from range: place Liriel so her blue arrow points at the Shaman.',
+         FightTip='',
+         AfterTip='One more room. No tips this time: use what you have learned.',
+         FailHint='Bring Liriel close enough that the Shaman is the enemy nearest to her, with Bram still in front of her.', Notes='Prioritising dangerous enemies with the hero intent lines.'),
+    dict(Room=5, Title='Final Test', Enemies='Brute|Archer|Grunt|Grunt', DoorRewards='', GaugeAfter=0,
+         PlaceTip='', FightTip='',
+         AfterTip='Training complete. Step on the crystal and press Ascend to return to the Office.',
+         FailHint='Fighter in front, fragile heroes behind and next to him, and your damage aimed at the most dangerous enemy.', Notes='Apply everything without instructions.'),
+]

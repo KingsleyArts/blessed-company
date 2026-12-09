@@ -21,14 +21,17 @@ import { applyGearToSim, gearLevel } from './gearApply';
 import { kMetaMaxGold, makeMeta, parseMeta, resetProgress, serializeMeta, type MetaSave } from './metaSave';
 import { Rng } from './rng';
 import { buffCost, buffDef, buffAmount, kBuffMaxActive, kBuffSlots, rollOffer, sumBuffs, type ActiveBuff, type BuffOffer } from './buffs';
-import { RosterResult, activeParty, heroPool, recruit, recruitRefusal, ownedHeroes, heroLockNote, kActiveSlots, kLockedHeroes, rosterIsActive, rosterOwns, rosterPriestClass, toggleActiveHero } from './roster';
+import { RosterResult, activeParty, heroPool, ownedHeroes, heroLockNote, kActiveSlots, kLockedHeroes, rosterIsActive, rosterOwns, rosterPriestClass, toggleActiveHero,
+  addRenown, checkSlotUnlock, completeTutorial, drawOffer, drawRefusal, eligibleRecruits, hireDirect, hireRefusal, inTraining, partySlots, pickFromOffer,
+  recruitLockText, recruitUnlocked, unrecruited, type RecruitRefusal } from './roster';
+import { kProgression, kTutorialRooms, renownForPermit, type TutorialRoom } from './progression';
 import { RunBot } from './runBot';
 import type { AutoMode } from './runAuto';
 import { RunStats, type DamageReport, type RoomDamage } from './runStats';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults, type ShopItem } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
-import { characterById, isCharacter, kBasicClassIds } from './characters';
+import { basicClassLabel, characterById, isCharacter, kBasicClassIds, passiveById } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
@@ -113,9 +116,40 @@ export interface RunResultsView {
   bestFloor: number;
   /** Hero XP each hero on the expedition earned, and who levelled up. */
   xp: { gained: number; levelUps: string[] };
+  /** Company roster: Renown this expedition earned, permits it brought, and the progress toward the next permit. Training: tutorial. */
+  renown?: RenownResult;
+  tutorial?: boolean;
   /** Expedition Report breakdowns (empty until a run has been fought). */
   damage: DamageReport;
   rooms: RoomDamage[];
+}
+
+/** What an expedition paid toward recruitment (company roster). */
+export interface RenownResult { gained: number; permits: number; have: number; need: number; slotUnlocked: boolean; lines: string[] }
+
+/** The Recruit tab: permits, Renown, the saved offer and every recruit's state. */
+export interface RecruitCard {
+  id: string; name: string; classLabel: string; passiveName: string; passiveText: string;
+  state: 'owned' | 'available' | 'locked'; lockText: string; inOffer: boolean; canHire: boolean; hireWhy: string;
+}
+export interface RecruitView {
+  valid: boolean;
+  permits: number; renown: number; renownNeed: number;
+  costStandard: number; costDirect: number;
+  canDraw: boolean; drawWhy: string;
+  offer: RecruitCard[];
+  cards: RecruitCard[];
+  owned: number; total: number;
+  trainingDone: boolean;
+  slots: number; maxSlots: number; slotFloor: number; slot4: boolean;
+  notices: string[];
+}
+
+/** The Training expedition's coach panel (undefined outside Training). */
+export interface TutorialView {
+  room: number; rooms: number; title: string;
+  phase: 'place' | 'fight' | 'after' | 'failed';
+  text: string;
 }
 
 export interface SidebarRowView {
@@ -214,7 +248,7 @@ const kAutoFirstStepDelay = 0.25;   // seconds before the first Auto step after 
 const kMaxStepsPerFrame = 128;
 const kTempleClasses = ['Warrior', 'Mage'];   // the classes the Temple sells gear for (as in Unreal)
 /** The Heroes screen note for a recruit that is not in the company yet. */
-const recruitNote = (id: string): string => (characterById(id) ? `Recruit for ${characterById(id)!.RecruitCost} Faith` : 'Not owned yet');
+const recruitNote = (id: string): string => (characterById(id) ? (recruitLockText(id) || `Recruit with permits (Recruit tab)`) : 'Not owned yet');
 
 interface Timer { at: number; fn: () => void }
 
@@ -312,6 +346,17 @@ export class RunManager {
   armShopRoom(): void { this.armedShop = true; this.nextRun = { startFloor: 1, priest: false }; }
   private armedShop = false;
   private shopDebugRun = false;
+  /** The run in progress is the Training expedition (company roster, Training not done yet). */
+  private tutorial = false;
+  /** Training: the fight was lost; the room waits for tutorialRetry() with this explanation. */
+  private tutorialFail: string | undefined;
+  private lastRenown: RenownResult | undefined;
+  private lastRunTutorial = false;
+  /** The fourth slot unlocked during this run (the HUD shows it once: consumeSlotUnlock). */
+  private slotJustUnlocked = false;
+  consumeSlotUnlock(): boolean { const v = this.slotJustUnlocked; this.slotJustUnlocked = false; return v; }
+  /** Nothing of this run is paid into the save (a debug run, or Training until it is finished). */
+  private noPayout(): boolean { return !!this.debugRun || this.tutorial; }
   private newFlow(): RunFlow {
     const f = new RunFlow();
     f.config().championBoss = true;   // floor 10's boss room holds the Goblin Champion
@@ -326,7 +371,7 @@ export class RunManager {
     this.meta = makeMeta();
     this.meta.companyRoster = this.opts.companyRoster;
     const text = this.store.load();
-    if (text === undefined) return;
+    if (text === undefined) { this.ensureSaveSeed(); return; }
     const parsed = parseMeta(text);
     if (!parsed.ok) {
       this.store.keepCorrupt?.(text);
@@ -334,6 +379,13 @@ export class RunManager {
     }
     this.meta = parsed.meta;
     this.meta.companyRoster = this.opts.companyRoster;
+    this.ensureSaveSeed();
+  }
+  /** A company save gets its own seed once (recruitment offers are rolled from it, so reloading cannot reroll them). */
+  private ensureSaveSeed(): void {
+    if (!this.opts.companyRoster || this.meta.saveSeed !== 0) return;
+    this.meta.saveSeed = 1 + Math.floor(Math.random() * 2147483646);
+    if (checkSlotUnlock(this.meta)) { /* an old save past the milestone */ }
   }
 
   private saveMeta(): void { this.store.save(serializeMeta(this.meta)); }
@@ -357,14 +409,15 @@ export class RunManager {
   private syncMeta(): void {
     let changed = false;
     const gold = this.flow.consumeGoldDelta();
-    if (!this.debugRun && gold !== 0) {   // a debug run pays nothing into the save: no Faith, no best floor, no permanent gear
+    if (!this.noPayout() && gold !== 0) {   // a debug run pays nothing into the save: no Faith, no best floor, no permanent gear
       this.meta.gold = Math.min(kMetaMaxGold, Math.max(0, this.meta.gold + (gold > 0 ? Math.round(gold * vowMultiplier(this.meta)) : gold)));
       changed = true;
     }
     const floor = this.flow.getRun().floorNumber;
-    if (!this.debugRun && floor > this.meta.bestFloor) {
+    if (!this.noPayout() && floor > this.meta.bestFloor) {
       this.meta.bestFloor = floor;
       changed = true;
+      if (checkSlotUnlock(this.meta)) this.slotJustUnlocked = true;   // the fourth slot: saved now, shown on the HUD and in the Office
     }
     if (changed) this.saveMeta();
     const drops = this.flow.consumeGearDrops();
@@ -429,6 +482,11 @@ export class RunManager {
     this.grantStartingPriest();
     if (this.opts.priestFromStart) this.flow.setPriestStart(this.meta.bestFloor < 2);
     this.applyMetaToFlow();
+    this.tutorial = !debug && inTraining(this.meta);
+    this.tutorialFail = undefined;
+    this.lastRenown = undefined;
+    this.flow.setTutorial(this.tutorial ? kTutorialRooms : undefined);
+    if (this.tutorial) this.flow.setShopMode(false);
     this.bestAtStart = this.meta.bestFloor;
     this.runParty = activeParty(this.meta);
     this.flow.setStartParty(this.runParty);
@@ -487,7 +545,7 @@ export class RunManager {
   // ------------------------------------------------------------------------------------------ the combat manager part
   private combatConfig(): CombatConfig {
     const cfg = defaultCombatConfig();
-    cfg.enemyStatMult = Math.fround(this.opts.enemyMult);
+    cfg.enemyStatMult = Math.fround(this.opts.enemyMult * (this.tutorial ? kProgression.tutorialEnemyMult : 1));
     cfg.miracle.capacity += kGaugePerRank * sanctumRank(this.meta, 'Gauge');   // Sanctum: Deeper Gauge
     if (!this.debugRun) {   // Vows (director Nov 30)
       const vf = vowEffects(this.meta);
@@ -969,7 +1027,7 @@ export class RunManager {
 
   /** Saves the run as it stands. Only called at safe moments: run or floor start, a room entered without a fight, a fight won. */
   private takeRunSave(withUnits: boolean): void {
-    if (!this.flow.active() || this.debugRun || this.shopDebugRun) return;   // a debug run is never saved
+    if (!this.flow.active() || this.debugRun || this.shopDebugRun || this.tutorial) return;   // a debug run is never saved; Training starts over
     const units = [];
     if (withUnits && this.sim) {
       for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) units.push({ name: u.name, hp: u.hp, alive: u.alive });
@@ -1361,6 +1419,17 @@ export class RunManager {
         if (k) killer = k.name;
       }
     }
+    if (!won && this.tutorial) {   // Training: a lost fight is never the end; the room waits for a retry with advice
+      this.tutorialFail = this.tutorialAdvice(sim);
+      this.notify(RunChange.FightFinished);
+      this.notify(RunChange.RoomChanged);
+      return;
+    }
+    if (won && this.tutorial) {
+      const room = this.tutorialRoom();
+      const g = sim.getGauge();
+      if (room && room.gaugeAfter > 0 && g.value() < g.capacity() * room.gaugeAfter) g.restore(g.capacity() * room.gaugeAfter - g.value());
+    }
     if (won) sim.cardRoomWon();
     this.flow.setPotions(sim.potions);
     this.tickBuffRooms();
@@ -1378,6 +1447,27 @@ export class RunManager {
     if (this.auto) this.scheduleStep(Math.min(2, Math.max(0.25, 2 / this.playSpeed)));
   }
 
+  /** Renown for what the expedition achieved (never for failing): rooms, elites, floors cleared, new best floors, bosses, victory. */
+  private awardRenown(r: RunResults): RenownResult {
+    const c = kProgression, victory = r.outcome === RunOutcome.Victory;
+    const floors = Math.max(0, r.floorReached - 1) + (victory ? 1 : 0);
+    const newBest = Math.max(0, r.floorReached - Math.max(1, this.bestAtStart));
+    const parts: [string, number][] = [
+      [`${r.roomsCleared} room${r.roomsCleared === 1 ? '' : 's'} cleared`, r.roomsCleared * c.renownPerRoom],
+      [`${r.elitesCleared} Elite${r.elitesCleared === 1 ? '' : 's'}`, r.elitesCleared * c.renownPerElite],
+      [`${floors} floor${floors === 1 ? '' : 's'} cleared`, floors * c.renownPerFloor],
+      [`${newBest} new deepest floor${newBest === 1 ? '' : 's'}`, newBest * c.renownNewBestFloor],
+      [`${r.bossesCleared} boss${r.bossesCleared === 1 ? '' : 'es'}`, r.bossesCleared * c.renownPerBoss],
+      ['Victory', victory ? c.renownPerVictory : 0],
+    ];
+    const gained = Math.round(parts.reduce((a, [, v]) => a + v, 0));
+    const permits = addRenown(this.meta, gained);
+    return {
+      gained, permits, have: this.meta.renown, need: renownForPermit(this.meta.permitsEarned), slotUnlocked: false,
+      lines: parts.filter(([, v]) => v > 0).map(([k, v]) => `${k}: +${Math.round(v)}`),
+    };
+  }
+
   /** Every hero on the expedition earns the XP; benched owned heroes earn a share. */
   private awardRunXp(r: RunResults): void {
     const base = this.runParty.length > 0 ? this.runParty : activeParty(this.meta);
@@ -1389,9 +1479,19 @@ export class RunManager {
 
   private finishRun(): void {
     const r = this.flow.getResults();
-    if (!this.debugRun) {
+    this.lastRunTutorial = this.tutorial;
+    if (this.tutorial) {   // Training pays nothing but its own reward, once: finishing it opens recruitment
+      if (r.outcome === RunOutcome.Victory) completeTutorial(this.meta);
+      this.saveMeta();
+      this.runSaveText = undefined;
+      this.notify(RunChange.RunSaved);
+      this.tutorial = false;
+      this.tutorialFail = undefined;
+    } else if (!this.debugRun) {
       if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
+      if (checkSlotUnlock(this.meta)) this.slotJustUnlocked = true;
       this.awardRunXp(r);
+      if (this.opts.companyRoster) this.lastRenown = this.awardRenown(r);
       this.saveMeta();
       this.runSaveText = undefined;   // an ended run has nothing to continue
       this.notify(RunChange.RunSaved);
@@ -1427,8 +1527,9 @@ export class RunManager {
     return {
       valid: true, victory: r.outcome === RunOutcome.Victory, outcome: runOutcomeName(r.outcome), floorReached: r.floorReached,
       essenceEarned: r.essenceEarned, goldEarned: r.goldEarned, seed: BigInt(r.seed), causeOfDeath: r.causeOfDeath, killerName: r.killerName,
-      kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.meta.bestFloor, xp: this.lastXp,
+      kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.meta.bestFloor, xp: this.lastRunTutorial ? { gained: 0, levelUps: [] } : this.lastXp,
       damage: this.stats.damageReport(), rooms: this.stats.roomReport(),
+      ...(this.lastRenown ? { renown: this.lastRenown } : {}), ...(this.lastRunTutorial ? { tutorial: true } : {}),
     };
   }
 
@@ -1673,7 +1774,16 @@ export class RunManager {
       if (!rosterOwns(this.meta, parts[1])) return false;
       ok = promote(this.meta, parts[1], parts[2], heroLevel(this.meta, parts[1])) === '';
     } else if (parts.length === 2 && parts[0] === 'Recruit') {
-      ok = recruit(this.meta, parts[1]) === '';
+      ok = hireDirect(this.meta, parts[1]) === '';
+    } else if (parts.length === 1 && parts[0] === 'RecruitDraw') {
+      ok = drawOffer(this.meta) === '';
+    } else if (parts.length === 2 && parts[0] === 'RecruitPick') {
+      ok = pickFromOffer(this.meta, parts[1]) === '';
+    } else if (parts.length === 1 && parts[0] === 'SkipTraining') {
+      ok = this.opts.companyRoster && !this.meta.tutorialDone && completeTutorial(this.meta);
+    } else if (parts.length === 2 && parts[0] === 'Notice') {
+      ok = this.meta.notices.includes(parts[1]);
+      this.meta.notices = this.meta.notices.filter((n) => n !== parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Sanctum') {
       ok = buySanctum(this.meta, parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Essence') {
@@ -1737,7 +1847,7 @@ export class RunManager {
       out.push({
         className: cls, label: heroLabel(cls), role: roleLabel(row.RoleTag), owned, active: owned && rosterIsActive(this.meta, cls),
         note: owned ? '' : kLockedHeroes.includes(cls) ? heroLockNote : isCharacter(cls) ? recruitNote(cls) : roster ? 'Not owned yet' : 'Cannot be recruited yet',
-        recruitCost: owned ? 0 : characterById(cls)?.RecruitCost ?? 0, canRecruit: recruitRefusal(this.meta, cls) === '',
+        recruitCost: owned ? 0 : kProgression.permitCostDirect, canRecruit: hireRefusal(this.meta, cls) === '',
         level: heroLevel(this.meta, cls), xp: (({ have, need, capped }) => ({ have, need, capped }))(heroXpProgress(this.meta, cls)),
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
@@ -1755,7 +1865,8 @@ export class RunManager {
   setParty(heroes: readonly string[]): boolean {
     if (this.flow.active()) return false;
     this.ensureMetaLoaded();
-    if (heroes.length < 1 || heroes.length > kActiveSlots || new Set(heroes).size !== heroes.length) return false;
+    if (inTraining(this.meta)) return false;   // Training's party is fixed
+    if (heroes.length < 1 || heroes.length > partySlots(this.meta) || new Set(heroes).size !== heroes.length) return false;
     if (!heroes.every((h) => rosterOwns(this.meta, h))) return false;
     this.meta.activeParty = [...heroes];
     this.saveMeta();
@@ -1782,8 +1893,95 @@ export class RunManager {
     const roles = new Set<number>();
     for (const h of sorted) if (!roles.has(role(h))) { roles.add(role(h)); out.push(h); }
     for (const h of sorted) if (!out.includes(h)) out.push(h);
-    return out.slice(0, kActiveSlots);
+    return out.slice(0, partySlots(this.meta));
   }
+
+  /** Expedition slots this save has (3, or 4 once unlocked; 4 in the shipped-heroes mode). */
+  partySlots(): number { this.ensureMetaLoaded(); return partySlots(this.meta); }
+  /** Company roster: the Training expedition is still ahead (the next expedition is Training; the party is fixed). */
+  inTraining(): boolean { this.ensureMetaLoaded(); return inTraining(this.meta); }
+  /** The run in progress is Training. */
+  isTutorialRun(): boolean { return this.tutorial; }
+
+  // ------------------------------------------------------------------------------------------ recruitment (Dec 9)
+  private recruitCard(id: string): RecruitCard {
+    const c = characterById(id)!, p = passiveById(c.PersonalPassiveId), m = this.meta;
+    const owned = c.Starter || m.recruits.includes(id);
+    const why = owned ? '' : hireRefusal(m, id);
+    return {
+      id, name: c.Name, classLabel: basicClassLabel(id), passiveName: p?.Name ?? '', passiveText: p?.Text ?? '',
+      state: owned ? 'owned' : recruitUnlocked(m, id) ? 'available' : 'locked', lockText: recruitLockText(id), inOffer: m.recruitOffer.includes(id),
+      canHire: why === '', hireWhy: why,
+    };
+  }
+  getRecruitView(): RecruitView {
+    this.ensureMetaLoaded();
+    const m = this.meta, c = kProgression;
+    const v: RecruitView = {
+      valid: this.opts.companyRoster, permits: m.permits, renown: m.renown, renownNeed: renownForPermit(m.permitsEarned),
+      costStandard: c.permitCostStandard, costDirect: c.permitCostDirect, canDraw: false, drawWhy: '', offer: [], cards: [],
+      owned: ownedHeroes(m).length, total: heroPool(m).length, trainingDone: m.tutorialDone,
+      slots: partySlots(m), maxSlots: c.maxSlots, slotFloor: c.fourthSlotFloor, slot4: m.slot4, notices: [...m.notices],
+    };
+    if (!v.valid) return v;
+    const why: RecruitRefusal = drawRefusal(m);
+    v.canDraw = why === '';
+    v.drawWhy = why === 'no one left to recruit' && unrecruited(m).length > 0 ? 'everyone left is not met yet' : why;
+    v.offer = m.recruitOffer.map((id) => this.recruitCard(id));
+    v.cards = heroPool(m).map((id) => this.recruitCard(id));
+    return v;
+  }
+  /** Recruits eligible for an offer or a hire right now (for tests and the bot). */
+  eligibleRecruits(): string[] { this.ensureMetaLoaded(); return eligibleRecruits(this.meta); }
+
+  // ------------------------------------------------------------------------------------------ Training (Dec 9)
+  /** The Training room the party is in (by route depth), if this is Training. */
+  private tutorialRoom(): TutorialRoom | undefined {
+    if (!this.tutorial) return undefined;
+    const run = this.flow.getRun();
+    const node = run.floor.nodes[run.currentNode];
+    return node ? kTutorialRooms[node.depth - 1] : undefined;
+  }
+  tutorialView(): TutorialView | undefined {
+    const room = this.tutorialRoom();
+    if (!room) return undefined;
+    const base = { room: room.room, rooms: kTutorialRooms.length, title: room.title };
+    if (this.tutorialFail !== undefined) return { ...base, phase: 'failed', text: this.tutorialFail };
+    if (this.placing) return { ...base, phase: 'place', text: room.placeTip };
+    const st = this.sim?.getState();
+    if (this.flow.fightPending() && st === FightState.Running) return { ...base, phase: 'fight', text: room.fightTip };
+    return { ...base, phase: 'after', text: room.afterTip };
+  }
+  /** Why the party lost, in a sentence the player can act on, then the room's own hint. */
+  private tutorialAdvice(sim: CombatSim): string {
+    const room = this.tutorialRoom();
+    const fd = sim.getFirstDeath();
+    const v = fd.valid ? sim.getUnit(fd.victim) : undefined;
+    const fighter = sim.getUnits().find((u) => !u.enemy && !u.summon && characterById(u.name)?.Class === 'BasicFighter');
+    const fName = fighter ? heroLabel(fighter.name) : 'your Fighter';
+    let why = '';
+    if (v && !v.enemy) {
+      const cls = characterById(v.name)?.Class ?? '';
+      if (cls === 'BasicFighter') why = `${heroLabel(v.name)} fell first. He needs the Healer within 3 hexes so her heals reach him, and the others hitting what hits him.`;
+      else why = `${heroLabel(v.name)} fell first: enemies attack the closest hero, and ${heroLabel(v.name)} was the closest to one of them. Keep ${fName} between the enemies and ${heroLabel(v.name)}.`;
+    }
+    return [why, room?.failHint ?? ''].filter((x) => x !== '').join(' ');
+  }
+  /** Training: try the lost room again with the party at full health, from the placement pause. Nothing is lost. */
+  tutorialRetry(): boolean {
+    if (!this.tutorial || this.tutorialFail === undefined || !this.flow.fightPending()) return false;
+    this.tutorialFail = undefined;
+    this.sim = undefined;
+    this.killSubSim = undefined;
+    this.inFirstFight = true;
+    this.finishHandled = true;
+    this.placing = false;
+    const ok = this.startPendingFight();
+    this.notify(RunChange.RoomChanged);
+    return ok;
+  }
+  /** Skips Training from the Office: its permits are paid (once) and normal expeditions open. */
+  skipTraining(): boolean { return this.templeBuy('SkipTraining'); }
 
   /** Testing builds: wipes all saved progress without starting a run (the Temple stays up). */
   resetProgressOnly(): void {

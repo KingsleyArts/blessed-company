@@ -697,7 +697,7 @@ describe('run', () => {
     m.gold = 500;
     m.partyGold = 75;
     const text = serializeMeta(m);
-    CHECK(text.startsWith('TolMeta=3'));
+    CHECK(text.startsWith('TolMeta=4'));
     CHECK(text.includes('faith=500') && text.includes('partyGold=75'));
     CHECK(!text.includes('\ngold='));
     const r = parseMeta(text);
@@ -1213,7 +1213,7 @@ describe('run', () => {
     const old = parseMeta('TolMeta=2\ngold=100\nunlockedStats=CritChance|Range\nstatLevels=CritChance:3\npartyLuck=GoldPerRoom:2\n');
     CHECK(old.ok && old.meta.gold === 100 + refund && old.meta.unlockedStats.join() === 'CritChance,Range' && old.warnings.some((w) => w.includes('refunded')));
     const text = serializeMeta(old.meta);
-    CHECK(text.startsWith('TolMeta=3') && !text.includes('statLevels') && text.includes('unlockedStats=CritChance|Range'));
+    CHECK(text.startsWith('TolMeta=4') && !text.includes('statLevels') && text.includes('unlockedStats=CritChance|Range'));
     CHECK(parseMeta(text).meta.gold === old.meta.gold);
     CHECK(parseMeta('TolMeta=3\ngold=5\nstatLevels=Damage:50\n').meta.gold === 5);
   });

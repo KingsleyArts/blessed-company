@@ -1,0 +1,18 @@
+Key,Value,Notes
+StartingPartySlots,3,Heroes per expedition on a new save.
+MaxPartySlots,4,Heroes per expedition once the fourth slot is unlocked (no more than 4).
+FourthSlotFloor,3,Clear this floor (Ascend from it) to unlock the fourth slot for good. DRAFT.
+PermitCostStandard,1,"Permits for a standard recruitment: three candidates, pick one."
+PermitCostDirect,3,Permits to hire one chosen character directly (deterministic).
+OfferSize,3,Candidates in a standard offer (fewer when fewer are eligible).
+TutorialPermits,1,"Permits for finishing (or skipping) the Training expedition, paid once per save."
+RenownPerRoom,1,Renown for each fight room cleared.
+RenownPerElite,2,Extra Renown for an Elite room.
+RenownPerFloor,5,Renown for each floor cleared (Ascend).
+RenownNewBestFloor,5,Extra Renown the first time the company reaches a floor.
+RenownPerBoss,10,Extra Renown for a boss room.
+RenownPerVictory,10,Extra Renown for a victory.
+RenownBase,20,Renown for the first earned permit.
+RenownStep,8,Each permit earned needs this much more Renown than the last.
+TutorialParty,ftr_01|hlr_01|cst_01,The Training party (starter ids joined by |).
+TutorialEnemyMult,0.8,"Enemy health and damage in Training, against the normal game."

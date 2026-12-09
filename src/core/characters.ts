@@ -10,16 +10,18 @@ export interface CharacterRow {
   Class: string;
   Starter: boolean;
   PersonalPassiveId: string;
-  /** Faith to recruit (0 for starters). */
-  RecruitCost: number;
+  /** A recruit joins the pool once this floor has been cleared (0: from the start). */
+  UnlockFloor: number;
+  /** Relative chance to appear in a standard recruitment offer. */
+  Weight: number;
   DefaultParty: boolean;
   Order: number;
 }
 
 export type PassiveTrigger = 'FightStart' | 'EveryNthAttack' | 'OnHitTaken' | 'OnceBelowHealth' | 'WhileBelowHealth' | 'AllyBelowHealth' | 'OnKill'
-  | 'OnAbilityCast' | 'OnAllyFall' | 'OnHealGiven' | 'Periodic';
+  | 'OnAbilityCast' | 'OnAllyFall' | 'OnHealGiven' | 'Periodic' | 'Aura';
 export const kPassiveTriggers: readonly PassiveTrigger[] = ['FightStart', 'EveryNthAttack', 'OnHitTaken', 'OnceBelowHealth', 'WhileBelowHealth',
-  'AllyBelowHealth', 'OnKill', 'OnAbilityCast', 'OnAllyFall', 'OnHealGiven', 'Periodic'];
+  'AllyBelowHealth', 'OnKill', 'OnAbilityCast', 'OnAllyFall', 'OnHealGiven', 'Periodic', 'Aura'];
 
 /** A passive: WHEN (trigger, its value, an internal cooldown in seconds) and, in AbilityEffectData rows with AbilityId = Id, WHAT. */
 export interface PassiveRow {
@@ -38,7 +40,7 @@ const b = (v: unknown): boolean => v === true || v === 'true';
 
 export const kCharacters: readonly CharacterRow[] = (CharacterData as readonly Record<string, unknown>[]).map((r) => ({
   Id: str(r.Id), Name: str(r.Name), Gender: str(r.Gender) === 'Male' ? 'Male' : 'Female', Class: str(r.Class), Starter: b(r.Starter),
-  PersonalPassiveId: str(r.PersonalPassiveId), RecruitCost: n(r.RecruitCost), DefaultParty: b(r.DefaultParty), Order: n(r.Order),
+  PersonalPassiveId: str(r.PersonalPassiveId), UnlockFloor: n(r.UnlockFloor), Weight: r.Weight === undefined || r.Weight === '' ? 1 : n(r.Weight), DefaultParty: b(r.DefaultParty), Order: n(r.Order),
 } as CharacterRow)).sort((x, y) => x.Order - y.Order);
 
 export const kPassives: readonly PassiveRow[] = (PassiveData as readonly Record<string, unknown>[]).map((r) => ({
