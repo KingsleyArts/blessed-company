@@ -60,10 +60,10 @@
       "gender": "Male",
       "class": "fighter",
       "starter": true,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 1,
       "sheet": "art/roster/designs/review/ftr_01_r1.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/ftr_01.png",
       "design": {
         "age": "adult, early twenties",
         "hairstyle": "Short tousled hair with a cowlick at the crown and a few strands over the forehead",
@@ -92,8 +92,9 @@
         {
           "revision": 1,
           "sheet": "art/roster/designs/review/ftr_01_r1.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r1. Neckerchief is drawn tan, not rust red; the art is the source of truth.",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -103,10 +104,10 @@
       "gender": "Female",
       "class": "fighter",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 1,
       "sheet": "art/roster/designs/review/ftr_02_r1.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/ftr_02.png",
       "design": {
         "age": "adult, mid twenties",
         "hairstyle": "Very long straight hair in a high ponytail, blunt straight bangs",
@@ -135,8 +136,9 @@
         {
           "revision": 1,
           "sheet": "art/roster/designs/review/ftr_02_r1.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r1.",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -146,10 +148,10 @@
       "gender": "Female",
       "class": "fighter",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 1,
       "sheet": "art/roster/designs/review/ftr_03_r1.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/ftr_03.png",
       "design": {
         "age": "adult, late twenties",
         "hairstyle": "Short voluminous curly bob, shaved on the left side",
@@ -179,8 +181,9 @@
         {
           "revision": 1,
           "sheet": "art/roster/designs/review/ftr_03_r1.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r1. Nose stud not visible in the art; the art is the source of truth.",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -191,8 +194,8 @@
       "class": "fighter",
       "starter": false,
       "status": "Pending Review",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/ftr_04_r1.png",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/ftr_04_r2.png",
       "approvedSheet": null,
       "design": {
         "age": "adult, early twenties",
@@ -221,9 +224,17 @@
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/ftr_04_r1.png",
+          "sheet": "art/roster/designs/rejected/ftr_04_r1.png",
+          "status": "Revision Requested",
+          "feedback": "Replace the boot detail close-up (lower right): its proportions deform the legs. Remove it or swap in another detail; the turnaround already shows the boots. Rest of the design unchanged.",
+          "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/ftr_04_r2.png",
           "status": "Pending Review",
-          "feedback": ""
+          "feedback": "",
+          "note": "r1 art kept unchanged except the lower-right boot close-up, replaced by a hair ribbon detail cropped from the r1 waist-up view (scripted crop, no new generation)."
         }
       ]
     },
@@ -497,6 +508,18 @@
       "claudeTokens": null,
       "measured": false,
       "note": "Main Claude Code session; measure from the session transcript usage fields at the cost audit. No subagents used in this batch."
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "fighter",
+      "id": "ftr_04",
+      "revision": 2,
+      "kind": "revision (panel swap)",
+      "images": 0,
+      "codexTokens": 0,
+      "measured": true,
+      "note": "Done by script from the r1 art; no image generation. Counts as revision work on a rejected panel."
     }
   ]
 }
