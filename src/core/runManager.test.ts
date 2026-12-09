@@ -296,6 +296,11 @@ describe('hex placement (director Dec 8)', () => {
     }
   });
 
+  it('the live game has no bodyguard: a Crushing Blow stays on the hero it was aimed at', () => {
+    const rm = start();
+    expect(rm.getSim()!.config().swingBodyguard.size).toBe(0);
+  });
+
   it('Start Fight begins the fight from the placed positions', () => {
     const rm = start();
     const [a] = rm.placementHeroes();

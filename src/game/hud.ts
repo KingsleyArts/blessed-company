@@ -3,7 +3,7 @@
 // and (paused, testing builds) the tuning menu. Every rectangle comes from hudLayout.ts; clicks hit-test the same rectangles.
 import { hexCorners, hexKey, sameHex, worldToHex, type Hex } from '../core/hexGrid';
 import Phaser from 'phaser';
-import { CastKind, FightState, defaultCombatConfig, kDefaultHexRange, type CombatSim, type Unit } from '../core/combatSim';
+import { CastKind, FightState, defaultCombatConfig, kDefaultAbilityHexRadius, kDefaultAbilityHexReach, kDefaultHexRange, type CombatSim, type Unit } from '../core/combatSim';
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
 import { MiracleKind, MiracleResult, miracleName, miracleTargetsEnemy } from '../core/miracleGauge';
@@ -84,6 +84,10 @@ const kTune: TuneDef[] = [
   ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
     id: `hexRange:${n}`, name: 'Reach (hexes)', step: 1, min: 1, max: 6, tab: n === 'Warrior' ? 4 : kTuneUnits[0].includes(n) ? 0 : 1, unit: n === 'Warrior' ? undefined : n,
   })),
+  // Area radius in hexes (director Dec 8): the ring of hexes each area ability covers (shipped values in combatSim kDefaultAbilityHexRadius; 1 = the adjacent hexes).
+  ...([['Cleave', 'Steel Arc', 'Warrior', 0], ['ArcaneBloom', 'Arcane Bloom', 'Mage', 0], ['DragonDive', 'Dragon Dive', 'Dragoon', 0], ['SweepingCleave', 'Sweeping Cleave', 'Champion', 1]] as [string, string, string, number][]).map(([id, name, owner, tab]) => ({
+    id: `hexRadius:${id}`, name: `${name} radius (hexes)`, step: 1, min: 1, max: 6, tab, unit: owner,
+  } as TuneDef)),
   { id: 'hazeDepth', name: 'Room haze depth (share of view)', step: 0.02, min: 0, max: 0.5, tab: 3 },
   { id: 'hazeAlpha', name: 'Room haze darkness at edge', step: 0.05, min: 0, max: 1, tab: 3 },
   { id: 'pauseDim', name: 'Pause screen darkening', step: 0.05, min: 0, max: 1, tab: 3 },
@@ -128,7 +132,7 @@ const kTune: TuneDef[] = [
   { id: 'warDef', name: 'Defense (%)', step: 1, min: 0, max: 90, tab: 4, abs: { base: () => heroBase('Warrior')?.defensePct ?? 0, dec: 0 } },
   { id: 'warThreat', name: 'Threat stat', step: 0.1, min: 0.1, max: 10, tab: 4, abs: { base: () => heroBase('Warrior')?.threat ?? 1, dec: 2 } },
   { id: 'warThreatMult', name: 'Threat multiplier (enemy targeting pull)', step: 0.05, min: 0.1, max: 5, tab: 4, abs: { base: () => heroBase('Warrior')?.threatMult ?? 1, dec: 2 } },
-  { id: 'executeReach', name: 'Execute range (x melee range; shipped 1.6)', step: 0.05, min: 1, max: 3, tab: 0, unit: 'Assassin' },
+  { id: 'executeReach', name: 'Execute reach (hexes)', step: 1, min: 1, max: 6, tab: 0, unit: 'Assassin' },
   // Enemy growth per floor, health and damage apart (director Nov 22): each floor multiplies by this (shipped 1.25 for both).
   { id: 'floorHealth', name: 'Enemy health growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
   { id: 'floorDamage', name: 'Enemy damage growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
@@ -176,6 +180,10 @@ const tuneOrder = (d: TuneDef): number => {
   if (d.id === 'warThreat') return 5.3;
   if (d.id === 'warThreatMult') return 5.4;
   if (kind === 'atkDmg') return 0;
+  if (kind === 'hexRadius') {
+    const at = kTuneAbilities.findIndex((a) => a[0] === key);
+    return 10 + (at >= 0 ? at : kTuneAbilities.length + kTuneEnemyAbilities.findIndex((a) => a[0] === key)) * 5 + 0.5;   // right under that ability's strength row
+  }
   if (kind === 'hexRange') return 0.5;   // Reach (hexes) sits second so it shows without scrolling
   if (kind === 'healAmt') return 2;
   if (kind === 'healCast') return 3;
@@ -1577,7 +1585,7 @@ export class Hud {
       setStat(StatId.Threat, this.tuneValue[tuneRow('warThreat')]);
       u.threatMult = this.tuneValue[tuneRow('warThreatMult')];
     }
-    c.abilityReachMult.set('Execute', this.tuneValue[tuneRow('executeReach')]);
+    c.abilityHexReach.set('Execute', this.tuneValue[tuneRow('executeReach')]);
     kTune.forEach((d, i) => {
       const [kind, key] = d.id.split(':');
       const v = this.tuneMult(i);   // the sim keeps taking multipliers; the menu's absolute value is turned into one here
@@ -1594,6 +1602,7 @@ export class Hud {
       else if (kind === 'healAmt') c.autoHealMult.set(key, v);
       else if (kind === 'healCast') c.autoHealSpeedMult.set(key, v);
       else if (kind === 'hexRange') c.hexRange.set(key, this.tuneValue[i]);
+      else if (kind === 'hexRadius') c.abilityHexRadius.set(key, this.tuneValue[i]);
     });
   }
 
@@ -1622,11 +1631,12 @@ export class Hud {
         case 'hazeAlpha': return kHazeDefault.alpha;
         case 'pauseDim': return 0.6;
         case 'teleportDelay': return 1.5;
-        case 'executeReach': return 1.6;   // runManager combatConfig abilityReachMult
+        case 'executeReach': return kDefaultAbilityHexReach.Execute;   // CombatSim abilityHexReach
       }
       if (d.id.startsWith('vfx:')) return kVfxShipped[d.id.slice(4) as keyof typeof kVfxShipped] ?? 1;
       if (d.id.startsWith('size:')) return kShippedUnitSizes[d.id.slice(5)] ?? 1;
       if (d.id.startsWith('hexRange:')) return kDefaultHexRange[d.id.slice(9)] ?? 1;
+      if (d.id.startsWith('hexRadius:')) return kDefaultAbilityHexRadius[d.id.slice(10)] ?? 1;
       return 1;
     });
   }

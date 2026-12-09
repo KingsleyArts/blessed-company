@@ -56,7 +56,7 @@ describe('autoRun soak bot', () => {
 
   it('temple_soak_climbs', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, temple: true })).runAll();
-    expect(floors(rs)).toBe('F1 x17 F2 x16 F3 x7');
+    expect(floors(rs)).toBe('F1 x18 F2 x15 F3 x7');
     expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(16);   // Dec 8: run 5 before the Warrior's damage rose (run 1), and run 3 once units walk hex to hex
   });
 });

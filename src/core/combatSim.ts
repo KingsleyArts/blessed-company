@@ -26,6 +26,10 @@ const DBL_MAX = Number.MAX_VALUE;
 /** Hex movement (director Dec 8): the distance between the centres of two neighbouring hexes. */
 export const kHexSpacing = kHexSize * Math.sqrt(3);
 /** Reach in whole hexes for the units that shoot from a distance; any other unit reaches 1 (adjacent). Heroes 3 and the Shaman 2 (director Dec 8); the Archer is a placeholder at 3. The testing menu changes each (CombatConfig.hexRange). */
+/** Hex mode: area radius in whole hexes by ability id (a hex ring around the centre; anything not listed is 1). The testing menu changes each (CombatConfig.abilityHexRadius). Director Dec 8. */
+export const kDefaultAbilityHexRadius: Readonly<Record<string, number>> = { SweepingCleave: 2 };
+/** Hex mode: cast reach in whole hexes for abilities that reach past a plain swing's own reach by id (CombatConfig.abilityHexReach). Execute 1 (the old 1.6 x melee, 305 units, reached exactly the adjacent ring). */
+export const kDefaultAbilityHexReach: Readonly<Record<string, number>> = { Execute: 1 };
 export const kDefaultHexRange: Readonly<Record<string, number>> = { Mage: 3, Priest: 3, Summoner: 3, Archer: 3, Shaman: 2 };
 
 export interface CombatConfig {
@@ -101,6 +105,10 @@ export interface CombatConfig {
   hexMovement: boolean;
   /** Hex mode: reach in hexes by unit name (class or enemy); a name not listed uses kDefaultHexRange, else 1. */
   hexRange: Map<string, number>;
+  /** Hex mode: area radius in hexes by ability id; an id not listed uses kDefaultAbilityHexRadius, else 1. */
+  abilityHexRadius: Map<string, number>;
+  /** Hex mode: cast reach in hexes by ability id; an id not listed keeps the unit's own reach (times abilityReachMult in the old mode). */
+  abilityHexReach: Map<string, number>;
   castTimeScale: number;
   partyHealMult: number;
   randomEnemySpawn: boolean;
@@ -266,6 +274,8 @@ export function defaultCombatConfig(): CombatConfig {
     threatTargeting: false,
     hexMovement: false,
     hexRange: new Map(),
+    abilityHexRadius: new Map(),
+    abilityHexReach: new Map(),
     castTimeScale: 1.0,
     partyHealMult: 1.0,
     randomEnemySpawn: false,
@@ -346,6 +356,8 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     bossPhases: c.bossPhases ? { ...c.bossPhases } : undefined,
     autoPowerMult: new Map(c.autoPowerMult),
     hexRange: new Map(c.hexRange),
+    abilityHexRadius: new Map(c.abilityHexRadius),
+    abilityHexReach: new Map(c.abilityHexReach),
     autoSpeedMult: new Map(c.autoSpeedMult),
     abilityPowerMult: new Map(c.abilityPowerMult),
     abilityCooldownMult: new Map(c.abilityCooldownMult),
@@ -1617,6 +1629,14 @@ export class CombatSim {
     for (const u of this.units) if (!u.enemy && !u.summon && u.alive) u.hp = Math.min(this.maxHp(u), u.hp + N.windHeal * this.partyRk('second_wind') * this.maxHp(u));
   }
   private later(seconds: number, run: () => void): void { this.delayed.push({ at: this.time + seconds, run }); }
+  /** An area ability's base radius: hex mode, a whole number of hexes (a hair over that many spacings, exact for units on hex centres); the old mode, the effect row's Duration column else areaRadius. */
+  private baseRadius(abilityId: string, eff?: { Duration: number }): number {
+    if (this.cfg.hexMovement) {
+      const n = Math.max(1, Math.round(this.cfg.abilityHexRadius.get(abilityId) ?? kDefaultAbilityHexRadius[abilityId] ?? 1));
+      return n * kHexSpacing * 1.001;
+    }
+    return eff && eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius;
+  }
   private areaMult(u: Unit, abilityId: string): number {
     if (!this.cardsOn) return 1.0;
     if (abilityId === 'ArcaneBloom' && u.cards.has('wide_bloom')) return 1.0 + (N.wideRadius - 1.0) * this.rk(u, 'wide_bloom');
@@ -1771,7 +1791,7 @@ export class CombatSim {
       if (c.has('overcharged_momentum')) { u.momentumStacks = 0; u.momentumTarget = kNoUnit; }
       if (c.has('mana_surge')) u.surgeShots = N.surgeShots;
       if (!p || !eff) return;
-      const r = (eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius) * (c.has('wide_bloom') ? 1.0 + (N.wideRadius - 1.0) * this.rk(u, 'wide_bloom') : 1.0);
+      const r = this.baseRadius('ArcaneBloom', eff) * (c.has('wide_bloom') ? 1.0 + (N.wideRadius - 1.0) * this.rk(u, 'wide_bloom') : 1.0);
       if (c.has('lingering_bloom')) this.fields.push({ x: p.x, y: p.y, r, left: N.lingerSeconds, acc: 0, src: u.id, scale: eff.Value * this.abilityPower('ArcaneBloom') * N.lingerFraction * this.rk(u, 'lingering_bloom'), heal: false });
       if (c.has('mending_bloom')) this.fields.push({ x: p.x, y: p.y, r, left: N.mendingSeconds, acc: 0, src: u.id, scale: N.mendingFraction * this.rk(u, 'mending_bloom'), heal: true });
       if (c.has('twin_bloom')) {
@@ -2786,13 +2806,13 @@ export class CombatSim {
     }
     if (sel === 'AreaAroundDiveTarget') {   // centred on the stored dive target (where it fell, if it died); the target itself is not hit again
       if (this.landingUnit !== u.id) return [];
-      const radius = (eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius) * this.areaMult(u, eff.AbilityId);
+      const radius = this.baseRadius(eff.AbilityId, eff) * this.areaMult(u, eff.AbilityId);
       return foes.filter((f) => f.id !== u.diveTarget && !f.removed && hypot(f.x - u.diveX, f.y - u.diveY) <= radius);
     }
     if (sel === 'AreaAtPoint') {
       // Arcane Bloom: every enemy within the radius (Duration column) of a point on the ground. The player picks the point (groundPoint); on Auto the caster
       // aims at the enemy in Range that has the most enemies around it.
-      const radius = (eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius) * this.areaMult(u, eff.AbilityId);
+      const radius = this.baseRadius(eff.AbilityId, eff) * this.areaMult(u, eff.AbilityId);
       let p = this.groundPoint;
       if (!p) {
         let bestN = 0;
@@ -2804,12 +2824,13 @@ export class CombatSim {
         }
         if (!p) return [];
       }
+      if (this.cfg.hexMovement) { const hc = hexCenter(worldToHex(p.x, p.y)); p = { x: hc.x, y: hc.y }; }   // hex mode: the strike lands on a hex
       this.lastGround = p;
       return foes.filter((f) => hypot(f.x - p!.x, f.y - p!.y) <= radius);
     }
     if (sel === 'AreaAroundSelf') {
       // Warrior Cleave: every enemy within a radius of the CASTER (the effect row's Duration; <= 0 falls back to areaRadius).
-      const radius = (eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius) * this.areaMult(u, eff.AbilityId);
+      const radius = this.baseRadius(eff.AbilityId, eff) * this.areaMult(u, eff.AbilityId);
       return foes.filter((f) => dist(u, f) <= radius);
     }
     if (sel === 'CurrentTarget') {
@@ -2821,7 +2842,8 @@ export class CombatSim {
       const t = this.bloodrushTarget(u);
       return t ? [t] : [];
     }
-    const reach = range * (this.cfg.abilityReachMult.get(eff.AbilityId) ?? 1);
+    const hexReach = this.cfg.hexMovement ? this.cfg.abilityHexReach.get(eff.AbilityId) ?? kDefaultAbilityHexReach[eff.AbilityId] : undefined;
+    const reach = hexReach !== undefined ? Math.max(1, Math.round(hexReach)) * kHexSpacing * 1.001 : range * (this.cfg.hexMovement ? 1 : this.cfg.abilityReachMult.get(eff.AbilityId) ?? 1);
     const inRange = foes.filter((f) => dist(u, f) <= reach);
     if (inRange.length === 0) return [];
     if (sel === 'WeakestEnemy') {
@@ -2834,7 +2856,7 @@ export class CombatSim {
       let centre = this.getUnit(u.target);
       if (!centre || !centre.alive || dist(u, centre) > range) centre = this.closestOf(u, inRange)!;
       const c = centre;
-      return foes.filter((f) => dist(c, f) <= this.cfg.areaRadius);
+      return foes.filter((f) => dist(c, f) <= this.baseRadius(eff.AbilityId, eff));
     }
     return [];
   }
@@ -2995,7 +3017,7 @@ export class CombatSim {
 
   private raiseAbilityCast(u: Unit, abilityId: string, first: AbilityEffectRow): void {
     if (first.TargetSelector === 'AreaAtPoint' && this.lastGround) {
-      this.bus.raise('AbilityCast', { caster: u.id, abilityId, x: this.lastGround.x, y: this.lastGround.y, radius: first.Duration > 0 ? first.Duration : this.cfg.areaRadius });
+      this.bus.raise('AbilityCast', { caster: u.id, abilityId, x: this.lastGround.x, y: this.lastGround.y, radius: this.baseRadius(abilityId, first) });
     } else this.bus.raise('AbilityCast', { caster: u.id, abilityId });
     if (this.cardsOn) this.cardOnCast(u, abilityId);
   }
@@ -3097,7 +3119,7 @@ export class CombatSim {
   /** The radius an area ability covers around its caster (the first effect's Duration column, else the shared area radius): the HUD draws it as a telegraph. */
   areaRadiusOf(abilityId: string): number {
     const e = this.sortedEffects(abilityId)[0];
-    return (e && e.Duration > 0 ? e.Duration : this.cfg.areaRadius) * (this.cardsOn && abilityId === 'ArcaneBloom' && this.units.some((o) => !o.enemy && o.cards.has('wide_bloom')) ? 1.0 + (N.wideRadius - 1.0) * this.bestRk('wide_bloom') : 1.0);
+    return this.baseRadius(abilityId, e) * (this.cardsOn && abilityId === 'ArcaneBloom' && this.units.some((o) => !o.enemy && o.cards.has('wide_bloom')) ? 1.0 + (N.wideRadius - 1.0) * this.bestRk('wide_bloom') : 1.0);
   }
 
   // ------------------------------------------------------------------ boss phases (Goblin Champion)
