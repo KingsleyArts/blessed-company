@@ -35,18 +35,18 @@ Personal passive changes: Ilan's Least Effort becomes conditional and positional
 - Party Bram, Elowen, Liriel. Completion -> permit + recruitment intro + slot 4 notice; saved, once only.
 
 ## Checklist
-- [ ] Engine: Aura trigger, new selectors, Slow, Leap; tests
-- [ ] Kit data in workbook + import; descriptions; sim check every ability fires sensibly
-- [ ] Placement-phase indicator for positional passives
-- [ ] Meta save v4: tutorial, permits, renown, offer, slots, notices; migration of v3 saves
-- [ ] Party slots 3/4 respected everywhere (roster, setParty, autoParty, run start, UI)
-- [ ] Renown/permit earning in run end; slot-4 unlock at the milestone
-- [ ] Recruitment core: offer roll (seeded, saved), pick, direct hire, empty/low pool
-- [ ] Tutorial core: floor, packs, tips per room, retry, completion, skip, no reward exploit
-- [ ] UI: Recruit tab, party bar locked slot, tutorial tips/retry panel, Office welcome, notices
-- [ ] ProgressionData.csv + TutorialData.csv in the data pipeline; workbook sheets
-- [ ] Tests (unit + flow), lint, build, full suite
-- [ ] Soak/sim pacing check (company-aware bot)
-- [ ] Browser playtest: fresh save -> tutorial -> recruit -> run
-- [ ] Code review pass (src/core)
-- [ ] Report + cost audit
+- [x] Engine: Aura trigger, new selectors, Slow, Leap; tests
+- [x] Kit data in workbook + import; descriptions; sim check every ability fires sensibly
+- [x] Placement-phase indicator for positional passives
+- [x] Meta save v4: tutorial, permits, renown, offer, slots, notices; migration of v3 saves
+- [x] Party slots 3/4 respected everywhere (roster, setParty, autoParty, run start, UI)
+- [x] Renown/permit earning in run end; slot-4 unlock at the milestone
+- [x] Recruitment core: offer roll (seeded, saved), pick, direct hire, empty/low pool
+- [x] Tutorial core: floor, packs, tips per room, retry, completion, skip, no reward exploit
+- [x] UI: Recruit tab, party bar locked slot, tutorial tips/retry panel, Office welcome, notices
+- [x] ProgressionData.csv + TutorialData.csv in the data pipeline; workbook sheets
+- [x] Tests (unit + flow), lint, build, full suite
+- [x] Soak/sim pacing check (company-aware bot)
+- [x] Browser playtest: fresh save -> tutorial -> recruit -> run (Training, retry, recruit and the Office checked in the browser; normal-expedition play checked headless only)
+- [x] Code review pass (src/core)
+- [x] Report + cost audit

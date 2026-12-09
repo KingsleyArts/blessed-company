@@ -340,6 +340,7 @@ export class RunScene extends Phaser.Scene {
 
   /** What the first-run tips can see: the party screen, or an unpaused expedition with nothing over it. */
   private tipContext(): TipContext {
+    if (this.rm.isTutorialRun() || this.rm.inTraining()) return { screen: 'other', essencePick: false, miracleReady: false };   // Training's coach teaches instead
     const inRun = this.overlay.kind === 'none' && this.rm.getFlow().active() && !this.hud.ui.paused;
     return {
       screen: this.overlay.onHeroesTab() ? 'heroes' : inRun ? 'run' : 'other',

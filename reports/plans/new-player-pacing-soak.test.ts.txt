@@ -1,0 +1,26 @@
+import { it } from 'vitest';
+import { data } from '../combatTestKit';
+import { MemoryMetaStore, RunManager, makeRunManagerOptions } from '../runManager';
+it('pacing', () => {
+  const rows: string[] = [];
+  for (const save of [1, 2, 3]) {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ companyRoster: true, priestFromStart: true, enemyMult: 1.1 }));
+    rm.skipTraining();
+    let slotRun = -1;
+    const owned: number[] = [];
+    for (let run = 1; run <= 25; run++) {
+      while (rm.getRecruitView().canDraw) { rm.templeBuy('RecruitDraw'); rm.templeBuy(`RecruitPick:${rm.getRecruitView().offer[0].id}`); }
+      rm.setParty(rm.autoParty());
+      rm.startNewRun(save * 1000 + run);
+      rm.setAuto(true);
+      for (let g = 0; g < 30 * 4000 && rm.getFlow().active(); g++) { if (rm.inRecovery()) rm.chooseRecovery(); rm.tick(1 / 30); }
+      if (rm.getFlow().active()) { rows.push(`save ${save} run ${run}: STUCK`); rm.abandonRun(); }
+      const r = rm.getRunResults();
+      if (slotRun < 0 && rm.getMeta().slot4) slotRun = run;
+      owned.push(rm.getRecruitView().owned);
+      rows.push(`save ${save} run ${run}: floor ${r.floorReached} rooms ${r.roomsCleared} renown +${r.renown?.gained} permits +${r.renown?.permits} owned ${rm.getRecruitView().owned} best ${rm.getMeta().bestFloor}`);
+    }
+    rows.push(`save ${save}: slot4 at run ${slotRun}; owned by run 5/10/15/25: ${owned[4]}/${owned[9]}/${owned[14]}/${owned[24]}`);
+  }
+  console.log(rows.join('\n'));
+}, 600000);
