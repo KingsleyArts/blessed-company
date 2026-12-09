@@ -49,9 +49,14 @@ Director Dec 7: rooms are framed like Hades. Each door shows the reward behind i
 - Built: enemies pick a target by position and unit type, not by damage threat. Pull = Threat stat x class multiplier (a tank is 1.5) divided by distance; a ranged enemy pulls toward heroes who are not frontline by 1.5; an enemy keeps its target while it is within 15% of the best (`rangedBacklinePull` and `retargetMargin` in CombatConfig). Taunt still overrides. The damage threat table is still filled (the hero tank rule and the Bodyguard read it).
 - Removed: the Priest rescue fight (floor 2 rescue room, mid-fight join, rescue config). The Priestess is in the party from the start, which is how the game already ran.
 
-## Phase 6: Roster and death model
-- Company roster with a last chance: a fallen hero is out for the rest of the run; returns injured and sits out one run if the party gets home; gone if the party wipes.
-- OPEN: free and paid recruits, roster size, promotion level.
+## Phase 6: Roster, collecting and the death model (PLANNING, rethought Dec 9)
+Director: the old plan (roster of 8, random recruits) would lock a player out of heroes for good, so acquisition is redesigned first. 5 basic classes, 2 advanced classes each, 15 collectable heroes in all.
+- No roster cap. Only the party of 4 is capped; everyone else sits on a bench.
+- Basic classes: each Company Office visit offers 3 candidates drawn only from basic classes the player does not own yet, so every offer moves the collection forward. The player chooses one and pays Faith. A reroll costs Faith. A "Special order" buys any one named unowned basic class at a higher price, so luck can never block a goal.
+- Advanced classes: unlocked by a milestone (not chosen at random) with a choice of the two branches. Promotion needs approved base-class art (Phase 7).
+- Free basic recruit: if no one on the roster can go out, the office offers a level 1 adventurer for free, so a run can always start.
+- Death: a fallen hero can be revived in a Recovery room (stays). Heroes still down when the party gets home return injured and sit out the next run. Heroes lost in a wipe go to a Fallen list and can be re-recruited for Faith, so a class is never out of reach.
+- OPEN: what a wipe costs (how many heroes are lost, re-recruit price), Faith prices for recruits, rerolls and special orders, the milestones for advanced classes.
 
 ## Phase 7: Basic adventurers and promotion
 - Fighter, healer, caster, rogue, archer upgrade into the current heroes. Needs approved base-class art (idle test made 2026-12-05, not approved).
