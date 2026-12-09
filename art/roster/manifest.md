@@ -18,16 +18,16 @@ Phase: **one** · current batch: **archer**
 | cst_02 | Wren | Female | Caster |  | 1 | Approved | art/roster/designs/review/cst_02_r1.png | art/roster/designs/approved/cst_02.png | Approved r1. |
 | cst_03 | Zahra | Female | Caster |  | 1 | Approved | art/roster/designs/review/cst_03_r1.png | art/roster/designs/approved/cst_03.png | Approved r1. |
 | cst_04 | Ilan | Male | Caster |  | 1 | Approved | art/roster/designs/review/cst_04_r1.png | art/roster/designs/approved/cst_04.png | Approved r1. |
-| arc_01 | Fenna | Female | Archer | yes | 1 | Pending Review | art/roster/designs/review/arc_01_r1.png | - |  |
-| arc_02 | Celeste | Female | Archer |  | 1 | Pending Review | art/roster/designs/review/arc_02_r1.png | - |  |
-| arc_03 | Kaya | Female | Archer |  | 1 | Pending Review | art/roster/designs/review/arc_03_r1.png | - |  |
-| arc_04 | Rook | Female | Archer |  | 1 | Pending Review | art/roster/designs/review/arc_04_r1.png | - |  |
+| arc_01 | Fenna | Female | Archer | yes | 2 | Pending Review | art/roster/designs/review/arc_01_r2.png | - | Turn her into an elf (pointed elf ears); keep the rest of the design. |
+| arc_02 | Celeste | Female | Archer |  | 1 | Approved | art/roster/designs/review/arc_02_r1.png | art/roster/designs/approved/arc_02.png | Approved r1. |
+| arc_03 | Kaya | Female | Archer |  | 2 | Pending Review | art/roster/designs/review/arc_03_r2.png | - | Remove the face paint; keep the rest of the design. |
+| arc_04 | Rook | Female | Archer |  | 1 | Approved | art/roster/designs/review/arc_04_r1.png | art/roster/designs/approved/arc_04.png | Approved r1. |
 | rog_01 | - | Female | Rogue | yes | 0 | Not Started | - | - |  |
 | rog_02 | - | Female | Rogue |  | 0 | Not Started | - | - |  |
 | rog_03 | - | Female | Rogue |  | 0 | Not Started | - | - |  |
 | rog_04 | - | Male | Rogue |  | 0 | Not Started | - | - |  |
 
-Totals: Approved 12, Pending Review 4, Not Started 4
+Totals: Approved 14, Pending Review 2, Not Started 4
 
 ## Revision history
 
@@ -46,7 +46,9 @@ Totals: Approved 12, Pending Review 4, Not Started 4
 - cst_02 r1: Approved (2026-12-09) - Approved r1. · `art/roster/designs/review/cst_02_r1.png`
 - cst_03 r1: Approved (2026-12-09) - Approved r1. · `art/roster/designs/review/cst_03_r1.png`
 - cst_04 r1: Approved (2026-12-09) - Approved r1. · `art/roster/designs/review/cst_04_r1.png`
-- arc_01 r1: Pending Review · `art/roster/designs/review/arc_01_r1.png`
-- arc_02 r1: Pending Review · `art/roster/designs/review/arc_02_r1.png`
-- arc_03 r1: Pending Review · `art/roster/designs/review/arc_03_r1.png`
-- arc_04 r1: Pending Review · `art/roster/designs/review/arc_04_r1.png`
+- arc_01 r1: Revision Requested (2026-12-09) - Turn her into an elf (pointed elf ears); keep the rest of the design. · `art/roster/designs/rejected/arc_01_r1.png`
+- arc_01 r2: Pending Review · `art/roster/designs/review/arc_01_r2.png`
+- arc_02 r1: Approved (2026-12-09) - Approved r1. · `art/roster/designs/review/arc_02_r1.png`
+- arc_03 r1: Revision Requested (2026-12-09) - Remove the face paint; keep the rest of the design. · `art/roster/designs/rejected/arc_03_r1.png`
+- arc_03 r2: Pending Review · `art/roster/designs/review/arc_03_r2.png`
+- arc_04 r1: Approved (2026-12-09) - Approved r1. · `art/roster/designs/review/arc_04_r1.png`

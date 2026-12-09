@@ -642,8 +642,8 @@
       "class": "archer",
       "starter": true,
       "status": "Pending Review",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/arc_01_r1.png",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/arc_01_r2.png",
       "approvedSheet": null,
       "design": {
         "age": "adult, early twenties",
@@ -656,8 +656,8 @@
         "outfitVariant": "Sleeveless forest-green tunic-dress with laced open sides and a short hem, a cream underbust shirt with a low scoop neckline, dark green leggings to the knee, a short green shoulder scarf",
         "build": "Athletic, slim and toned with a curvy figure",
         "personality": "Cheerful, energetic and fearless; a hunter's daughter who never misses",
-        "detail": "A small leaf-shaped brass earring in one ear",
-        "description": "The company's first archer: a cheerful golden-blonde hunter's daughter with a feathered braid, in a laced forest-green tunic-dress.",
+        "detail": "Long pointed elf ears and a small leaf-shaped brass earring",
+        "description": "The company's first archer: a cheerful golden-blonde elf, a hunter's daughter with a feathered braid, in a laced forest-green tunic-dress.",
         "palette": {
           "hair": "#E8C060",
           "eyes": "#5FB04A",
@@ -667,12 +667,20 @@
           "leather": "#6B4A32",
           "ash": "#D8C8A8",
           "brass": "#C9A24A"
-        }
+        },
+        "ancestry": "Elf"
       },
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/arc_01_r1.png",
+          "sheet": "art/roster/designs/rejected/arc_01_r1.png",
+          "status": "Revision Requested",
+          "feedback": "Turn her into an elf (pointed elf ears); keep the rest of the design.",
+          "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/arc_01_r2.png",
           "status": "Pending Review",
           "feedback": ""
         }
@@ -684,10 +692,10 @@
       "gender": "Female",
       "class": "archer",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 1,
       "sheet": "art/roster/designs/review/arc_02_r1.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/arc_02.png",
       "design": {
         "age": "adult, early twenties",
         "hairstyle": "Very long straight hair in a low side ponytail over the left shoulder tied with a large cream ribbon, side-swept bangs",
@@ -716,8 +724,9 @@
         {
           "revision": 1,
           "sheet": "art/roster/designs/review/arc_02_r1.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r1.",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -728,8 +737,8 @@
       "class": "archer",
       "starter": false,
       "status": "Pending Review",
-      "revision": 1,
-      "sheet": "art/roster/designs/review/arc_03_r1.png",
+      "revision": 2,
+      "sheet": "art/roster/designs/review/arc_03_r2.png",
       "approvedSheet": null,
       "design": {
         "age": "adult, mid twenties",
@@ -742,7 +751,7 @@
         "outfitVariant": "Cropped tan suede jacket with short fringe on the sleeves, open over a rust-orange wrap bandeau top with a bare midriff, rust-orange suede short skirt over fitted dark leggings, a bead necklace",
         "build": "Tall, lean and long-limbed, toned",
         "personality": "Quiet, patient and observant; a wilderness tracker who speaks rarely and smiles even less, but warmly",
-        "detail": "Wooden bead earrings and a thin painted line across the bridge of the nose",
+        "detail": "Wooden bead earrings",
         "description": "A quiet, long-limbed tracker with two long beaded braids, in a fringed tan suede jacket over a rust-orange wrap top.",
         "palette": {
           "hair": "#3A2618",
@@ -758,7 +767,14 @@
       "history": [
         {
           "revision": 1,
-          "sheet": "art/roster/designs/review/arc_03_r1.png",
+          "sheet": "art/roster/designs/rejected/arc_03_r1.png",
+          "status": "Revision Requested",
+          "feedback": "Remove the face paint; keep the rest of the design.",
+          "date": "2026-12-09"
+        },
+        {
+          "revision": 2,
+          "sheet": "art/roster/designs/review/arc_03_r2.png",
           "status": "Pending Review",
           "feedback": ""
         }
@@ -770,10 +786,10 @@
       "gender": "Female",
       "class": "archer",
       "starter": false,
-      "status": "Pending Review",
+      "status": "Approved",
       "revision": 1,
       "sheet": "art/roster/designs/review/arc_04_r1.png",
-      "approvedSheet": null,
+      "approvedSheet": "art/roster/designs/approved/arc_04.png",
       "design": {
         "age": "adult, late twenties",
         "hairstyle": "Short choppy wolf cut with a shaved nape and long uneven bangs over one eye",
@@ -802,8 +818,9 @@
         {
           "revision": 1,
           "sheet": "art/roster/designs/review/arc_04_r1.png",
-          "status": "Pending Review",
-          "feedback": ""
+          "status": "Approved",
+          "feedback": "Approved r1.",
+          "date": "2026-12-09"
         }
       ]
     },
@@ -1105,6 +1122,30 @@
       "codexTokens": 18145,
       "measured": true,
       "source": "art/roster/work/arc_04_r1/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "archer",
+      "id": "arc_01",
+      "revision": 2,
+      "kind": "revision (image edit: elf ears)",
+      "images": 1,
+      "codexTokens": 13172,
+      "measured": true,
+      "source": "art/roster/work/arc_01_r2/codex.log"
+    },
+    {
+      "date": "2026-12-09",
+      "phase": "one",
+      "batch": "archer",
+      "id": "arc_03",
+      "revision": 2,
+      "kind": "revision (image edit: face paint removed)",
+      "images": 1,
+      "codexTokens": 32069,
+      "measured": true,
+      "source": "art/roster/work/arc_03_r2/codex.log"
     }
   ],
   "lineagePlan": {

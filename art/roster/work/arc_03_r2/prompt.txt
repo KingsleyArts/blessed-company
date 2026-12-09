@@ -1,0 +1,5 @@
+Use the built-in image generation tool to EDIT the attached image source.png (never drawing code, scripts or SVG). Make ONE image, the same size and layout, saved as art_raw.png in the current directory.
+
+Edit: remove the pale painted line across the bridge of her nose and cheeks in EVERY view (the large waist-up view, the turnaround and all four face expressions). Her nose and cheeks show plain skin of her normal warm copper-brown tone, shaded naturally.
+
+Keep EVERYTHING else exactly as it is: the same face, expressions, braids, beads, outfit, colours, bow, quiver, detail crops, poses, layout, white background and art style. No text, labels, swatches or frame.

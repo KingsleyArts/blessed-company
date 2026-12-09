@@ -1,0 +1,5 @@
+Use the built-in image generation tool to EDIT the attached image source.png (never drawing code, scripts or SVG). Make ONE image, the same size and layout, saved as art_raw.png in the current directory.
+
+Edit: make this character an elf. Give her long, pointed elf ears (slender, angled slightly up and back, skin-coloured, the same small leaf-shaped brass earring kept on one ear) in EVERY view where an ear is visible: the large waist-up view, the front, side and back turnaround, and all four face expressions. Her hair may part around the ears so the points show clearly.
+
+Keep EVERYTHING else exactly as it is: the same face, expressions, hair, eyes, outfit, colours, bow, quiver, detail crops, poses, layout, white background and art style. No text, labels, swatches or frame.
