@@ -11,6 +11,7 @@ import { Hud } from './hud';
 import { roomTypeName } from '../core/runFlow';
 import type { SlotCard } from '../ui/saves';
 import { classColor, hex } from './draw';
+import { heroLabel } from '../core/heroSheet';
 import type { FloorSizeDebug } from '../ui/debugMenu';
 import { parseReport, serializeReport, type ExpeditionReport } from '../core/expeditionReport';
 import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
@@ -172,7 +173,7 @@ export class RunScene extends Phaser.Scene {
     return {
       slot, name: info.name, location: info.location, when, playTime,
       picture: info.place === 'temple' ? `${import.meta.env.BASE_URL}assets/ui/temple_bg.webp` : '',
-      party: info.party.map((c) => ({ name: c, letter: c.charAt(0), color: colorOf(c) })),
+      party: info.party.map((c) => ({ name: heroLabel(c), letter: heroLabel(c).charAt(0), color: colorOf(c), face: `${import.meta.env.BASE_URL}assets/heroes/${c.toLowerCase()}_face.webp` })),
     };
   }
 

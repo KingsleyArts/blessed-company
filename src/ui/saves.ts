@@ -14,8 +14,8 @@ export interface SlotCard {
   playTime: string;
   /** Picture URL for where it was saved. */
   picture: string;
-  /** Party: class name, letter and CSS colour (portraits are not drawn yet). */
-  party: { name: string; letter: string; color: string }[];
+  /** Party: shown name, its portrait (the 256 px face) and, if the portrait fails to load, a letter on the class colour. */
+  party: { name: string; letter: string; color: string; face: string }[];
 }
 
 export type SavesMode = 'load' | 'replace' | 'delete';
@@ -91,6 +91,8 @@ const kCss = `
   border-left: 1px solid rgba(232, 200, 119, 0.35); }
 .sv-face { flex: none; width: 2.8em; height: 2.8em; box-sizing: border-box; border: 2px solid #d8b468; border-radius: 6px; display: flex;
   align-items: center; justify-content: center; font-size: 1.6em; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+.sv-face { overflow: hidden; }
+.sv-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sv-face.none { background: rgba(20, 10, 34, 0.6); border-style: dashed; border-color: rgba(232, 200, 119, 0.4); }
 .sv-act { display: flex; align-items: center; justify-content: center; gap: 0.45em; font-size: 1.2em; min-width: 6.4em; color: #2a1608;
   cursor: pointer; padding: 0.35em 1.2em; border: 2px solid #fbe3a0; background: linear-gradient(180deg, #fff4cc, #ecc672 55%, #b98a35);
@@ -209,10 +211,16 @@ function buildCard(v: SavesView, a: SavesActions, slot: number, card: SlotCard |
   const party = el('div', 'sv-party');
   for (let i = 0; i < 4; ++i) {
     const p = card?.party[i];
-    const face = el('div', `sv-face${p ? '' : ' none'}`, p?.letter ?? '');
+    const face = el('div', `sv-face${p ? '' : ' none'}`);
     if (p) {
       face.style.background = `linear-gradient(180deg, ${p.color}, rgba(20, 10, 34, 0.9) 130%)`;
       face.title = p.name;
+      const img = el('img');
+      img.src = p.face;
+      img.alt = p.name;
+      img.draggable = false;
+      img.onerror = (): void => { img.remove(); face.textContent = p.letter; };   // no portrait: the letter on the class colour
+      face.appendChild(img);
     }
     party.appendChild(face);
   }
