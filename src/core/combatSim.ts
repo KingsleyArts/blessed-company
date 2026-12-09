@@ -109,6 +109,8 @@ export interface CombatConfig {
   abilityHexRadius: Map<string, number>;
   /** Hex mode: cast reach in hexes by ability id; an id not listed keeps the unit's own reach (times abilityReachMult in the old mode). */
   abilityHexReach: Map<string, number>;
+  /** Abilities whose Damage effect hits for this share of the TARGET's max health instead of the caster's Damage times the effect Value; defense and the other damage-taken steps still apply afterwards (director Dec 8: the Brute's Crushing Blow). */
+  percentBlows: Map<string, number>;
   castTimeScale: number;
   partyHealMult: number;
   randomEnemySpawn: boolean;
@@ -276,6 +278,7 @@ export function defaultCombatConfig(): CombatConfig {
     hexRange: new Map(),
     abilityHexRadius: new Map(),
     abilityHexReach: new Map(),
+    percentBlows: new Map(),
     castTimeScale: 1.0,
     partyHealMult: 1.0,
     randomEnemySpawn: false,
@@ -358,6 +361,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     hexRange: new Map(c.hexRange),
     abilityHexRadius: new Map(c.abilityHexRadius),
     abilityHexReach: new Map(c.abilityHexReach),
+    percentBlows: new Map(c.percentBlows),
     autoSpeedMult: new Map(c.autoSpeedMult),
     abilityPowerMult: new Map(c.abilityPowerMult),
     abilityCooldownMult: new Map(c.abilityCooldownMult),
@@ -1157,14 +1161,14 @@ export class CombatSim {
 
   // ---- the pipelines ----
   /** Damage pipeline: base -> crit -> attacker mods -> Defense % -> damage-taken reduction -> Fortitude (never below 1) -> apply -> events. */
-  dealDamage(sourceId: UnitId, targetId: UnitId, scale: number, tags: number): number {
+  dealDamage(sourceId: UnitId, targetId: UnitId, scale: number, tags: number, baseOverride?: number): number {
     const src = this.getUnit(sourceId);
     const tgt = this.getUnit(targetId);
     if (!src || !tgt || !tgt.alive) return 0.0;
     if (tgt.airborne) return 0.0; // Dragon Dive: nothing lands on a hero in the air
     if (tgt.shieldLeft > 0.0) return 0.0; // Divine Shield: no damage, no events
     if (tgt.lastStandLeft > 0.0) return 0.0; // a card's last stand: nothing gets through
-    let dmg = scale * src.stats.get(StatId.Damage);
+    let dmg = baseOverride ?? scale * src.stats.get(StatId.Damage);
     if (this.cfg.flankerBonus > 0.0 && src.passiveId === 'Flanker' && tgt.enemy) {   // Flanker: more damage to an enemy busy with someone else
       const on = this.getUnit(tgt.target);
       const busy = !!on && on.alive && !on.enemy && on.id !== src.id;
@@ -3240,7 +3244,13 @@ export class CombatSim {
         this.damageAbility = eff.AbilityId;
         if (this.cfg.executeSequence && eff.AbilityId === 'Execute') this.startExecute(u, eff, value);
         else if (this.cardsOn && eff.AbilityId === 'Execute' && u.cards.size > 0) this.cardExecute(u, ids, value);
-        else for (const id of ids) this.dealDamage(u.id, id, value, DamageTag.Ability);
+        else {
+          const pct = this.cfg.percentBlows.get(eff.AbilityId);
+          for (const id of ids) {
+            const t = pct !== undefined ? this.getUnit(id) : undefined;
+            this.dealDamage(u.id, id, value, DamageTag.Ability, t ? pct! * this.maxHp(t) : undefined);
+          }
+        }
         this.threatNow = 1.0;
         this.damageAbility = '';
         break;

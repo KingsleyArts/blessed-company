@@ -166,6 +166,7 @@ const kTune: TuneDef[] = [
       ...(hasRecovery ? [{ id: `abRec:${id}`, name: `${name} recovery (s)`, step: 0.1, min: 0, max: 10, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.recovery ?? 0, dec: 1 } }] : []),
     ] as TuneDef[];
   }),
+  { id: 'blowPct:CrushingBlow', name: 'Crushing Blow damage (share of target max health, before defense)', step: 0.05, min: 0.05, max: 1, tab: 1, unit: 'Brute' },
   { id: 'rcCast', name: 'Call Reinforcements cast time (s)', step: 0.1, min: 0, max: 10, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().castSeconds, dec: 1 } },
   { id: 'rcEvery', name: 'Reinforcements also every (s, 0 = health marks only)', step: 1, min: 0, max: 120, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().intervalSeconds, dec: 0 } },
   { id: 'enrageEvery', name: 'Phase 3 enrage step every (s)', step: 0.5, min: 1, max: 60, tab: 1, unit: 'Champion', abs: { base: () => shippedPhases().enrageEverySeconds, dec: 1 } },
@@ -180,6 +181,7 @@ const tuneOrder = (d: TuneDef): number => {
   if (d.id === 'warThreat') return 5.3;
   if (d.id === 'warThreatMult') return 5.4;
   if (kind === 'atkDmg') return 0;
+  if (kind === 'blowPct') return 10 + (kTuneAbilities.length + kTuneEnemyAbilities.findIndex((a) => a[0] === key)) * 5 + 0.5;
   if (kind === 'hexRadius') {
     const at = kTuneAbilities.findIndex((a) => a[0] === key);
     return 10 + (at >= 0 ? at : kTuneAbilities.length + kTuneEnemyAbilities.findIndex((a) => a[0] === key)) * 5 + 0.5;   // right under that ability's strength row
@@ -1603,6 +1605,7 @@ export class Hud {
       else if (kind === 'healCast') c.autoHealSpeedMult.set(key, v);
       else if (kind === 'hexRange') c.hexRange.set(key, this.tuneValue[i]);
       else if (kind === 'hexRadius') c.abilityHexRadius.set(key, this.tuneValue[i]);
+      else if (kind === 'blowPct') c.percentBlows.set(key, this.tuneValue[i]);
     });
   }
 
@@ -1636,6 +1639,7 @@ export class Hud {
       if (d.id.startsWith('vfx:')) return kVfxShipped[d.id.slice(4) as keyof typeof kVfxShipped] ?? 1;
       if (d.id.startsWith('size:')) return kShippedUnitSizes[d.id.slice(5)] ?? 1;
       if (d.id.startsWith('hexRange:')) return kDefaultHexRange[d.id.slice(9)] ?? 1;
+      if (d.id.startsWith('blowPct:')) return 0.25;   // runManager combatConfig percentBlows
       if (d.id.startsWith('hexRadius:')) return kDefaultAbilityHexRadius[d.id.slice(10)] ?? 1;
       return 1;
     });

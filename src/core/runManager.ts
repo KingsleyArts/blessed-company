@@ -491,6 +491,7 @@ export class RunManager {
     cfg.executeSequence = true;   // director Nov 29: Execute plays as a timed sequence (reticle, slashes, ground effect) with damage on the impact frames
     cfg.swingAbilities = ['CrushingBlow'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
     cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]);   // director Nov 29 (DRAFT: 60%): a Taunt in the first 0.9 s of the telegraph pulls the blow onto the tank
+    cfg.percentBlows = new Map([['CrushingBlow', 0.25]]);   // director Dec 8 (PLACEHOLDER 25%): the Brute's Crushing Blow takes a share of the target's max health, then defense applies
     // Dec 8: no bodyguard in the live game: a Crushing Blow lands on the hero it was aimed at (CombatConfig.swingBodyguard stays off).
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
     cfg.abilityReachMult = new Map([['Execute', 1.6]]);   // director Nov 28: Execute reaches 40% past melee (DRAFT) so an Assassin chasing a target just out of reach still casts

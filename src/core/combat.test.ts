@@ -814,3 +814,32 @@ describe('combat: swing redirect', () => {
     CHECK(dead.s.getUnit(dead.b)!.castTarget === dead.m);
   });
 });
+
+describe('combat: percentage Crushing Blow', () => {
+  const landBlow = (cls: string): { before: number; taken: number; max: number; def: number } => {
+    const cfg = defaultCombatConfig();
+    installShippedCastTimes(cfg);
+    cfg.swingAbilities = ['CrushingBlow'];
+    cfg.percentBlows = new Map([['CrushingBlow', 0.25]]);
+    const s = new CombatSim(data, 1, cfg);
+    const t = s.addPartyUnit(cls);
+    const b = s.addEnemy('Brute', 1);
+    s.startFight();
+    for (let i = 0; i < 600 && s.getUnit(b)!.castAbility !== 'CrushingBlow'; ++i) s.step();
+    CHECK(s.getUnit(b)!.castKind === CastKind.Ability);
+    s.mutableUnit(b)!.castTarget = t;
+    const u = s.getUnit(t)!;
+    const max = s.maxHp(s.getUnit(t)!), before = u.hp, def = u.stats.get(StatId.DefensePercent);
+    s.mutableUnit(b)!.attackTimer = 1e9;   // no ordinary swings in the way
+    for (let i = 0; i < 300 && s.getUnit(b)!.castKind === CastKind.Ability; ++i) s.step();
+    return { before, taken: before - s.getUnit(t)!.hp, max, def };
+  };
+  it('hits for a share of max health, then defense reduces it', () => {
+    const m = landBlow('Mage');
+    CHECK(Math.abs(m.taken - 0.25 * m.max * (1 - m.def / 100)) < 0.5);
+    const w = landBlow('Warrior');
+    CHECK(w.def > 0);
+    CHECK(Math.abs(w.taken - 0.25 * w.max * (1 - w.def / 100)) < 0.5);
+    CHECK(w.taken / w.max < m.taken / m.max);   // the Warrior loses the smaller share
+  });
+});
