@@ -16,6 +16,7 @@ import { CARD_NUM as N, cardRankFactor } from './cards';
 import { kExecuteBase, kExecuteCombo, distributeStrikes, type ExecuteSeqConfig } from './executeSeq';
 import { fmtF, padL } from './printf';
 import { CombatRng, u64 } from './rng';
+import { basicClassById, passiveById, type PassiveRow } from './characters';
 import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './statResolver';
 
 /** DESIGN-DECISIONS 3: the Priest's heal is 8 per cast; also the unit of Group Heal and the Shaman heal. DRAFT, no CSV home yet. */
@@ -34,6 +35,21 @@ export const kDefaultAbilityHexRadius: Readonly<Record<string, number>> = { Swee
 /** Hex mode: cast reach in whole hexes for abilities that reach past a plain swing's own reach by id (CombatConfig.abilityHexReach). Execute 1 (the old 1.6 x melee, 305 units, reached exactly the adjacent ring). */
 export const kDefaultAbilityHexReach: Readonly<Record<string, number>> = { Execute: 1 };
 export const kDefaultHexRange: Readonly<Record<string, number>> = { Mage: 3, Priest: 3, Summoner: 3, Archer: 3, Shaman: 2 };
+
+/** One roster passive on a unit: the row and what it has done this fight (reset by resetTransientState). */
+export interface PassiveState {
+  row: PassiveRow;
+  /** EveryNthAttack: hits landed; Periodic: seconds since the last firing. */
+  count: number;
+  /** Seconds before it may fire again (InternalCooldown). */
+  icd: number;
+  /** OnceBelowHealth has fired this fight. */
+  spent: boolean;
+  /** AllyBelowHealth: allies already below the line (fires again only after they rise above it). WhileBelowHealth: seconds of buff left. */
+  below: UnitId[];
+  left: number;
+}
+const newPassiveState = (row: PassiveRow): PassiveState => ({ row, count: 0, icd: 0, spent: false, below: [], left: 0 });
 
 export interface CombatConfig {
   dt: number;
@@ -483,6 +499,10 @@ export class Unit {
   /** The class passive (ClassData PassiveId) and the swings this unit has made, for a passive that procs every Nth swing. */
   passiveId = '';
   swingCount = 0;
+  /** Roster characters: the basic class (ClassData KitClass) whose tuning this unit uses in CombatConfig maps keyed by unit name; '' = its own name. */
+  kit = '';
+  /** Roster passives (data/PassiveData.csv): the class passive and the personal passive, with their state for this fight. */
+  passives: PassiveState[] = [];
   /** Primal Fury: seconds the refreshed bonus still has; Arcane Momentum: the last bolt's target and the stacks built on it. */
   furyLeft = 0;
   momentumTarget: UnitId = kNoUnit;
@@ -695,6 +715,11 @@ export class CombatSim {
     u.healer = row.RoleTag === 'Healer';
     u.abilityId = row.AbilityId;
     u.passiveId = row.PassiveId;
+    u.kit = row.KitClass ?? '';
+    for (const pid of [row.PassiveId, row.PersonalPassiveId ?? '']) {
+      const p = pid !== '' ? passiveById(pid) : undefined;
+      if (p) u.passives.push(newPassiveState(p));
+    }
     for (const x of row.ExtraAbilityIds) u.extraAbilities.push({ id: x, timer: 0 });
     this.initAbilityTimers(u);
     u.hasWeaponSpirit = this.abilitySummons(u.abilityId);
@@ -948,6 +973,7 @@ export class CombatSim {
     u.poisonStacks = u.poisonDps = u.poisonLeft = u.lastStandLeft = u.storedDamage = u.cardSwings = u.gripStacks = u.surgeShots = u.furyForce = 0;
     u.lastStandUsed = u.reprisalOn = false;
     u.momentumTarget = kNoUnit;
+    for (let i = 0; i < u.passives.length; ++i) u.passives[i] = newPassiveState(u.passives[i].row);
     u.momentumStacks = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
     u.rageThreatMult = 1.0;
@@ -1257,6 +1283,7 @@ export class CombatSim {
   // ------------------------------------------------------------------ listeners (subscription order matters: same as the C++)
   private subscribe(): void {
     const bus = this.bus;
+    this.subscribePassives();
     // Miracle Gauge: party hits and party heals fill it (enemies and miracles do not).
     bus.subscribe('DamageDealt', (ev) => {
       const s = this.getUnit(ev.source);
@@ -1537,6 +1564,7 @@ export class CombatSim {
     }
     if (u.tauntLeft > 0.0) u.tauntLeft = Math.max(0.0, u.tauntLeft - dt);
     if (u.passiveId !== '' && u.alive && !u.summon) this.updateLowHealthPassive(u, dt);
+    if (u.passives.length > 0 && u.alive && !u.summon && this.state === FightState.Running) this.tickPassives(u, dt);
     if (u.tauntEnemiesLeft > 0.0) u.tauntEnemiesLeft = Math.max(0.0, u.tauntEnemiesLeft - dt);
     const regen = u.stats.get(StatId.HealthRegen);
     if (regen > 0.0) u.hp = Math.min(this.maxHp(u), u.hp + regen * dt);
@@ -2233,9 +2261,12 @@ export class CombatSim {
 
   // ------------------------------------------------------------------ hex movement (director Dec 8)
   /** How far a unit reaches. Hex mode: a whole number of hexes (kDefaultHexRange, the testing menu's hexRange, else 1), as a distance a hair over that many hex spacings, which holds exactly for units standing on hex centres up to 6 hexes. Summons and the old mode use the Range stat. */
+  /** The name CombatConfig maps are keyed by: a roster character uses its basic class's tuning. */
+  private kitKey(u: Unit): string { return u.kit !== '' ? u.kit : u.name; }
   private rangeOf(u: Unit): number {
     if (!this.cfg.hexMovement || u.summon) return u.stats.get(StatId.Range);
-    const n = Math.max(1, Math.round(this.cfg.hexRange.get(u.name) ?? kDefaultHexRange[u.name] ?? 1));
+    const k = this.kitKey(u);
+    const n = Math.max(1, Math.round(this.cfg.hexRange.get(k) ?? kDefaultHexRange[k] ?? basicClassById(k)?.HexReach ?? 1));
     return n * kHexSpacing * 1.001;
   }
   private hexCells: Map<string, Hex> | undefined;
@@ -2459,7 +2490,7 @@ export class CombatSim {
       if (hurt && hurt.hp / this.maxHp(hurt) < u.smiteThreshold) {
         if (dist(u, hurt) > range) return; // waiting to get the ally into Range
         if (!bound) u.attackTimer -= interval;
-        const power = (bound ? this.autoCastPower(u) : 1.0) * (this.cfg.autoHealMult.get(u.name) ?? 1.0);   // the Heal has its own tuning, apart from the smite's autoPower
+        const power = (bound ? this.autoCastPower(u) : 1.0) * (this.cfg.autoHealMult.get(this.kitKey(u)) ?? 1.0);   // the Heal has its own tuning, apart from the smite's autoPower
         const healBase = kHealBase * u.autoHealScale * u.healFloorMult * power;
         const w = bound ? this.autoCastTime(u, true) : this.autoWindup(u);
         if (w > 0.0) { this.startCast(u, CastKind.AutoHeal, w, hurt.id, 0, healBase); return; }
@@ -2609,8 +2640,8 @@ export class CombatSim {
   }
 
   /** Testing-menu multipliers (see CombatConfig). */
-  private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(u.name) ?? 1.0; }
-  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(u.name) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : 1.0) * (!u.enemy && !u.summon ? 1.0 + this.buffFx.attackSpeed : 1.0); }
+  private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(this.kitKey(u)) ?? 1.0; }
+  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(this.kitKey(u)) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : 1.0) * (!u.enemy && !u.summon ? 1.0 + this.buffFx.attackSpeed : 1.0); }
   private abilityPower(name: string): number { return this.cfg.abilityPowerMult.get(name) ?? 1.0; }
   /** Boss phase 2's cooldown speed-up per ability (separate from the testing menu's abilityCooldownMult, which the HUD rewrites every frame). */
   private phaseCooldown = new Map<string, number>();
@@ -2619,13 +2650,13 @@ export class CombatSim {
   /** The unit's base auto cast time when it is cast-bound right now (listed in autoCastTimes and the time scale is on), else 0. */
   private autoCastBase(u: Unit): number {
     if (u.summon || this.cfg.castTimeScale <= 0.0) return 0.0;
-    const base = this.cfg.autoCastTimes.get(u.name);
+    const base = this.cfg.autoCastTimes.get(this.kitKey(u));
     return base !== undefined && base > 0.0 ? base : 0.0;
   }
   /** Seconds one auto cast takes now: base x (class base AttackSpeed / current AttackSpeed), so AttackSpeed upgrades act as cast speed. */
   private autoCastTime(u: Unit, healing = false): number {
     const baseAs = Math.max(1e-6, u.stats.getBase(StatId.AttackSpeed));
-    const speed = healing ? u.stats.get(StatId.AttackSpeed) * (this.cfg.autoHealSpeedMult.get(u.name) ?? 1.0) : this.speedOf(u);
+    const speed = healing ? u.stats.get(StatId.AttackSpeed) * (this.cfg.autoHealSpeedMult.get(this.kitKey(u)) ?? 1.0) : this.speedOf(u);
     return this.cfg.castTimeScale * this.autoCastBase(u) * baseAs / speed;
   }
   /** Damage and heal multiplier of a cast-bound auto: base cast time x class base AttackSpeed, so a longer base cast hits harder and the
@@ -2634,6 +2665,106 @@ export class CombatSim {
     return this.autoCastBase(u) * Math.max(1e-6, u.stats.getBase(StatId.AttackSpeed));
   }
   /** An auto hit: a projectile when the unit is a projectile caster and flight time is on, else damage right now. */
+  // ------------------------------------------------------------------ roster passives (data/PassiveData.csv: a trigger, then effect rows)
+  /** The unit that set off the passive being applied (TriggerUnit), kNoUnit otherwise. */
+  private passiveTrigger: UnitId = kNoUnit;
+  private inPassive = false;
+  private firePassive(u: Unit, p: PassiveState, trigger: UnitId = kNoUnit): void {
+    if (!u.alive || u.removed || u.hp <= 0.0 || p.icd > 1e-9) return;   // hp 0: the killing blow's DamageDealt arrives before kill()
+    const effects = this.passiveEffects(p.row.Id);
+    if (effects.length === 0) return;
+    const was = this.passiveTrigger, forcing = this.forcingCast, inside = this.inPassive;
+    this.passiveTrigger = trigger;
+    this.forcingCast = true;   // a passive's SelfIfEnemyInRange row never waits like a cast does
+    this.inPassive = true;
+    const restore = (): void => { this.passiveTrigger = was; this.forcingCast = forcing; this.inPassive = inside; };
+    if (this.effectTargets(u, effects[0]).length === 0) { restore(); return; }   // nothing in reach: the cooldown is not spent
+    p.icd = p.row.InternalCooldown;
+    this.note(`${this.label(u)} passive ${p.row.Name}`);
+    for (const eff of effects) this.applyEffect(u, eff);
+    restore();
+  }
+  /** A passive's effect rows: every AbilityEffectData row whose AbilityId is the passive (passives have no AbilityData row). */
+  private passiveEffects(id: string): AbilityEffectRow[] {
+    let rows = this.passiveRows.get(id);
+    if (!rows) this.passiveRows.set(id, (rows = this.data.effects.filter((e) => e.AbilityId === id).sort((a, b) => a.Order - b.Order)));
+    return rows;
+  }
+  private readonly passiveRows = new Map<string, AbilityEffectRow[]>();
+  /** WhileBelowHealth: how long one application lasts (its shortest row duration, 1 s for rows without one). */
+  private passiveHold(id: string): number {
+    let s = Infinity;
+    for (const e of this.passiveEffects(id)) s = Math.min(s, e.Duration > 0.0 ? e.Duration : 1.0);
+    return s === Infinity ? 1.0 : s;
+  }
+  private eachPassive(u: Unit | undefined, trigger: PassiveRow['Trigger'], fn: (p: PassiveState) => void): void {
+    if (!u || u.enemy || u.summon || !u.alive || u.hp <= 0.0) return;
+    for (const p of u.passives) if (p.row.Trigger === trigger) fn(p);
+  }
+  private subscribePassives(): void {
+    const bus = this.bus;
+    bus.subscribe('FightStarted', () => {
+      for (const u of this.units) this.eachPassive(u, 'FightStart', (p) => this.firePassive(u, p));
+    });
+    bus.subscribe('DamageDealt', (ev) => {
+      const s = this.getUnit(ev.source), t = this.getUnit(ev.target);
+      if (!s || !t || ev.amount <= 0.0) return;
+      if ((ev.tags & DamageTag.Auto) && !(ev.tags & DamageTag.Summon) && t.enemy) {
+        this.eachPassive(s, 'EveryNthAttack', (p) => { if (++p.count >= Math.max(1, Math.round(p.row.TriggerValue))) { p.count = 0; this.firePassive(s, p); } });
+      }
+      if (s.enemy) this.eachPassive(t, 'OnHitTaken', (p) => this.firePassive(t, p, s.id));
+    });
+    bus.subscribe('UnitDied', (ev) => {
+      const v = this.getUnit(ev.unit);
+      if (!v) return;
+      if (v.enemy) { const k = this.getUnit(ev.killer); this.eachPassive(k, 'OnKill', (p) => this.firePassive(k!, p, v.id)); return; }
+      if (v.summon) return;
+      for (const a of this.units) if (a.id !== v.id) this.eachPassive(a, 'OnAllyFall', (p) => this.firePassive(a, p, v.id));
+    });
+    bus.subscribe('HealApplied', (ev) => {
+      if (ev.effectiveAmount <= 0.0 || ev.source === ev.target) return;
+      const s = this.getUnit(ev.source);
+      this.eachPassive(s, 'OnHealGiven', (p) => this.firePassive(s!, p, ev.target));
+    });
+    bus.subscribe('AbilityCast', (ev) => {
+      const c = this.getUnit(ev.caster);
+      if (c && ev.abilityId === c.abilityId) this.eachPassive(c, 'OnAbilityCast', (p) => this.firePassive(c, p));
+    });
+  }
+  /** Per tick: internal cooldowns, Periodic, and the health-line triggers. */
+  private tickPassives(u: Unit, dt: number): void {
+    const frac = u.hp / this.maxHp(u);
+    for (const p of u.passives) {
+      if (p.icd > 0.0) p.icd = Math.max(0.0, p.icd - dt);
+      const line = p.row.TriggerValue;
+      switch (p.row.Trigger) {
+        case 'Periodic':
+          p.count += dt;
+          if (p.count + 1e-9 >= Math.max(dt, line)) { p.count = 0.0; this.firePassive(u, p); }
+          break;
+        case 'OnceBelowHealth':
+          if (!p.spent && frac < line) { p.spent = true; this.firePassive(u, p); }
+          break;
+        case 'WhileBelowHealth':   // re-applied just before its rows lapse, so the buff holds while below the line and never stacks
+          p.left = Math.max(0.0, p.left - dt);
+          if (frac < line && p.left <= dt + 1e-9) {
+            this.firePassive(u, p);
+            p.left = Math.max(dt, this.passiveHold(p.row.Id) - dt);
+          }
+          break;
+        case 'AllyBelowHealth':
+          for (const a of this.units) {   // no array per tick (this runs every tick for Bram, a starter)
+            if (a.id === u.id || !a.alive || a.summon || a.enemy !== u.enemy) continue;
+            const low = a.hp / this.maxHp(a) < line, was = p.below.includes(a.id);
+            if (low && !was && p.icd <= 1e-9) { p.below.push(a.id); this.firePassive(u, p, a.id); }
+            else if (!low && was) p.below = p.below.filter((x) => x !== a.id);
+          }
+          break;
+        default: break;
+      }
+    }
+  }
+
   /** A passive that procs every Nth swing (Steel Arc): on the Nth swing the passive's effects land with it (nothing close by, nothing happens). */
   private passiveSwing(u: Unit): void {
     let n = this.cfg.passiveSwingEvery.get(u.passiveId) ?? 0;
@@ -2681,7 +2812,7 @@ export class CombatSim {
         scale *= 1.0 + m.perStack * u.momentumStacks;
       }
     }
-    if (this.cfg.projectileSpeed > 0.0 && this.cfg.projectileUnits.includes(u.name)) {
+    if (this.cfg.projectileSpeed > 0.0 && this.cfg.projectileUnits.includes(this.kitKey(u))) {
       this.projectiles.push({ id: this.nextProjectileId++, source: u.id, target: targetId, x: u.x, y: u.y, scale, tags });
       return;
     }
@@ -2708,7 +2839,7 @@ export class CombatSim {
   // ------------------------------------------------------------------ casts and windups
   private autoWindup(u: Unit): number {
     if (u.summon) return 0.0;
-    const w = this.cfg.autoWindups.get(u.name);
+    const w = this.cfg.autoWindups.get(this.kitKey(u));
     if (w === undefined || w <= 0.0) return 0.0;
     return Math.max(0.0, this.cfg.castTimeScale) * w * (u.elite || u.boss ? this.cfg.eliteWindupFactor : 1.0);
   }
@@ -2767,7 +2898,9 @@ export class CombatSim {
     let duration = eff.Duration;
     const needsDuration = eff.Type === 'ApplyModifier' || eff.Type === 'SpawnSummon';
     const spiritStat = eff.Type === 'SpawnSummon';
-    if (value < 0.0 || (needsDuration && duration < 0.0 && !spiritStat)) {
+    // -1 means "not configured"; a roster passive may LOWER a stat with any other negative ApplyModifier value (Least Effort, Disarming Smile).
+    const unset = eff.Type === 'ApplyModifier' ? value === -1 || (value < 0.0 && !passiveById(eff.AbilityId)) : value < 0.0;
+    if (unset || (needsDuration && duration < 0.0 && !spiritStat)) {
       this.warnNotConfigured(eff.Name);
       return undefined;
     }
@@ -2781,6 +2914,10 @@ export class CombatSim {
   }
 
   private effectTargets(u: Unit, eff: AbilityEffectRow): Unit[] {
+    const list = this.effectTargetsOf(u, eff);
+    return this.inPassive ? list.filter((t) => t.hp > 0.0) : list;   // a passive set off by a killing blow never aims at the unit dying in it
+  }
+  private effectTargetsOf(u: Unit, eff: AbilityEffectRow): Unit[] {
     const sel = eff.TargetSelector;
     const range = this.rangeOf(u);
     if (sel === 'Self') return [u];
@@ -2792,6 +2929,20 @@ export class CombatSim {
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
+    if (sel === 'AttackTarget') {   // roster passives: the enemy the unit is attacking
+      const t = this.getUnit(u.target);
+      return t && t.alive && !t.removed && t.enemy !== u.enemy ? [t] : [];
+    }
+    if (sel === 'TriggerUnit') {   // roster passives: who set the trigger off (the attacker, the hurt or healed ally); striking back needs the attacker in reach
+      const t = this.getUnit(this.passiveTrigger);
+      if (!t || !t.alive || t.removed) return [];
+      return t.enemy !== u.enemy && dist(u, t) > range * 1.5 ? [] : [t];
+    }
+    if (sel === 'LowestAlly') {
+      let best: Unit | undefined;
+      for (const a of this.allies(u)) if (!best || a.hp / this.maxHp(a) < best.hp / this.maxHp(best) - 1e-9) best = a;
+      return best ? [best] : [];
+    }
     const foes = this.foes(u);
     if (sel === 'AllEnemies') return foes;
     // Dragon Dive (director's design sheet): neither selector is limited by Range, so the dive reaches any living enemy on the field.
@@ -3235,6 +3386,7 @@ export class CombatSim {
     const ids = this.effectTargets(u, eff).map((t) => t.id);
     switch (eff.Type) {
       case 'Damage': {
+        const outerThreat = this.threatNow, outerAbility = this.damageAbility;   // a passive's hit inside another ability's loop (Riposte during a Cleave) restores them
         this.threatNow = this.cardsOn && eff.AbilityId === 'Execute' && u.cards.has('shadowstep') ? 0.0 : this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
         this.damageAbility = eff.AbilityId;
         if (this.cfg.executeSequence && eff.AbilityId === 'Execute') this.startExecute(u, eff, value);
@@ -3246,8 +3398,8 @@ export class CombatSim {
             this.dealDamage(u.id, id, value, DamageTag.Ability, t ? pct! * this.maxHp(t) : undefined);
           }
         }
-        this.threatNow = 1.0;
-        this.damageAbility = '';
+        this.threatNow = this.inPassive ? outerThreat : 1.0;
+        this.damageAbility = this.inPassive ? outerAbility : '';
         break;
       }
       case 'Rush': {
@@ -3319,6 +3471,21 @@ export class CombatSim {
               this.note(`ApplyModifier: unknown stat '${eff.Stat}' ignored`);
             }
           }
+        }
+        break;
+      case 'Shield':   // roster passives: Value x the target's max health soaks damage for Duration seconds (a bigger shield is kept)
+        for (const id of ids) {
+          const t = this.getUnit(id);
+          if (!t) continue;
+          t.mercyShield = Math.max(t.mercyShield, value * this.maxHp(t));
+          t.mercyLeft = Math.max(t.mercyLeft, duration);
+        }
+        break;
+      case 'ReduceCooldown':   // roster passives: the target's active ability comes Value seconds closer (99 = ready)
+        for (const id of ids) {
+          const t = this.getUnit(id);
+          if (!t || t.abilityId === '') continue;
+          t.abilityTimer = Math.min(this.cooldownOf(t.abilityId, t), t.abilityTimer + r.value);
         }
         break;
       case 'SpawnSummon':

@@ -6,7 +6,7 @@ export type ClassRole = 'Tank' | 'Healer' | 'MeleeDPS' | 'RangedDPS' | 'Support'
 export type EnemyRole = 'Melee' | 'Tank' | 'Ranged' | 'Healer';
 export type TriggerMode = 'OnCooldown' | 'SaveForBossOrElite' | 'PackIsLarge' | 'AllyIsLow';
 export type TargetType = 'Closest' | 'Weakest' | 'Strongest' | 'HealerFirst' | 'ArcherFirst';
-export type EffectType = 'Damage' | 'Heal' | 'AddThreat' | 'ApplyModifier' | 'SpawnSummon' | 'Rush' | 'ThreatBurst';
+export type EffectType = 'Damage' | 'Heal' | 'AddThreat' | 'ApplyModifier' | 'SpawnSummon' | 'Rush' | 'ThreatBurst' | 'Shield' | 'ReduceCooldown';
 
 export interface StatBlock { HP: number; Damage: number; AttackPerSec: number; DefensePct: number }
 
@@ -30,6 +30,9 @@ export interface ClassDataRow {
   ExtraAbilityIds: string[];
   /** The class's passive (director Nov 23): an ability id that is never cast; the sim reads it from CombatConfig (Warrior Steel Arc = Cleave, Priest Mercy). */
   PassiveId: string;
+  /** Roster characters only (characters.ts): the character's own passive (PassiveData), and the basic class whose row this copies. */
+  PersonalPassiveId?: string;
+  KitClass?: string;
 }
 
 export interface EnemyDataRow {

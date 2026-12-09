@@ -1909,4 +1909,4 @@ const defaultMiracle = defaultMiracleConfig();
 const kHazeDefault = { ...roomHaze };
 
 /** The Priest class shows as "Priestess". */
-export const displayName = (cls: string): string => (cls === 'Priest' ? 'Priestess' : cls);
+export const displayName = (cls: string): string => heroLabel(cls);

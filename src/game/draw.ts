@@ -1,5 +1,6 @@
 // Drawing helpers shared by the scene: Unreal linear colours to sRGB, a text pool (Text objects reused frame to frame, so the HUD can be
 // "immediate mode" like the Unreal Canvas HUD without creating objects every frame), and text that shrinks to fit a rectangle.
+import { characterClass } from '../core/characters';
 import Phaser from 'phaser';
 import type { Rect } from '../ui/hudLayout';
 
@@ -26,7 +27,14 @@ export function classColor(cls: string): [number, number, number] {
   if (cls === 'Priest') return [0.9, 0.9, 0.3];
   if (cls === 'Mage') return [0.3, 0.4, 0.9];
   if (cls === 'Dragoon') return [0.35, 0.55, 0.78];
-  return [0.3, 0.8, 0.4];
+  switch (characterClass(cls)) {   // roster characters take their basic class's colour
+    case 'BasicFighter': return [0.8, 0.2, 0.2];
+    case 'BasicHealer': return [0.9, 0.9, 0.3];
+    case 'BasicCaster': return [0.55, 0.35, 0.85];
+    case 'BasicArcher': return [0.45, 0.7, 0.3];
+    case 'BasicRogue': return [0.25, 0.65, 0.65];
+    default: return [0.3, 0.8, 0.4];
+  }
 }
 export const hex = (c: number): string => '#' + c.toString(16).padStart(6, '0');
 

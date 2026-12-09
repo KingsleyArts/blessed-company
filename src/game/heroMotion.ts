@@ -1,3 +1,4 @@
+import { kCharacterIds } from '../core/characters';
 // Code-only hero animation (director, Nov 20: "step 1" of the cut-scope animation plan). The chibi sprite is the only drawn frame; the
 // motion that makes it read as acting comes from small offsets, tints and turns computed here: an idle bob, a hop while walking, a lunge
 // toward the target when a hit lands, a white flash and a knock-back when hit, a gold glow while casting, a red pulse when weak, lying
@@ -105,11 +106,11 @@ export const enemyKoTextureKey = (name: string): string => `enemy_ko_${name}`;
 export const kEnemyKoFacesLeft: Record<string, boolean> = { Archer: true, Shaman: true, Brute: false, Champion: false };
 
 /** The heroes that have a combat sprite (all six since the Barbarian and Summoner came online, Nov 21). */
-export const kHeroSpriteClasses = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'] as const;
+export const kHeroSpriteClasses: readonly string[] = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', ...kCharacterIds];   // + the 20 roster characters (Dec 9)
 export const heroTextureKey = (cls: string): string => `hero_${cls}`;
 /** Heroes with a knocked-out sprite (the director's sheets, Nov 21; Warrior, Mage and Priest Dec 5): it replaces the code-only tip-over.
  *  All are drawn facing right, as the standing sprites are. */
-export const kHeroKoClasses = ['Warrior', 'Mage', 'Priest', 'Barbarian', 'Assassin', 'Summoner', 'Dragoon'] as const;
+export const kHeroKoClasses: readonly string[] = ['Warrior', 'Mage', 'Priest', 'Barbarian', 'Assassin', 'Summoner', 'Dragoon', ...kCharacterIds];
 export const heroKoTextureKey = (cls: string): string => `hero_ko_${cls}`;
 /** The Summoner's spirits: the standard (weapon) spirit and the greater spirit. */
 export const kSpiritTextures = ['standard', 'greater'] as const;

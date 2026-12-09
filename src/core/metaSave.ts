@@ -26,6 +26,10 @@ export interface MetaSave {
   essenceUnlocks: string[];
   vows: string[];
   activeParty: string[];
+  /** Roster characters recruited in the Temple (Dec 9; the starters are owned without being listed). Saved only when not empty. */
+  recruits: string[];
+  /** Not saved: the run manager sets it from its options. True = the roster is the 20 characters (live game); false = the shipped heroes (tests, soaks). */
+  companyRoster: boolean;
   masterVolume: number;
   defaultSpeed: number;
 }
@@ -33,13 +37,13 @@ export interface MetaSave {
 export function makeMeta(): MetaSave {
   return {
     gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
-    activeParty: [], masterVolume: 1.0, defaultSpeed: 1,
+    activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
   };
 }
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
-    ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty],
+    ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
   };
 }
 
@@ -48,6 +52,7 @@ export function resetProgress(m: MetaSave): void {
   m.gold = 0;
   m.partyGold = 0;
   m.activeParty = [];
+  m.recruits = [];
   m.priestUnlocked = false;
   m.bestFloor = 0;
   m.gearLevels = new Map();
@@ -69,7 +74,7 @@ const arraysEqual = (a: readonly string[], b: readonly string[]): boolean => a.l
 export function metaEquals(a: MetaSave, b: MetaSave): boolean {
   return a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor &&
     mapsEqual(a.gearLevels, b.gearLevels) && mapsEqual(a.heroXp, b.heroXp) && a.masterVolume === b.masterVolume && a.defaultSpeed === b.defaultSpeed &&
-    arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
+    arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.recruits, b.recruits) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
     mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
     a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v);
 }
@@ -84,6 +89,7 @@ export function serializeMeta(m: MetaSave): string {
   out += `priestUnlocked=${m.priestUnlocked ? '1' : '0'}\n`;
   out += `bestFloor=${m.bestFloor}\n`;
   out += `activeParty=${m.activeParty.join('|')}\n`;
+  if (m.recruits.length > 0) out += `recruits=${m.recruits.join('|')}\n`;
   const levels = (key: string, mp: ReadonlyMap<string, number>): void => {
     const parts: string[] = [];
     for (const k of sortedKeys(mp)) {
@@ -172,6 +178,8 @@ export function parseMeta(text: string): MetaParseResult {
       for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v); }
     } else if (key === 'unlockedStats') {
       for (const t of cells(val)) if (t !== '' && !r.meta.unlockedStats.includes(t)) r.meta.unlockedStats.push(t);
+    } else if (key === 'recruits') {
+      for (const t of cells(val)) if (t !== '' && !r.meta.recruits.includes(t)) r.meta.recruits.push(t);
     } else if (key === 'activeParty') {
       for (const t of cells(val)) if (t !== '' && r.meta.activeParty.length < 8) r.meta.activeParty.push(t);
     } else if (key === 'gearLevels' || key === 'heroXp' || key === 'sanctum' || key === 'partyLuck' || key === 'statLevels') {

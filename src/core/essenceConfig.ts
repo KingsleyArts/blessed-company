@@ -2,6 +2,10 @@
 // Fine ranks: kEssenceRankScale fine ranks make one old (coarse) rank; see the C++ header for the full design note.
 import { lround, strtod } from './cstd';
 import { ModKind, StatId } from './statResolver';
+import { characterClass } from './characters';
+
+/** True when a stat with this class list applies to `cls`: an empty list is every class; a roster character counts as its basic class. */
+export const statAllowedFor = (classes: readonly string[], cls: string): boolean => classes.length === 0 || classes.includes(cls) || classes.includes(characterClass(cls));
 
 export const kEssenceRankScale = 10;
 
@@ -64,7 +68,7 @@ export function defaultEssenceConfig(rankScale = kEssenceRankScale): EssenceConf
   add('Damage', StatId.Damage, []);
   add('AttackSpeed', StatId.AttackSpeed, []);
   add('Health', StatId.Health, []);
-  add('Threat', StatId.Threat, ['Warrior', 'Barbarian']); // a tank stat (director, Nov 21)
+  add('Threat', StatId.Threat, ['Warrior', 'Barbarian', 'BasicFighter']); // a tank stat (director, Nov 21)
   return c;
 }
 
@@ -75,15 +79,15 @@ const kTier1PerRank: ReadonlyArray<readonly [string, number]> = [
 
 /** The tier 1 stats of the Temple shop (hidden in the sidebar until unlocked). */
 export function addTier1Stats(c: EssenceConfig): void {
-  const crit = ['Warrior', 'Assassin', 'Barbarian', 'Summoner', 'Mage', 'Dragoon'];
+  const crit = ['Warrior', 'Assassin', 'Barbarian', 'Summoner', 'Mage', 'Dragoon', 'BasicFighter', 'BasicCaster', 'BasicArcher', 'BasicRogue'];
   const defs: Array<[string, StatId, string[], number, number, string]> = [
     ['DefensePct', StatId.DefensePercent, [], 0.2, 100, '%'],
     ['CritChance', StatId.CritChance, crit, 0.005, 100, ''],
     ['CritFactor', StatId.CritFactor, crit, 0.01, 100, ''],
     ['HealthRegen', StatId.HealthRegen, [], 0.1, 100, ' HP/s'],
     ['CooldownReduction', StatId.CooldownReduction, [], 0.005, 100, ''],
-    ['Range', StatId.Range, ['Priest', 'Summoner', 'Mage'], 2.5, 120, ' range'],
-    ['HealPower', StatId.HealPower, ['Priest', 'Summoner'], 0.01, 100, ''],   // a healer stat (director Nov 22), not the Priest's alone
+    ['Range', StatId.Range, ['Priest', 'Summoner', 'Mage', 'BasicHealer', 'BasicCaster', 'BasicArcher'], 2.5, 120, ' range'],
+    ['HealPower', StatId.HealPower, ['Priest', 'Summoner', 'BasicHealer'], 0.01, 100, ''],   // a healer stat (director Nov 22), not the Priest's alone
     ['SpiritDamage', StatId.SpiritDamage, ['Summoner'], 0.2, 100, ' dmg'],
     ['SpiritDuration', StatId.SpiritDuration, ['Summoner'], 0.1, 100, ' s'],
   ];

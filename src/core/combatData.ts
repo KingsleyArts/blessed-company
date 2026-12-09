@@ -1,6 +1,7 @@
 // CombatData.h port: readers for the combat tables. They mirror the C++ readers exactly (header-driven, naive comma split,
 // std::stof prefix parsing into float, rows with a bad numeric cell skipped, enum fallbacks) so the sim sees the same numbers.
 import { findClass, parseClassDataCsv, stof } from './classData';
+import { characterById } from './characters';
 import type {
   AbilityDataRow, AbilityEffectRow, ClassDataRow, ClassRole, EffectType, EnemyDataRow, EnemyRole, TargetType, TriggerMode,
 } from './dataTypes';
@@ -44,7 +45,7 @@ export const parseClassRole = (s: string): ClassRole => oneOf(s, ['Healer', 'Mel
 export const parseEnemyRole = (s: string): EnemyRole => oneOf(s, ['Tank', 'Ranged', 'Healer'] as const, 'Melee');
 export const parseTriggerMode = (s: string): TriggerMode => oneOf(s, ['SaveForBossOrElite', 'PackIsLarge', 'AllyIsLow'] as const, 'OnCooldown');
 export const parseTargetType = (s: string): TargetType => oneOf(s, ['Weakest', 'Strongest', 'HealerFirst', 'ArcherFirst'] as const, 'Closest');
-export const parseEffectType = (s: string): EffectType => oneOf(s, ['Heal', 'AddThreat', 'ApplyModifier', 'SpawnSummon', 'Rush', 'ThreatBurst'] as const, 'Damage');
+export const parseEffectType = (s: string): EffectType => oneOf(s, ['Heal', 'AddThreat', 'ApplyModifier', 'SpawnSummon', 'Rush', 'ThreatBurst', 'Shield', 'ReduceCooldown'] as const, 'Damage');
 export const parseBool = (s: string): boolean => s === 'true' || s === 'True' || s === '1';
 
 /** ClassData.csv with ALL columns: numeric ones through the class reader, string/enum ones from the generic table. */
@@ -148,7 +149,14 @@ export class CombatData {
   enemies: EnemyDataRow[] = [];
   abilities: AbilityDataRow[] = [];
   effects: AbilityEffectRow[] = [];
-  findClassRow(n: string): ClassDataRow | undefined { return findClass(this.classes, n); }
+  /** A class row by name; a roster character id ("ftr_01") gives a fresh copy of its basic class row named after it, with its personal passive. */
+  findClassRow(n: string): ClassDataRow | undefined {
+    const row = findClass(this.classes, n);
+    if (row) return row;
+    const c = characterById(n);
+    const base = c ? findClass(this.classes, c.Class) : undefined;
+    return c && base ? { ...base, Name: n, PersonalPassiveId: c.PersonalPassiveId, KitClass: base.Name } : undefined;
+  }
   findEnemy(n: string): EnemyDataRow | undefined { return this.enemies.find((e) => e.Name === n); }
   findAbility(n: string): AbilityDataRow | undefined { return this.abilities.find((a) => a.Name === n); }
   findEffect(n: string): AbilityEffectRow | undefined { return this.effects.find((e) => e.Name === n); }

@@ -4,7 +4,7 @@ import type { DamageReport, RoomDamage } from '../core/runStats';
 
 const fmt = (n: number): string => Math.round(n).toLocaleString('en-US');
 const fmtPct = (p: number): string => `${p.toFixed(1)}%`;
-const heroLabel = (n: string): string => (n === 'Priest' ? 'Priestess' : n);
+import { heroLabel } from '../core/heroSheet';
 
 function node(tag: string, cls = '', text = ''): HTMLElement {
   const e = document.createElement(tag);

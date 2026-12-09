@@ -584,7 +584,9 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
   if (!h.owned) { label = h.note; ok = false; }
   else if (inParty) label = 'Remove from Party';
   else if (v.party.length >= kActiveSlots) { label = 'Party is full'; ok = false; }
-  const act = btn(`hr-act${inParty ? ' rem' : ''}`, () => { if (ok) a.toggleHero(h.className); }, label);
+  const recruitable = !h.owned && (h.recruitCost ?? 0) > 0;   // a company recruit not hired yet: the button hires them for Faith
+  if (recruitable) { label = h.canRecruit ? `Recruit for ${formatCount(h.recruitCost!)} Faith` : `Recruit: ${formatCount(h.recruitCost!)} Faith needed`; ok = !!h.canRecruit; }
+  const act = btn(`hr-act${inParty ? ' rem' : ''}`, () => { if (!ok) return; if (recruitable) a.buy(`Recruit:${h.className}`); else a.toggleHero(h.className); }, label);
   act.disabled = !ok;
   card.appendChild(act);
 

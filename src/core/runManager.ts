@@ -21,13 +21,14 @@ import { applyGearToSim, gearLevel } from './gearApply';
 import { kMetaMaxGold, makeMeta, parseMeta, resetProgress, serializeMeta, type MetaSave } from './metaSave';
 import { Rng } from './rng';
 import { buffCost, buffDef, buffAmount, kBuffMaxActive, kBuffSlots, rollOffer, sumBuffs, type ActiveBuff, type BuffOffer } from './buffs';
-import { RosterResult, activeParty, ownedHeroes, heroLockNote, kActiveSlots, kLockedHeroes, rosterIsActive, rosterOwns, rosterPriestClass, toggleActiveHero } from './roster';
+import { RosterResult, activeParty, heroPool, recruit, recruitRefusal, ownedHeroes, heroLockNote, kActiveSlots, kLockedHeroes, rosterIsActive, rosterOwns, rosterPriestClass, toggleActiveHero } from './roster';
 import { RunBot } from './runBot';
 import type { AutoMode } from './runAuto';
 import { RunStats, type DamageReport, type RoomDamage } from './runStats';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults, type ShopItem } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
+import { characterById, isCharacter, kBasicClassIds } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
@@ -200,9 +201,11 @@ export interface RunManagerOptions {
   cards: boolean;
   /** The gold goblin's Shop room on every other floor (director, Nov 29). Off keeps the generator's rooms as they were. */
   shop: boolean;
+  /** The company roster (Dec 9): the heroes are the 20 roster characters (five starters owned, recruits bought with Faith) instead of the shipped heroes. Off for tests and soaks. */
+  companyRoster: boolean;
 }
 
-export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, cards: false, shop: false, ...over });
+export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, cards: false, shop: false, companyRoster: false, ...over });
 
 /** The test setup of the next playable run (one shot): start floor and the Priest already in the party (tol.NextRun). */
 export interface NextRunSetup { startFloor: number; priest: boolean }
@@ -210,7 +213,8 @@ export interface NextRunSetup { startFloor: number; priest: boolean }
 const kAutoFirstStepDelay = 0.25;   // seconds before the first Auto step after the button
 const kMaxStepsPerFrame = 128;
 const kTempleClasses = ['Warrior', 'Mage'];   // the classes the Temple sells gear for (as in Unreal)
-const kHeroes = kHeroOrder;
+/** The Heroes screen note for a recruit that is not in the company yet. */
+const recruitNote = (id: string): string => (characterById(id) ? `Recruit for ${characterById(id)!.RecruitCost} Faith` : 'Not owned yet');
 
 interface Timer { at: number; fn: () => void }
 
@@ -320,6 +324,7 @@ export class RunManager {
     if (this.metaLoaded) return;
     this.metaLoaded = true;
     this.meta = makeMeta();
+    this.meta.companyRoster = this.opts.companyRoster;
     const text = this.store.load();
     if (text === undefined) return;
     const parsed = parseMeta(text);
@@ -328,6 +333,7 @@ export class RunManager {
       return;
     }
     this.meta = parsed.meta;
+    this.meta.companyRoster = this.opts.companyRoster;
   }
 
   private saveMeta(): void { this.store.save(serializeMeta(this.meta)); }
@@ -367,7 +373,7 @@ export class RunManager {
         const weapon = d.slot === GearSlot.Weapon;
         const what = `${d.className} ${weapon ? 'weapon' : 'armor'}`;
         this.lastGearDropText = d.landed
-          ? `${d.className === 'Priest' ? 'Priestess' : d.className}: ${weapon ? 'weapon' : 'armor'} +${d.dungeonLevel} (${weapon ? 'Damage' : 'Health'} +${d.dungeonLevel * 10}%)`
+          ? `${heroLabel(d.className)}: ${weapon ? 'weapon' : 'armor'} +${d.dungeonLevel} (${weapon ? 'Damage' : 'Health'} +${d.dungeonLevel * 10}%)`
           : `The upgrade did not take: ${what} stays at +${d.dungeonLevel}`;
         this.lastGearDropTime = this.clock;
       }
@@ -391,7 +397,7 @@ export class RunManager {
 
   /** Gives this save the Priestess, in the party if a slot is free. Never during a run: an older saved run keeps the rules it began with. */
   grantStartingPriest(): void {
-    if (!this.opts.priestFromStart || this.flow.active()) return;
+    if (!this.opts.priestFromStart || this.opts.companyRoster || this.flow.active()) return;
     this.ensureMetaLoaded();
     if (this.meta.priestUnlocked) return;
     this.meta.priestUnlocked = true;
@@ -522,7 +528,7 @@ export class RunManager {
     const cfg = this.combatConfig();
     const sim = new CombatSim(this.data, 1, cfg);
     const heroes: TuneBases['heroes'] = {};
-    for (const cls of kHeroOrder) {
+    for (const cls of [...kHeroOrder, ...kBasicClassIds]) {   // the roster characters tune under their basic class
       const u = sim.getUnit(sim.addPartyUnit(cls));
       if (!u) continue;
       const damage = u.stats.get(StatId.Damage), as = Math.max(1e-6, u.stats.get(StatId.AttackSpeed));
@@ -1593,22 +1599,22 @@ export class RunManager {
     const s: TempleSnapshot = { valid: false, essence: m.gold, items: [], roster: [] };
     if (this.flow.active()) return s;
     s.valid = true;
-    for (const hero of kHeroes) {
+    for (const hero of heroPool(m)) {
       const owned = rosterOwns(m, hero);
       s.roster.push({
-        className: hero, label: hero === 'Priest' ? 'Priestess' : hero, owned, active: owned && rosterIsActive(m, hero),
-        note: owned ? '' : kLockedHeroes.includes(hero) ? heroLockNote : 'Not owned yet',
+        className: hero, label: heroLabel(hero), owned, active: owned && rosterIsActive(m, hero),
+        note: owned ? '' : kLockedHeroes.includes(hero) ? heroLockNote : recruitNote(hero),
       });
     }
     const cfg = defaultTempleConfig();
-    for (const cls of this.opts.permanentGear ? kHeroes : kTempleClasses) {   // permanent gear is earned by every hero
+    for (const cls of this.opts.permanentGear ? heroPool(m) : kTempleClasses) {   // permanent gear is earned by every hero
       for (let slot = 0; slot < kGearSlotCount; ++slot) {
         const weapon = slot === 0;
         const level = gearTempleLevel(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor);
         const cost = gearNextCost(cfg, level);
         if (this.opts.permanentGear) {   // levels are earned in the dungeon: this tab only shows how many each piece has gained
           s.items.push({
-            column: 0, id: `Gear:${cls}:${slot}`, label: `${cls === 'Priest' ? 'Priestess' : cls} ${weapon ? 'weapon' : 'armor'}`,
+            column: 0, id: `Gear:${cls}:${slot}`, label: `${heroLabel(cls)} ${weapon ? 'weapon' : 'armor'}`,
             detail: `${weapon ? 'Damage' : 'Health'} +${Math.round(level * cfg.gearBonusPerLevel * 100)}% from ${level} level${level === 1 ? '' : 's'} gained`,
             level, maxLevel: 0, maxed: false, cost: 0, canBuy: false, gained: true,
           });
@@ -1666,6 +1672,8 @@ export class RunManager {
     } else if (parts.length === 3 && parts[0] === 'Promote') {
       if (!rosterOwns(this.meta, parts[1])) return false;
       ok = promote(this.meta, parts[1], parts[2], heroLevel(this.meta, parts[1])) === '';
+    } else if (parts.length === 2 && parts[0] === 'Recruit') {
+      ok = recruit(this.meta, parts[1]) === '';
     } else if (parts.length === 2 && parts[0] === 'Sanctum') {
       ok = buySanctum(this.meta, parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Essence') {
@@ -1713,7 +1721,7 @@ export class RunManager {
     this.applyMetaToFlow(flow);
     const side = flow.getSidebar();
     const out: HeroSheet[] = [];
-    for (const cls of kHeroOrder) {
+    for (const cls of heroPool(this.meta)) {
       const row = this.data.findClassRow(cls);
       if (!row) continue;
       const sim = new CombatSim(this.data, 1, this.combatConfig());
@@ -1728,7 +1736,8 @@ export class RunManager {
       const owned = rosterOwns(this.meta, cls);
       out.push({
         className: cls, label: heroLabel(cls), role: roleLabel(row.RoleTag), owned, active: owned && rosterIsActive(this.meta, cls),
-        note: owned ? '' : kLockedHeroes.includes(cls) ? heroLockNote : roster ? 'Not owned yet' : 'Cannot be recruited yet',
+        note: owned ? '' : kLockedHeroes.includes(cls) ? heroLockNote : isCharacter(cls) ? recruitNote(cls) : roster ? 'Not owned yet' : 'Cannot be recruited yet',
+        recruitCost: owned ? 0 : characterById(cls)?.RecruitCost ?? 0, canRecruit: recruitRefusal(this.meta, cls) === '',
         level: heroLevel(this.meta, cls), xp: (({ have, need, capped }) => ({ have, need, capped }))(heroXpProgress(this.meta, cls)),
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
@@ -1763,9 +1772,10 @@ export class RunManager {
   /** Auto Party: the owned heroes in role order (a tank, a healer, then damage), up to 4. */
   autoParty(): string[] {
     this.ensureMetaLoaded();
-    const owned = kHeroOrder.filter((h) => rosterOwns(this.meta, h));
+    const pool = heroPool(this.meta);
+    const owned = pool.filter((h) => rosterOwns(this.meta, h));
     const role = (h: string): number => rolePriority(this.data.findClassRow(h)?.RoleTag ?? '');
-    const sorted = [...owned].sort((a, b) => role(a) - role(b) || kHeroOrder.indexOf(a as never) - kHeroOrder.indexOf(b as never));
+    const sorted = [...owned].sort((a, b) => role(a) - role(b) || pool.indexOf(a) - pool.indexOf(b));
     // One hero per role first (a tank, a healer, a ranged damage dealer), then whoever is left in the same order: with six heroes owned a
     // second tank or healer comes after the first of every role.
     const out: string[] = [];

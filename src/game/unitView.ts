@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
-import { kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey } from './executeFxAssets';
+import { kBasicClassFxByAbility, kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey, type BasicClassFx } from './executeFxAssets';
 import { kArcaneStripByKey, kDiveStripByKey, kSearingStripByKey } from './executeFxAssets';
 import { arcaneCastFrame, arcaneImpactFrame, arcaneProjFrame, kArcaneFps, kArcaneVfx } from '../core/arcaneVfx';
 import { kSearingVfx, searingCastFrame, searingImpactFrame, searingTravelFrame } from '../core/searingVfx';
@@ -118,6 +118,10 @@ export class UnitView {
   /** Warrior Taunt sequences playing (a Taunted Mark per enemy pulled), timed on the sim clock. */
   private taunts: { caster: number; t0: number; faceRight: boolean; marks: Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }> }[] = [];
   private tauntSim: CombatSim | undefined;
+  /** Roster class effects playing once (sim clock), and casts still waiting for the first enemy their ability hits (same tick). */
+  private classFx: { fx: BasicClassFx; unit: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
+  private classFxPending = new Map<number, BasicClassFx>();
+  private classFxSim: CombatSim | undefined;
   /** Priestess Searing Light: a casting effect per Priestess, a fireball per projectile in flight, and impacts (sim time). */
   private searCast = new Map<number, Phaser.GameObjects.Image>();
   private searProj = new Map<number, { img: Phaser.GameObjects.Image; x0: number; y0: number }>();
@@ -210,6 +214,7 @@ export class UnitView {
         if (c) this.slashes.push({ kind: 'arc', x: c.x, y: c.y, radius: 170, flip: this.slashes.length % 2 === 0 ? 1 : -1, age: 0 });
       } else if (ev.abilityId === 'Execute') this.executePending.set(ev.caster, 0);
       else if (ev.abilityId === 'Taunt') this.startTaunt(sim, ev.caster);
+      else if (kBasicClassFxByAbility.has(ev.abilityId)) this.startClassFx(sim, ev.caster, kBasicClassFxByAbility.get(ev.abilityId)!);
       else if (ev.abilityId === 'GroupHeal') {
         const party = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
         if (party.length > 0) {
@@ -221,6 +226,10 @@ export class UnitView {
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
     sim.getBus().subscribe('DamageDealt', (ev) => this.onSearingHit(sim, ev.source, ev.target));
+    sim.getBus().subscribe('DamageDealt', (ev) => {   // a roster class ability's first hit: its effect plays on that enemy
+      const fx = this.classFxPending.get(ev.source);
+      if (fx && (ev.tags & DamageTag.Ability) !== 0) { this.classFxPending.delete(ev.source); this.classFx.push({ fx, unit: ev.target, t0: sim.getTime() }); }
+    });
     sim.getBus().subscribe('ExecuteFx', (ev) => this.onExecuteFx(sim, ev));
     sim.getBus().subscribe('DiveFx', (ev) => { if (ev.phase === 'land') this.diveImpacts.push({ x: ev.x, y: ev.y, t0: sim.getTime() }); });   // the landing is the moment Dragon Dive acts
     sim.getBus().subscribe('FightEnded', () => { for (const q of this.execViews.values()) q.cutAt ??= this.clock; });
@@ -308,6 +317,7 @@ export class UnitView {
     this.drawSearing(sim);
     this.drawArcane(sim);
     this.drawDive(sim);
+    this.drawClassFx(sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     this.drawChest(scale);
     this.drawShopNpc();
@@ -624,6 +634,28 @@ export class UnitView {
       q.img ??= this.scene.add.image(0, 0, strip.key, 0).setOrigin(strip.px / strip.w, strip.py / strip.h);
       q.img.setFrame(Math.min(strip.n - 1, Math.floor((age / kDiveImpact.seconds) * strip.n))).setVisible(true).setPosition(foot.x, foot.y)
         .setScale(kDiveImpact.uuPerPx * pxPerUu).setDepth(100 + (q.y + 5000) / 100 + 0.9);
+      return true;
+    });
+  }
+  /** A roster class ability was cast (before its effects apply): play its shared effect on the caster, at each living ally, or on the first enemy it hits. */
+  private startClassFx(sim: CombatSim, caster: number, fx: BasicClassFx): void {
+    const t = sim.getTime();
+    if (fx.at === 'self') this.classFx.push({ fx, unit: caster, t0: t });
+    else if (fx.at === 'allies') for (const u of sim.getUnits()) { if (!u.enemy && !u.summon && !u.removed && u.alive) this.classFx.push({ fx, unit: u.id, t0: t }); }
+    else this.classFxPending.set(caster, fx);
+  }
+  private drawClassFx(sim: CombatSim | undefined): void {
+    this.classFxPending.clear();   // the ability's damage lands in the same tick as its cast; a cast that hit nobody shows nothing
+    if (this.classFxSim !== sim || !sim || sim.getState() !== FightState.Running) { for (const q of this.classFx) q.img?.destroy(); this.classFx = []; this.classFxSim = sim; return; }
+    const t = sim.getTime();
+    this.classFx = this.classFx.filter((q) => {
+      const u = sim.getUnit(q.unit), age = t - q.t0, st = q.fx.strip;
+      if (!u || u.removed || age < 0 || age >= q.fx.seconds || !this.scene.textures.exists(st.key)) { q.img?.destroy(); return false; }
+      const p = this.worldPos(u), bottom = st.py >= st.h * 0.75;
+      const at = this.room.project(p.x, p.y, bottom ? 0 : 40), pxPerUu = Math.abs(this.room.project(p.x + 100, p.y, 0).x - this.room.project(p.x, p.y, 0).x) / 100;
+      q.img ??= this.scene.add.image(0, 0, st.key, 0).setOrigin(st.px / st.w, st.py / st.h);
+      q.img.setFrame(Math.min(st.n - 1, Math.floor((age / q.fx.seconds) * st.n))).setVisible(at.depth > 0).setPosition(at.x, at.y)
+        .setScale(q.fx.uuPerPx * pxPerUu).setDepth(100 + (p.y + 5000) / 100 + 0.9);
       return true;
     });
   }

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { artKeys, kThemes } from '../ui/roomTheme';
 import { enemyKoTextureKey, enemyTextureKey, heroFaceKey, heroKoTextureKey, heroTextureKey, kEnemyKoNames, kEnemySpriteNames, kHeroKoClasses, kHeroSpriteClasses, kSpiritTextures, spiritTextureKey } from './heroMotion';
 import { goblinFrames } from './unitView';
-import { kExecuteStrips, kShieldStrips, kTauntStrips, kSearingStrips, kArcaneStrips, kDiveStrips } from './executeFxAssets';
+import { kExecuteStrips, kShieldStrips, kTauntStrips, kSearingStrips, kArcaneStrips, kDiveStrips, kBasicClassFx } from './executeFxAssets';
 
 /** Loads what exists of the optional art and music (public/assets/vendor, copied by `npm run assets`), then starts the run scene.
  *  Missing files are skipped: the goblin falls back to a cube and the game plays silent. */
@@ -27,7 +27,7 @@ export class BootScene extends Phaser.Scene {
     }
     for (const cls of kHeroKoClasses) this.load.image(heroKoTextureKey(cls), `${import.meta.env.BASE_URL}assets/heroes/${cls.toLowerCase()}_ko.png`);
     for (const k of kSpiritTextures) this.load.image(spiritTextureKey(k === 'greater'), `${import.meta.env.BASE_URL}assets/heroes/spirit_${k}.png`);
-    for (const cls of ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon']) {
+    for (const cls of kHeroSpriteClasses) {   // every hero with a sprite has a face (the roster characters included)
       this.load.image(heroFaceKey(cls), `${import.meta.env.BASE_URL}assets/heroes/${cls.toLowerCase()}_face.webp`);
     }
     // Room tile sets: key cave_floor_a -> assets/env/cave/floor_a.png.
@@ -44,7 +44,7 @@ export class BootScene extends Phaser.Scene {
     for (const k of ['crystal_idle', 'crystal_ready', 'crystal_charge']) this.load.image(`npc_${k}`, `${import.meta.env.BASE_URL}assets/npc/${k}.png`);   // the teleport crystal's three states
     this.load.spritesheet('fx_group_heal', `${import.meta.env.BASE_URL}assets/fx/group_heal.png`, { frameWidth: 384, frameHeight: 415 });   // the Priestess's Healing Chorus, 8 frames left to right, top to bottom
     this.load.spritesheet('fx_arcane_bloom', `${import.meta.env.BASE_URL}assets/fx/arcane_bloom.png`, { frameWidth: 384, frameHeight: 430 });   // Arcane Bloom, 8 frames left to right, top to bottom
-    for (const e of [...kExecuteStrips, ...kShieldStrips, ...kTauntStrips, ...kSearingStrips, ...kArcaneStrips, ...kDiveStrips]) this.load.spritesheet(e.key, `${import.meta.env.BASE_URL}${e.file}`, { frameWidth: e.w, frameHeight: e.h });   // Execute: reticle, slash(es) and ground effect, base and Blade Dance
+    for (const e of [...kExecuteStrips, ...kShieldStrips, ...kTauntStrips, ...kSearingStrips, ...kArcaneStrips, ...kDiveStrips, ...kBasicClassFx.map((f) => f.strip)]) this.load.spritesheet(e.key, `${import.meta.env.BASE_URL}${e.file}`, { frameWidth: e.w, frameHeight: e.h });   // Execute: reticle, slash(es) and ground effect, base and Blade Dance
     for (const k of ['goblin_shop', 'anvil']) this.load.image(`npc_${k}`, `${import.meta.env.BASE_URL}assets/npc/${k}.png`);   // the gold goblin shopkeeper (an NPC, never an enemy) and her anvil
     for (const name of kEnemySpriteNames) {
       this.load.image(enemyTextureKey(name), `${import.meta.env.BASE_URL}assets/enemies/${name.toLowerCase()}_sprite.png`);

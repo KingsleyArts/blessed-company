@@ -16,6 +16,7 @@ Rows marked **DIRECTOR TO FILL** are facts only you know; nothing below was gues
 | Tool | Used for | Notes |
 |---|---|---|
 | Claude (Anthropic): Claude Code | code, tests, build and import scripts, review reports, design drafts | Agent and MCP configuration is pre-jam material and is declared, not hidden (CLAUDE.md). |
+| OpenAI Codex CLI (built-in image generation, ChatGPT plan) | the 20 roster character design sheets (Phase One), their idle and KO sprites and portraits, and the five shared basic-class VFX strips (Phase Two, Dec 9) | Every sprite and portrait is made from the director-approved sheet in `art/roster/work/`; prompts, raw images and logs are kept in `art/roster/assets/<id>/`. Finished by the repo's own tools (`tools/roster/roster_assets.py`, `tools/roster/roster_vfx.py`, `Assignments/Assignment_7/tools/`). Listed per file in the Asset Registry sheet of `art/roster/roster.xlsx`. |
 | **DIRECTOR TO FILL** | any image, audio or text tool used for the sprite sheet, music, names or store text | |
 
 ## Phaser build (Nov 19)

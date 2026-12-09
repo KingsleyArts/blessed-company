@@ -1,6 +1,6 @@
 // EssenceSidebar port (Core/EssenceSidebar.h): the in-run Essence upgrades, ranks per (character, stat).
 // Cost of the next rank = floor(baseCost * (1 + growth)^rank + 0.5), at least 1. Ranks apply as ModSource.Essence modifiers.
-import { EssenceConfig, defaultEssenceConfig, type EssenceStatDef } from './essenceConfig';
+import { EssenceConfig, defaultEssenceConfig, statAllowedFor, type EssenceStatDef } from './essenceConfig';
 import { ModSource, type StatResolver } from './statResolver';
 
 export const kBuyMax = -1;
@@ -130,7 +130,7 @@ export class EssenceSidebar {
     const d = this.cfg.find(stat);
     if (!d) return BuyRefusal.UnknownStat;
     const cls = this.chars[ch].className;
-    if (d.classes.length > 0 && !d.classes.includes(cls)) return BuyRefusal.NotAllowedForClass;
+    if (!statAllowedFor(d.classes, cls)) return BuyRefusal.NotAllowedForClass;
     const allowed = this.classAllowed.get(cls);
     if (allowed !== undefined && !allowed.includes(stat)) return BuyRefusal.NotAllowedForClass;
     if (!this.isUnlocked(stat)) return BuyRefusal.StatLocked;

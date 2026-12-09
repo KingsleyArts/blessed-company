@@ -16,3 +16,8 @@ CrushingBlow,12,CrushingBlow_1,OnCooldown,1,Brute (EnemyData ExtraAbilityIds); d
 CrushingStrike,14,CrushingStrike_1,OnCooldown,1,Goblin Champion (EnemyData ExtraAbilityIds); PLACEHOLDER draft: heavy single-target axe blow that replaces the next swing; 1.8 s cast (castTimes.ts) with the target locked at cast start; 1 s recovery after
 SweepingCleave,11,SweepingCleave_1,OnCooldown,1,Goblin Champion (EnemyData ExtraAbilityIds); PLACEHOLDER draft: wide axe sweep that hits every hero within the radius; 1.4 s windup (castTimes.ts); 0.8 s recovery after
 DragonDive,10,DragonDive_1|DragonDive_2,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,DRAFT: Dragoon active (docs/gdd.md); 1 s leap; untargetable in the air; not cast with no enemy to reach
+ShieldBrace,12,ShieldBrace_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Cast only with an enemy in reach.
+SoothingWave,16,SoothingWave_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Healing Chorus is 1.7 every 18 s.
+ManaBurst,10,ManaBurst_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Duration = radius in world units (one hex ring in hex mode).
+PinningShot,9,PinningShot_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Reach is the Archer's own reach.
+Backstab,8,Backstab_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Reach is one hex (melee).

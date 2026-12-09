@@ -1,0 +1,11 @@
+Id,Name,Text,Kind,Owner
+FighterSlash,Sword Slash,A steady swing of the arming sword.,attack,BasicFighter
+HealerMend,Mend,"A cast that heals the most hurt ally, or sends a mote of green light at an enemy when no one needs healing.",attack,BasicHealer
+SparkBolt,Spark Bolt,A ranged cast: an amethyst spark flies from the wand to the target.,attack,BasicCaster
+ArrowShot,Arrow Shot,A quick arrow from the shortbow.,attack,BasicArcher
+TwinDaggers,Twin Daggers,Fast cuts with both daggers.,attack,BasicRogue
+ShieldBrace,Shield Brace,"Braces behind the shield when an enemy is close, taking 30% less damage for 4 s.",ability,BasicFighter
+SoothingWave,Soothing Wave,A wave of green light heals every ally.,ability,BasicHealer
+ManaBurst,Mana Burst,"Bursts arcane force on the target, hitting it and every enemy next to it for 160% damage.",ability,BasicCaster
+PinningShot,Pinning Shot,A carefully aimed arrow at the weakest enemy in reach for 220% damage.,ability,BasicArcher
+Backstab,Backstab,Drives both daggers into the weakest enemy in reach for 250% damage.,ability,BasicRogue

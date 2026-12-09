@@ -4,6 +4,7 @@
 // were cut on Nov 19 and came back on Nov 30 (heroLevel.ts). Pure rules code: no Phaser imports.
 import { cardDef, cardRankLabel, cardRanked, cardText } from './cards';
 import type { ClassDataRow } from './dataTypes';
+import { basicClassLabel, characterById, passiveById, skillTextById } from './characters';
 import { StatId, type StatResolver } from './statResolver';
 
 /** Every hero on the Heroes screen, in display order. Barbarian and Summoner have no way to be obtained yet (shown locked). */
@@ -40,6 +41,9 @@ export interface HeroSheet {
   xp: { have: number; need: number; capped: boolean };
   stats: HeroStatLine[];
   skills: HeroSkill[];
+  /** Roster recruits (company roster): the Faith it costs to recruit this character (0 when owned or not a recruit) and whether it can be bought now. */
+  recruitCost?: number;
+  canRecruit?: boolean;
   /** Class upgrade: the two branches (shown locked from level 1 so the choice is a goal), the chosen one, and what it costs. */
   promotion: HeroPromotion;
 }
@@ -54,8 +58,11 @@ export interface HeroPromotion {
   canPromote: boolean;
 }
 
+/** Shown name: a roster character's name, "Priestess" for the Priest class, a basic class's display name, else the class. */
 export function heroLabel(className: string): string {
-  return className === 'Priest' ? 'Priestess' : className;
+  const c = characterById(className);
+  if (c) return c.Name;
+  return className === 'Priest' ? 'Priestess' : basicClassLabel(className) || className;
 }
 
 export function roleLabel(role: string): string {
@@ -111,7 +118,9 @@ const kSkillText: Record<string, [string, string]> = {
 
 export function skillOf(id: string, kind: HeroSkill['kind']): HeroSkill {
   const t = kSkillText[id];
-  return { id, name: t ? t[0] : id, text: t ? t[1] : '', kind };
+  if (t) return { id, name: t[0], text: t[1], kind };
+  const r = skillTextById(id) ?? passiveById(id);   // roster kits and passives carry their text in data (roster workbook)
+  return { id, name: r ? r.Name : id, text: r ? r.Text : '', kind };
 }
 
 /** The class's attack, its ability and any extra abilities (ClassData AutoActionId, AbilityId, ExtraAbilityIds). */
@@ -121,6 +130,7 @@ export function heroSkills(row: ClassDataRow): HeroSkill[] {
   if (row.AbilityId !== '') out.push(skillOf(row.AbilityId, 'ability'));
   for (const x of row.ExtraAbilityIds) if (x !== '') out.push(skillOf(x, 'ability'));
   if (row.PassiveId !== '') out.push(skillOf(row.PassiveId, 'passive'));
+  if (row.PersonalPassiveId) out.push(skillOf(row.PersonalPassiveId, 'passive'));   // a roster character's own passive
   return out;
 }
 

@@ -37,3 +37,15 @@ export const kDiveStrips: readonly ExecuteStrip[] = [
   s('dragoon_dive_impact', 106, 120, 6, 53.0, 60.0),
 ];
 export const kDiveStripByKey = new Map(kDiveStrips.map((e) => [e.key, e] as const));
+
+// Roster basic-class strips (Dec 9, Phase Two): one shared effect per class active ability, played once. 'self' on the caster, 'allies' at every living
+// ally's feet, 'target' on the enemy the ability hit first. The healer wave pivots at its ground ring (bottom centre); the rest centre on the frame.
+export interface BasicClassFx { ability: string; strip: ExecuteStrip; at: 'self' | 'allies' | 'target'; seconds: number; uuPerPx: number }
+export const kBasicClassFx: readonly BasicClassFx[] = [
+  { ability: 'ShieldBrace', strip: s('basic_fighter_brace', 95, 120, 6), at: 'self', seconds: 0.5, uuPerPx: 0.9 },
+  { ability: 'SoothingWave', strip: s('basic_healer_wave', 60, 110, 6, 30, 108), at: 'allies', seconds: 0.6, uuPerPx: 0.9 },
+  { ability: 'ManaBurst', strip: s('basic_caster_burst', 149, 150, 6), at: 'target', seconds: 0.45, uuPerPx: 1.2 },
+  { ability: 'PinningShot', strip: s('basic_archer_pin', 117, 110, 5), at: 'target', seconds: 0.4, uuPerPx: 0.9 },
+  { ability: 'Backstab', strip: s('basic_rogue_stab', 148, 120, 6), at: 'target', seconds: 0.35, uuPerPx: 0.9 },
+];
+export const kBasicClassFxByAbility = new Map(kBasicClassFx.map((e) => [e.ability, e] as const));

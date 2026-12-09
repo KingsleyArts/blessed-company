@@ -1,6 +1,7 @@
 // CastTimes.h port: the shipped cast-time and windup table (director, Nov 18). Core tests leave CombatConfig's tables empty
 // (instant actions); the combat scene calls installShippedCastTimes. ALL NUMBERS ARE PLACEHOLDERS to tune with the soak.
 import type { CombatConfig } from './combatSim';
+import { kBasicClasses } from './characters';
 
 export function installShippedCastTimes(cfg: CombatConfig): void {
   // Auto actions of the melee classes and enemies, by unit name: a short windup inside the attack-speed interval.
@@ -26,6 +27,12 @@ export function installShippedCastTimes(cfg: CombatConfig): void {
     // Goblin Champion (boss: eliteWindupFactor 1.5 stretches these, so Crushing Strike shows 1.8 s and Sweeping Cleave 1.5 s). DRAFT.
     ['CrushingStrike', 1.2], ['SweepingCleave', 1.0],
   ]);
+  // The five basic classes of the roster (data/BasicClassData.csv, from the roster workbook): windup, cast time and projectile by class id.
+  for (const k of kBasicClasses) {
+    if (k.AutoWindup > 0) cfg.autoWindups.set(k.Class, k.AutoWindup);
+    if (k.AutoCastTime > 0) cfg.autoCastTimes.set(k.Class, k.AutoCastTime);
+    if (k.Projectile && !cfg.projectileUnits.includes(k.Class)) cfg.projectileUnits.push(k.Class);
+  }
   // Recovery after a Champion swing ability lands: it cannot start its next swing for this long (seconds). DRAFT.
   cfg.abilityRecovery = new Map([['CrushingStrike', 1.0], ['SweepingCleave', 0.8]]);
 }

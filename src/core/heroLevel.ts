@@ -2,7 +2,7 @@
 // small flat growth. Until a hero is promoted (class upgrade, built later) the level stops at kLevelCapBase with XP banked; promotion lifts it to
 // kLevelCapPromoted. DRAFT numbers: tune with the soak (reports/temple-rework.md). Pure rules code.
 import type { CombatSim } from './combatSim';
-import { shippedEssenceConfig } from './essenceConfig';
+import { shippedEssenceConfig, statAllowedFor } from './essenceConfig';
 import type { MetaSave } from './metaSave';
 import { isPromoted, promotedBranch } from './promotion';
 import { ModKind, ModSource, StatId } from './statResolver';
@@ -78,7 +78,7 @@ export function unlockedStatBonuses(unlocked: readonly string[], className: stri
   if (n === 0) return out;
   for (const d of shippedEssenceConfig().stats) {
     if (d.tier < 1 || !unlocked.includes(d.name)) continue;
-    if (d.classes.length > 0 && !d.classes.includes(className)) continue;
+    if (!statAllowedFor(d.classes, className)) continue;
     out.push({ name: d.name, stat: d.stat, value: d.bonusPerRank * kStatRanksPerLevel * n });
   }
   return out;
