@@ -1404,7 +1404,7 @@ export class CombatSim {
     if (victim.summon) { this.retireSummon(victim, 'is destroyed'); return; }
     victim.alive = false;
     victim.hp = 0.0;
-    if (victim.enemy && this.buffFx.killHeal > 0.0) for (const a of this.units) if (!a.enemy && !a.summon && !a.removed && a.alive) a.hp = Math.min(this.maxHp(a), a.hp + this.buffFx.killHeal * this.maxHp(a));
+    if (victim.enemy && this.buffFx.killHeal > 0.0) for (const a of this.units) if (!a.enemy && !a.summon && !a.removed && a.alive) a.hp = Math.min(this.maxHp(a), a.hp + this.buffFx.killHeal * this.maxHp(victim));
     victim.castKind = CastKind.None;
     victim.target = kNoUnit;
     victim.tauntLeft = 0.0;

@@ -9,5 +9,5 @@ shield,Divine Shield,Defense,Shield,0.30,90,false,Every hero gains a shield for 
 guard,Warding Light,Defense,Guard,0.15,130,true,Damage taken is reduced.,
 regen,Gentle Mending,Sustain,Regen,0.015,1300,true,Party heals a little every second.,Amount is the share of max health per second
 healburst,Divine Healing,Sustain,GroupHeal,0.35,70,false,Every hero is healed at once.,instant; the old miracle
-killheal,Spoils of War,Sustain,KillHeal,0.03,600,true,Each enemy defeated heals the party a little.,Amount is the share of max health per kill
+killheal,Spoils of War,Sustain,KillHeal,0.15,150,true,Each enemy defeated heals the party for a share of its health.,Amount is the share of the dead enemy's max health healed to every hero (Dec 8: was a flat 3% of the hero's own health)
 lifesteal,Vampiric Edge,Sustain,Lifesteal,0.10,200,true,Party heals from the damage it deals.,

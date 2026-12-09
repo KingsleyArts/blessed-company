@@ -23,3 +23,23 @@ describe('group buffs', () => {
     expect(e.damage).toBeCloseTo(0.2 + 0.12, 6);
   });
 });
+
+describe('heal on kill', () => {
+  it('heals every hero for a share of the dead enemy\'s health, so bigger enemies heal more', async () => {
+    const { CombatSim } = await import('./combatSim');
+    const { data } = await import('./combatTestKit');
+    const { noBuffEffects } = await import('./buffs');
+    const heal = (enemy: string): number => {
+      const sim = new CombatSim(data, 5);
+      const w = sim.addPartyUnit('Warrior');
+      const e = sim.addEnemy(enemy, 1);
+      sim.startFight();
+      sim.setBuffEffects({ ...noBuffEffects(), killHeal: 0.15 });
+      sim.mutableUnit(w)!.hp = 10;
+      const u = sim.getUnit(e)!;
+      sim.dealDamage(w, e, sim.maxHp(u) * 5, 0);
+      return sim.getUnit(w)!.hp - 10;
+    };
+    expect(heal('Brute')).toBeGreaterThan(heal('Grunt') * 1.5);
+  });
+});

@@ -102,7 +102,7 @@ export function buffEffectText(o: BuffOffer): string {
     case 'Defense': return `+${Math.round(a)}% defense`;
     case 'Guard': return `-${pct} damage taken`;
     case 'Regen': return `${(a * 100).toFixed(1)}% health per second`;
-    case 'KillHeal': return `${(a * 100).toFixed(1)}% health per kill`;
+    case 'KillHeal': return `heals ${pct} of each kill's health`;
     case 'Lifesteal': return `${pct} lifesteal`;
     case 'Smite': return `${pct} of each enemy's health`;
     case 'Shield': return `absorbs ${pct} of max health`;
