@@ -5,7 +5,7 @@
 import { lround } from './cstd';
 import { EssenceSidebar, BuyRefusal, type BuyResult } from './essenceSidebar';
 import {
-  EnemyType, RoomType, findPath, rollPack, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, pruneFloor, withFloorSize,
+  EnemyType, RoomType, findPath, rollPack, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, pruneFloor, withFloorSize, emptyPack,
   type Config, type Dir, type EnemyPack, type FloorSize, type Floor, type Node,
 } from './floorGenerator';
 import { kChampionName } from './championConfig';
@@ -586,6 +586,29 @@ export class RunFlow {
   /** The potion belt: charges held; the sim spends them in a fight and the run manager writes back what is left. */
   getPotions(): number { return this.potions; }
   setPotions(n: number): void { this.potions = Math.min(this.cfg.potionMax, Math.max(0, Math.floor(n))); }
+  /** Testing: skips the start room's fight and walks into this floor's Shop (a neighbour of the start is made into one when the floor has none), with gems and gold to spend. */
+  debugEnterShop(): boolean {
+    if (!this.run.active || !this.shopMode) return false;
+    const nodes = this.run.floor.nodes;
+    let shop = nodes.find((n) => n.type === RoomType.Shop);
+    if (!shop) {
+      const start = nodes[this.run.currentNode];
+      shop = start.next.map((i) => nodes[i]).find((n) => n && !n.hasCrystal);
+      if (!shop) return false;
+      shop.type = RoomType.Shop;
+      shop.pack = emptyPack();
+      shop.hasReinforcements = false;
+      shop.reinforcements = emptyPack();
+    }
+    this.pendingFight = false;
+    this.markCleared(this.run.currentNode);
+    this.run.currentNode = shop.id;
+    revealNode(this.run.floor, shop.id);
+    this.enterCurrent();
+    this.gems += 40;
+    this.run.gold += 300;
+    return true;
+  }
   getGems(): number { return this.gems; }
   /** Adds gems (tests and the tuning menu). */
   grantGems(n: number): void { this.gems = Math.max(0, this.gems + Math.floor(n)); }

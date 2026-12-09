@@ -1665,6 +1665,11 @@ ${text}`);
       if (this.ui.paused) this.ui.togglePause();
       this.rm.armFloor10();
       this.rm.startNewRun();
+    } else if (which === 'Shop') {
+      // Debug: a run that starts inside a Shop room with gems and gold (never saved).
+      if (this.ui.paused) this.ui.togglePause();
+      this.rm.armShopRoom();
+      this.rm.startNewRun();
     } else if (which === 'Reset') {
       this.tuneValue = this.tuneDefaults();
       this.tuneTouched = true;
@@ -1776,7 +1781,7 @@ ${text}`);
     const w = cols > 1 ? area.w * 0.96 : Math.min(area.w * 0.9, Math.max(area.w * 0.6, 420));
     const rowH = Math.max(18, area.h * 0.075);
     const pad = rowH * 0.5;
-    const h = pad + rowH * 1.2 + rowH * 1.1 + (units ? rowH * 2.1 : 0) + perCol * rowH * 1.15 + rowH * 1.4 + rowH * 1.4 + rowH * 1.2 + rowH + pad;
+    const h = pad + rowH * 1.2 + rowH * 1.1 + (units ? rowH * 2.1 : 0) + perCol * rowH * 1.15 + rowH * 1.4 + rowH * 1.4 + rowH * 1.5 + rowH * 1.2 + rowH + pad;
     const panel = new Rect(area.x + (area.w - w) / 2, area.y + Math.max(0, (area.h - h) / 2), w, Math.min(h, area.h));
     box(this.g, panel, lin(0.03, 0.03, 0.05), 1);
     outline(this.g, panel, lin(1, 0.82, 0.35), 2);
@@ -1813,7 +1818,7 @@ ${text}`);
     const btn = rowH * 0.95;
     const lineH = rowH * 1.15;
     // The rows scroll inside the frame when they do not all fit; the action buttons below them stay fixed at the panel's foot.
-    const footH = rowH * 4.2 + pad * 1.1;
+    const footH = rowH * 5.3 + pad * 1.1;
     const footTop = panel.bottom() - pad - footH;
     const vis = Math.max(1, Math.floor((footTop - rowH * 0.2 - top) / lineH));
     const scrolling = perCol > vis;
@@ -1882,7 +1887,11 @@ ${text}`);
     this.frame(f10, lin(0.2, 0.08, 0.04), 0.97, f10.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('tu.f10', 'Start a run on floor 10 vs the Goblin Champion (debug loadout, no rewards or save)', f10, kBaseFontPx * 1.1 * S, lin(1, 0.85, 0.6));
     this.hit(f10, 3, () => this.tuneClick('Floor10'));
-    const hint = new Rect(panel.x + pad, f10.bottom() + pad * 0.3, panel.w - 2 * pad, rowH * 0.9);
+    const shopBtn = new Rect(panel.x + pad, f10.bottom() + pad * 0.4, panel.w - 2 * pad, rowH * 1.1);
+    this.frame(shopBtn, lin(0.2, 0.16, 0.04), 0.97, shopBtn.contains(this.mouse.x, this.mouse.y), false);
+    this.texts.centered('tu.shop', 'Start a run inside a Shop room (40 gems, 300 gold, no save)', shopBtn, kBaseFontPx * 1.1 * S, lin(1, 0.9, 0.5));
+    this.hit(shopBtn, 3, () => this.tuneClick('Shop'));
+    const hint = new Rect(panel.x + pad, shopBtn.bottom() + pad * 0.3, panel.w - 2 * pad, rowH * 0.9);
     this.texts.fit('tu.hint', this.tuneTab === 0 ? 'Hero numbers are base values (no gear, essence or blessings, before defense). Saved until Reset tuning.' : 'Changes are saved on this device until Reset tuning, which restores the shipped numbers.', hint, kBaseFontPx * S, kTextDim);
   }
 }

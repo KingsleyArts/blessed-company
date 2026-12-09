@@ -304,6 +304,10 @@ export class RunManager {
   }
   /** The loadout of the Floor 10 debug run in progress (or the last one until the next run starts); undefined for a normal run. Such a run earns no rewards and is never saved. */
   getDebugRun(): Floor10Loadout | undefined { return this.debugRun; }
+  /** Testing builds: the next run skips the first fight and starts inside a Shop room with gems and gold (never saved). */
+  armShopRoom(): void { this.armedShop = true; this.nextRun = { startFloor: 1, priest: false }; }
+  private armedShop = false;
+  private shopDebugRun = false;
   private newFlow(): RunFlow {
     const f = new RunFlow();
     f.config().championBoss = true;   // floor 10's boss room holds the Goblin Champion
@@ -922,6 +926,28 @@ export class RunManager {
     this.despawnedParty.clear();
     this.resetBuffs(seed);
     if (!this.debugRun && this.opts.cards) for (let i = 0; i < sanctumRank(this.meta, 'Opening'); ++i) this.flow.grantPick(0);   // Sanctum: Opening Blessing
+    this.shopDebugRun = false;
+    if (this.armedShop) {
+      this.armedShop = false;
+      if (this.flow.debugEnterShop()) {
+        this.shopDebugRun = true;
+        const sim = new CombatSim(this.data, 1n, this.combatConfig());   // the party stands in the shop with no fight
+        this.entryDoor = -1;
+        sim.setPartyEntry(-1);
+        for (const c of this.flow.getRun().party) sim.addPartyUnit(c);
+        this.sim = sim;
+        ++this.fightSerial;
+        this.staged = false;
+        this.finishHandled = true;
+        this.inFirstFight = false;
+        this.pushEssenceToSim();
+        this.syncMeta();
+        this.notify(RunChange.RunStarted);
+        this.notify(RunChange.MapChanged);
+        this.notify(RunChange.RoomChanged);
+        return true;
+      }
+    }
     this.syncMeta();
     this.notify(RunChange.RunStarted);
     this.notify(RunChange.MapChanged);
@@ -937,7 +963,7 @@ export class RunManager {
 
   /** Saves the run as it stands. Only called at safe moments: run or floor start, a room entered without a fight, a fight won. */
   private takeRunSave(withUnits: boolean): void {
-    if (!this.flow.active() || this.debugRun) return;   // a debug run is never saved
+    if (!this.flow.active() || this.debugRun || this.shopDebugRun) return;   // a debug run is never saved
     const units = [];
     if (withUnits && this.sim) {
       for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) units.push({ name: u.name, hp: u.hp, alive: u.alive });

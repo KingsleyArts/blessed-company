@@ -161,3 +161,16 @@ describe('the teleport crystal', () => {
     expect(flow.getRun().floorNumber).toBe(floor + 1);
   });
 });
+
+describe('tuning menu: start inside a Shop room', () => {
+  it('skips the first fight, opens the shop with gems and gold, and is never saved', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ shop: true }));
+    rm.armShopRoom();
+    rm.startNewRun();
+    expect(rm.inShop()).toBe(true);
+    expect(rm.shopOpen()).toBe(true);
+    expect(rm.getFlow().getGems()).toBeGreaterThan(0);
+    expect(rm.getFlow().fightPending()).toBe(false);
+    expect(rm.getRunSave()).toBeUndefined();
+  });
+});
