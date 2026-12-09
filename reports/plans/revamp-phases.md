@@ -72,7 +72,8 @@ Director Dec 7: rooms are framed like Hades. Each door shows the reward behind i
 - Auto removed (director Dec 8): the Auto button and its three mode buttons are gone from the HUD. Heroes cast their abilities automatically from the start (`autoActives` always on in the run; a tap on an ability still casts it). Every combat room pauses for placement and Start Fight begins it. `RunManager.setAuto` stays only as the headless room-walking driver for tests.
 - Bystander swings removed (director Dec 8): an old Frontline rule let a hero hit any enemy in reach while its own target was out of reach (a Warrior walked at a Brute, then hit the Archer). In hex mode a unit only ever attacks its own target.
 - Wall row (director Dec 8): entering from the top or bottom, the party zone gains one more row against that wall (centre 30 units inside it, `kWallRowGap`, placeholder). The row exists on both walls in the room grid so units can walk there; enemies still spawn on the old rows, and side entries are unchanged.
-- Still to do: attack-slot cap, event re-targeting, role-based target priority, unit abilities firing automatically, retuning for the harder opening.
+- Attack-slot cap DROPPED (director Dec 8): hex adjacency already limits melee to 6 around a target, and the intent lines show ganging up at placement, so being ganged up on is a placement skill. Reconsider only if play shows enemies stacking on a backline unit.
+- Still to do: event re-targeting, role-based target priority, unit abilities firing automatically, retuning for the harder opening.
 
 ## Not scheduled
 Story reduction, more dungeons and difficulty settings, rest of meta progression, goddess theme, and the 3D/Unity engine checkpoint (course releases 2026-12-22) are decided or opened separately. The checkpoint should happen before Phase 6.
