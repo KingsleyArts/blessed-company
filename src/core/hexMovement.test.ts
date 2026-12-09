@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { CombatSim, FightState, defaultCombatConfig, kHexSpacing, type CombatConfig } from './combatSim';
 import { data } from './combatTestKit';
+import { StatId } from './statResolver';
 import { hexCenter, hexDistance, hexKey, worldToHex } from './hexGrid';
 
 const hexCfg = (over: (c: CombatConfig) => void = () => undefined): CombatConfig => {
@@ -124,5 +125,41 @@ describe('hex movement', () => {
     }
     for (let i = 0; i < 30; ++i) { s.mutableUnit(w)!.target = far; s.step(); }
     expect(s.getUnit(near)!.hp).toBe(nearHp);
+  });
+
+  it('a unit boxed out of its target gives it up after a moment and takes another', () => {
+    const s = new CombatSim(data, 1, hexCfg());
+    const w = s.addPartyUnit('Warrior');
+    const far = s.addEnemy('Brute', 1);
+    const ring = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]].map(([q, r]) => {
+      const g = s.addEnemy('Grunt', 1);
+      at(s, g, q, r);
+      s.mutableUnit(g)!.moveSpeed = 0;
+      s.mutableUnit(g)!.stats.setBase(StatId.Damage, 0);   // they only block
+      return g;
+    });
+    s.mutableUnit(far)!.moveSpeed = 0;
+    at(s, far, 0, 0);
+    at(s, w, -6, 0);
+    s.startFight();
+    s.mutableUnit(w)!.target = far;   // locked on the Brute in the middle of the ring
+    let gaveUp = -1;
+    for (let i = 0; i < 30 * 8; ++i) {
+      s.step();
+      const t = s.getUnit(w)!.target;
+      if (t !== far && t !== -1 && gaveUp < 0) gaveUp = s.getTime();
+    }
+    expect(gaveUp).toBeGreaterThan(0.9);   // not at once: a second of being boxed out first
+    expect(ring).toContain(s.getUnit(w)!.target);
+  });
+
+  it('a card that widens an area ability adds a whole hex in hex mode', () => {
+    const s = new CombatSim(data, 1, hexCfg());
+    const m = s.addPartyUnit('Mage');
+    s.addEnemy('Grunt', 1);
+    s.startFight();
+    const plain = s.areaRadiusOf('ArcaneBloom');
+    s.setCards(m, ['wide_bloom']);
+    expect(s.areaRadiusOf('ArcaneBloom')).toBeCloseTo(plain + kHexSpacing * 1.001, 3);
   });
 });

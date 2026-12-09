@@ -25,6 +25,8 @@ const DBL_MAX = Number.MAX_VALUE;
 
 /** Hex movement (director Dec 8): the distance between the centres of two neighbouring hexes. */
 export const kHexSpacing = kHexSize * Math.sqrt(3);
+/** Hex mode: seconds a unit may be boxed out of its target before it gives that target up. */
+const kStuckGiveUpSeconds = 1.0;
 /** Reach in whole hexes for the units that shoot from a distance; any other unit reaches 1 (adjacent). Heroes 3 and the Shaman 2 (director Dec 8); the Archer is a placeholder at 3. The testing menu changes each (CombatConfig.hexRange). */
 /** Hex mode: area radius in whole hexes by ability id (a hex ring around the centre; anything not listed is 1). The testing menu changes each (CombatConfig.abilityHexRadius). Director Dec 8. */
 export const kDefaultAbilityHexRadius: Readonly<Record<string, number>> = { SweepingCleave: 2 };
@@ -438,6 +440,10 @@ export class Unit {
 
   target: UnitId = kNoUnit;
   hasGoal = false;
+  /** Hex mode: how long the unit has had a target it cannot get to (no free hex to attack it from), and the target it gave up on until blockedUntil. */
+  stuckFor = 0;
+  blockedTarget: UnitId = kNoUnit;
+  blockedUntil = 0;
   goalX = 0;
   goalY = 0;
   goalTimer = 0;
@@ -927,6 +933,9 @@ export class CombatSim {
     u.castKind = CastKind.None;
     u.castLeft = 0.0;
     u.hexStepLeft = 0.0;
+    u.stuckFor = 0.0;
+    u.blockedTarget = kNoUnit;
+    u.blockedUntil = 0.0;
     u.tauntLeft = 0.0;
     u.tauntEnemiesLeft = 0.0;
     u.dmgReduction = u.dmgReductionLeft = 0.0;
@@ -1635,11 +1644,17 @@ export class CombatSim {
   private later(seconds: number, run: () => void): void { this.delayed.push({ at: this.time + seconds, run }); }
   /** An area ability's base radius: hex mode, a whole number of hexes (a hair over that many spacings, exact for units on hex centres); the old mode, the effect row's Duration column else areaRadius. */
   private baseRadius(abilityId: string, eff?: { Duration: number }): number {
-    if (this.cfg.hexMovement) {
-      const n = Math.max(1, Math.round(this.cfg.abilityHexRadius.get(abilityId) ?? kDefaultAbilityHexRadius[abilityId] ?? 1));
-      return n * kHexSpacing * 1.001;
-    }
+    if (this.cfg.hexMovement) return this.hexRadiusOf(abilityId, 0);
     return eff && eff.Duration > 0 ? eff.Duration : this.cfg.areaRadius;
+  }
+  private hexRadiusOf(abilityId: string, extraHexes: number): number {
+    const n = Math.max(1, Math.round(this.cfg.abilityHexRadius.get(abilityId) ?? kDefaultAbilityHexRadius[abilityId] ?? 1));
+    return (n + extraHexes) * kHexSpacing * 1.001;
+  }
+  /** The radius with a card's widening multiplier applied. A multiplier is a fraction of a hex ring, so in hex mode any widening (above 1) adds one whole hex of radius instead (a x1.3 or x1.5 on one hex would otherwise reach no new hexes). */
+  private scaledRadius(abilityId: string, eff: { Duration: number } | undefined, mult: number): number {
+    if (this.cfg.hexMovement) return this.hexRadiusOf(abilityId, mult > 1.0 + 1e-9 ? 1 : 0);
+    return this.baseRadius(abilityId, eff) * mult;
   }
   private areaMult(u: Unit, abilityId: string): number {
     if (!this.cardsOn) return 1.0;
@@ -1795,7 +1810,7 @@ export class CombatSim {
       if (c.has('overcharged_momentum')) { u.momentumStacks = 0; u.momentumTarget = kNoUnit; }
       if (c.has('mana_surge')) u.surgeShots = N.surgeShots;
       if (!p || !eff) return;
-      const r = this.baseRadius('ArcaneBloom', eff) * (c.has('wide_bloom') ? 1.0 + (N.wideRadius - 1.0) * this.rk(u, 'wide_bloom') : 1.0);
+      const r = this.scaledRadius('ArcaneBloom', eff, c.has('wide_bloom') ? 1.0 + (N.wideRadius - 1.0) * this.rk(u, 'wide_bloom') : 1.0);
       if (c.has('lingering_bloom')) this.fields.push({ x: p.x, y: p.y, r, left: N.lingerSeconds, acc: 0, src: u.id, scale: eff.Value * this.abilityPower('ArcaneBloom') * N.lingerFraction * this.rk(u, 'lingering_bloom'), heal: false });
       if (c.has('mending_bloom')) this.fields.push({ x: p.x, y: p.y, r, left: N.mendingSeconds, acc: 0, src: u.id, scale: N.mendingFraction * this.rk(u, 'mending_bloom'), heal: true });
       if (c.has('twin_bloom')) {
@@ -2070,8 +2085,12 @@ export class CombatSim {
     return out;
   }
   private updateTarget(u: Unit): void {
-    const foes = this.foes(u);
+    let foes = this.foes(u);
     if (foes.length === 0) { u.target = kNoUnit; return; }
+    if (u.blockedTarget !== kNoUnit && this.time < u.blockedUntil) {   // a target it could not reach: skip it for a while unless it is the only one
+      const rest = foes.filter((f) => f.id !== u.blockedTarget);
+      if (rest.length) foes = rest;
+    }
     if (u.enemy) {
       // Warrior Taunt: while a party unit's taunt is active, every enemy must target it (closest of several).
       const taunters = foes.filter((f) => f.tauntEnemiesLeft > 0.0);
@@ -2283,7 +2302,7 @@ export class CombatSim {
     return g === undefined;
   }
   /** The first hex of the shortest walk (round the other units) to a hex where the unit would stay put; undefined to stay. */
-  private hexNextStep(u: Unit): Hex | undefined {
+  private hexNextStep(u: Unit): Hex | undefined | null {
     const room = this.hexRoom(), here = worldToHex(u.x, u.y);
     if (this.holdsAtHex(u, here)) return undefined;
     const taken = this.hexTaken(u);
@@ -2312,7 +2331,7 @@ export class CombatSim {
       const c = hexCenter(n), d = hypot(c.x - tgt.x, c.y - tgt.y);
       if (d < bd) { bd = d; best = n; }
     }
-    return best;
+    return best ?? null;   // null: boxed out, no way closer to the target
   }
   private updateHexMovement(u: Unit): void {
     if (u.hexStepLeft > 0.0) {
@@ -2334,6 +2353,18 @@ export class CombatSim {
     if (u.goalTimer > 0.0) return;
     u.goalTimer = this.cfg.goalInterval;
     const next = this.hexNextStep(u);
+    if (next === null) {
+      // Boxed out of its target (every hex it could attack from is taken, or it is walled in): after a second give the target up and pick another.
+      u.stuckFor += this.cfg.goalInterval;
+      if (u.stuckFor >= kStuckGiveUpSeconds && u.target !== kNoUnit) {
+        u.blockedTarget = u.target;
+        u.blockedUntil = this.time + kStuckGiveUpSeconds * 3.0;
+        u.target = kNoUnit;
+        u.stuckFor = 0.0;
+      }
+      return;
+    }
+    u.stuckFor = 0.0;
     if (!next) return;
     const from = hexCenter(worldToHex(u.x, u.y)), to = hexCenter(next);
     const slow = u.slowLeft > 0.0 ? 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction) : 1.0;
@@ -2810,13 +2841,13 @@ export class CombatSim {
     }
     if (sel === 'AreaAroundDiveTarget') {   // centred on the stored dive target (where it fell, if it died); the target itself is not hit again
       if (this.landingUnit !== u.id) return [];
-      const radius = this.baseRadius(eff.AbilityId, eff) * this.areaMult(u, eff.AbilityId);
+      const radius = this.scaledRadius(eff.AbilityId, eff, this.areaMult(u, eff.AbilityId));
       return foes.filter((f) => f.id !== u.diveTarget && !f.removed && hypot(f.x - u.diveX, f.y - u.diveY) <= radius);
     }
     if (sel === 'AreaAtPoint') {
       // Arcane Bloom: every enemy within the radius (Duration column) of a point on the ground. The player picks the point (groundPoint); on Auto the caster
       // aims at the enemy in Range that has the most enemies around it.
-      const radius = this.baseRadius(eff.AbilityId, eff) * this.areaMult(u, eff.AbilityId);
+      const radius = this.scaledRadius(eff.AbilityId, eff, this.areaMult(u, eff.AbilityId));
       let p = this.groundPoint;
       if (!p) {
         let bestN = 0;
@@ -2834,7 +2865,7 @@ export class CombatSim {
     }
     if (sel === 'AreaAroundSelf') {
       // Warrior Cleave: every enemy within a radius of the CASTER (the effect row's Duration; <= 0 falls back to areaRadius).
-      const radius = this.baseRadius(eff.AbilityId, eff) * this.areaMult(u, eff.AbilityId);
+      const radius = this.scaledRadius(eff.AbilityId, eff, this.areaMult(u, eff.AbilityId));
       return foes.filter((f) => dist(u, f) <= radius);
     }
     if (sel === 'CurrentTarget') {
@@ -3123,7 +3154,7 @@ export class CombatSim {
   /** The radius an area ability covers around its caster (the first effect's Duration column, else the shared area radius): the HUD draws it as a telegraph. */
   areaRadiusOf(abilityId: string): number {
     const e = this.sortedEffects(abilityId)[0];
-    return this.baseRadius(abilityId, e) * (this.cardsOn && abilityId === 'ArcaneBloom' && this.units.some((o) => !o.enemy && o.cards.has('wide_bloom')) ? 1.0 + (N.wideRadius - 1.0) * this.bestRk('wide_bloom') : 1.0);
+    return this.scaledRadius(abilityId, e, this.cardsOn && abilityId === 'ArcaneBloom' && this.units.some((o) => !o.enemy && o.cards.has('wide_bloom')) ? 1.0 + (N.wideRadius - 1.0) * this.bestRk('wide_bloom') : 1.0);
   }
 
   // ------------------------------------------------------------------ boss phases (Goblin Champion)
