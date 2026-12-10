@@ -74,6 +74,7 @@ export class MeterView {
   /** The meter version last written into those elements. */
   private filled = -1;
   private when: HTMLElement | undefined;
+  private handle: HTMLButtonElement | undefined;
   private slots: { face: HTMLImageElement; fill: HTMLDivElement; num: HTMLDivElement }[] = [];
 
   constructor(private readonly root: HTMLElement, private readonly meter: CombatMeter, private readonly nameOf: (hero: string) => string) {
@@ -82,8 +83,9 @@ export class MeterView {
     document.head.appendChild(s);
   }
 
-  /** Called every frame: places the tab at the right edge of `area`; rebuilds only when the tab, open state or hero count changed. */
-  sync(visible: boolean, area: Area): void {
+  /** Called every frame: places the tab against `rightX` (the room's right edge, or the hero panel's left edge while it is open), near the
+   *  top of `area`; rebuilds only when the tab, open state or hero count changed. */
+  sync(visible: boolean, area: Area, rightX = area.x + area.w): void {
     if (!visible) { this.drop(); return; }
     if (!this.box) {
       this.box = document.createElement('div');
@@ -91,7 +93,7 @@ export class MeterView {
       this.root.appendChild(this.box);
       this.builtKey = '';
     }
-    this.box.style.right = `${Math.max(0, window.innerWidth - (area.x + area.w))}px`;
+    this.box.style.right = `${Math.max(0, window.innerWidth - rightX)}px`;
     this.box.style.top = `${area.y + Math.round(area.h * 0.12)}px`;
     // Elements are rebuilt only when the layout changes; live numbers are written into them in place, so a button is never swapped out
     // from under a press during a fight.
@@ -130,6 +132,7 @@ export class MeterView {
     word.textContent = 'Meter';
     handle.appendChild(word);
     handle.addEventListener('click', (ev) => { ev.stopPropagation(); this.open = !this.open; this.builtKey = ''; });
+    this.handle = handle;
     box.appendChild(handle);
     if (!this.open) return;
 
@@ -190,9 +193,15 @@ export class MeterView {
     box.appendChild(panel);
   }
 
+  /** Screen y just under the Meter handle (where the next side tab goes), or undefined while it is not shown. */
+  handleBottom(): number | undefined {
+    return this.box && this.handle ? this.handle.getBoundingClientRect().bottom : undefined;
+  }
+
   private drop(): void {
     this.box?.remove();
     this.box = undefined;
+    this.handle = undefined;
     this.builtKey = '';
   }
 }

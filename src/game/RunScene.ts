@@ -19,6 +19,7 @@ import { TipTracker, type TipContext } from '../core/helpTips';
 import { HelpTipView } from '../ui/helpTipView';
 import { CoachView } from '../ui/coachView';
 import { MeterView } from '../ui/meterView';
+import { HeroTabView } from '../ui/heroTabView';
 import { CombatMeter } from '../core/combatMeter';
 import { SlotStore, defaultSlotName, kSlotCount, kSlotsPerPage, type SlotInfo } from './saveSlots';
 import { Music } from './music';
@@ -45,6 +46,7 @@ export class RunScene extends Phaser.Scene {
   private coach!: CoachView;
   private readonly meter = new CombatMeter();
   private meterView!: MeterView;
+  private heroTab!: HeroTabView;
   private params!: Params;
   private store!: SlotStore;
   /** Play time not yet written to the slot card (seconds), and when it was last written. */
@@ -86,6 +88,7 @@ export class RunScene extends Phaser.Scene {
     this.overlay = new Overlay(document.getElementById('ui-root')!);
     this.coach = new CoachView(document.getElementById('ui-root')!, () => this.rm.tutorialRetry());
     this.meterView = new MeterView(document.getElementById('ui-root')!, this.meter, heroLabel);
+    this.heroTab = new HeroTabView(document.getElementById('ui-root')!, () => this.hud.toggleHeroInfo());
     this.tips = new HelpTipView(document.getElementById('ui-root')!, new TipTracker(loadDismissedTips()), saveDismissedTips);
     this.applyCamera();
     this.registry.events.on('changedata-dpr', () => this.applyCamera());
@@ -386,7 +389,12 @@ export class RunScene extends Phaser.Scene {
     this.tips.sync(this.tipContext());
     this.coach.sync(this.rm.isTutorialRun() ? this.rm.tutorialView() : undefined, this.overlay.isOpen() || covered || this.hud.ui.paused, area);
     this.meter.watch(this.rm.getSim());
-    this.meterView.sync(!covered && !this.overlay.isOpen() && this.rm.getFlow().active(), area);
+    // The side tabs (Meter, then Heroes) sit on the room's right edge, or on the hero panel's left edge while it is open.
+    const sideTabs = !covered && !this.overlay.isOpen() && this.rm.getFlow().active();
+    const heroesOpen = this.hud.heroInfoShown();
+    const tabRight = heroesOpen ? this.hud.layout.essence.x : area.x + area.w;
+    this.meterView.sync(sideTabs, area, tabRight);
+    this.heroTab.sync(sideTabs, tabRight, (this.meterView.handleBottom() ?? area.y + area.h * 0.12) + 8, heroesOpen);
     const run = this.rm.getFlow().getRun();
     this.music.update(this.rm.getFlow().active(), run.floorNumber);
     this.unitTexts.end();

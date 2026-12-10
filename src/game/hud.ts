@@ -898,10 +898,18 @@ export class Hud {
   }
 
   // ------------------------------------------------------------------------------------------ hero info pop-up
-  /** Beta: hero info is compact. The portraits and ability buttons at the bottom are always there; tapping a portrait opens the full panel
-   *  (skills, gear, cards or Essence stats) over the right side of the room, and a tap outside it, its X or Escape closes it. */
+  /** Hero info (director, Dec 9): a side panel over the right of the room, like the combat meter. It opens from the Heroes tab on the right
+   *  edge (RunScene's HeroTabView) or a tap on a portrait, and stays open while the room is played; the tab, its X or Escape closes it.
+   *  Tabs along its bottom switch between the heroes. */
   private heroInfoOpen = false;
   private closeHeroInfo(): void { this.heroInfoOpen = false; }
+  /** True while the hero panel is on screen. */
+  heroInfoShown(): boolean { return this.heroInfoOpen && this.snap.runActive; }
+  toggleHeroInfo(): void {
+    if (this.heroInfoOpen) { this.closeHeroInfo(); return; }
+    this.heroInfoOpen = true;
+    this.sideDirty = true;
+  }
 
   private drawHeroInfo(L: Layout, S: number): void {
     if (!this.heroInfoOpen || !this.snap.runActive) {
@@ -910,14 +918,36 @@ export class Hud {
       this.essLayout = undefined;
       return;
     }
-    this.hit(this.layout.roomArea, 0.1, () => this.closeHeroInfo());
-    this.hit(L.essence, 0.5, () => undefined);   // a tap on the panel itself keeps it open
-    if (this.rm.cardsEnabled()) this.drawHeroPanel(L, S); else this.drawEssence(L, S);
-    const R = new Rect(L.essence.right() - 26 * S, L.essence.y + 6 * S, 20 * S, 20 * S);
+    this.hit(L.essence, 0.5, () => undefined);   // taps on the panel stay on the panel
+    const tabH = 60 * S, tabGap = 4 * S;
+    const P = new Rect(L.essence.x, L.essence.y, L.essence.w, L.essence.h - tabH - tabGap);
+    const LP: Layout = { ...L, essence: P };
+    if (this.rm.cardsEnabled()) this.drawHeroPanel(LP, S); else this.drawEssence(LP, S);
+    this.drawHeroTabs(new Rect(P.x, P.bottom() + tabGap, P.w, tabH), S);
+    const R = new Rect(P.right() - 26 * S, P.y + 6 * S, 20 * S, 20 * S);
     const hover = R.contains(this.mouse.x, this.mouse.y);
     plate(this.gTop, R, S, kHud.well, { edge: hover ? kHud.goldLit : kHud.gold, radius: 5 * S, sheen: 0 });
     this.gTop.lineStyle(Math.max(1.5, 2 * S), 0xf1ece4, 1).lineBetween(R.x + 6 * S, R.y + 6 * S, R.right() - 6 * S, R.bottom() - 6 * S).lineBetween(R.x + 6 * S, R.bottom() - 6 * S, R.right() - 6 * S, R.y + 6 * S);
     this.hit(R, 4, () => this.closeHeroInfo());
+  }
+
+  /** One tab per hero along the bottom of the hero panel: the face, gold-edged on the hero shown, greyed when knocked out. */
+  private drawHeroTabs(T: Rect, S: number): void {
+    const party = this.side && this.side.valid ? this.side.party : [];
+    const n = party.length;
+    if (n === 0) return;
+    const gap = 4 * S, w = (T.w - gap * (n - 1)) / n;
+    party.forEach((m, i) => {
+      const R = new Rect(T.x + i * (w + gap), T.y, w, T.h);
+      const on = i === this.ui.selected;
+      const hover = R.contains(this.mouse.x, this.mouse.y);
+      plate(this.g, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : hover ? kHud.gold : kHud.steel, radius: 5 * S, sheen: on ? 0.08 : 0.02 });
+      const fs = Math.min(R.h - 8 * S, R.w - 8 * S);
+      const F = new Rect(R.x + (R.w - fs) / 2, R.y + (R.h - fs) / 2, fs, fs);
+      if (!this.face(`ht${i}`, m.className, F, !m.alive)) this.texts.centered(`ht.l${i}`, displayName(m.className).slice(0, 1), F, fs * 0.6, kTextLight, 1, true);
+      else this.hideText(`ht.l${i}`);
+      this.hit(R, 3, () => { this.ui.select(i, n); this.sideDirty = true; });
+    });
   }
 
   // ------------------------------------------------------------------------------------------ Essence menu
