@@ -276,8 +276,16 @@ const kCss = `
 .pt-slot .req { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 0.72em; color: #d6cbbd; }
 .nb-wrap { display: flex; flex-direction: column; gap: 0.5em; margin-bottom: 0.8em; font-size: clamp(12px, 2.3vh, 19px); }
 .nb-flash { padding: 0.45em 0.8em; color: #1c3a1e; background: linear-gradient(180deg, #d9f5c8, #a9dc93); border: 1px solid #e8ffd8; border-radius: 4px; }
+.tp-root > .nb-pop { position: absolute; z-index: 40; top: clamp(6px, 2vh, 18px); left: 50%; transform: translateX(-50%); width: min(620px, 94vw);
+  font-size: clamp(12px, 2.3vh, 19px); filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.6)); }
+.tp-root > .nb-pop.fresh { animation: nb-pop-in 0.22s ease-out; }
+.tp-root > .nb-pop.folded { width: auto; }
+@keyframes nb-pop-in { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.nb-pop .nb-train { position: relative; }
+.nb-hide { position: absolute; top: 0.5em; right: 0.6em; font-size: 0.8em; padding: 0.15em 0.7em; cursor: pointer; color: #f3ecdf; background: rgba(40, 22, 58, 0.95); border: 1px solid var(--gold-dim); border-radius: 3px; }
+.nb-unfold { font-size: 0.9em; padding: 0.3em 1em; cursor: pointer; color: #2a1608; background: linear-gradient(180deg, #f6dc94, #d9ae4f); border: 1px solid #fbe3a0; border-radius: 0 0 6px 6px; }
 .nb-train { padding: 0.7em 0.9em; background: rgba(60, 34, 86, 0.95); border: 1.5px solid var(--gold); border-radius: 4px; }
-.nb-train h3 { margin: 0 0 0.3em; font-style: italic; font-weight: 400; color: #fbf3df; font-size: 1.3em; }
+.nb-train h3 { margin: 0 4.5em 0.3em 0; font-style: italic; font-weight: 400; color: #fbf3df; font-size: 1.3em; }
 .nb-train p { margin: 0 0 0.6em; color: #e8dcc6; line-height: 1.3; }
 .nb-btns { display: flex; gap: 0.6em; flex-wrap: wrap; }
 .nb-steps { margin: 0 0 0.6em; padding-left: 1.4em; color: #e8dcc6; line-height: 1.45; }
@@ -526,6 +534,8 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   if (!wide) foot.appendChild(goButton(a, stage(v) !== 2 || ready2(v), goLabel(v)));
 
   root.append(head, nav, panel, foot);
+  const pop = trainingPopup(v, a);
+  if (pop) root.appendChild(pop);
   const settle = (): void => {
     if (v.wasWide === wide) return;
     void root.offsetWidth;   // lay out the old layout first, so the change animates
@@ -552,11 +562,29 @@ const kNoticeText: Record<string, string> = {
   slot4: 'A fourth party slot is open for good. Bring four heroes on every expedition from now on.',
 };
 
-/** The Training welcome card (before Training is done), saved notices, and the last action's feedback, over every tab. */
-function officeBanners(v: TempleView, a: TempleActions): HTMLElement | undefined {
+/** The Training card floats over the Office as a pop-up (director Dec 10) instead of pushing the page down. Hide folds it into a small
+ *  tab at the top that brings it back; the choice lasts until the Training changes (UI state only, not saved). */
+let trainPopHidden = 0;
+/** The Training card last drawn (the Office redraws after every action: the card slides in only when it first appears). */
+let trainPopShown = 0;
+function popWrap(card: HTMLElement, stage: number, redraw: () => void): HTMLElement {
+  const wrap = el('div', `nb-pop${trainPopShown === stage ? '' : ' fresh'}`);
+  trainPopShown = stage;
+  if (trainPopHidden === stage) {
+    wrap.classList.add('folded');
+    wrap.appendChild(btn('nb-unfold', () => { trainPopHidden = 0; redraw(); }, stage === 2 ? 'Training 2: show the steps' : 'Training: show'));
+    return wrap;
+  }
+  const hide = btn('nb-hide', () => { trainPopHidden = stage; redraw(); }, 'Hide');
+  hide.setAttribute('aria-label', 'Hide the Training card');
+  card.prepend(hide);
+  wrap.appendChild(card);
+  return wrap;
+}
+/** The Training card for the next expedition (Training 1 welcome or Training 2 steps), or undefined once Training is over. */
+function trainingPopup(v: TempleView, a: TempleActions): HTMLElement | undefined {
   const r = v.recruit;
-  const box = el('div', 'nb-wrap');
-  if (v.flash) box.appendChild(el('div', 'nb-flash', v.flash));
+  const redraw = (): void => a.pickHero(v.heroPick);   // the same page again (picking the hero already picked changes nothing)
   if (r?.valid && r.trainingStage === 1) {
     const card = el('div', 'nb-train');
     card.append(el('h3', '', 'Welcome to the Company'),
@@ -566,10 +594,18 @@ function officeBanners(v: TempleView, a: TempleActions): HTMLElement | undefined
       btn(`nb-skip${v.armed === 'SkipTraining' ? ' armed' : ''}`, () => a.confirm('SkipTraining', 'Training skipped. Recruitment is open and your first permit is granted.'),
         v.armed === 'SkipTraining' ? 'Tap again to skip Training' : 'Skip Training'));
     card.appendChild(row);
-    box.appendChild(card);
-  } else if (r?.valid && r.trainingStage === 2) {
-    box.appendChild(training2Card(v, a));
+    return popWrap(card, 1, redraw);
   }
+  if (r?.valid && r.trainingStage === 2) return popWrap(training2Card(v, a), 2, redraw);
+  trainPopShown = 0;
+  return undefined;
+}
+
+/** Saved notices and the last action's feedback, over every tab. */
+function officeBanners(v: TempleView, a: TempleActions): HTMLElement | undefined {
+  const r = v.recruit;
+  const box = el('div', 'nb-wrap');
+  if (v.flash) box.appendChild(el('div', 'nb-flash', v.flash));
   for (const n of r?.notices ?? []) {
     const note = el('div', 'nb-note');
     note.append(el('span', '', kNoticeText[n] ?? n), btn('nb-ok', () => a.buy(`Notice:${n}`), 'OK'));
@@ -782,7 +818,8 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
   const list = el('div', 'hr-box hr-list');
   list.appendChild(el('h4', '', 'Choose a hero'));
   const tiles = el('div', 'hr-tiles');
-  for (const x of v.heroes) {
+  const listed = [...v.heroes.filter((x) => x.owned), ...v.heroes.filter((x) => !x.owned)];   // heroes in the company first (director Dec 10)
+  for (const x of listed) {
     const slot = v.party.indexOf(x.className);
     const t = btn(`hr-tile${x === h ? ' on' : ''}${x.owned ? '' : ' locked'}`, () => a.pickHero(x.className), token(x), el('span', 'nm', x.label));
     if (!x.owned) {
