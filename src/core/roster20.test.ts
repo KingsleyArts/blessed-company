@@ -131,8 +131,10 @@ describe('passive engine', () => {
 describe('company roster mode', () => {
   const company = () => { const m = makeMeta(); m.companyRoster = true; return m; };
 
-  it('owns the five starters and fields the default party', () => {
+  it('owns the Training party, the other starters after Training 1, and fields the default party', () => {
     const m = company();
+    expect(ownedHeroes(m)).toEqual([...kDefaultCompanyParty]);   // a new company starts with three heroes (director Dec 9)
+    m.tutorialDone = true;
     expect(ownedHeroes(m)).toEqual([...kStarterIds].sort((a, b) => kCharacters.findIndex((c) => c.Id === a) - kCharacters.findIndex((c) => c.Id === b)));
     expect(activeParty(m)).toEqual([...kDefaultCompanyParty]);
     expect(kDefaultCompanyParty.length).toBe(3);
@@ -151,6 +153,8 @@ describe('company roster mode', () => {
     expect(hireRefusal(m, kStarterIds[0])).toBe('not a recruit');
     expect(hireDirect(m, id)).toBe('finish Training first');
     m.tutorialDone = true;
+    expect(hireDirect(m, id)).toBe('finish Training first');   // Training 2 too
+    m.training2Done = true;
     expect(hireDirect(m, id)).toBe('not enough permits');
     m.permits = 4;
     expect(hireDirect(m, id)).toBe('');
@@ -179,6 +183,7 @@ describe('company roster mode', () => {
     const recruitId = heroes.find((h) => !h.owned)!.className;
     expect(rm.templeBuy(`Recruit:${recruitId}`)).toBe(false);   // Training first, then permits
     rm.getMeta().tutorialDone = true;
+    rm.getMeta().training2Done = true;
     rm.getMeta().permits = 3;
     expect(rm.templeBuy(`Recruit:${recruitId}`)).toBe(true);
     expect(rm.getHeroes().find((h) => h.className === recruitId)!.owned).toBe(true);

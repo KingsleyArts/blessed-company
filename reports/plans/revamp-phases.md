@@ -49,9 +49,14 @@ Director Dec 7: rooms are framed like Hades. Each door shows the reward behind i
 - Built: enemies pick a target by position and unit type, not by damage threat. Pull = Threat stat x class multiplier (a tank is 1.5) divided by distance; a ranged enemy pulls toward heroes who are not frontline by 1.5; an enemy keeps its target while it is within 15% of the best (`rangedBacklinePull` and `retargetMargin` in CombatConfig). Taunt still overrides. The damage threat table is still filled (the hero tank rule and the Bodyguard read it).
 - Removed: the Priest rescue fight (floor 2 rescue room, mid-fight join, rescue config). The Priestess is in the party from the start, which is how the game already ran.
 
-## Phase 6: Roster and death model
-- Company roster with a last chance: a fallen hero is out for the rest of the run; returns injured and sits out one run if the party gets home; gone if the party wipes.
-- OPEN: free and paid recruits, roster size, promotion level.
+## Phase 6: Roster and death model (BUILT Dec 9, awaiting director review)
+- Director Dec 9: no death penalty. The game is about tactical combat and trying again, and locked heroes would stop that. A hero who falls is back for the next expedition; nothing is injured or lost.
+- Start: a new company has 3 heroes (Bram, Elowen, Liriel) and 3 party slots. The fourth slot opens for good on clearing Floor 3.
+- Training 1 (fixed party, five rooms) brings the other two starters (Fenna, Nadira) into the company.
+- Training 2 (new): the Office guides the player to change the party (open Heroes, remove a hero, add a newcomer; Begin Training 2 waits until the party holds a hero who was not in Training 1), then a short three-room expedition with the changed party. Rooms and tips are Stage 2 rows of the Tutorial sheet in the roster workbook.
+- The free recruit (Training's permit) comes after both Trainings; recruitment opens then. Skip Training skips whatever is left and still pays the permit once.
+- Save v5 adds `training2=1`; a v4 save already past Training counts as past both.
+- The rest of the roster comes from permits (Renown). OPEN: a couple of permits from milestones (which milestones is undecided).
 
 ## Phase 7: Basic adventurers and promotion
 - Fighter, healer, caster, rogue, archer upgrade into the current heroes. Needs approved base-class art (idle test made 2026-12-05, not approved).

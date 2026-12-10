@@ -333,9 +333,14 @@ export class RunScene extends Phaser.Scene {
   private resultLines(): ResultLine[] {
     const r = this.rm.getRunResults();
     if (r.tutorial) {
+      if (r.victory && r.trainingStage === 1) return [
+        { label: 'First Training complete', value: '', wide: false },
+        { label: '', value: 'Two new heroes have joined the company.', wide: true },
+        { label: '', value: 'Next is Training 2: in the Office, swap a newcomer into your party, then take them on a short expedition.', wide: true },
+      ];
       return r.victory ? [
         { label: 'Training complete', value: '', wide: false },
-        { label: '', value: 'Recruitment is open and your first recruitment permit is waiting in the Recruit tab.', wide: true },
+        { label: '', value: 'Recruitment is open and your free recruit is waiting: use your permit in the Recruit tab.', wide: true },
         { label: '', value: 'From now on, expeditions earn Renown, and Renown earns more permits.', wide: true },
       ] : [{ label: 'Training left unfinished', value: '', wide: false }, { label: '', value: 'Begin it again from the Office whenever you are ready.', wide: true }];
     }

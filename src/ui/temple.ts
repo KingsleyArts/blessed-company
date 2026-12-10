@@ -5,6 +5,7 @@
 import type { HeroSheet } from '../core/heroSheet';
 import { kHowToPlayLines } from '../core/helpTips';
 import { kActiveSlots } from '../core/roster';
+import { kProgression } from '../core/progression';
 import type { RecruitCard, RecruitView, TempleItem, TempleSnapshot } from '../core/runManager';
 import type { ExpeditionReport } from '../core/expeditionReport';
 import { kReportCss, reportDamageBody } from './reportView';
@@ -279,6 +280,10 @@ const kCss = `
 .nb-train h3 { margin: 0 0 0.3em; font-style: italic; font-weight: 400; color: #fbf3df; font-size: 1.3em; }
 .nb-train p { margin: 0 0 0.6em; color: #e8dcc6; line-height: 1.3; }
 .nb-btns { display: flex; gap: 0.6em; flex-wrap: wrap; }
+.nb-steps { margin: 0 0 0.6em; padding-left: 1.4em; color: #e8dcc6; line-height: 1.45; }
+.nb-steps li.done { color: #a9e39a; }
+.nb-link { margin-left: 0.6em; font-size: 0.85em; padding: 0.1em 0.6em; cursor: pointer; color: #2a1608; background: #f6dc94; border: 1px solid #fbe3a0; border-radius: 3px; }
+.nb-go:disabled { opacity: 0.5; cursor: default; filter: grayscale(0.6); }
 .nb-go, .nb-skip, .nb-ok, .rc-btn, .rc-draw { font-size: 1em; padding: 0.35em 0.9em; cursor: pointer; border-radius: 3px; }
 .nb-go, .rc-draw, .rc-btn { color: #2a1608; background: linear-gradient(180deg, #f6dc94, #d9ae4f); border: 1px solid #fbe3a0; }
 .nb-skip, .nb-ok { color: #f3ecdf; background: rgba(60, 36, 84, 0.95); border: 1px solid var(--gold-dim); }
@@ -518,7 +523,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
 
   // Begin Expedition (in the party bar on the Heroes tab).
   const foot = wide ? partyBar(v, a) : el('div', 'tp-foot');
-  if (!wide) foot.appendChild(goButton(a, true, training(v)));
+  if (!wide) foot.appendChild(goButton(a, stage(v) !== 2 || ready2(v), goLabel(v)));
 
   root.append(head, nav, panel, foot);
   const settle = (): void => {
@@ -529,11 +534,20 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   return { root, scroller, refreshArrows, settle };
 }
 
-const training = (v: TempleView): boolean => !!v.recruit?.valid && !v.recruit.trainingDone;
+/** Training 1 is next: the party is fixed. */
+const training = (v: TempleView): boolean => stage(v) === 1;
+/** The Training the next expedition is (1, 2, or 0 when Training is over). */
+const stage = (v: TempleView): 0 | 1 | 2 => (v.recruit?.valid ? v.recruit.trainingStage : 0);
+/** Training 2 may begin: the party shown holds a hero who was not in Training 1. */
+const ready2 = (v: TempleView): boolean => v.party.some((h) => !kProgression.tutorialParty.includes(h));
+const goLabel = (v: TempleView): string => (stage(v) === 1 ? 'Begin Training' : stage(v) === 2 ? 'Begin Training 2' : 'Begin Expedition');
+/** The heroes who joined after Training 1 (the starters outside the Training party), by name. */
+const newFaces = (v: TempleView): string[] => v.heroes.filter((h) => h.owned && !kProgression.tutorialParty.includes(h.className)).map((h) => h.label);
+const orList = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
 const slotsOf = (v: TempleView): number => (v.recruit?.valid ? v.recruit.slots : kActiveSlots);
 
 const kNoticeText: Record<string, string> = {
-  tutorial: 'Training complete! Recruitment is open: visit the Recruit tab to hire your first new hero.',
+  tutorial: 'Training complete! Your free recruit is waiting: visit the Recruit tab and use your permit to hire a new hero.',
   permit: 'You earned a recruitment permit from your expeditions. Spend it in the Recruit tab.',
   slot4: 'A fourth party slot is open for good. Bring four heroes on every expedition from now on.',
 };
@@ -543,16 +557,18 @@ function officeBanners(v: TempleView, a: TempleActions): HTMLElement | undefined
   const r = v.recruit;
   const box = el('div', 'nb-wrap');
   if (v.flash) box.appendChild(el('div', 'nb-flash', v.flash));
-  if (r?.valid && !r.trainingDone) {
+  if (r?.valid && r.trainingStage === 1) {
     const card = el('div', 'nb-train');
     card.append(el('h3', '', 'Welcome to the Company'),
-      el('p', '', 'Your first expedition is Training: five short rooms with Bram, Elowen and Liriel that teach placement, enemy targets, protecting your Caster, choosing targets, buffs and finishing a run. A lost fight can be retried. Finishing it opens recruitment and grants your first recruitment permit.'));
+      el('p', '', 'Your first expedition is Training: five short rooms with Bram, Elowen and Liriel that teach placement, enemy targets, protecting your Caster, choosing targets, buffs and finishing a run. A lost fight can be retried. Finishing it brings two more heroes into the company.'));
     const row = el('div', 'nb-btns');
     row.append(btn('nb-go', a.newRun, 'Begin Training'),
       btn(`nb-skip${v.armed === 'SkipTraining' ? ' armed' : ''}`, () => a.confirm('SkipTraining', 'Training skipped. Recruitment is open and your first permit is granted.'),
         v.armed === 'SkipTraining' ? 'Tap again to skip Training' : 'Skip Training'));
     card.appendChild(row);
     box.appendChild(card);
+  } else if (r?.valid && r.trainingStage === 2) {
+    box.appendChild(training2Card(v, a));
   }
   for (const n of r?.notices ?? []) {
     const note = el('div', 'nb-note');
@@ -560,6 +576,36 @@ function officeBanners(v: TempleView, a: TempleActions): HTMLElement | undefined
     box.appendChild(note);
   }
   return box.childElementCount > 0 ? box : undefined;
+}
+
+/** Training 2's guide (director Dec 9): change the party in the Heroes tab, then a short expedition. Each step ticks off as it is done. */
+function training2Card(v: TempleView, a: TempleActions): HTMLElement {
+  const names = newFaces(v), faces = orList(names);
+  const joined = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const card = el('div', 'nb-train');
+  card.append(el('h3', '', 'Training 2: Change Your Party'),
+    el('p', '', `${joined || 'New heroes'} joined the company. Swap one into your party, then take them on a short three-room expedition. Finishing it ends Training and brings your free recruit.`));
+  const onHeroes = v.tab === 'heroes', ready = ready2(v);
+  const steps: [string, boolean, (() => void) | undefined][] = [
+    ['Open the Heroes tab', onHeroes || ready, onHeroes ? undefined : () => a.tab('heroes')],
+    ['Remove a hero from the party (tap their slot, then Remove from Party)', ready || (onHeroes && v.party.length < slotsOf(v)), undefined],
+    [`Add ${faces || 'a new hero'} (pick them, then Add to Party)`, ready, undefined],
+  ];
+  const list = el('ol', 'nb-steps');
+  for (const [text, done, go] of steps) {
+    const li = el('li', done ? 'done' : '', `${done ? '✓ ' : ''}${text}`);
+    if (go && !done) li.appendChild(btn('nb-link', go, 'Go'));
+    list.appendChild(li);
+  }
+  card.appendChild(list);
+  const row = el('div', 'nb-btns');
+  const go = btn('nb-go', () => { if (ready) a.newRun(); }, ready ? 'Begin Training 2' : 'Change the party first');
+  go.disabled = !ready;
+  row.append(go,
+    btn(`nb-skip${v.armed === 'SkipTraining' ? ' armed' : ''}`, () => a.confirm('SkipTraining', 'Training skipped. Recruitment is open and your free recruit is waiting.'),
+      v.armed === 'SkipTraining' ? 'Tap again to skip Training' : 'Skip Training'));
+  card.appendChild(row);
+  return card;
 }
 
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -605,7 +651,7 @@ function recruitBody(v: TempleView, a: TempleActions): HTMLElement {
   wrap.appendChild(head);
   wrap.appendChild(el('p', 'rc-help', `Expeditions earn Renown for rooms, Elites, floors and new depths; Renown becomes permits. A standard recruitment costs ${plural(r.costStandard, 'permit')} and shows three candidates: hire one and the others go back to the pool. A direct hire picks exactly who you want for ${plural(r.costDirect, 'permit')}.`));
   if (!r.trainingDone) {
-    wrap.appendChild(el('p', 'tp-empty', 'Recruitment opens once Training is finished (or skipped).'));
+    wrap.appendChild(el('p', 'tp-empty', 'Recruitment opens once both Trainings are finished (or skipped). Your free recruit comes with it.'));
   } else if (r.offer.length > 0) {
     wrap.appendChild(el('p', 'tp-sub', 'Your candidates: choose one'));
     const offer = el('div', 'rc-offer');
@@ -626,8 +672,8 @@ function recruitBody(v: TempleView, a: TempleActions): HTMLElement {
   return wrap;
 }
 
-function goButton(a: TempleActions, enabled: boolean, train = false): HTMLButtonElement {
-  const b = btn('tp-go', () => { if (enabled) a.newRun(); }, icon('swords'), train ? 'Begin Training' : 'Begin Expedition', el('span', 'chev', '»'));
+function goButton(a: TempleActions, enabled: boolean, label = 'Begin Expedition'): HTMLButtonElement {
+  const b = btn('tp-go', () => { if (enabled) a.newRun(); }, icon('swords'), label, el('span', 'chev', '»'));
   b.disabled = !enabled;
   return b;
 }
@@ -757,8 +803,9 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
   const bar = el('div', 'tp-party');
   const words = el('div', 'pt-words');
   const open = slotsOf(v), shown = v.recruit?.valid ? v.recruit.maxSlots : kActiveSlots;
-  words.append(el('h3', '', training(v) ? 'Training Party' : 'Expedition Party'),
-    el('p', '', training(v) ? 'Training uses Bram, Elowen and Liriel.' : `Select up to ${open} heroes for your next run.`));
+  words.append(el('h3', '', training(v) ? 'Training Party' : stage(v) === 2 ? 'Training 2 Party' : 'Expedition Party'),
+    el('p', '', training(v) ? 'Training uses Bram, Elowen and Liriel.' : stage(v) === 2 && !ready2(v) ? 'Swap in a new hero.'
+      : `Select up to ${open} heroes for your next run.`));
   const slots = el('div', 'pt-slots');
   for (let i = 0; i < shown; ++i) {
     if (i >= open) {   // the fourth slot before it is earned: shown, locked, with what opens it
@@ -786,7 +833,7 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
   }
   const btns = el('div', 'pt-btns');
   if (!training(v)) btns.append(btn('pt-btn', a.autoParty, 'Auto Party'), btn('pt-btn', a.clearParty, 'Clear Party'));
-  bar.append(words, slots, btns, goButton(a, v.party.length > 0 || training(v), training(v)));
+  bar.append(words, slots, btns, goButton(a, training(v) || (v.party.length > 0 && (stage(v) !== 2 || ready2(v))), goLabel(v)));
   return bar;
 }
 

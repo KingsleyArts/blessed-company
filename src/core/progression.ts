@@ -60,7 +60,7 @@ export const kProgression: ProgressionConfig = loadProgression();
 /** Renown the next permit needs when `earned` permits have been earned from Renown so far. */
 export const renownForPermit = (earned: number, c: ProgressionConfig = kProgression): number => Math.round(c.renownBase + Math.max(0, earned) * c.renownStep);
 
-/** One room of the Training expedition (data/TutorialData.csv). Room 1 is the start room; the last room holds the crystal. */
+/** One room of a Training expedition (data/TutorialData.csv, Stage 1 or 2). Room 1 is the start room; the last room holds the crystal. */
 export interface TutorialRoom {
   room: number;
   title: string;
@@ -76,7 +76,9 @@ export interface TutorialRoom {
   gaugeAfter: number;
 }
 const kRewards: readonly string[] = ['gold', 'essence', 'gear'];
-export const kTutorialRooms: readonly TutorialRoom[] = (TutorialData as readonly Record<string, unknown>[]).map((r) => ({
+const tutorialRows = (stage: number): readonly Record<string, unknown>[] =>
+  (TutorialData as readonly Record<string, unknown>[]).filter((r) => (Number(r.Stage) || 1) === stage);
+const toRooms = (stage: number): readonly TutorialRoom[] => tutorialRows(stage).map((r) => ({
   room: Number(r.Room) || 0,
   title: String(r.Title ?? ''),
   enemies: String(r.Enemies ?? '').split('|').map((s) => s.trim()).filter((s) => s !== ''),
@@ -87,3 +89,9 @@ export const kTutorialRooms: readonly TutorialRoom[] = (TutorialData as readonly
   failHint: String(r.FailHint ?? ''),
   gaugeAfter: Math.min(1, Math.max(0, Number(r.GaugeAfter) || 0)),
 })).sort((a, b) => a.room - b.room);
+/** Training 1: the fixed Training party (Stage 1 rows). */
+export const kTutorialRooms: readonly TutorialRoom[] = toRooms(1);
+/** Training 2 (director Dec 9): the short expedition after the player has changed the party (Stage 2 rows). */
+export const kTraining2Rooms: readonly TutorialRoom[] = toRooms(2);
+/** The rooms of Training `stage` (1 or 2). */
+export const trainingRooms = (stage: number): readonly TutorialRoom[] => (stage === 2 ? kTraining2Rooms : kTutorialRooms);

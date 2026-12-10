@@ -5,17 +5,17 @@ import { data, Place } from './combatTestKit';
 import { CombatSim, FightState, defaultCombatConfig, kHexSpacing } from './combatSim';
 import { characterById, kCharacters, kStarterIds, passiveById } from './characters';
 import { cloneMeta, makeMeta, metaEquals, parseMeta, serializeMeta, type MetaSave } from './metaSave';
-import { kProgression, kTutorialRooms, renownForPermit } from './progression';
+import { kProgression, kTraining2Rooms, kTutorialRooms, renownForPermit } from './progression';
 import {
-  activeParty, addRenown, checkSlotUnlock, completeTutorial, drawOffer, drawRefusal, eligibleRecruits, hireDirect, inTraining, partySlots,
-  pickFromOffer, rollOffer, toggleActiveHero, RosterResult,
+  activeParty, addRenown, checkSlotUnlock, completeTraining2, completeTutorial, drawOffer, drawRefusal, eligibleRecruits, hireDirect, inTraining, partySlots,
+  ownedHeroes, pickFromOffer, rollOffer, toggleActiveHero, training2Ready, trainingStage, RosterResult,
 } from './roster';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
 import { StatId } from './statResolver';
 import { hexCenter } from './hexGrid';
 
 const company = (): MetaSave => { const m = makeMeta(); m.companyRoster = true; m.saveSeed = 12345; return m; };
-const trained = (): MetaSave => { const m = company(); completeTutorial(m); return m; };
+const trained = (): MetaSave => { const m = company(); completeTraining2(m); return m; };
 const hexCfg = () => { const c = defaultCombatConfig(); c.hexMovement = true; return c; };
 
 describe('basic class kits', () => {
@@ -255,15 +255,41 @@ describe('recruitment', () => {
     expect(m.notices).toContain('permit');
   });
 
-  it('Training pays its permits once, whether finished, skipped, or both', () => {
+  it('Training pays its permits once, at the end of Training 2, whether finished, skipped, or both', () => {
     const m = company();
+    expect(trainingStage(m)).toBe(1);
     expect(completeTutorial(m)).toBe(true);
     expect(completeTutorial(m)).toBe(false);
+    expect(m.permits).toBe(0);   // Training 1 brings heroes, not the permit
+    expect(trainingStage(m)).toBe(2);
+    expect(drawRefusal(m)).toBe('finish Training first');
+    expect(completeTraining2(m)).toBe(true);
+    expect(completeTraining2(m)).toBe(false);
     expect(m.permits).toBe(kProgression.tutorialPermits);
+    expect(trainingStage(m)).toBe(0);
     const back = parseMeta(serializeMeta(m)).meta;
     back.companyRoster = true;
-    completeTutorial(back);
+    expect(completeTraining2(back)).toBe(false);
     expect(back.permits).toBe(kProgression.tutorialPermits);
+    const skipped = company();
+    expect(completeTraining2(skipped)).toBe(true);   // a skip from Training 1 ends both
+    expect(skipped.tutorialDone && skipped.training2Done).toBe(true);
+    expect(skipped.permits).toBe(kProgression.tutorialPermits);
+  });
+
+  it('a new company has three heroes; Training 1 brings the other starters; Training 2 waits for a changed party', () => {
+    const m = company();
+    expect(ownedHeroes(m)).toEqual(kProgression.tutorialParty);
+    expect(partySlots(m)).toBe(3);
+    completeTutorial(m);
+    expect(ownedHeroes(m).length).toBe(kStarterIds.length);
+    expect(activeParty(m)).toEqual(kProgression.tutorialParty);
+    expect(training2Ready(m)).toBe(false);
+    const newcomer = kStarterIds.find((id) => !kProgression.tutorialParty.includes(id))!;
+    expect(toggleActiveHero(m, newcomer)).toBe(RosterResult.PartyFull);
+    expect(toggleActiveHero(m, kProgression.tutorialParty[2])).toBe(RosterResult.Removed);
+    expect(toggleActiveHero(m, newcomer)).toBe(RosterResult.Added);
+    expect(training2Ready(m)).toBe(true);
   });
 });
 
@@ -277,12 +303,27 @@ describe('save v4', () => {
     expect(metaEquals(back.meta, m)).toBe(true);
     expect(metaEquals(cloneMeta(m), m)).toBe(true);
     const fresh = serializeMeta(makeMeta());
-    for (const k of ['tutorial=', 'permits=', 'slot4=', 'recruitOffer=']) expect(fresh).not.toContain(k);
+    for (const k of ['tutorial=', 'training2=', 'permits=', 'slot4=', 'recruitOffer=']) expect(fresh).not.toContain(k);
+    const mid = company();
+    completeTutorial(mid);
+    const midBack = parseMeta(serializeMeta(mid)).meta;
+    expect(midBack.tutorialDone && !midBack.training2Done).toBe(true);   // between the two Trainings survives a reload
+  });
+
+  it('a v4 save past Training is past Training 2 too (it already had its permit)', () => {
+    const v4 = parseMeta('TolMeta=4\nfaith=0\ntutorial=1\ntutorialReward=1\npermits=1\n').meta;
+    expect(v4.training2Done).toBe(true);
+    expect(v4.permits).toBe(1);
+    const fresh4 = parseMeta('TolMeta=4\nfaith=0\n').meta;
+    expect(fresh4.tutorialDone || fresh4.training2Done).toBe(false);
+    expect(parseMeta(['TolMeta=5', 'training2=1', ''].join(String.fromCharCode(10))).meta.tutorialDone).toBe(true);   // Training 2 done implies Training 1
+    expect(kTraining2Rooms.length).toBeGreaterThanOrEqual(2);
+    expect(kTutorialRooms.length).toBeGreaterThanOrEqual(2);
   });
 
   it('migrates a v3 save that has played: Training done with its permits, slot 4 if its floor was cleared; a blank v3 save starts Training', () => {
     const old = parseMeta(`TolMeta=3\nfaith=40\nbestFloor=${kProgression.fourthSlotFloor + 1}\nrecruits=ftr_02\n`).meta;
-    expect(old.tutorialDone && old.tutorialRewarded).toBe(true);
+    expect(old.tutorialDone && old.training2Done && old.tutorialRewarded).toBe(true);
     expect(old.permits).toBe(kProgression.tutorialPermits);
     expect(old.slot4).toBe(true);
     expect(old.recruits).toEqual(['ftr_02']);
@@ -346,27 +387,50 @@ describe('the Training expedition', () => {
     expect(rm.getSim()!.getState()).toBe(FightState.Running);
   });
 
-  it('finishing Training (Auto walk) completes it once: permits, recruitment open, nothing else paid', () => {
+  it('finishing both Trainings (Auto walk) completes each once: starters, then permits and recruitment, nothing else paid', () => {
     const store = new MemoryMetaStore();
     const rm = new RunManager(data, store, makeRunManagerOptions({ companyRoster: true, priestFromStart: true }));
+    const walk = (): void => {
+      rm.setAuto(true);
+      let guard = 0;
+      while (rm.getFlow().active() && guard++ < 30 * 600) {
+        rm.tick(1 / 30);
+        if (rm.tutorialView()?.phase === 'failed') rm.tutorialRetry();
+      }
+    };
     rm.startNewRun(11);
-    rm.setAuto(true);
-    let guard = 0;
-    while (rm.getFlow().active() && guard++ < 30 * 600) {
-      rm.tick(1 / 30);
-      if (rm.tutorialView()?.phase === 'failed') rm.tutorialRetry();
-    }
-    const r = rm.getRunResults();
-    expect(r.victory).toBe(true);
-    expect(r.tutorial).toBe(true);
+    walk();
+    let r = rm.getRunResults();
+    expect(r.victory && r.tutorial).toBe(true);
+    expect(r.trainingStage).toBe(1);
+    expect(rm.getMeta().tutorialDone).toBe(true);
+    expect(rm.getMeta().permits).toBe(0);
+    expect(rm.trainingStage()).toBe(2);
+    expect(rm.getHeroes().filter((h) => h.owned).length).toBe(kStarterIds.length);
+    expect(rm.getRecruitView().canDraw).toBe(false);
+    const newcomer = kStarterIds.find((id) => !kProgression.tutorialParty.includes(id))!;
+    expect(rm.training2Ready()).toBe(false);
+    expect(rm.setParty([kProgression.tutorialParty[0], kProgression.tutorialParty[1], newcomer])).toBe(true);
+    expect(rm.training2Ready()).toBe(true);
+    rm.startNewRun(13);
+    expect(rm.isTutorialRun()).toBe(true);
+    expect(rm.getFlow().getRun().floor.routeLength).toBe(kTraining2Rooms.length);
+    expect(rm.getFlow().getRun().party).toContain(newcomer);
+    expect(rm.tutorialView()?.stage).toBe(2);
+    walk();
+    r = rm.getRunResults();
+    expect(r.victory && r.tutorial).toBe(true);
+    expect(r.trainingStage).toBe(2);
     const m = rm.getMeta();
-    expect(m.tutorialDone).toBe(true);
+    expect(m.tutorialDone && m.training2Done).toBe(true);
     expect(m.permits).toBe(kProgression.tutorialPermits);
     expect(m.bestFloor).toBe(0);   // Training is not a floor of the tower
     expect(m.gold).toBe(0);
     expect(m.heroXp.size).toBe(0);
     expect(rm.inTraining()).toBe(false);
     expect(store.load()).toContain('tutorial=1');
+    expect(store.load()).toContain('training2=1');
+    expect(rm.getRecruitView().canDraw).toBe(true);
     rm.startNewRun(12);
     expect(rm.isTutorialRun()).toBe(false);   // the next expedition is a normal one
   });

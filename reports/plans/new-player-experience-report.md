@@ -48,6 +48,8 @@ Door rewards come from the table and teach room rewards.
 
 The coach panel shows a tip for each phase: placing, fighting, and after the fight. A lost fight never ends Training. The panel explains why the party lost (who fell first and what to change), and **Try Again** replays the room from placement at full health with the gauge kept.
 
+**Update (Dec 9, director): two Trainings.** A new company owns only the Training party (3 heroes, 3 slots). Finishing Training 1 brings Fenna and Nadira into the company; it pays no permit. Training 2 (Stage 2 rows of the Tutorial sheet, three rooms) follows: the Office card walks the player through swapping a newcomer into the party, and Begin Training 2 waits until the party holds someone who was not in Training 1. Finishing Training 2 grants the permit (the free recruit) and opens recruitment. Save v5 adds `training2=1`. There is no death penalty between expeditions. The paragraph below describes the original single Training; read "Training" there as "both Trainings" for the permit.
+
 Finishing Training grants the first recruitment permit, which opens recruitment. It pays **once**, whether Training is finished, skipped, or both. Training pays no Faith, XP, best floor, Renown or permanent gear, and is never saved mid-run. Skip Training (two taps) gives the same start.
 
 ### Recruitment (`data/ProgressionData.csv`)

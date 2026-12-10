@@ -10,8 +10,13 @@ import { Rng } from './rng';
 export const kActiveSlots = 4;
 /** Heroes per expedition for this save: the company starts with StartingPartySlots and gains the fourth slot at its milestone. */
 export const partySlots = (m: MetaSave, c: ProgressionConfig = kProgression): number => (m.companyRoster ? (m.slot4 ? c.maxSlots : c.startingSlots) : kActiveSlots);
-/** Training (company roster, not yet done): the party is fixed to the Training party. */
+/** Training 1 (company roster, not yet done): the party is fixed to the Training party. */
 export const inTraining = (m: MetaSave): boolean => m.companyRoster && !m.tutorialDone;
+/** Which Training the next expedition is (director Dec 9): 1 = the fixed-party Training, 2 = change the party and take a short
+ *  expedition, 0 = Training is over (or the shipped-heroes mode). */
+export const trainingStage = (m: MetaSave): 0 | 1 | 2 => (!m.companyRoster ? 0 : !m.tutorialDone ? 1 : !m.training2Done ? 2 : 0);
+/** Both Trainings are over: recruitment opens. */
+export const trainingOver = (m: MetaSave): boolean => trainingStage(m) === 0;
 export const rosterPriestClass = (): string => 'Priest';
 
 export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'];
@@ -19,7 +24,10 @@ export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian',
 export const kLockedHeroes: readonly string[] = ['Barbarian', 'Summoner'];
 export const heroLockNote = 'Locked: still being tuned';
 export function ownedHeroes(_m: MetaSave): string[] {
-  if (_m.companyRoster) return kCharacterIds.filter((id) => kStarterIds.includes(id) || _m.recruits.includes(id));
+  if (_m.companyRoster) {   // a new company has only the Training party; the other starters join when Training 1 is over (director Dec 9)
+    const starters = _m.tutorialDone ? kStarterIds : kStarterIds.filter((id) => kProgression.tutorialParty.includes(id));
+    return kCharacterIds.filter((id) => starters.includes(id) || _m.recruits.includes(id));
+  }
   return kAllHeroes.filter((h) => !kLockedHeroes.includes(h));
 }
 /** Every hero the roster screens list, in order: the 20 characters (company roster) or the shipped heroes. */
@@ -48,7 +56,7 @@ export type RecruitRefusal = '' | 'not a recruit' | 'already in the company' | '
 /** Why a standard offer cannot be drawn now ('' when it can). */
 export function drawRefusal(m: MetaSave, c: ProgressionConfig = kProgression): RecruitRefusal {
   if (!m.companyRoster) return 'not a recruit';
-  if (!m.tutorialDone) return 'finish Training first';
+  if (!trainingOver(m)) return 'finish Training first';
   if (m.recruitOffer.length > 0) return 'choose from your offer first';
   if (eligibleRecruits(m).length === 0) return 'no one left to recruit';
   if (m.permits < c.permitCostStandard) return 'not enough permits';
@@ -96,7 +104,7 @@ export function hireRefusal(m: MetaSave, id: string, c: ProgressionConfig = kPro
   const ch = characterById(id);
   if (!m.companyRoster || !ch || ch.Starter) return 'not a recruit';
   if (m.recruits.includes(id)) return 'already in the company';
-  if (!m.tutorialDone) return 'finish Training first';
+  if (!trainingOver(m)) return 'finish Training first';
   if (!recruitUnlocked(m, id)) return 'not met yet';
   if (m.recruitOffer.length > 0) return 'choose from your offer first';
   if (m.permits < c.permitCostDirect) return 'not enough permits';
@@ -126,19 +134,30 @@ export function addRenown(m: MetaSave, amount: number, c: ProgressionConfig = kP
   return got;
 }
 
-/** Training is over (finished or skipped): party choice and normal expeditions open; its permits are paid once per save. */
-export function completeTutorial(m: MetaSave, c: ProgressionConfig = kProgression): boolean {
-  if (!m.companyRoster) return false;
-  const first = !m.tutorialDone;
+/** Training 1 is over: the other starters join and party choice opens; Training 2 is next. True when it just ended. */
+export function completeTutorial(m: MetaSave): boolean {
+  if (!m.companyRoster || m.tutorialDone) return false;
+  m.activeParty = activeParty(m);   // the Training party stays as the party until the player changes it (Training 2 asks them to)
   m.tutorialDone = true;
+  return true;
+}
+
+/** Training 2 is over (and so Training 1): normal expeditions and recruitment open, and Training's permits are paid, once per save.
+ *  True when it just ended. */
+export function completeTraining2(m: MetaSave, c: ProgressionConfig = kProgression): boolean {
+  if (!m.companyRoster || m.training2Done) return false;
+  completeTutorial(m);
+  m.training2Done = true;
   if (!m.tutorialRewarded) {
     m.tutorialRewarded = true;
     m.permits += c.tutorialPermits;
     if (!m.notices.includes('tutorial')) m.notices.push('tutorial');
   }
-  if (first) m.activeParty = activeParty(m);   // the Training party stays as the first party (the player can change it now)
-  return first;
+  return true;
 }
+
+/** Training 2 asks the player to change the party: it may begin once the party holds a hero who was not in Training 1. */
+export const training2Ready = (m: MetaSave): boolean => activeParty(m).some((h) => !kProgression.tutorialParty.includes(h));
 
 /** The fourth slot unlocks for good once the company's best floor is past FourthSlotFloor. True when it just unlocked. */
 export function checkSlotUnlock(m: MetaSave, c: ProgressionConfig = kProgression): boolean {

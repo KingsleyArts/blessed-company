@@ -33,9 +33,11 @@ export interface MetaSave {
   /** Not saved: the run manager sets it from its options. True = the roster is the 20 characters (live game); false = the shipped heroes (tests, soaks). */
   companyRoster: boolean;
   // ---- New-player progression (v4, Dec 9). Company roster only; ignored by the shipped-heroes mode.
-  /** The Training expedition was finished or skipped (normal expeditions and party choice open). */
+  /** Training 1 (the fixed-party expedition) was finished or skipped: the other starters join and party choice opens. */
   tutorialDone: boolean;
-  /** Its permits were paid (once per save, whether finished or skipped). */
+  /** Training 2 (change the party, then a short expedition; v5, Dec 9) was finished or skipped: normal expeditions and recruitment open. */
+  training2Done: boolean;
+  /** Training's permits were paid (once per save, at the end of Training 2 or on a skip). */
   tutorialRewarded: boolean;
   /** The fourth expedition slot is unlocked for good. */
   slot4: boolean;
@@ -58,7 +60,7 @@ export function makeMeta(): MetaSave {
   return {
     gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
-    tutorialDone: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
+    tutorialDone: false, training2Done: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
   };
 }
 
@@ -76,6 +78,7 @@ export function resetProgress(m: MetaSave): void {
   m.activeParty = [];
   m.recruits = [];
   m.tutorialDone = false;
+  m.training2Done = false;
   m.tutorialRewarded = false;
   m.slot4 = false;
   m.permits = 0;
@@ -109,13 +112,13 @@ export function metaEquals(a: MetaSave, b: MetaSave): boolean {
     arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.recruits, b.recruits) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
     mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
     a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v) &&
-    a.tutorialDone === b.tutorialDone && a.tutorialRewarded === b.tutorialRewarded && a.slot4 === b.slot4 && a.permits === b.permits && a.renown === b.renown &&
+    a.tutorialDone === b.tutorialDone && a.training2Done === b.training2Done && a.tutorialRewarded === b.tutorialRewarded && a.slot4 === b.slot4 && a.permits === b.permits && a.renown === b.renown &&
     a.permitsEarned === b.permitsEarned && arraysEqual(a.recruitOffer, b.recruitOffer) && a.recruitRolls === b.recruitRolls && a.saveSeed === b.saveSeed &&
     arraysEqual(a.notices, b.notices);
 }
 
-/** v4 (Dec 9): the new-player keys. A v3 file is migrated on load (see migrateV3). */
-export const kMetaVersion = 4;
+/** v4 (Dec 9): the new-player keys. A v3 file is migrated on load (see migrateV3). v5 (Dec 9): Training 2 (a v4 save past Training is past both). */
+export const kMetaVersion = 5;
 export const kMetaMaxGold = 2000000000;
 
 export function serializeMeta(m: MetaSave): string {
@@ -128,6 +131,7 @@ export function serializeMeta(m: MetaSave): string {
   if (m.recruits.length > 0) out += `recruits=${m.recruits.join('|')}\n`;
   // v4 keys, written only when they differ from a new save (so old fixtures keep their exact text).
   if (m.tutorialDone) out += 'tutorial=1\n';
+  if (m.training2Done) out += 'training2=1\n';
   if (m.tutorialRewarded) out += 'tutorialReward=1\n';
   if (m.slot4) out += 'slot4=1\n';
   if (m.permits > 0) out += `permits=${m.permits}\n`;
@@ -167,6 +171,7 @@ export function migrateV3(m: MetaSave, notes: string[] = []): void {
   const played = m.bestFloor > 0 || m.heroXp.size > 0 || m.recruits.length > 0;
   if (played && !m.tutorialDone) {
     m.tutorialDone = true;
+    m.training2Done = true;
     if (!m.tutorialRewarded) { m.tutorialRewarded = true; m.permits += kProgression.tutorialPermits; }
     notes.push('older save: Training marked done, its permits granted');
   }
@@ -247,10 +252,11 @@ export function parseMeta(text: string): MetaParseResult {
       for (const t of cells(val)) if (t !== '' && !r.meta.recruitOffer.includes(t) && r.meta.recruitOffer.length < 8) r.meta.recruitOffer.push(t);
     } else if (key === 'notices') {
       for (const t of cells(val)) if (t !== '' && !r.meta.notices.includes(t)) r.meta.notices.push(t);
-    } else if (key === 'tutorial' || key === 'tutorialReward' || key === 'slot4') {
+    } else if (key === 'tutorial' || key === 'training2' || key === 'tutorialReward' || key === 'slot4') {
       const iv = parseLongStrict(val);
       if (iv === undefined || (iv !== 0 && iv !== 1)) { bad(key); continue; }
       if (key === 'tutorial') r.meta.tutorialDone = iv === 1;
+      else if (key === 'training2') r.meta.training2Done = iv === 1;
       else if (key === 'tutorialReward') r.meta.tutorialRewarded = iv === 1;
       else r.meta.slot4 = iv === 1;
     } else if (key === 'permits' || key === 'renown' || key === 'permitsEarned' || key === 'recruitRolls' || key === 'saveSeed') {
@@ -298,6 +304,8 @@ export function parseMeta(text: string): MetaParseResult {
   // A saved offer keeps only real recruits not hired yet (a damaged or hand-edited save could otherwise block recruitment for good).
   r.meta.recruitOffer = r.meta.recruitOffer.filter((id) => { const c = characterById(id); return !!c && !c.Starter && !r.meta.recruits.includes(id); });
   if (version < 4) migrateV3(r.meta);   // not a warning: nothing was wrong with the file
+  if (version < 5 && r.meta.tutorialDone) r.meta.training2Done = true;   // a v4 save past Training already had its permit: no second Training
+  if (r.meta.training2Done) r.meta.tutorialDone = true;   // Training 2 comes after Training 1 (a hand-edited file could say otherwise)
   r.ok = true;
   return r;
 }

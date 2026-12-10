@@ -49,7 +49,7 @@ export class CoachView {
     const head = document.createElement('div');
     head.className = 'cv-head';
     const title = document.createElement('span');
-    title.textContent = v.phase === 'failed' ? `Training ${v.room}/${v.rooms}: the party fell` : `Training ${v.room}/${v.rooms}: ${v.title}`;
+    title.textContent = v.phase === 'failed' ? `${v.stage === 2 ? 'Training 2' : 'Training'} ${v.room}/${v.rooms}: the party fell` : `${v.stage === 2 ? 'Training 2' : 'Training'} ${v.room}/${v.rooms}: ${v.title}`;
     head.appendChild(title);
     if (v.phase !== 'failed') {
       const hide = document.createElement('button');

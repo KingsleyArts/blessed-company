@@ -22,9 +22,9 @@ import { kMetaMaxGold, makeMeta, parseMeta, resetProgress, serializeMeta, type M
 import { Rng } from './rng';
 import { buffCost, buffDef, buffAmount, kBuffMaxActive, kBuffSlots, rollOffer, sumBuffs, type ActiveBuff, type BuffOffer } from './buffs';
 import { RosterResult, activeParty, heroPool, ownedHeroes, heroLockNote, kActiveSlots, kLockedHeroes, rosterIsActive, rosterOwns, rosterPriestClass, toggleActiveHero,
-  addRenown, checkSlotUnlock, completeTutorial, drawOffer, drawRefusal, eligibleRecruits, hireDirect, hireRefusal, inTraining, partySlots, pickFromOffer,
-  recruitLockText, recruitUnlocked, unrecruited, type RecruitRefusal } from './roster';
-import { kProgression, kTutorialRooms, renownForPermit, type TutorialRoom } from './progression';
+  addRenown, checkSlotUnlock, completeTraining2, completeTutorial, drawOffer, drawRefusal, eligibleRecruits, hireDirect, hireRefusal, inTraining, partySlots, pickFromOffer,
+  recruitLockText, recruitUnlocked, training2Ready, trainingOver, trainingStage, unrecruited, type RecruitRefusal } from './roster';
+import { kProgression, renownForPermit, trainingRooms, type TutorialRoom } from './progression';
 import { RunBot } from './runBot';
 import type { AutoMode } from './runAuto';
 import { RunStats, type DamageReport, type RoomDamage } from './runStats';
@@ -119,6 +119,8 @@ export interface RunResultsView {
   /** Company roster: Renown this expedition earned, permits it brought, and the progress toward the next permit. Training: tutorial. */
   renown?: RenownResult;
   tutorial?: boolean;
+  /** Training: which one (1 = fixed party, 2 = the changed party). */
+  trainingStage?: 1 | 2;
   /** Expedition Report breakdowns (empty until a run has been fought). */
   damage: DamageReport;
   rooms: RoomDamage[];
@@ -140,7 +142,12 @@ export interface RecruitView {
   offer: RecruitCard[];
   cards: RecruitCard[];
   owned: number; total: number;
+  /** Both Trainings are over (recruitment open). */
   trainingDone: boolean;
+  /** The Training the next expedition is: 1, 2, or 0 when Training is over. */
+  trainingStage: 0 | 1 | 2;
+  /** Training 2: the party holds a hero who was not in Training 1, so it may begin. */
+  training2Ready: boolean;
   slots: number; maxSlots: number; slotFloor: number; slot4: boolean;
   notices: string[];
 }
@@ -148,6 +155,8 @@ export interface RecruitView {
 /** The Training expedition's coach panel (undefined outside Training). */
 export interface TutorialView {
   room: number; rooms: number; title: string;
+  /** 1 = Training 1 (fixed party), 2 = Training 2 (the changed party). */
+  stage: 1 | 2;
   phase: 'place' | 'fight' | 'after' | 'failed';
   text: string;
 }
@@ -251,7 +260,7 @@ const kAutoFirstStepDelay = 0.25;   // seconds before the first Auto step after 
 const kMaxStepsPerFrame = 128;
 const kTempleClasses = ['Warrior', 'Mage'];   // the classes the Temple sells gear for (as in Unreal)
 /** The Heroes screen note for a recruit that is not in the company yet. */
-const recruitNote = (id: string): string => (characterById(id) ? (recruitLockText(id) || `Recruit with permits (Recruit tab)`) : 'Not owned yet');
+const recruitNote = (id: string): string => { const c = characterById(id); return !c ? 'Not owned yet' : c.Starter ? 'Joins the company after Training' : recruitLockText(id) || 'Recruit with permits (Recruit tab)'; };
 
 interface Timer { at: number; fn: () => void }
 
@@ -351,10 +360,13 @@ export class RunManager {
   private shopDebugRun = false;
   /** The run in progress is the Training expedition (company roster, Training not done yet). */
   private tutorial = false;
+  /** Which Training the run in progress is (1 or 2; 0 outside Training). */
+  private tutorialStage: 0 | 1 | 2 = 0;
   /** Training: the fight was lost; the room waits for tutorialRetry() with this explanation. */
   private tutorialFail: string | undefined;
   private lastRenown: RenownResult | undefined;
   private lastRunTutorial = false;
+  private lastRunStage: 0 | 1 | 2 = 0;
   /** The fourth slot unlocked during this run (the HUD shows it once: consumeSlotUnlock). */
   private slotJustUnlocked = false;
   consumeSlotUnlock(): boolean { const v = this.slotJustUnlocked; this.slotJustUnlocked = false; return v; }
@@ -491,10 +503,11 @@ export class RunManager {
     this.grantStartingPriest();
     if (this.opts.priestFromStart) this.flow.setPriestStart(this.meta.bestFloor < 2);
     this.applyMetaToFlow();
-    this.tutorial = !debug && inTraining(this.meta);
+    this.tutorialStage = debug ? 0 : trainingStage(this.meta);
+    this.tutorial = this.tutorialStage > 0;
     this.tutorialFail = undefined;
     this.lastRenown = undefined;
-    this.flow.setTutorial(this.tutorial ? kTutorialRooms : undefined);
+    this.flow.setTutorial(this.tutorial ? trainingRooms(this.tutorialStage) : undefined);
     if (this.tutorial) this.flow.setShopMode(false);
     this.bestAtStart = this.meta.bestFloor;
     this.runParty = activeParty(this.meta);
@@ -1109,6 +1122,7 @@ export class RunManager {
     this.bestAtStart = cp.bestAtStart ?? this.meta.bestFloor;
     this.renownOk = cp.renownOk ?? true;
     this.tutorial = false;   // Training is never saved, so a saved run is never Training
+    this.tutorialStage = 0;
     this.lastRenown = undefined;
     this.bot = new RunBot(Number(cp.flow.seed % 2n ** 52n) || 1);
     this.auto = false;
@@ -1528,12 +1542,14 @@ export class RunManager {
   private finishRun(): void {
     const r = this.flow.getResults();
     this.lastRunTutorial = this.tutorial;
-    if (this.tutorial) {   // Training pays nothing but its own reward, once: finishing it opens recruitment
-      if (r.outcome === RunOutcome.Victory) completeTutorial(this.meta);
+    this.lastRunStage = this.tutorialStage;
+    if (this.tutorial) {   // Training pays nothing but its own reward: Training 1 brings the other starters, Training 2 the permit and recruitment
+      if (r.outcome === RunOutcome.Victory) { if (this.tutorialStage === 2) completeTraining2(this.meta); else completeTutorial(this.meta); }
       this.saveMeta();
       this.runSaveText = undefined;
       this.notify(RunChange.RunSaved);
       this.tutorial = false;
+      this.tutorialStage = 0;
       this.tutorialFail = undefined;
     } else if (!this.debugRun) {
       if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
@@ -1577,7 +1593,7 @@ export class RunManager {
       essenceEarned: r.essenceEarned, goldEarned: r.goldEarned, seed: BigInt(r.seed), causeOfDeath: r.causeOfDeath, killerName: r.killerName,
       kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.meta.bestFloor, xp: this.lastRunTutorial ? { gained: 0, levelUps: [] } : this.lastXp,
       damage: this.stats.damageReport(), rooms: this.stats.roomReport(),
-      ...(this.lastRenown ? { renown: this.lastRenown } : {}), ...(this.lastRunTutorial ? { tutorial: true } : {}),
+      ...(this.lastRenown ? { renown: this.lastRenown } : {}), ...(this.lastRunTutorial ? { tutorial: true, trainingStage: this.lastRunStage === 2 ? 2 as const : 1 as const } : {}),
     };
   }
 
@@ -1828,7 +1844,7 @@ export class RunManager {
     } else if (parts.length === 2 && parts[0] === 'RecruitPick') {
       ok = pickFromOffer(this.meta, parts[1]) === '';
     } else if (parts.length === 1 && parts[0] === 'SkipTraining') {
-      ok = this.opts.companyRoster && !this.meta.tutorialDone && completeTutorial(this.meta);
+      ok = this.opts.companyRoster && completeTraining2(this.meta);   // skips whatever Training is left; the permit is paid once
     } else if (parts.length === 2 && parts[0] === 'Notice') {
       ok = this.meta.notices.includes(parts[1]);
       this.meta.notices = this.meta.notices.filter((n) => n !== parts[1]);
@@ -1946,8 +1962,12 @@ export class RunManager {
 
   /** Expedition slots this save has (3, or 4 once unlocked; 4 in the shipped-heroes mode). */
   partySlots(): number { this.ensureMetaLoaded(); return partySlots(this.meta); }
-  /** Company roster: the Training expedition is still ahead (the next expedition is Training; the party is fixed). */
+  /** Company roster: Training 1 is still ahead (the next expedition is Training; the party is fixed). */
   inTraining(): boolean { this.ensureMetaLoaded(); return inTraining(this.meta); }
+  /** The Training the next expedition is: 1, 2, or 0 when Training is over. */
+  trainingStage(): 0 | 1 | 2 { this.ensureMetaLoaded(); return trainingStage(this.meta); }
+  /** Training 2 may begin: the party holds a hero who was not in Training 1. */
+  training2Ready(): boolean { this.ensureMetaLoaded(); return training2Ready(this.meta); }
   /** The run in progress is Training. */
   isTutorialRun(): boolean { return this.tutorial; }
 
@@ -1968,7 +1988,7 @@ export class RunManager {
     const v: RecruitView = {
       valid: this.opts.companyRoster, permits: m.permits, renown: m.renown, renownNeed: renownForPermit(m.permitsEarned),
       costStandard: c.permitCostStandard, costDirect: c.permitCostDirect, canDraw: false, drawWhy: '', offer: [], cards: [],
-      owned: ownedHeroes(m).length, total: heroPool(m).length, trainingDone: m.tutorialDone,
+      owned: ownedHeroes(m).length, total: heroPool(m).length, trainingDone: trainingOver(m), trainingStage: trainingStage(m), training2Ready: training2Ready(m),
       slots: partySlots(m), maxSlots: c.maxSlots, slotFloor: c.fourthSlotFloor, slot4: m.slot4, notices: [...m.notices],
     };
     if (!v.valid) return v;
@@ -1988,12 +2008,12 @@ export class RunManager {
     if (!this.tutorial) return undefined;
     const run = this.flow.getRun();
     const node = run.floor.nodes[run.currentNode];
-    return node ? kTutorialRooms[node.depth - 1] : undefined;
+    return node ? trainingRooms(this.tutorialStage)[node.depth - 1] : undefined;
   }
   tutorialView(): TutorialView | undefined {
     const room = this.tutorialRoom();
     if (!room) return undefined;
-    const base = { room: room.room, rooms: kTutorialRooms.length, title: room.title };
+    const base = { room: room.room, rooms: trainingRooms(this.tutorialStage).length, title: room.title, stage: this.tutorialStage === 2 ? 2 as const : 1 as const };
     if (this.tutorialFail !== undefined) return { ...base, phase: 'failed', text: this.tutorialFail };
     if (this.placing) return { ...base, phase: 'place', text: room.placeTip };
     const st = this.sim?.getState();

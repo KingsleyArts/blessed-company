@@ -89,7 +89,7 @@ SHEETS = {
     'Personal Passives': ['Id', 'Owner', 'Name', 'Text', 'Trigger', 'TriggerValue', 'InternalCooldown'] + efx_cols(1) + efx_cols(2) + ['Notes'],
     'Recruitment': ['Id', 'Name', 'Class', 'Starter', 'DefaultParty', 'Order', 'UnlockFloor', 'Weight', 'Notes'],
     'Progression': ['Key', 'Value', 'Notes'],
-    'Tutorial': ['Room', 'Title', 'Enemies', 'DoorRewards', 'PlaceTip', 'FightTip', 'AfterTip', 'FailHint', 'GaugeAfter', 'Notes'],
+    'Tutorial': ['Stage', 'Room', 'Title', 'Enemies', 'DoorRewards', 'PlaceTip', 'FightTip', 'AfterTip', 'FailHint', 'GaugeAfter', 'Notes'],
     'Asset Registry': ['Id', 'Name', 'Kind', 'Path', 'Status', 'Source'],
 }
 NUMERIC = {'BaseHP', 'BaseDamage', 'BaseAttackPerSec', 'BaseDefensePct', 'BaseThreat', 'ThreatMultiplier', 'MoveSpeed', 'AttackRange',
@@ -199,7 +199,7 @@ def doc_sheet(wb, head_font, head_fill, body, edit_fill):
         ('What this is', 'The source of truth for the 20 starting characters and the five basic class kits. The game reads data/*.csv; this workbook writes the rows it owns there.'),
         ('How to change something', '1. Edit a cell on any sheet (dropdowns show the allowed values). 2. Save. 3. Run: python tools/roster/roster_workbook.py import  4. Run: npm test (or npm run dev to play).'),
         ('Check without writing', 'python tools/roster/roster_workbook.py check  (lists every problem; nothing is written).'),
-        ('What import writes', 'data/ClassData.csv (Basic* rows), data/AbilityData.csv (active ability rows), data/AbilityEffectData.csv (effect rows of every kit and passive id), and the whole of data/CharacterData.csv, data/PassiveData.csv, data/BasicClassData.csv, data/SkillText.csv, data/ProgressionData.csv (party slots, recruitment, Renown) and data/TutorialData.csv (the Training expedition). Other rows (shipped heroes, enemies) are left alone.'),
+        ('What import writes', 'data/ClassData.csv (Basic* rows), data/AbilityData.csv (active ability rows), data/AbilityEffectData.csv (effect rows of every kit and passive id), and the whole of data/CharacterData.csv, data/PassiveData.csv, data/BasicClassData.csv, data/SkillText.csv, data/ProgressionData.csv (party slots, recruitment, Renown) and data/TutorialData.csv (Training 1 and Training 2, by Stage). Other rows (shipped heroes, enemies) are left alone.'),
         ('Safety', 'Import validates everything first and writes all files or none. Running it twice gives identical files.'),
         ('Editable cells', 'Every cell below the header row on the data sheets. Ids are stable: do not rename an Id that is already in the game (saves store them).'),
         ('Example row', 'Personal Passives: Riposte | ftr_02 | Riposte | When an enemy in reach hits her... | OnHitTaken | 0 | 3 | Damage | TriggerUnit | | 0.8 | 0'),
@@ -250,6 +250,15 @@ def upgrade():
         for i in range(2, ws.max_row + 1):
             if ws.cell(i, 1).value: ws.cell(i, j, default).font = body
         changed.append(f'Recruitment.{col}')
+    if 'Tutorial' in wb.sheetnames and wb['Tutorial'].cell(1, 1).value != 'Stage':   # Training 2 (Dec 9): rows gain a Stage, old rows are Stage 1
+        ws = wb['Tutorial']; ws.insert_cols(1)
+        c = ws.cell(1, 1, 'Stage'); c.font = head_font; c.fill = head_fill
+        for i in range(2, ws.max_row + 1):
+            if ws.cell(i, 2).value is not None: ws.cell(i, 1, 1).font = body
+        for r in (r for r in S.TUTORIAL if r['Stage'] == 2):
+            i = ws.max_row + 1
+            for j, k in enumerate(SHEETS['Tutorial'], start=1): ws.cell(i, j, r.get(k, '')).font = body
+        changed.append('Tutorial.Stage and the Training 2 rows')
     for sheet, src in (('Progression', S.PROGRESSION), ('Tutorial', S.TUTORIAL)):
         if sheet in wb.sheetnames: continue
         w = wb.create_sheet(sheet); cols = SHEETS[sheet]
@@ -404,8 +413,10 @@ def validate(b):
         if not 1 <= len(party) <= 3 or any(x not in roster or roster[x]['Starter'] != 'Yes' for x in party): e('Progression', prog['TutorialParty'], 'TutorialParty is 1 to 3 starter ids joined by |')
     if 'StartingPartySlots' in prog and 'MaxPartySlots' in prog and isinstance(prog['StartingPartySlots']['Value'], (int, float)):
         if not 1 <= prog['StartingPartySlots']['Value'] <= prog['MaxPartySlots']['Value'] <= 4: e('Progression', prog['MaxPartySlots'], 'need 1 <= StartingPartySlots <= MaxPartySlots <= 4')
-    rooms = [t['Room'] for t in b['Tutorial']]
-    if rooms != list(range(1, len(rooms) + 1)) or not 2 <= len(rooms) <= 8: err.append('Tutorial: Room must count 1, 2, 3 ... (2 to 8 rooms)')
+    if any(t['Stage'] not in (1, 2) for t in b['Tutorial']): err.append('Tutorial: Stage is 1 (Training 1) or 2 (Training 2)')
+    for stage in (1, 2):
+        rooms = [t['Room'] for t in b['Tutorial'] if t['Stage'] == stage]
+        if rooms != list(range(1, len(rooms) + 1)) or not 2 <= len(rooms) <= 8: err.append(f'Tutorial: Stage {stage} Room must count 1, 2, 3 ... (2 to 8 rooms)')
     for t in b['Tutorial']:
         en = [x for x in str(t['Enemies']).split('|') if x]
         if not en or any(x not in ENEMIES for x in en): e('Tutorial', t, f'Enemies is a | list of {ENEMIES}')
@@ -500,7 +511,7 @@ def outputs(b):
                                       [dict(Id=a['Id'], Name=a['Name'], Text=a['Text'], Kind='ability', Owner=a['Class']) for a in b['Active Abilities']]),
         'ProgressionData.csv': quoted_table(['Key', 'Value', 'Notes'], [dict(Key=r['Key'], Value=(str(r['Value']) if r['Key'] in PROGRESSION_TEXT else num(r['Value'])), Notes=r['Notes'])
                                                                         for r in b['Progression']]),
-        'TutorialData.csv': quoted_table(SHEETS['Tutorial'], [{**{k: t[k] for k in SHEETS['Tutorial']}, 'Room': num(t['Room']), 'GaugeAfter': num(t['GaugeAfter'])}
+        'TutorialData.csv': quoted_table(SHEETS['Tutorial'], [{**{k: t[k] for k in SHEETS['Tutorial']}, 'Stage': num(t['Stage']), 'Room': num(t['Room']), 'GaugeAfter': num(t['GaugeAfter'])}
                                                                for t in b['Tutorial']]),
     }
     return out
