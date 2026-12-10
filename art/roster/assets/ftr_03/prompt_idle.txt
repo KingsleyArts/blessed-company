@@ -18,4 +18,5 @@ Style: match attached images 3 and 4, which are sprites from the game enlarged 1
 Detailed pixel art with several shades per material (not flat vector, not a smooth painting, not 8-bit).
 A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
 Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
+FACING: the face, eyes, chest and feet point toward the RIGHT edge of the image (the viewer's right), like images 3 and 4. A figure turned left is wrong.
 Make the figure large: about 900 px tall, centred, with magenta margin on every side.

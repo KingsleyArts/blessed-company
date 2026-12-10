@@ -113,8 +113,8 @@ export const heroTextureKey = (cls: string): string => `hero_${cls}`;
 export const kHeroKoClasses: readonly string[] = ['Warrior', 'Mage', 'Priest', 'Barbarian', 'Assassin', 'Summoner', 'Dragoon', ...kCharacterIds];
 export const heroKoTextureKey = (cls: string): string => `hero_ko_${cls}`;
 /** Hero KO sprites drawn facing LEFT (head on the left). Every other hero KO is drawn facing right; this sets the flip so the body falls the way the
- *  hero was facing. Since the chibi sprite pass (Dec 9) the head-left ones are Zahra (cst_03), Ilan (cst_04) and Ren (rog_04). */
-export const kHeroKoFacesLeft: Readonly<Record<string, boolean>> = { cst_03: true, cst_04: true, rog_04: true };
+ *  hero was facing. Empty: every roster KO is head-right since Dec 9 (head-left art is mirrored in the file instead). */
+export const kHeroKoFacesLeft: Readonly<Record<string, boolean>> = {};
 /** The Summoner's spirits: the standard (weapon) spirit and the greater spirit. */
 export const kSpiritTextures = ['standard', 'greater'] as const;
 export const spiritTextureKey = (greater: boolean): string => (greater ? 'spirit_greater' : 'spirit_standard');

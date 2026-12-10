@@ -3,7 +3,7 @@ Background: one flat pure magenta colour (#FF00FF) everywhere behind the figure.
 
 Subject: a chibi pixel-art game sprite of the character in attached image 1. Image 1 is the approved design sheet and the only source for who he is:
 match his face, hair, colours, outfit, weapon and accessories exactly (the front view is authoritative). Leave out the sheet's close-up panels and any text.
-Character: Ren (adult, mid twenties), a male rogue, a novice adventurer.
+Character: Jory (adult, mid twenties), a male rogue, a novice adventurer.
 Hair: Shaggy medium-length hair to the nape with long bangs, pushed back by a crimson headband, Ash brown. Eyes: Hazel gold. Skin: Light. Build: Lean, agile man, average height.
 Outfit: Slate blue; Open slate-blue short jacket with the sleeves pushed up, a fitted black high-neck shirt, dark slim trousers with a crimson sash at the waist, a long crimson headband tail. Detail: A crimson headband and a thin silver chain earring.
 Shared rogue kit: Street-thief gear, not a master assassin's outfit (room left for promotion to the black-and-teal Assassin line). Shared: a short charcoal hooded neck cowl (hood down) covering the shoulders, a brown leather chest harness crossing the body with three small throwing knives, a belt with a coin pouch (no rolled leather case), dark fingerless gloves, soft-soled dark knee boots with buckles. Shared weapons: a pair of matching short steel daggers with small brass crossguards and dark leather grips, worn in sheaths at the small of the back.
@@ -18,4 +18,5 @@ Style: match attached images 3 and 4, which are sprites from the game enlarged 1
 Detailed pixel art with several shades per material (not flat vector, not a smooth painting, not 8-bit).
 A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
 Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
+FACING: the face, eyes, chest and feet point toward the RIGHT edge of the image (the viewer's right), like images 3 and 4. A figure turned left is wrong.
 Make the figure large: about 900 px tall, centred, with magenta margin on every side.

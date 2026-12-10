@@ -991,7 +991,7 @@
     },
     {
       "id": "rog_04",
-      "name": "Ren",
+      "name": "Jory",
       "gender": "Male",
       "class": "rogue",
       "starter": false,
@@ -1035,7 +1035,7 @@
           "revision": 2,
           "sheet": "art/roster/designs/review/rog_04_r2.png",
           "status": "Approved",
-          "feedback": "Approved r2 (leather roll removed).",
+          "feedback": "Approved r2 (leather roll removed). DIRECTOR (Dec 9): renamed Ren -> Jory (Ren and Wren sound the same aloud); design unchanged.",
           "date": "2026-12-09"
         }
       ]

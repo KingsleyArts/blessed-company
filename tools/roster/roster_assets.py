@@ -20,7 +20,7 @@ TOOLS = os.path.join(ROOT, 'Assignments', 'Assignment_7', 'tools')
 REFG = os.path.join(ROOT, 'art', 'roster', 'refs', 'game')
 SPRITE_H = 68          # style guide F3: hero 57-75 px
 KO_W = 70              # matches the shipped KO poses (66-76 px wide, 30-54 tall)
-# KO facing: the game assumes a KO sprite lies head-right. One drawn head-left must be listed in kHeroKoFacesLeft (src/game/heroMotion.ts): cst_03 (Zahra), cst_04 (Ilan), rog_04 (Ren) since the v2 chibi pass.
+# KO facing: every KO file must lie head-right. A head-left one is mirrored in the file (cst_03, cst_04, rog_04 were, Dec 9); kHeroKoFacesLeft in src/game/heroMotion.ts stays empty.
 KO_MIN_H = 30          # style guide F3: a KO pose is at least 30 px tall, so a flat pose is sized by height instead (wider than 70)
 
 # Weapon standards settled for Phase Two (manifest openQuestions, recommended defaults).
@@ -80,6 +80,7 @@ Style: match attached images 3 and 4, which are sprites from the game enlarged 1
 Detailed pixel art with several shades per material (not flat vector, not a smooth painting, not 8-bit).
 A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
 Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
+FACING: the face, eyes, chest and feet point toward the RIGHT edge of the image (the viewer's right), like images 3 and 4. A figure turned left is wrong.
 Make the figure large: about 900 px tall, centred, with magenta margin on every side.
 """
     return text, [approved_raw(c), os.path.join(REFG, PROPORTION_REF)] + [os.path.join(REFG, r) for r in refs]

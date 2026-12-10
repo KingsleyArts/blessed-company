@@ -25,7 +25,7 @@ Phase: **one-complete** · current batch: **None**
 | rog_01 | Nadira | Female | Rogue | yes | 2 | Approved | art/roster/designs/review/rog_01_r2.png | art/roster/designs/approved/rog_01.png | Approved r2 (leather roll removed). |
 | rog_02 | Lark | Female | Rogue |  | 2 | Approved | art/roster/designs/review/rog_02_r2.png | art/roster/designs/approved/rog_02.png | Approved r2 (leather roll removed). |
 | rog_03 | Vesper | Female | Rogue |  | 2 | Approved | art/roster/designs/review/rog_03_r2.png | art/roster/designs/approved/rog_03.png | Approved r2 (leather roll removed). |
-| rog_04 | Ren | Male | Rogue |  | 2 | Approved | art/roster/designs/review/rog_04_r2.png | art/roster/designs/approved/rog_04.png | Approved r2 (leather roll removed). |
+| rog_04 | Jory | Male | Rogue |  | 2 | Approved | art/roster/designs/review/rog_04_r2.png | art/roster/designs/approved/rog_04.png | Approved r2 (leather roll removed). DIRECTOR (Dec 9): renamed Ren -> Jory (Ren and Wren sound the same aloud); design unchanged. |
 
 Totals: Approved 20
 
@@ -59,4 +59,4 @@ Totals: Approved 20
 - rog_03 r1: Revision Requested (2026-12-09) - Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. · `art/roster/designs/rejected/rog_03_r1.png`
 - rog_03 r2: Approved (2026-12-09) - Approved r2 (leather roll removed). · `art/roster/designs/review/rog_03_r2.png`
 - rog_04 r1: Revision Requested (2026-12-09) - Remove the rolled leather lockpick case from the belt (all Rogues): looks random and non-functional. · `art/roster/designs/rejected/rog_04_r1.png`
-- rog_04 r2: Approved (2026-12-09) - Approved r2 (leather roll removed). · `art/roster/designs/review/rog_04_r2.png`
+- rog_04 r2: Approved (2026-12-09) - Approved r2 (leather roll removed). DIRECTOR (Dec 9): renamed Ren -> Jory (Ren and Wren sound the same aloud); design unchanged. · `art/roster/designs/review/rog_04_r2.png`
