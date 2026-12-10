@@ -905,6 +905,7 @@ export class Hud {
   private closeHeroInfo(): void { this.heroInfoOpen = false; }
   /** True while the hero panel is on screen. */
   heroInfoShown(): boolean { return this.heroInfoOpen && this.snap.runActive; }
+  hideHeroInfo(): void { this.closeHeroInfo(); }
   toggleHeroInfo(): void {
     if (this.heroInfoOpen) { this.closeHeroInfo(); return; }
     this.heroInfoOpen = true;

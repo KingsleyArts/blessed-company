@@ -77,7 +77,9 @@ export class MeterView {
   private handle: HTMLButtonElement | undefined;
   private slots: { face: HTMLImageElement; fill: HTMLDivElement; num: HTMLDivElement }[] = [];
 
-  constructor(private readonly root: HTMLElement, private readonly meter: CombatMeter, private readonly nameOf: (hero: string) => string) {
+  /** `onOpen` runs when the player opens the meter (RunScene closes the hero panel then: one side panel at a time). */
+  constructor(private readonly root: HTMLElement, private readonly meter: CombatMeter, private readonly nameOf: (hero: string) => string,
+    private readonly onOpen: () => void = () => undefined) {
     const s = document.createElement('style');
     s.textContent = kCss;
     document.head.appendChild(s);
@@ -131,7 +133,7 @@ export class MeterView {
     const word = document.createElement('span');
     word.textContent = 'Meter';
     handle.appendChild(word);
-    handle.addEventListener('click', (ev) => { ev.stopPropagation(); this.open = !this.open; this.builtKey = ''; });
+    handle.addEventListener('click', (ev) => { ev.stopPropagation(); this.setOpen(!this.open); if (this.open) this.onOpen(); });
     this.handle = handle;
     box.appendChild(handle);
     if (!this.open) return;
@@ -192,6 +194,9 @@ export class MeterView {
     panel.appendChild(tabs);
     box.appendChild(panel);
   }
+
+  isOpen(): boolean { return this.open; }
+  setOpen(open: boolean): void { if (open !== this.open) { this.open = open; this.builtKey = ''; } }
 
   /** Screen y just under the Meter handle (where the next side tab goes), or undefined while it is not shown. */
   handleBottom(): number | undefined {

@@ -47,6 +47,8 @@ export class RunScene extends Phaser.Scene {
   private readonly meter = new CombatMeter();
   private meterView!: MeterView;
   private heroTab!: HeroTabView;
+  /** The hero panel's state last frame: when it opens (its tab or a portrait tap), the meter closes. One side panel at a time. */
+  private heroesWereOpen = false;
   private params!: Params;
   private store!: SlotStore;
   /** Play time not yet written to the slot card (seconds), and when it was last written. */
@@ -87,8 +89,11 @@ export class RunScene extends Phaser.Scene {
     });
     this.overlay = new Overlay(document.getElementById('ui-root')!);
     this.coach = new CoachView(document.getElementById('ui-root')!, () => this.rm.tutorialRetry());
-    this.meterView = new MeterView(document.getElementById('ui-root')!, this.meter, heroLabel);
-    this.heroTab = new HeroTabView(document.getElementById('ui-root')!, () => this.hud.toggleHeroInfo());
+    this.meterView = new MeterView(document.getElementById('ui-root')!, this.meter, heroLabel, () => this.hud.hideHeroInfo());
+    this.heroTab = new HeroTabView(document.getElementById('ui-root')!, () => {
+      this.hud.toggleHeroInfo();
+      if (this.hud.heroInfoShown()) this.meterView.setOpen(false);   // one side panel at a time, settled at the click
+    });
     this.tips = new HelpTipView(document.getElementById('ui-root')!, new TipTracker(loadDismissedTips()), saveDismissedTips);
     this.applyCamera();
     this.registry.events.on('changedata-dpr', () => this.applyCamera());
@@ -392,6 +397,8 @@ export class RunScene extends Phaser.Scene {
     // The side tabs (Meter, then Heroes) sit on the room's right edge, or on the hero panel's left edge while it is open.
     const sideTabs = !covered && !this.overlay.isOpen() && this.rm.getFlow().active();
     const heroesOpen = this.hud.heroInfoShown();
+    if (heroesOpen && !this.heroesWereOpen) this.meterView.setOpen(false);
+    this.heroesWereOpen = heroesOpen;
     const tabRight = heroesOpen ? this.hud.layout.essence.x : area.x + area.w;
     this.meterView.sync(sideTabs, area, tabRight);
     this.heroTab.sync(sideTabs, tabRight, (this.meterView.handleBottom() ?? area.y + area.h * 0.12) + 8, heroesOpen);
