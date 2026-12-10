@@ -20,7 +20,7 @@ TOOLS = os.path.join(ROOT, 'Assignments', 'Assignment_7', 'tools')
 REFG = os.path.join(ROOT, 'art', 'roster', 'refs', 'game')
 SPRITE_H = 68          # style guide F3: hero 57-75 px
 KO_W = 70              # matches the shipped KO poses (66-76 px wide, 30-54 tall)
-# KO facing: the game assumes a KO sprite lies head-right. One drawn head-left must be listed in kHeroKoFacesLeft (src/game/heroMotion.ts): arc_01 (Fenna).
+# KO facing: the game assumes a KO sprite lies head-right. One drawn head-left must be listed in kHeroKoFacesLeft (src/game/heroMotion.ts): cst_03 (Zahra), cst_04 (Ilan), rog_04 (Ren) since the v2 chibi pass.
 KO_MIN_H = 30          # style guide F3: a KO pose is at least 30 px tall, so a flat pose is sized by height instead (wider than 70)
 
 # Weapon standards settled for Phase Two (manifest openQuestions, recommended defaults).
@@ -60,6 +60,8 @@ def describe(m, c):
 COMMON = ("Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as {out}.\n"
           "Background: one flat pure magenta colour (#FF00FF) everywhere behind the figure. No text, frame, floor, ground shadow or glow.\n")
 
+PROPORTION_REF = 'chibi_proportions_ref.png'   # director's proportion reference (Dec 9): big head, short body, ~2.5 heads tall
+
 def prompt_idle(m, c):
     he, his = pron(c)
     refs = ['warrior_sprite_x10.png', 'priest_sprite_x10.png'] if c['gender'] == 'Male' else ['priest_sprite_x10.png', 'mage_sprite_x10.png']
@@ -68,13 +70,19 @@ Subject: a chibi pixel-art game sprite of the character in attached image 1. Ima
 match {his} face, hair, colours, outfit, weapon and accessories exactly (the front view is authoritative). Leave out the sheet's close-up panels and any text.
 {describe(m, c)}
 
-Style: match attached images 2 and 3, which are sprites from the game enlarged 10x. Detailed pixel art with several shades per material (not flat vector,
-not a smooth painting, not 8-bit). Chibi proportions: the head with hair is about 45% of the height; short body and limbs, small hands and feet.
+PROPORTIONS (most important): copy the body proportions of attached image 2 exactly. Image 2 is a proportion guide only: a different character,
+so take nothing else from it (not the face, hair, skin, outfit, colours or weapon). The whole figure is only about 2.5 heads tall:
+the head with hair is 38-45% of the total height and as wide as the shoulders or wider; big eyes set low in the face; a short torso;
+short, thick legs that make up only about a third of the height; small hands and feet. The design sheet in image 1 shows adult proportions:
+do NOT keep them; squash the character into this chibi body. A sprite that looks like a small adult with a normal-sized head is wrong.
+
+Style: match attached images 3 and 4, which are sprites from the game enlarged 10x; they also have the right big-head proportions.
+Detailed pixel art with several shades per material (not flat vector, not a smooth painting, not 8-bit).
 A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
 Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
 Make the figure large: about 900 px tall, centred, with magenta margin on every side.
 """
-    return text, [approved_raw(c)] + [os.path.join(REFG, r) for r in refs]
+    return text, [approved_raw(c), os.path.join(REFG, PROPORTION_REF)] + [os.path.join(REFG, r) for r in refs]
 
 def prompt_ko(m, c):
     he, his = pron(c)

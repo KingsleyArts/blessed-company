@@ -8,8 +8,14 @@ Hair: Messy jaw-length hair with long bangs swept to one side, the back loosely 
 Outfit: Ochre; Sleeveless hooded ochre tunic, open at the collar and belted, over a dark long-sleeved undershirt with the forearms wrapped in cloth strips, a long dark scarf, dark fitted trousers. Detail: Faint ink-drawn rune marks on the back of one hand.
 Shared caster kit: Apprentice-mage gear, not a full archmage robe (room left for promotion to the purple Mage line). Shared: a small brown leather spellbook with a brass corner clasp, carried in a holster on the right hip on a short brass chain; a brown belt with a leather scroll case and an ink pouch; a small amethyst crystal pendant in a brass setting on a cord around the neck; brown fingerless gloves; brown ankle boots. Shared weapon: a short straight wand-rod of dark wood about forearm length, with a brass ferrule and a small faceted amethyst crystal set on the tip.
 
-Style: match attached images 2 and 3, which are sprites from the game enlarged 10x. Detailed pixel art with several shades per material (not flat vector,
-not a smooth painting, not 8-bit). Chibi proportions: the head with hair is about 45% of the height; short body and limbs, small hands and feet.
+PROPORTIONS (most important): copy the body proportions of attached image 2 exactly. Image 2 is a proportion guide only: a different character,
+so take nothing else from it (not the face, hair, skin, outfit, colours or weapon). The whole figure is only about 2.5 heads tall:
+the head with hair is 38-45% of the total height and as wide as the shoulders or wider; big eyes set low in the face; a short torso;
+short, thick legs that make up only about a third of the height; small hands and feet. The design sheet in image 1 shows adult proportions:
+do NOT keep them; squash the character into this chibi body. A sprite that looks like a small adult with a normal-sized head is wrong.
+
+Style: match attached images 3 and 4, which are sprites from the game enlarged 10x; they also have the right big-head proportions.
+Detailed pixel art with several shades per material (not flat vector, not a smooth painting, not 8-bit).
 A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
 Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
 Make the figure large: about 900 px tall, centred, with magenta margin on every side.

@@ -7,7 +7,7 @@ approval: never
 sandbox: workspace-write [workdir, /tmp, $TMPDIR]
 reasoning effort: none
 reasoning summaries: none
-session id: 01a25c3b-4b60-7e83-82e4-62cabec1012b
+session id: 01a25d97-4d8a-7171-8a56-0a993a7fd35a
 --------
 user
 Use your built-in image generation tool, never drawing code. Make ONE image and save it in the current directory as idle_raw.png.
@@ -20,17 +20,23 @@ Hair: Very long wavy hair to the hips with a thin braid along one side and soft 
 Outfit: Purple; A smaller, floppier purple witch hat with a violet ribbon (no gold ornament). Off-shoulder black-and-purple short dress with a laced corset front and a white ruffled underskirt, detached purple sleeves, dark thigh-high stockings with a thigh strap.. Detail: Small amethyst drop earrings.
 Shared caster kit: Apprentice-mage gear, not a full archmage robe (room left for promotion to the purple Mage line). Shared: a small brown leather spellbook with a brass corner clasp, carried in a holster on the right hip on a short brass chain; a brown belt with a leather scroll case and an ink pouch; a small amethyst crystal pendant in a brass setting on a cord around the neck; brown fingerless gloves; brown ankle boots. Shared weapon: a short straight wand-rod of dark wood about forearm length, with a brass ferrule and a small faceted amethyst crystal set on the tip.
 
-Style: match attached images 2 and 3, which are sprites from the game enlarged 10x. Detailed pixel art with several shades per material (not flat vector,
-not a smooth painting, not 8-bit). Chibi proportions: the head with hair is about 45% of the height; short body and limbs, small hands and feet.
+PROPORTIONS (most important): copy the body proportions of attached image 2 exactly. Image 2 is a proportion guide only: a different character,
+so take nothing else from it (not the face, hair, skin, outfit, colours or weapon). The whole figure is only about 2.5 heads tall:
+the head with hair is 38-45% of the total height and as wide as the shoulders or wider; big eyes set low in the face; a short torso;
+short, thick legs that make up only about a third of the height; small hands and feet. The design sheet in image 1 shows adult proportions:
+do NOT keep them; squash the character into this chibi body. A sprite that looks like a small adult with a normal-sized head is wrong.
+
+Style: match attached images 3 and 4, which are sprites from the game enlarged 10x; they also have the right big-head proportions.
+Detailed pixel art with several shades per material (not flat vector, not a smooth painting, not 8-bit).
 A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
 Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
 Make the figure large: about 900 px tall, centred, with magenta margin on every side.
 
 codex
-I’ll use the imagegen skill to make one sprite, using Liriel’s design sheet for her appearance and the two game sprites for pixel style.
+I’ll use the imagegen skill to make one Liriel sprite from the supplied references, then verify the saved PNG.
 exec
-"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content 'C:/Users/chukw/.codex/skills/.system/imagegen/SKILL.md'" in C:\dev\blessed-company\art\roster\assets\cst_01
- succeeded in 245ms:
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Get-Content C:/Users/chukw/.codex/skills/.system/imagegen/SKILL.md' in C:\dev\blessed-company\art\roster\assets\cst_01
+ succeeded in 673ms:
 ---
 name: "imagegen"
 description: "Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts. Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector. Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas."
@@ -348,27 +354,34 @@ If installation is not possible in this environment, tell the user which depende
 - `scripts/image_gen.py`: fallback-only CLI implementation. Use only when the user explicitly chooses or confirms CLI mode.
 
 exec
-"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$src = '"'C:\\Users\\chukw\\.codex\\generated_images\\01a25c3b-4b60-7e83-82e4-62cabec1012b\\exec-313eaa75-1461-4f14-be12-0f339acd3a2b.png'
-if (Test-Path -LiteralPath 'idle_raw.png') { throw 'idle_raw.png already exists' }
-Copy-Item -LiteralPath "'$src -Destination '"'idle_raw.png' -ErrorAction Stop
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'Test-Path idle_raw.png; Test-Path ../../work/cst_01_r1/art_raw.png; Test-Path ../../refs/game/chibi_proportions_ref.png' in C:\dev\blessed-company\art\roster\assets\cst_01
+ succeeded in 556ms:
+False
+True
+True
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$source = '"'C:\\Users\\chukw\\.codex\\generated_images\\01a25d97-4d8a-7171-8a56-0a993a7fd35a\\exec-fae86460-2cbb-4c61-97e4-fcb108adf8a7.png'
+Copy-Item -LiteralPath "'$source -Destination idle_raw.png
 Add-Type -AssemblyName System.Drawing
-"'$bmp = [System.Drawing.Bitmap]::new((Resolve-Path '"'idle_raw.png').Path)
-\""'$($bmp.Width)x$($bmp.Height)"
-foreach ($point in @(@(0,0),@(50,50),@(100,500),@(1200,1200))) { $bmp.GetPixel($point[0],$point[1]).ToArgb().ToString('"'X8') }
-"'$bmp.Dispose()' in C:\dev\blessed-company\art\roster\assets\cst_01
- succeeded in 321ms:
-1254x1254
-FFF20BF0
-FFFB02FA
-FFFC03FA
-FFFC02FA
+$im = [System.Drawing.Bitmap]::new((Resolve-Path idle_raw.png).Path)
+"$($im.Width)x$($im.Height)"
+foreach ($xy in @(@(0,0),@(30,30),@(100,100),@(10,500),@(10,1000))) { $im.GetPixel($xy[0],$xy[1]).Name }
+$im.Dispose()' in C:\dev\blessed-company\art\roster\assets\cst_01
+ succeeded in 801ms:
+1199x1312
+ffed0def
+fffc02f9
+fffb02fa
+fffb03fa
+fffa02fa
 
 codex
-Generated one Liriel idle sprite with the built-in image tool and saved it as [idle_raw.png](C:/dev/blessed-company/art/roster/assets/cst_01/idle_raw.png).
+Saved one Liriel sprite generated with the built-in image tool. [idle_raw.png](C:/dev/blessed-company/art/roster/assets/cst_01/idle_raw.png)
 
-The prompt used the approved front view for Liriel’s design and the two game sprites for pixel style. The output has two deviations from your spec. The figure is about 1,200 px tall, and sampled background pixels vary slightly from pure `#FF00FF`.
+The sprite is about 1,260 px tall, and sampled background pixels vary slightly from the requested `#FF00FF`.
 tokens used
-15,960
-Generated one Liriel idle sprite with the built-in image tool and saved it as [idle_raw.png](C:/dev/blessed-company/art/roster/assets/cst_01/idle_raw.png).
+16,785
+Saved one Liriel sprite generated with the built-in image tool. [idle_raw.png](C:/dev/blessed-company/art/roster/assets/cst_01/idle_raw.png)
 
-The prompt used the approved front view for Liriel’s design and the two game sprites for pixel style. The output has two deviations from your spec. The figure is about 1,200 px tall, and sampled background pixels vary slightly from pure `#FF00FF`.
+The sprite is about 1,260 px tall, and sampled background pixels vary slightly from the requested `#FF00FF`.

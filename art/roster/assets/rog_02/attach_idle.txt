@@ -1,1 +1,1 @@
--i ../../work/rog_02_r2/art_raw.png -i ../../refs/game/priest_sprite_x10.png -i ../../refs/game/mage_sprite_x10.png
+-i ../../work/rog_02_r2/art_raw.png -i ../../refs/game/chibi_proportions_ref.png -i ../../refs/game/priest_sprite_x10.png -i ../../refs/game/mage_sprite_x10.png

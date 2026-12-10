@@ -8,8 +8,14 @@ Hair: Very long straight hair in a high ponytail, blunt straight bangs, Platinum
 Outfit: Navy blue; Sleeveless high-neck navy halter top with a keyhole neckline, brown leather corset belt, short pleated navy skirt with two steel tassets, dark thigh-high stockings under the boots. Detail: Small silver stud earrings.
 Shared fighter kit: Adventurer-grade gear, not knightly plate (room left for promotion). Shared: one steel pauldron on the LEFT shoulder with a brass rim, brown leather bracers, wide brown leather belt with a brass buckle and a side pouch, knee-high brown leather boots with small steel knee cops. Shared weapons: a straight steel arming sword (brass crossguard, brown leather grip, round brass pommel) and a round wooden shield with a steel rim and steel boss, its face painted in the character's outfit colour.
 
-Style: match attached images 2 and 3, which are sprites from the game enlarged 10x. Detailed pixel art with several shades per material (not flat vector,
-not a smooth painting, not 8-bit). Chibi proportions: the head with hair is about 45% of the height; short body and limbs, small hands and feet.
+PROPORTIONS (most important): copy the body proportions of attached image 2 exactly. Image 2 is a proportion guide only: a different character,
+so take nothing else from it (not the face, hair, skin, outfit, colours or weapon). The whole figure is only about 2.5 heads tall:
+the head with hair is 38-45% of the total height and as wide as the shoulders or wider; big eyes set low in the face; a short torso;
+short, thick legs that make up only about a third of the height; small hands and feet. The design sheet in image 1 shows adult proportions:
+do NOT keep them; squash the character into this chibi body. A sprite that looks like a small adult with a normal-sized head is wrong.
+
+Style: match attached images 3 and 4, which are sprites from the game enlarged 10x; they also have the right big-head proportions.
+Detailed pixel art with several shades per material (not flat vector, not a smooth painting, not 8-bit).
 A dark outline tinted toward the neighbouring colour around the whole figure. Soft light from above, darker undersides; muted warm colours.
 Pose: standing, full body, three-quarter view turned slightly to the right, feet on one baseline, calm face, weapon held clearly so the silhouette reads.
 Make the figure large: about 900 px tall, centred, with magenta margin on every side.
