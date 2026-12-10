@@ -18,6 +18,8 @@ import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, save
 import { TipTracker, type TipContext } from '../core/helpTips';
 import { HelpTipView } from '../ui/helpTipView';
 import { CoachView } from '../ui/coachView';
+import { MeterView } from '../ui/meterView';
+import { CombatMeter } from '../core/combatMeter';
 import { SlotStore, defaultSlotName, kSlotCount, kSlotsPerPage, type SlotInfo } from './saveSlots';
 import { Music } from './music';
 import type { Params } from './params';
@@ -41,6 +43,8 @@ export class RunScene extends Phaser.Scene {
   private overlay!: Overlay;
   private tips!: HelpTipView;
   private coach!: CoachView;
+  private readonly meter = new CombatMeter();
+  private meterView!: MeterView;
   private params!: Params;
   private store!: SlotStore;
   /** Play time not yet written to the slot card (seconds), and when it was last written. */
@@ -81,6 +85,7 @@ export class RunScene extends Phaser.Scene {
     });
     this.overlay = new Overlay(document.getElementById('ui-root')!);
     this.coach = new CoachView(document.getElementById('ui-root')!, () => this.rm.tutorialRetry());
+    this.meterView = new MeterView(document.getElementById('ui-root')!, this.meter, heroLabel);
     this.tips = new HelpTipView(document.getElementById('ui-root')!, new TipTracker(loadDismissedTips()), saveDismissedTips);
     this.applyCamera();
     this.registry.events.on('changedata-dpr', () => this.applyCamera());
@@ -380,6 +385,8 @@ export class RunScene extends Phaser.Scene {
     this.overlay.setArea(area);
     this.tips.sync(this.tipContext());
     this.coach.sync(this.rm.isTutorialRun() ? this.rm.tutorialView() : undefined, this.overlay.isOpen() || covered || this.hud.ui.paused, area);
+    this.meter.watch(this.rm.getSim());
+    this.meterView.sync(!covered && !this.overlay.isOpen() && this.rm.getFlow().active(), area);
     const run = this.rm.getFlow().getRun();
     this.music.update(this.rm.getFlow().active(), run.floorNumber);
     this.unitTexts.end();
