@@ -593,6 +593,10 @@ export class EssState {
   braceLeft = 0; braceShield = false;
   /** Warding Start: its own shield, apart from Mercy-style shields, so it never stretches their timers; soaks first and lasts until broken or the fight ends. */
   ward = 0;
+  /** Exposing Cuts on this enemy: its own stacks, apart from the Warrior's Sundering Blows, so the two never overwrite each other. */
+  exposeStacks = 0; exposeLeft = 0; exposeStep = 0;
+  /** Envenomed on this enemy: its own poison, apart from the Assassin's Poisoned Edges. */
+  venomStacks = 0; venomDps = 0; venomLeft = 0; venomSrc: UnitId = kNoUnit;
   focusTarget: UnitId = kNoUnit; focusStacks = 0;
   openTarget: UnitId = kNoUnit; openHits = 0;
   hotLeft = 0; hotPerSec = 0; hotSrc: UnitId = kNoUnit; hotAcc = 0;
@@ -1746,6 +1750,7 @@ export class CombatSim {
     if (this.damageAbility === 'ArcaneBloom' && tgt.pulledLeft > 0.0 && this.anyHas('pull_and_bloom')) dmg *= 1.0 + N.pullBloomBonus * this.bestRk('pull_and_bloom');
     if (!src.enemy && tgt.boss && this.partyCards.has('boss_slayer')) dmg *= 1.0 + N.slayerBonus * this.partyRk('boss_slayer');
     if (tgt.sunderStacks > 0) dmg *= 1.0 + (tgt.sunderStep > 0 ? tgt.sunderStep : N.sunderStep) * tgt.sunderStacks;
+    if (tgt.ess.exposeStacks > 0) dmg *= 1.0 + tgt.ess.exposeStep * tgt.ess.exposeStacks;
     return this.essOut(src, tgt, dmg, tags);
   }
   private cardIn(tgt: Unit, dmg: number): number {
@@ -2004,7 +2009,7 @@ export class CombatSim {
       // Fighter
       if (c.has('f_pommel_strike') && every('f_pommel_strike', ESS.pommelEvery) && tgt.alive) this.cardStun(tgt, ESS.pommelStun * R('f_pommel_strike'));
       if (c.has('f_sweeping_cut')) { const n = this.foes(o).filter((f) => f.id !== tgt.id && !f.removed && this.adjacent(o, f)).sort((a, b) => dist(o, a) - dist(o, b) || a.id - b.id)[0]; if (n) extra(n, ESS.sweepFraction * R('f_sweeping_cut')); }
-      if (c.has('f_exposing_cuts') && tgt.alive) { tgt.sunderStacks = Math.min(ESS.exposeMax, tgt.sunderStacks + 1); tgt.sunderLeft = ESS.exposeSeconds; tgt.sunderStep = ESS.exposeStep * R('f_exposing_cuts'); }
+      if (c.has('f_exposing_cuts') && tgt.alive) { const e = tgt.ess; e.exposeStacks = Math.min(ESS.exposeMax, e.exposeStacks + 1); e.exposeLeft = ESS.exposeSeconds; e.exposeStep = Math.max(e.exposeStep, ESS.exposeStep * R('f_exposing_cuts')); }
       if (c.has('f_second_breath') && o.ess.braceLeft > 0.0) this.rawHeal(o, o, ESS.breathHeal * R('f_second_breath') * this.maxHp(o));
       // Healer (the mote)
       if (c.has('h_stinging_mote') && (tags & DamageTag.Smite)) this.essSlow(tgt, ESS.moteSlow, ESS.moteSlowSeconds);
@@ -2025,10 +2030,11 @@ export class CombatSim {
       if (c.has('a_crippling_shot')) this.essSlow(tgt, ESS.crippleSlow, ESS.crippleSeconds);
       // Rogue
       if (c.has('r_envenomed') && tgt.alive) {
-        tgt.poisonStacks = Math.min(ESS.envenomMax, tgt.poisonStacks + 1);
-        tgt.poisonDps = tgt.poisonStacks * ESS.envenomFraction * R('r_envenomed') * applied;
-        tgt.poisonLeft = ESS.envenomSeconds;
-        tgt.poisonSrc = o.id;
+        const e = tgt.ess;
+        e.venomStacks = Math.min(ESS.envenomMax, e.venomStacks + 1);
+        e.venomDps = e.venomStacks * ESS.envenomFraction * R('r_envenomed') * applied;
+        e.venomLeft = ESS.envenomSeconds;
+        e.venomSrc = o.id;
       }
       if (c.has('r_flurry') && every('r_flurry', ESS.flurryEvery) && tgt.alive) extra(tgt, ESS.flurryFraction * R('r_flurry'));
       if (c.has('r_blood_thief')) this.rawHeal(o, o, applied * ESS.bloodThief * R('r_blood_thief'));
@@ -2437,6 +2443,13 @@ export class CombatSim {
       u.poisonLeft -= dt;
       this.cardRaw(u.poisonSrc, u, u.poisonDps * dt);
       if (u.poisonLeft <= 0.0) { u.poisonLeft = 0.0; u.poisonStacks = 0; u.poisonDps = 0.0; }
+    }
+    const e = u.ess;
+    if (e.exposeLeft > 0.0) { e.exposeLeft -= dt; if (e.exposeLeft <= 0.0) { e.exposeLeft = 0.0; e.exposeStacks = 0; e.exposeStep = 0.0; } }
+    if (e.venomLeft > 0.0) {
+      e.venomLeft -= dt;
+      this.cardRaw(e.venomSrc, u, e.venomDps * dt);
+      if (e.venomLeft <= 0.0) { e.venomLeft = 0.0; e.venomStacks = 0; e.venomDps = 0.0; }
     }
     if (u.reprisalOn && u.tauntEnemiesLeft <= 0.0) {   // Iron Reprisal: the aggro ended, so the stored damage goes back out
       u.reprisalOn = false;

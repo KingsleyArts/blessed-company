@@ -212,6 +212,52 @@ describe('basic-class Essence rules', () => {
     expect(run(false)).toBe(0);
   });
 
+  it('Exposing Cuts keeps its own stacks beside Sundering Blows (neither overwrites the other)', () => {
+    const sim = new CombatSim(data, 1, cfg());
+    const f = sim.addPartyUnit('ftr_01');
+    const w = sim.addPartyUnit('ftr_02');
+    sim.setCards(f, ['f_exposing_cuts'], new Map([['f_exposing_cuts', 3]]));
+    sim.setCards(w, ['sundering_blows'], new Map([['sundering_blows', 1]]));
+    const g = Dummy(sim, 'Grunt', at(1, 0).x, at(1, 0).y);
+    Place(sim, f, at(0, 0).x, at(0, 0).y);
+    Place(sim, w, at(1, 1).x, at(1, 1).y);
+    sim.startFight();
+    for (let i = 0; i < 5; ++i) sim.dealDamage(f, g, 1.0, DamageTag.Auto, 10.0);
+    sim.dealDamage(w, g, 1.0, DamageTag.Auto, 10.0);
+    const e = sim.getUnit(g)!;
+    expect(e.ess.exposeStacks).toBe(5);
+    expect(e.ess.exposeStep).toBeCloseTo(0.04, 6);
+    expect(e.sunderStacks).toBe(1);
+    sim.dealDamage(f, g, 1.0, DamageTag.Auto, 10.0);   // a sixth Exposing Cut stays capped at 5
+    expect(e.ess.exposeStacks).toBe(5);
+    expect(e.sunderStacks).toBe(1);
+  });
+
+  it('Envenomed keeps its own poison beside Poisoned Edges (stacks, damage and source stay apart)', () => {
+    const sim = new CombatSim(data, 1, cfg());
+    const r = sim.addPartyUnit('rog_01');
+    const a = sim.addPartyUnit('rog_02');
+    sim.setCards(r, ['r_envenomed'], new Map([['r_envenomed', 3]]));
+    sim.setCards(a, ['poisoned_edges'], new Map([['poisoned_edges', 1]]));
+    const g = Dummy(sim, 'Grunt', at(1, 0).x, at(1, 0).y);
+    Place(sim, r, at(0, 0).x, at(0, 0).y);
+    Place(sim, a, at(1, 1).x, at(1, 1).y);
+    sim.startFight();
+    sim.dealDamage(r, g, 1.0, DamageTag.Auto, 10.0);
+    sim.dealDamage(r, g, 1.0, DamageTag.Auto, 10.0);
+    const e = sim.getUnit(g)!;
+    const venom = e.ess.venomDps;
+    sim.dealDamage(a, g, 1.0, DamageTag.Auto, 10.0);
+    expect(e.ess.venomStacks).toBe(2);
+    expect(e.ess.venomSrc).toBe(r);
+    expect(e.ess.venomDps).toBe(venom);
+    expect(e.poisonStacks).toBe(1);
+    expect(e.poisonSrc).toBe(a);
+    const hp = e.hp;
+    StepSeconds(sim, 1.0);
+    expect(e.hp).toBeLessThan(hp);   // both poisons tick
+  });
+
   it('Light Feet: the Archer steps a hex away from an enemy that reached her, then waits', () => {
     const sim = new CombatSim(data, 1, cfg());
     const a = sim.addPartyUnit('arc_01');
