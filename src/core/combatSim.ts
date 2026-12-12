@@ -12,7 +12,7 @@ import { noBuffEffects, kShieldSeconds, type BuffEffects, type BuffKind } from '
 import { hypot } from './fmath';
 import { hexCenter, hexKey, hexNeighbours, kHexSize, roomHexes, worldToHex, type Hex } from './hexGrid';
 import { farthestFrom, pierceVictim } from './lance';
-import { CARD_NUM as N, cardRankFactor } from './cards';
+import { CARD_NUM as N, ESS, cardRankFactor } from './cards';
 import { kExecuteBase, kExecuteCombo, distributeStrikes, type ExecuteSeqConfig } from './executeSeq';
 import { fmtF, padL } from './printf';
 import { CombatRng, u64 } from './rng';
@@ -582,9 +582,35 @@ export class Unit {
   diveAbility = '';
   /** A second standing spirit (the Legion card). */
   second = false;
+  /** Basic-class Essence state for this fight (reset with the unit's transient state). */
+  ess = new EssState();
 }
 
-interface CardField { x: number; y: number; r: number; left: number; acc: number; src: UnitId; scale: number; heal: boolean }
+/** What the basic-class Essences track on a unit during one fight (all zero without Essences). */
+export class EssState {
+  /** Every-Nth counters, by Essence id. */
+  count = new Map<string, number>();
+  braceLeft = 0; braceShield = false;
+  /** Warding Start: its own shield, apart from Mercy-style shields, so it never stretches their timers; soaks first and lasts until broken or the fight ends. */
+  ward = 0;
+  focusTarget: UnitId = kNoUnit; focusStacks = 0;
+  openTarget: UnitId = kNoUnit; openHits = 0;
+  hotLeft = 0; hotPerSec = 0; hotSrc: UnitId = kNoUnit; hotAcc = 0;
+  staticStacks = 0; staticLeft = 0;
+  markAmt = 0; markLeft = 0;
+  /** Hit by the Healer's mote, slowed by Mana Burst, pinned by Pinning Shot: seconds left (synergies read them). */
+  moteLeft = 0; burstSlowLeft = 0; pinLeft = 0;
+  /** The Healer whose Lingering Remedy shield this unit carries, and its size when given. */
+  remedyOwner: UnitId = kNoUnit; remedySize = 0; touchAt = -1e9;
+  graceUsed = false; graceHeal = 0; graceFrom: UnitId = kNoUnit;
+  weaveLeft = 0; deadeyeArmed = false;
+  hopCd = 0; freeAt = 0; regenAcc = 0;
+  slipLeft = 0; spree = 0; danceArmed = false; danceNow = false;
+  /** On an enemy: Rogue id -> when she last hit it (Near Miss). */
+  rogueHits = new Map<UnitId, number>();
+}
+
+interface CardField { x: number; y: number; r: number; left: number; acc: number; src: UnitId; scale: number; heal: boolean; /** The damage's ability name (Arcane Bloom when unset). */ ability?: string }
 
 export interface CauseOfDeath {
   valid: boolean;
@@ -646,6 +672,10 @@ export class CombatSim {
   private effValueMult = 1.0;
   private effDamageMult = 1.0;
   private lastGround: { x: number; y: number } | undefined;
+  /** Basic-class Essences: a hero has fallen this fight (Rally), Mana Burst's centre and Pinning Shot's target for the cast being resolved. */
+  private essRallied = false;
+  private essCentre: { x: number; y: number } | undefined;
+  private essPinned: UnitId = kNoUnit;
   /** The Dragoon whose Dragon Dive is landing right now (its effect selectors read her stored dive target); kNoUnit otherwise. */
   private landingUnit: UnitId = kNoUnit;
   private forcingCast = false;
@@ -972,6 +1002,7 @@ export class CombatSim {
     u.stunLeft = u.slowLeft = u.hideLeft = u.pulledLeft = u.packLeft = u.sunderStacks = u.sunderLeft = u.slowAmt = u.sunderStep = 0;
     u.poisonStacks = u.poisonDps = u.poisonLeft = u.lastStandLeft = u.storedDamage = u.cardSwings = u.gripStacks = u.surgeShots = u.furyForce = 0;
     u.lastStandUsed = u.reprisalOn = false;
+    u.ess = new EssState();
     u.momentumTarget = kNoUnit;
     for (let i = 0; i < u.passives.length; ++i) u.passives[i] = newPassiveState(u.passives[i].row);
     u.momentumStacks = 0;
@@ -1190,33 +1221,50 @@ export class CombatSim {
       if (busy) dmg *= 1.0 + bonus;
       else if (opp) dmg *= 1.0 + bonus * this.rk(src, 'opportunist');
     }
-    if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg);
+    if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg, tags);
     if (!src.enemy && !src.summon) dmg *= (1.0 + this.partyBuff.damage) * (1.0 + this.buffFx.damage);
     if (!tgt.enemy) dmg *= (1.0 - this.partyBuff.guard) * (1.0 - this.buffFx.guard);
     let crit = false;
-    const critChance = Math.min(1.0, Math.max(0.0, src.stats.get(StatId.CritChance) + (!src.enemy && !src.summon ? this.buffFx.crit : 0.0)));
-    if (this.rng.chance(critChance)) {
+    const composure = this.cardsOn && src.cards.has('a_composure') && this.aimOn(src) ? ESS.composureCrit * this.rk(src, 'a_composure') : 0.0;
+    const critChance = Math.min(1.0, Math.max(0.0, src.stats.get(StatId.CritChance) + (!src.enemy && !src.summon ? this.buffFx.crit : 0.0) + composure));
+    const deadeye = this.cardsOn && src.ess.deadeyeArmed && (tags & DamageTag.Auto) !== 0 && (tags & DamageTag.Card) === 0;   // Deadeye: a sure critical hit
+    if (deadeye) src.ess.deadeyeArmed = false;
+    if (deadeye || this.rng.chance(critChance)) {
       crit = true;
       const factor = src.stats.get(StatId.CritFactor);
-      dmg *= factor > 0.0 ? factor : this.cfg.baseCritFactor;
+      dmg *= (factor > 0.0 ? factor : this.cfg.baseCritFactor) + (deadeye ? ESS.deadeyeFactor * this.rk(src, 'a_deadeye') : 0.0);
     }
     const def = Math.min(this.cfg.defenseCap, Math.max(0.0, tgt.stats.get(StatId.DefensePercent) + (!tgt.enemy && !tgt.summon ? this.buffFx.defense : 0.0)));
     dmg *= 1.0 - def / 100.0;
     if (tgt.dmgReduction > 0.0) dmg *= 1.0 - Math.min(this.cfg.damageReductionCap, tgt.dmgReduction);
     if (this.cardsOn) dmg = this.cardIn(tgt, dmg);
     if (tgt.fortitude > 0.0) dmg = Math.max(1.0, dmg - tgt.fortitude);
+    if (tgt.ess.ward > 0.0) {   // Warding Start soaks first
+      const soak = Math.min(dmg, tgt.ess.ward);
+      tgt.ess.ward -= soak;
+      dmg -= soak;
+    }
     if (tgt.mercyShield > 0.0) {   // Priest Mercy: the shield soaks damage before health
       const soak = Math.min(dmg, tgt.mercyShield);
       tgt.mercyShield -= soak;
       dmg -= soak;
+      if (this.cardsOn && tgt.mercyShield <= 1e-9 && tgt.ess.remedyOwner !== kNoUnit) this.essShieldBroke(tgt, src);
     }
     let applied = Math.min(dmg, tgt.hp);
     if (applied <= 0.0) return 0.0;
     if (this.cardsOn && !tgt.enemy && applied >= tgt.hp - 1e-9 && this.cardSurvive(tgt)) {
       applied = Math.max(0.0, tgt.hp - 1.0);
-      if (applied <= 0.0) return 0.0;
+      if (applied <= 0.0) {   // already at 1 health: a Saving Grace heal still lands now
+        if (tgt.ess.graceHeal > 0.0) { const g = this.getUnit(tgt.ess.graceFrom), amt = tgt.ess.graceHeal; tgt.ess.graceHeal = 0.0; if (g) this.rawHeal(g, tgt, amt); }
+        return 0.0;
+      }
     }
     tgt.hp -= applied;
+    if (tgt.ess.graceHeal > 0.0) {   // Saving Grace: the blow left 1 health; now the heal lands
+      const g = this.getUnit(tgt.ess.graceFrom), amt = tgt.ess.graceHeal;
+      tgt.ess.graceHeal = 0.0;
+      if (g) this.rawHeal(g, tgt, amt);
+    }
     if (this.cardsOn && tgt.reprisalOn) tgt.storedDamage += applied;
     this.bus.raise('DamageDealt', { source: sourceId, target: targetId, amount: applied, crit, tags, ability: this.damageAbility });
     this.bus.raise('DamageTaken', { target: targetId, source: sourceId, amount: applied, crit, tags });
@@ -1228,12 +1276,27 @@ export class CombatSim {
   /** Heal pipeline: base -> Heal Power -> (party) heal multiplier -> clamp to missing HP -> apply -> HealApplied. */
   /** Shop buffs on the party for this fight (director Nov 29): damage dealt, damage taken less, healing more. */
   partyBuff = { damage: 0, guard: 0, heal: 0 };
+  /** A heal's size before it is clamped to missing health: Heal Power, the party multiplier and Blessed Brace. */
+  private healAmount(src: Unit, tgt: Unit, baseHeal: number): number {
+    let amount = baseHeal * (1.0 + Math.max(0.0, src.stats.get(StatId.HealPower)));
+    if (!src.enemy) amount *= this.cfg.partyHealMult * (1.0 + this.partyBuff.heal);
+    if (this.cardsOn && tgt.ess.braceLeft > 0.0 && tgt.cards.has('s_blessed_brace')) amount *= 1.0 + ESS.blessedBrace * this.rk(tgt, 's_blessed_brace');
+    return amount;
+  }
+  /** Soothing Wave on one ally with Essences: Close Care, and Brimming Wave's overheal shield. */
+  private essWaveHeal(u: Unit, targetId: UnitId, base: number): void {
+    const t = this.getUnit(targetId);
+    if (!t || !t.alive) return;
+    if (u.cards.has('h_close_care') && t.id !== u.id && this.adjacent(u, t)) base *= 1.0 + ESS.closeCare * this.rk(u, 'h_close_care');
+    const missing = this.maxHp(t) - t.hp, amount = this.healAmount(u, t, base);
+    this.applyHeal(u.id, t.id, base);
+    if (u.cards.has('h_brimming_wave') && amount > missing) this.essShield(t, Math.min(amount - missing, ESS.brimmingCap * this.rk(u, 'h_brimming_wave') * this.maxHp(t)) / this.maxHp(t), ESS.brimmingSeconds);
+  }
   applyHeal(sourceId: UnitId, targetId: UnitId, baseHeal: number): number {
     const src = this.getUnit(sourceId);
     const tgt = this.getUnit(targetId);
     if (!src || !tgt || !tgt.alive) return 0.0;
-    let amount = baseHeal * (1.0 + Math.max(0.0, src.stats.get(StatId.HealPower)));
-    if (!src.enemy) amount *= this.cfg.partyHealMult * (1.0 + this.partyBuff.heal);
+    const amount = this.healAmount(src, tgt, baseHeal);
     const missing = this.maxHp(tgt) - tgt.hp;
     const effective = Math.min(amount, missing);
     const m = this.cfg.mercy && src.cards.has('overflowing_grace') ? { ...this.cfg.mercy, fraction: N.graceFraction * this.rk(src, 'overflowing_grace'), capFraction: N.graceCap * this.rk(src, 'overflowing_grace') } : this.cfg.mercy;
@@ -1489,7 +1552,7 @@ export class CombatSim {
     this.projectiles = [];
     this.fields = [];
     this.delayed = [];
-    for (const u of this.units) if (!u.enemy) u.mercyShield = u.mercyLeft = 0.0;   // Mercy shields end with the fight (no soak carried into the next room, nothing left to show)
+    for (const u of this.units) if (!u.enemy) { u.mercyShield = u.mercyLeft = 0.0; u.ess.ward = 0.0; }   // Mercy shields end with the fight (no soak carried into the next room, nothing left to show)
     for (const [caster, seq] of this.execSeqs) if (!seq.cancelled) this.bus.raise('ExecuteFx', { caster, phase: 'end', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: true, duration: 0 });
     this.execSeqs.clear();
     if (result === FightState.TimedOut) this.note('Fight hit the runaway guard (no one can win): TIMEOUT');
@@ -1548,6 +1611,7 @@ export class CombatSim {
       if (u.mercyLeft <= 0.0) {
         if (this.cardsOn && u.mercyShield > 0.0) this.cardMercyExpire(u);
         u.mercyShield = u.mercyLeft = 0.0;
+        u.ess.remedyOwner = kNoUnit;
       }
     }
     if (u.dmgReductionLeft > 0.0) {
@@ -1673,7 +1737,7 @@ export class CombatSim {
     if (s) s.damageDone += applied;
     if (tgt.hp <= 1e-9) this.kill(tgt, srcId);
   }
-  private cardOut(src: Unit, tgt: Unit, dmg: number): number {
+  private cardOut(src: Unit, tgt: Unit, dmg: number, tags: number): number {
     if (src.cards.size > 0) {
       if (src.cards.has('glass_cannon')) dmg *= 1.0 + N.glassDamage * this.rk(src, 'glass_cannon');
       if (src.cards.has('coup_de_grace') && this.damageAbility === 'Execute' && tgt.hp / this.maxHp(tgt) < N.coupThreshold) dmg *= 1.0 + (N.coupMult - 1.0) * this.rk(src, 'coup_de_grace');
@@ -1682,7 +1746,7 @@ export class CombatSim {
     if (this.damageAbility === 'ArcaneBloom' && tgt.pulledLeft > 0.0 && this.anyHas('pull_and_bloom')) dmg *= 1.0 + N.pullBloomBonus * this.bestRk('pull_and_bloom');
     if (!src.enemy && tgt.boss && this.partyCards.has('boss_slayer')) dmg *= 1.0 + N.slayerBonus * this.partyRk('boss_slayer');
     if (tgt.sunderStacks > 0) dmg *= 1.0 + (tgt.sunderStep > 0 ? tgt.sunderStep : N.sunderStep) * tgt.sunderStacks;
-    return dmg;
+    return this.essOut(src, tgt, dmg, tags);
   }
   private cardIn(tgt: Unit, dmg: number): number {
     if (tgt.cards.has('bulwark_stance') && tgt.hp / this.maxHp(tgt) > N.bulwarkAbove) dmg *= 1.0 - N.bulwarkReduction * this.rk(tgt, 'bulwark_stance');
@@ -1696,7 +1760,7 @@ export class CombatSim {
         if (sp.hp <= 1e-9) this.retireSummon(sp, 'is destroyed');
       }
     }
-    return dmg;
+    return this.essIn(tgt, dmg);
   }
   /** A fatal blow on a hero with a last-stand card: true (the blow leaves 1 health). */
   private cardSurvive(tgt: Unit): boolean {
@@ -1711,6 +1775,10 @@ export class CombatSim {
       tgt.lastStandLeft = 1.0;
       return true;
     }
+    if (!tgt.summon) {   // Saving Grace: once per fight a Healer turns a fall into a heal
+      const h = this.units.find((x) => !x.enemy && !x.summon && x.alive && x.cards.has('h_saving_grace') && !x.ess.graceUsed);
+      if (h) { h.ess.graceUsed = true; tgt.ess.graceHeal = ESS.graceHeal * this.rk(h, 'h_saving_grace') * this.maxHp(tgt); tgt.ess.graceFrom = h.id; return true; }
+    }
     return false;
   }
   private cardThreat(u: Unit): number {
@@ -1724,9 +1792,10 @@ export class CombatSim {
     if (u.surgeShots > 0) m *= 1.0 + N.surgeSpeed * this.rk(u, 'mana_surge');
     if (u.gripStacks > 0) m *= 1.0 + N.gripStep * this.rk(u, 'frenzied_grip') * u.gripStacks;
     if (u.slowLeft > 0.0) m *= 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction);
-    return m;
+    return m * this.essSpeed(u);
   }
   private cardLaunch(u: Unit, targetId: UnitId): void {
+    this.essLaunch(u, targetId);
     if (u.cards.has('frenzied_grip')) {
       u.gripStacks = u.gripTarget === targetId ? Math.min(N.gripMax, u.gripStacks + 1) : 0;
       u.gripTarget = targetId;
@@ -1739,6 +1808,7 @@ export class CombatSim {
   }
   private cardOnHit(src: Unit, tgt: Unit, applied: number, tags: number, scale: number): void {
     if (tags & (DamageTag.Card | DamageTag.Pierce)) return;
+    this.essOnHit(src, tgt, applied, tags, scale);
     const o = src.summon ? this.getUnit(src.owner) : src;
     if (!o || o.enemy || o.cards.size === 0 || !tgt.enemy) return;
     const c = o.cards;
@@ -1763,6 +1833,7 @@ export class CombatSim {
   private cardOnKill(victim: Unit, killer: UnitId): void {
     const k = this.getUnit(killer);
     const o = k && k.summon ? this.getUnit(k.owner) : k;
+    this.essOnKill(victim, o);
     if (victim.enemy && o && !o.enemy && o.cards.size > 0) {
       if (o.cards.has('soul_siphon')) o.hp = Math.min(this.maxHp(o), o.hp + N.siphonFraction * this.rk(o, 'soul_siphon') * this.maxHp(o));
       if (o.cards.has('ghost')) o.hideLeft = N.ghostSeconds * this.rk(o, 'ghost');
@@ -1776,6 +1847,7 @@ export class CombatSim {
   }
   private cardOnCast(u: Unit, id: string): void {
     if (u.enemy || u.summon) return;
+    this.essOnCast(u, id);
     const c = u.cards;
     if (id === 'Taunt') {
       for (const f of this.units) if (f.enemy && f.alive) f.pulledLeft = 4.0;
@@ -1811,6 +1883,460 @@ export class CombatSim {
       }
     }
   }
+  // ------------------------------------------------------------------ basic-class Essences (director Dec 12: the draft pool, as written)
+  // Every number is in ESS (cards.ts). "Next to" is one hex (adjacent); "n hexes away" counts hex spacings with a little slack for units mid-step.
+  private within(a: { x: number; y: number }, b: { x: number; y: number }, hexes: number): boolean { return hypot(a.x - b.x, a.y - b.y) <= (hexes + 0.25) * kHexSpacing; }
+  private atLeast(a: Unit, b: Unit, hexes: number): boolean { return dist(a, b) >= (hexes - 0.5) * kHexSpacing; }
+  /** Living heroes of a basic class (not summons). */
+  private heroesOf(cls: string): Unit[] { return this.units.filter((o) => !o.enemy && !o.summon && o.alive && !o.removed && this.kitKey(o) === cls); }
+  private nextToFighter(t: Unit): boolean { return this.heroesOf('BasicFighter').some((f) => this.adjacent(f, t)); }
+  private heroesNextTo(u: Unit): number { return this.units.filter((o) => !o.enemy && !o.summon && o.alive && !o.removed && o.id !== u.id && this.adjacent(u, o)).length; }
+  /** Value x power of an ability's first effect row of a type (0 when it has none). */
+  private rowValue(abilityId: string, type: string): number { const e = this.sortedEffects(abilityId).find((x) => x.Type === type); return e ? e.Value * this.abilityPower(abilityId) : 0.0; }
+  private essSlow(t: Unit, amount: number, seconds: number): void {
+    if (!t.alive) return;
+    const v = Math.min(0.9, Math.max(0.0, amount)) * (t.boss ? 0.5 : 1.0);
+    t.slowAmt = t.slowLeft > 0.0 ? Math.max(t.slowAmt, v) : v;
+    t.slowLeft = Math.max(t.slowLeft, seconds);
+  }
+  private essShield(t: Unit, fraction: number, seconds: number): void {
+    t.mercyShield = Math.max(t.mercyShield, fraction * this.maxHp(t));
+    t.mercyLeft = Math.max(t.mercyLeft, seconds);
+  }
+  /** Health added straight to a hero (no Heal Power): a share of max health, lifesteal and the like. */
+  private rawHeal(src: Unit, t: Unit, amount: number): void {
+    if (!t.alive || amount <= 0.0) return;
+    const eff = Math.min(amount, this.maxHp(t) - t.hp);
+    if (eff <= 0.0) return;
+    t.hp += eff;
+    this.bus.raise('HealApplied', { source: src.id, target: t.id, effectiveAmount: eff });
+  }
+  private speedUp(t: Unit, fraction: number, seconds: number): void { t.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, fraction, ModSource.Buff, seconds); }
+  /** The hero's own ability comes `seconds` closer (never past ready). */
+  private nearer(u: Unit, seconds: number): void { if (u.abilityId !== '') u.abilityTimer = Math.min(this.cooldownOf(u.abilityId, u), u.abilityTimer + seconds); }
+  /** Steady Aim is on: no enemy next to the Archer (or Unshaken still holds it). */
+  private aimOn(u: Unit): boolean {
+    if (!this.foes(u).some((f) => !f.removed && !f.summon && this.adjacent(u, f))) return true;
+    return u.cards.has('a_unshaken') && this.time - u.ess.freeAt <= ESS.unshaken * this.rk(u, 'a_unshaken') + 1e-9;
+  }
+  /** Shield Wall's strength for this Fighter (Phalanx raises it). */
+  private wallValue(f: Unit): number { return this.rowValue('ShieldWall', 'ApplyModifier') + (f.cards.has('f_phalanx') ? ESS.phalanxAdd * this.rk(f, 'f_phalanx') : 0.0); }
+
+  /** Outgoing damage from a hero. */
+  private essOut(src: Unit, tgt: Unit, dmg: number, tags: number): number {
+    if (src.enemy || !tgt.enemy) return dmg;
+    const auto = (tags & DamageTag.Auto) !== 0 && (tags & DamageTag.Summon) === 0;
+    const ab = this.damageAbility;
+    const c = src.cards;
+    const R = (id: string): number => this.rk(src, id);
+    let m = 1.0;
+    if (c.size > 0 && !src.summon) {
+      // Healer
+      if (auto && (tags & DamageTag.Smite) && c.has('h_stinging_mote')) m *= 1.0 + ESS.moteBonus * R('h_stinging_mote');
+      // Caster
+      if (auto && c.has('c_focused_spark')) m *= 1.0 + ESS.focusStep * R('c_focused_spark') * src.ess.focusStacks;
+      if (auto && c.has('c_far_sight') && this.atLeast(src, tgt, ESS.farHexes)) m *= 1.0 + ESS.farBonus * R('c_far_sight');
+      if ((auto || ab === 'ManaBurst') && c.has('c_arcane_distance') && !this.foes(src).some((f) => this.within(src, f, ESS.distanceHexes))) m *= 1.0 + ESS.distanceBonus * R('c_arcane_distance');
+      if (ab === 'ManaBurst' && c.has('s_anvil') && this.nextToFighter(tgt)) m *= 1.0 + ESS.anvil * R('s_anvil');
+      // Archer
+      if (auto && c.has('a_crippling_shot') && tgt.slowLeft > 0.0) m *= 1.0 + ESS.crippleBonus * R('a_crippling_shot');
+      if (ab === 'PinningShot' && c.has('a_eagle_eye') && this.atLeast(src, tgt, ESS.eagleHexes)) m *= 1.0 + ESS.eagleBonus * R('a_eagle_eye');
+      if (ab === 'PinningShot' && c.has('a_finishing_shot') && tgt.hp / this.maxHp(tgt) < ESS.finishBelow) m *= 1.0 + ESS.finishBonus * R('a_finishing_shot');
+      if (auto && c.has('s_covering_fire')) { const on = this.getUnit(tgt.target); if (on && on.alive && !on.enemy && this.kitKey(on) === 'BasicFighter') m *= 1.0 + ESS.coveringFire * R('s_covering_fire'); }
+      if (auto && c.has('s_spotter') && tgt.ess.moteLeft > 0.0) m *= 1.0 + ESS.spotter * R('s_spotter');
+      if (auto && c.has('s_slowed_prey') && tgt.ess.burstSlowLeft > 0.0 && tgt.slowLeft > 0.0) m *= 1.0 + ESS.slowedPrey * R('s_slowed_prey');
+      // Rogue
+      if (auto && c.has('r_flanking_cuts') && this.units.some((o) => !o.enemy && !o.summon && o.alive && o.id !== src.id && this.adjacent(o, tgt))) m *= 1.0 + ESS.flankBonus * R('r_flanking_cuts');
+      if (auto && c.has('r_opening_cuts') && src.ess.openHits <= this.rankOf(src, 'r_opening_cuts') + 2) m *= 1.0 + ESS.openingBonus;
+      if (auto && c.has('s_fortified_flank') && this.nextToFighter(tgt)) m *= 1.0 + ESS.fortifiedFlank * R('s_fortified_flank');
+      if (auto && c.has('s_cutthroat') && tgt.ess.burstSlowLeft > 0.0 && tgt.slowLeft > 0.0) m *= 1.0 + ESS.cutthroat * R('s_cutthroat');
+      if (ab === 'Backstab') {
+        if (c.has('r_long_shadow')) m *= 1.0 + ESS.longShadowBonus * R('r_long_shadow');
+        if (c.has('r_coup') && tgt.hp / this.maxHp(tgt) < ESS.coupBelow) m *= 1.0 + ESS.coupBonus * R('r_coup');
+        if (c.has('r_killing_spree')) m *= 1.0 + ESS.spreeStep * R('r_killing_spree') * src.ess.spree;
+        if (c.has('s_shadow_pin') && tgt.ess.pinLeft > 0.0) m *= 1.0 + ESS.shadowPin * R('s_shadow_pin');
+      }
+    }
+    if (!src.summon) {   // Shoulder to Shoulder: a hero next to a Fighter who has it
+      for (const f of this.heroesOf('BasicFighter')) if (f.id !== src.id && f.cards.has('f_shoulder_to_shoulder') && this.adjacent(f, src)) { m *= 1.0 + ESS.shoulderBonus * this.rk(f, 'f_shoulder_to_shoulder'); break; }
+    }
+    if (tgt.ess.markLeft > 0.0) m *= 1.0 + tgt.ess.markAmt;   // Marked Prey: more from every hero
+    const P = this.partyCards;
+    if (P.size > 0) {
+      if (P.has('tight_formation') && !src.summon) m *= 1.0 + ESS.tightStep * this.partyRk('tight_formation') * Math.min(ESS.tightMax, this.heroesNextTo(src));
+      if (P.has('elite_hunters') && tgt.elite) m *= 1.0 + ESS.eliteHunters * this.partyRk('elite_hunters');
+      if (P.has('first_strike') && this.time < ESS.firstStrikeSeconds) m *= 1.0 + ESS.firstStrike * this.partyRk('first_strike');
+    }
+    return dmg * m;
+  }
+
+  /** Damage coming into a hero. */
+  private essIn(tgt: Unit, dmg: number): number {
+    if (tgt.enemy || tgt.summon) return dmg;
+    let together = 0.0, wide = 0.0;
+    for (const f of this.heroesOf('BasicFighter')) {
+      if (f.id === tgt.id) continue;
+      if (f.cards.has('f_brace_together') && f.ess.braceLeft > 0.0 && this.adjacent(f, tgt)) together = Math.max(together, ESS.braceTogether * this.rk(f, 'f_brace_together'));
+      if (f.cards.has('f_wide_wall') && !this.adjacent(f, tgt) && this.within(f, tgt, 2)) wide = Math.max(wide, this.wallValue(f) * ESS.wideWallShare * this.rk(f, 'f_wide_wall'));
+    }
+    let m = (1.0 - together) * (1.0 - wide);
+    if (tgt.cards.has('f_hold_the_line') && this.heroesNextTo(tgt) >= ESS.holdAllies) m *= 1.0 - ESS.holdReduction * this.rk(tgt, 'f_hold_the_line');
+    if (tgt.ess.slipLeft > 0.0) m *= 1.0 - ESS.slipAway * this.rk(tgt, 'r_slip_away');
+    return dmg * m;
+  }
+
+  /** A hit by a hero (or its summon) landed on an enemy; cardOnHit has already skipped Card and Pierce hits. */
+  private essOnHit(src: Unit, tgt: Unit, applied: number, tags: number, scale: number): void {
+    // Spiked Shield: an enemy that hits a bracing Fighter takes a share of the Fighter's damage back (a Thorns hit, so it never triggers again).
+    if (src.enemy && !tgt.enemy && src.alive && !src.removed && tgt.alive && tgt.ess.braceLeft > 0.0 && tgt.cards.has('f_spiked_shield')) {
+      this.dealDamage(tgt.id, src.id, ESS.spikeFraction * this.rk(tgt, 'f_spiked_shield'), DamageTag.Thorns | DamageTag.Card);
+    }
+    if (src.enemy || !tgt.enemy) return;
+    const auto = (tags & DamageTag.Auto) !== 0 && (tags & DamageTag.Summon) === 0;
+    if (auto && (tags & DamageTag.Smite) && this.kitKey(src) === 'BasicHealer') tgt.ess.moteLeft = ESS.spotterSeconds;   // for the Archer's Spotter
+    if (src.summon || src.cards.size === 0) return;
+    const o = src, c = o.cards;
+    const R = (id: string): number => this.rk(o, id);
+    const extra = (to: Unit, fraction: number): void => { this.dealDamage(o.id, to.id, scale * fraction, tags | DamageTag.Card); };
+    const every = (id: string, n: number): boolean => { const k = (o.ess.count.get(id) ?? 0) + 1; o.ess.count.set(id, k % n); return k % n === 0; };
+    if (c.has('r_near_miss')) tgt.ess.rogueHits.set(o.id, this.time);
+    if (auto) {
+      // Fighter
+      if (c.has('f_pommel_strike') && every('f_pommel_strike', ESS.pommelEvery) && tgt.alive) this.cardStun(tgt, ESS.pommelStun * R('f_pommel_strike'));
+      if (c.has('f_sweeping_cut')) { const n = this.foes(o).filter((f) => f.id !== tgt.id && !f.removed && this.adjacent(o, f)).sort((a, b) => dist(o, a) - dist(o, b) || a.id - b.id)[0]; if (n) extra(n, ESS.sweepFraction * R('f_sweeping_cut')); }
+      if (c.has('f_exposing_cuts') && tgt.alive) { tgt.sunderStacks = Math.min(ESS.exposeMax, tgt.sunderStacks + 1); tgt.sunderLeft = ESS.exposeSeconds; tgt.sunderStep = ESS.exposeStep * R('f_exposing_cuts'); }
+      if (c.has('f_second_breath') && o.ess.braceLeft > 0.0) this.rawHeal(o, o, ESS.breathHeal * R('f_second_breath') * this.maxHp(o));
+      // Healer (the mote)
+      if (c.has('h_stinging_mote') && (tags & DamageTag.Smite)) this.essSlow(tgt, ESS.moteSlow, ESS.moteSlowSeconds);
+      // Caster
+      if (c.has('c_forked_spark')) { const n = this.othersNear(tgt, [tgt.id], kHexSpacing * 1.25)[0]; if (n) extra(n, ESS.forkFraction * R('c_forked_spark')); }
+      if (c.has('c_static') && tgt.alive) {
+        tgt.ess.staticStacks = Math.min(ESS.staticMax, tgt.ess.staticStacks + 1);
+        tgt.ess.staticLeft = ESS.staticSeconds;
+        this.essSlow(tgt, ESS.staticStep * R('c_static') * tgt.ess.staticStacks, ESS.staticSeconds);
+      }
+      // Archer
+      if (c.has('a_double_nock') && every('a_double_nock', ESS.nockEvery) && tgt.alive) extra(tgt, ESS.nockFraction * R('a_double_nock'));
+      if (c.has('a_piercing_arrow')) {
+        const behind = pierceVictim(o, tgt, this.foes(o).filter((f) => f.id !== tgt.id && !f.removed), kHexSpacing * 1.5, kHexSpacing);
+        if (behind) extra(behind, ESS.pierceFraction * R('a_piercing_arrow'));
+      }
+      if (c.has('a_marked_prey') && tgt.alive) { tgt.ess.markAmt = Math.max(tgt.ess.markLeft > 0.0 ? tgt.ess.markAmt : 0.0, ESS.markBonus * R('a_marked_prey')); tgt.ess.markLeft = ESS.markSeconds; }
+      if (c.has('a_crippling_shot')) this.essSlow(tgt, ESS.crippleSlow, ESS.crippleSeconds);
+      // Rogue
+      if (c.has('r_envenomed') && tgt.alive) {
+        tgt.poisonStacks = Math.min(ESS.envenomMax, tgt.poisonStacks + 1);
+        tgt.poisonDps = tgt.poisonStacks * ESS.envenomFraction * R('r_envenomed') * applied;
+        tgt.poisonLeft = ESS.envenomSeconds;
+        tgt.poisonSrc = o.id;
+      }
+      if (c.has('r_flurry') && every('r_flurry', ESS.flurryEvery) && tgt.alive) extra(tgt, ESS.flurryFraction * R('r_flurry'));
+      if (c.has('r_blood_thief')) this.rawHeal(o, o, applied * ESS.bloodThief * R('r_blood_thief'));
+    } else if (this.damageAbility === 'Overcharge') {
+      if (c.has('c_grounding_charge')) this.essSlow(tgt, ESS.groundSlow, ESS.groundSeconds * R('c_grounding_charge'));
+      if (c.has('s_grounded_shield')) for (const f of this.heroesOf('BasicFighter')) if (this.adjacent(f, tgt)) this.essShield(f, ESS.groundedShield * R('s_grounded_shield'), ESS.groundedSeconds);
+    }
+  }
+
+  /** An enemy died (`o` is the hero credited, a summon's owner for its kills), or a hero fell. */
+  private essOnKill(victim: Unit, o: Unit | undefined): void {
+    if (!victim.enemy) {
+      if (!victim.summon && this.partyCards.has('rally')) this.essRallied = true;
+      return;
+    }
+    for (const [rid, at] of victim.ess.rogueHits) {   // Near Miss: an enemy the Rogue hit lately died to someone else
+      const r = this.getUnit(rid);
+      if (r && r.alive && r.id !== o?.id && this.time - at <= ESS.nearMissWindow + 1e-9 && r.cards.has('r_near_miss')) this.nearer(r, ESS.nearMiss * this.rk(r, 'r_near_miss'));
+    }
+    if (!o || o.enemy || o.cards.size === 0) return;
+    const c = o.cards;
+    const R = (id: string): number => this.rk(o, id);
+    const ab = this.damageAbility;
+    if (ab === 'ManaBurst' && c.has('c_cascade')) {
+      const at = { x: victim.x, y: victim.y }, value = this.rowValue('ManaBurst', 'Damage') * ESS.cascadeFraction * R('c_cascade');
+      this.later(0.0, () => {
+        if (!o.alive) return;
+        this.damageAbility = 'Cascade';
+        for (const f of this.foes(o)) if (!f.removed && f.id !== victim.id && hypot(f.x - at.x, f.y - at.y) <= kHexSpacing * 1.25) this.dealDamage(o.id, f.id, value, DamageTag.Ability | DamageTag.Card);
+        this.damageAbility = '';
+      });
+    }
+    if (ab === 'PinningShot' && c.has('a_finishing_shot')) this.nearer(o, ESS.finishCdr);
+    if (c.has('r_adrenaline')) this.speedUp(o, ESS.adrenaline * R('r_adrenaline'), ESS.adrenalineSeconds);
+    if (c.has('r_slip_away')) o.ess.slipLeft = ESS.slipSeconds;
+    if (ab === 'Backstab' && c.has('r_killing_spree')) o.ess.spree = Math.min(ESS.spreeMax, o.ess.spree + 1);
+  }
+
+  /** An ability is cast (before its effects land). */
+  private essOnCast(u: Unit, id: string): void {
+    const c = u.cards;
+    const R = (k: string): number => this.rk(u, k);
+    if (id === 'ShieldBrace') {
+      const row = this.sortedEffects('ShieldBrace')[0];
+      u.ess.braceLeft = (row ? row.Duration : 4.0) + (c.has('f_long_brace') ? ESS.longBrace * R('f_long_brace') : 0.0);
+      if (c.has('f_unbreakable')) { this.essShield(u, ESS.unbreakableShield * R('f_unbreakable'), u.ess.braceLeft); u.ess.braceShield = true; }
+      if (c.has('f_shield_slam')) {
+        const outer = this.damageAbility;
+        this.damageAbility = 'ShieldBrace';
+        for (const f of this.foes(u).filter((x) => !x.removed && this.adjacent(u, x))) {
+          this.dealDamage(u.id, f.id, ESS.slamFraction * R('f_shield_slam'), DamageTag.Ability | DamageTag.Card);
+          this.essSlow(f, ESS.slamSlow, ESS.slamSlowSeconds);
+        }
+        this.damageAbility = outer;
+      }
+    } else if (id === 'SoothingWave') {
+      const heroes = this.allies(u);
+      if (c.has('h_calming_tide')) for (const f of this.foes(u)) if (!f.removed && heroes.some((h) => this.adjacent(h, f))) this.essSlow(f, ESS.calmingSlow * R('h_calming_tide'), ESS.calmingSeconds);
+      if (c.has('h_second_tide')) {
+        const base = this.rowValue('SoothingWave', 'Heal') * kHealBase * ESS.tideFraction * R('h_second_tide');
+        this.later(ESS.tideDelay, () => { if (u.alive) for (const a of this.allies(u)) this.applyHeal(u.id, a.id, base); });
+      }
+      if (c.has('h_tidal_surge')) for (const a of heroes) this.speedUp(a, ESS.tidalSpeed * R('h_tidal_surge'), ESS.tidalSeconds);
+      if (c.has('s_mana_tide')) for (const k of this.heroesOf('BasicCaster')) this.nearer(k, ESS.manaTide * R('s_mana_tide'));
+    } else if (id === 'ManaBurst') {
+      this.essCentre = undefined;
+      if (c.has('c_spellweave')) u.ess.weaveLeft = this.rankOf(u, 'c_spellweave') + 1;
+    } else if (id === 'PinningShot') {
+      this.essPinned = kNoUnit;
+    } else if (id === 'Backstab') {
+      u.ess.danceNow = u.ess.danceArmed;
+      u.ess.danceArmed = false;
+    }
+  }
+
+  /** An ability's effects have all landed. */
+  private essAfterCast(u: Unit, id: string): void {
+    if (u.enemy || u.summon || u.cards.size === 0) return;
+    const c = u.cards;
+    const R = (k: string): number => this.rk(u, k);
+    if (id === 'ManaBurst' && this.essCentre) {
+      const p = { ...this.essCentre };
+      const value = this.rowValue('ManaBurst', 'Damage');
+      const row = this.sortedEffects('ManaBurst').find((e) => e.Type === 'Damage');
+      const r1 = this.baseRadius('ManaBurst', row), r2 = this.cfg.hexMovement ? this.hexRadiusOf('ManaBurst', 1) : r1 * 2.0;
+      const hitAt = (r: number, from = -1.0): Unit[] => this.foes(u).filter((f) => { const d = hypot(f.x - p.x, f.y - p.y); return !f.removed && d <= r && d > from; });
+      if (c.has('c_wide_burst')) {
+        this.damageAbility = 'ManaBurst';
+        for (const f of hitAt(r2, r1)) this.dealDamage(u.id, f.id, value * ESS.wideBurstFraction * R('c_wide_burst'), DamageTag.Ability | DamageTag.Card);
+        this.damageAbility = '';
+      }
+      if (c.has('c_afterburst')) {
+        this.later(ESS.afterDelay, () => {
+          if (!u.alive) return;
+          this.damageAbility = 'ManaBurst';
+          for (const f of hitAt(r1)) this.dealDamage(u.id, f.id, value * ESS.afterFraction * R('c_afterburst'), DamageTag.Ability | DamageTag.Card);
+          this.damageAbility = '';
+        });
+      }
+      if (c.has('c_mana_rift')) this.fields.push({ x: p.x, y: p.y, r: r1, left: ESS.riftSeconds, acc: 0, src: u.id, scale: value * ESS.riftFraction * R('c_mana_rift'), heal: false, ability: 'ManaRift' });
+    } else if (id === 'PinningShot' && c.has('a_volley') && this.essPinned !== kNoUnit) {
+      const pinned = this.essPinned;
+      const next = this.pinReachFoes(u).filter((f) => f.id !== pinned).sort((a, b) => a.hp - b.hp || a.id - b.id)[0];
+      if (next) {
+        this.damageAbility = 'Volley';
+        this.dealDamage(u.id, next.id, this.rowValue('PinningShot', 'Damage') * ESS.volleyFraction * R('a_volley'), DamageTag.Ability | DamageTag.Card);
+        this.damageAbility = '';
+      }
+    } else if (id === 'Backstab') {
+      const t = this.getUnit(u.target);
+      const value = this.rowValue('Backstab', 'Damage');
+      if (c.has('r_vanish')) u.hideLeft = Math.max(u.hideLeft, ESS.vanish * R('r_vanish'));
+      if (t && t.alive && t.enemy && c.has('r_hamstring')) this.essSlow(t, ESS.hamstring * R('r_hamstring'), ESS.hamstringSeconds);
+      if (t && t.enemy && c.has('r_twin_shadows')) {
+        const n = this.foes(u).filter((f) => f.id !== t.id && !f.removed && hypot(f.x - t.x, f.y - t.y) <= kHexSpacing * 1.25).sort((a, b) => a.hp - b.hp || a.id - b.id)[0];
+        if (n) {
+          this.damageAbility = 'TwinShadows';
+          this.dealDamage(u.id, n.id, value * ESS.twinShadows * R('r_twin_shadows'), DamageTag.Ability | DamageTag.Card);
+          this.damageAbility = '';
+        }
+      }
+      if (u.ess.danceNow && c.has('r_shadow_dance')) {   // Shadow Dance: on to a second enemy in reach
+        u.ess.danceNow = false;
+        const row = this.sortedEffects('Backstab')[0];
+        const second = row ? this.leapVictim(u, row, t ? [t.id] : []) : undefined;
+        if (second) {
+          const near = this.adjacent(u, second);
+          const spot = near ? undefined : this.leapSpot(u, second);
+          if (spot) {
+            this.bus.raise('DiveFx', { caster: u.id, phase: 'land', fromX: u.x, fromY: u.y, x: spot.x, y: spot.y, seconds: 0, target: second.id });
+            u.x = spot.x; u.y = spot.y; u.hexStepLeft = 0.0; u.hexToX = spot.x; u.hexToY = spot.y;
+          }
+          if (near || spot) {
+            u.target = second.id;
+            u.hasGoal = false;
+            this.damageAbility = 'ShadowDance';
+            this.dealDamage(u.id, second.id, value * ESS.danceFraction * R('r_shadow_dance'), DamageTag.Ability | DamageTag.Card);
+            this.damageAbility = '';
+          }
+        }
+      }
+    }
+  }
+  /** Enemies within Pinning Shot's reach (Eagle Eye adds a hex). */
+  private pinReachFoes(u: Unit): Unit[] {
+    const reach = this.pinReach(u);
+    return this.foes(u).filter((f) => !f.removed && dist(u, f) <= reach);
+  }
+  private pinReach(u: Unit): number {
+    const hexReach = this.cfg.hexMovement ? this.cfg.abilityHexReach.get('PinningShot') ?? kDefaultAbilityHexReach.PinningShot : undefined;
+    const extra = this.cardsOn && u.cards.has('a_eagle_eye') ? 1 : 0;
+    return hexReach !== undefined ? (Math.max(1, Math.round(hexReach)) + extra) * kHexSpacing * 1.001 : this.rangeOf(u) + extra * kHexSpacing;
+  }
+
+  /** A roster passive has fired (its effects have landed). */
+  private essPassiveFired(u: Unit, id: string): void {
+    if (u.cards.size === 0) return;
+    if (id === 'Overcharge' && u.cards.has('c_feedback') && u.abilityId === 'ManaBurst') this.nearer(u, ESS.feedback * this.rk(u, 'c_feedback'));
+    if (id === 'Momentum' && u.cards.has('r_shadow_dance')) u.ess.danceArmed = true;
+  }
+
+  /** An ApplyModifier row's value for one target, changed by Essences (Shield Wall, Steady Aim). */
+  private essModValue(u: Unit, eff: AbilityEffectRow, t: Unit, value: number): number {
+    if (eff.AbilityId === 'ShieldWall') {
+      let v = value + (u.cards.has('f_phalanx') ? ESS.phalanxAdd * this.rk(u, 'f_phalanx') : 0.0);
+      if (u.cards.has('f_guardians_oath') && t.hp / this.maxHp(t) < ESS.guardianBelow) v = Math.max(v, eff.Value + ESS.guardianAdd * this.rk(u, 'f_guardians_oath'));
+      return v;
+    }
+    if (eff.AbilityId === 'SteadyAim' && u.cards.has('a_steadier_aim')) return value + ESS.aimAdd * this.rk(u, 'a_steadier_aim');
+    return value;
+  }
+  /** Ability values and durations Essences change (the same for every target of the row). */
+  private essEffect(u: Unit, eff: AbilityEffectRow, value: number, duration: number): { value: number; duration: number } {
+    const c = u.cards;
+    if (c.size === 0) return { value, duration };
+    if (eff.AbilityId === 'ShieldBrace' && c.has('f_long_brace')) duration += ESS.longBrace * this.rk(u, 'f_long_brace');
+    if (eff.AbilityId === 'Overcharge' && eff.Type === 'Damage' && c.has('c_overload') && eff.Value > 0.0) value *= 1.0 + (ESS.overloadAdd * this.rk(u, 'c_overload')) / eff.Value;
+    if (eff.AbilityId === 'LingeringRemedy' && eff.Type === 'Shield') {
+      if (c.has('h_thick_remedy')) value += ESS.thickAdd * this.rk(u, 'h_thick_remedy');
+      if (c.has('h_long_remedy')) duration += ESS.longRemedy * this.rk(u, 'h_long_remedy');
+    }
+    if (eff.Type === 'Slow' && eff.AbilityId === 'ManaBurst' && c.has('c_binding_burst')) { value = eff.Value + ESS.bindAdd * this.rk(u, 'c_binding_burst'); duration = ESS.bindSeconds; }
+    if (eff.Type === 'Slow' && eff.AbilityId === 'PinningShot' && c.has('a_deep_pin')) duration += ESS.deepPin * this.rk(u, 'a_deep_pin');
+    return { value, duration };
+  }
+
+  /** Mend's heal on its target, before Heal Power (Steady Hands, Close Care). */
+  private essMendBase(u: Unit, t: Unit, base: number): number {
+    if (u.cards.size === 0) return base;
+    if (u.cards.has('h_steady_hands') && t.hp / this.maxHp(t) < ESS.steadyBelow) base *= 1.0 + ESS.steadyBonus * this.rk(u, 'h_steady_hands');
+    if (u.cards.has('h_close_care') && t.id !== u.id && this.adjacent(u, t)) base *= 1.0 + ESS.closeCare * this.rk(u, 'h_close_care');
+    return base;
+  }
+  /** After Mend healed `t` for `base` (before Heal Power): Splash Mend, Renewal, Remedy Touch. */
+  private essAfterMend(u: Unit, t: Unit, base: number): void {
+    const c = u.cards;
+    if (c.size === 0) return;
+    if (c.has('h_splash_mend')) {
+      let best: Unit | undefined;
+      for (const a of this.allies(u)) if (a.id !== t.id && this.adjacent(a, t) && a.hp < this.maxHp(a) - 1e-9 && (!best || a.hp / this.maxHp(a) < best.hp / this.maxHp(best))) best = a;
+      if (best) this.applyHeal(u.id, best.id, base * ESS.splashFraction * this.rk(u, 'h_splash_mend'));
+    }
+    if (c.has('h_renewal')) { t.ess.hotLeft = ESS.renewalSeconds; t.ess.hotPerSec = (base * ESS.renewalFraction * this.rk(u, 'h_renewal')) / ESS.renewalSeconds; t.ess.hotSrc = u.id; t.ess.hotAcc = 0.0; }
+    if (c.has('h_remedy_touch') && this.time - t.ess.touchAt >= ESS.touchEvery - 1e-9) {
+      t.ess.touchAt = this.time;
+      this.essShield(t, ESS.touchShield * this.rk(u, 'h_remedy_touch'), ESS.touchSeconds);
+      t.ess.remedyOwner = u.id;
+      t.ess.remedySize = t.mercyShield;
+    }
+  }
+
+  /** A Lingering Remedy shield on `t` was used up by a hit from `src` (Backlash). */
+  private essShieldBroke(t: Unit, src: Unit): void {
+    const h = this.getUnit(t.ess.remedyOwner);
+    const size = t.ess.remedySize;
+    t.ess.remedyOwner = kNoUnit;
+    t.ess.remedySize = 0.0;
+    if (h && h.alive && src.enemy && src.alive && h.cards.has('h_backlash')) this.cardRaw(h.id, src, size * ESS.backlashFraction * this.rk(h, 'h_backlash'));
+  }
+
+  /** Light Feet: the Archer hops one hex away from an enemy that reached her. */
+  private essHop(u: Unit): void {
+    if (!this.cfg.hexMovement || u.castKind === CastKind.Ability || u.stunLeft > 0.0) return;
+    const foes = this.foes(u).filter((f) => !f.removed && !f.summon);
+    const close = foes.filter((f) => this.adjacent(u, f));
+    if (close.length === 0) return;
+    const taken = this.hexTaken(u), room = this.hexRoom();
+    let best: { x: number; y: number } | undefined, score = -Infinity;
+    for (const h of hexNeighbours(worldToHex(u.x, u.y))) {
+      const k = hexKey(h);
+      if (!room.has(k) || taken.has(k)) continue;
+      const p = hexCenter(h);
+      if (foes.some((f) => hypot(f.x - p.x, f.y - p.y) <= kHexSpacing * 1.25)) continue;
+      const s = Math.min(...close.map((f) => hypot(f.x - p.x, f.y - p.y)));
+      if (s > score + 1e-9) { score = s; best = p; }
+    }
+    if (!best) return;
+    this.bus.raise('DiveFx', { caster: u.id, phase: 'land', fromX: u.x, fromY: u.y, x: best.x, y: best.y, seconds: 0, target: kNoUnit });
+    u.x = best.x; u.y = best.y; u.hexStepLeft = 0.0; u.hexToX = best.x; u.hexToY = best.y; u.hasGoal = false;
+    u.ess.hopCd = ESS.lightFeet[this.rankOf(u, 'a_light_feet') - 1] ?? ESS.lightFeet[2];
+    this.note(`${this.label(u)} Light Feet: steps away`);
+  }
+
+  /** Per-tick Essence timers on every unit. */
+  private essTick(u: Unit, dt: number): void {
+    const e = u.ess;
+    if (e.markLeft > 0.0) { e.markLeft -= dt; if (e.markLeft <= 0.0) { e.markLeft = 0.0; e.markAmt = 0.0; } }
+    if (e.moteLeft > 0.0) e.moteLeft = Math.max(0.0, e.moteLeft - dt);
+    if (e.burstSlowLeft > 0.0) e.burstSlowLeft = Math.max(0.0, e.burstSlowLeft - dt);
+    if (e.pinLeft > 0.0) e.pinLeft = Math.max(0.0, e.pinLeft - dt);
+    if (e.staticLeft > 0.0) { e.staticLeft -= dt; if (e.staticLeft <= 0.0) { e.staticLeft = 0.0; e.staticStacks = 0; } }
+    if (e.slipLeft > 0.0) e.slipLeft = Math.max(0.0, e.slipLeft - dt);
+    if (e.hopCd > 0.0) e.hopCd = Math.max(0.0, e.hopCd - dt);
+    if (e.hotLeft > 0.0) {   // Renewal: the heal over time lands once a second
+      const step = Math.min(dt, e.hotLeft);
+      e.hotLeft -= step;
+      e.hotAcc += step;
+      if (e.hotAcc >= 1.0 - 1e-9 || e.hotLeft <= 1e-9) { const src = this.getUnit(e.hotSrc); if (src && u.alive) this.applyHeal(src.id, u.id, e.hotPerSec * e.hotAcc); e.hotAcc = 0.0; }
+    }
+    if (u.enemy || u.summon || !u.alive || u.cards.size === 0) return;
+    if (e.braceLeft > 0.0) {
+      e.braceLeft -= dt;
+      if (e.braceLeft <= 0.0) {
+        e.braceLeft = 0.0;
+        if (e.braceShield && u.mercyShield > 1e-9 && u.cards.has('f_unbreakable')) this.nearer(u, ESS.unbreakableCdr);   // Unbreakable: the shield held
+        e.braceShield = false;
+      }
+    }
+    if (u.cards.has('f_hold_the_line') && this.heroesNextTo(u) >= ESS.holdAllies) {
+      e.regenAcc += ESS.holdRegen * this.maxHp(u) * dt;   // the 1% a second is fixed; only the damage cut scales with rank
+      if (e.regenAcc >= 1.0) { this.rawHeal(u, u, e.regenAcc); e.regenAcc = 0.0; }
+    }
+    if (u.cards.has('a_unshaken') && !this.foes(u).some((f) => !f.removed && !f.summon && this.adjacent(u, f))) e.freeAt = this.time;
+    if (u.cards.has('a_light_feet') && e.hopCd <= 0.0) this.essHop(u);
+  }
+
+  /** Attack speed from Essences (heroes only). */
+  private essSpeed(u: Unit): number {
+    if (u.enemy || u.summon) return 1.0;
+    let m = 1.0;
+    const c = u.cards;
+    if (c.size > 0) {
+      if (c.has('f_measured_pace')) m *= 1.0 + ESS.paceStep * this.rk(u, 'f_measured_pace') * this.heroesNextTo(u);
+      if (c.has('c_quick_study')) m *= 1.0 + ESS.quickStudy * this.rk(u, 'c_quick_study');
+      if (c.has('a_quick_draw')) m *= 1.0 + ESS.quickDraw * this.rk(u, 'a_quick_draw');
+    }
+    if (u.mercyShield > 0.0 && this.kitKey(u) === 'BasicRogue') {   // Field Medic: the Rogue under a Lingering Remedy shield
+      const h = this.getUnit(u.ess.remedyOwner);
+      if (h && h.cards.has('s_field_medic')) m *= 1.0 + ESS.fieldMedic * this.rk(h, 's_field_medic');
+    }
+    const P = this.partyCards;
+    if (P.has('skirmish_line') && this.heroesNextTo(u) === 0) m *= 1.0 + ESS.skirmish * this.partyRk('skirmish_line');
+    if (P.has('rally') && this.essRallied) m *= 1.0 + ESS.rally * this.partyRk('rally');
+    return m;
+  }
+
+  /** At launch of a hero's basic attack: Focused Spark and Opening Cuts track the target; Deadeye counts shots. */
+  private essLaunch(u: Unit, targetId: UnitId): void {
+    const c = u.cards, e = u.ess;
+    if (c.has('c_focused_spark')) { e.focusStacks = e.focusTarget === targetId ? Math.min(ESS.focusMax, e.focusStacks + 1) : 0; e.focusTarget = targetId; }
+    if (c.has('r_opening_cuts')) { e.openHits = e.openTarget === targetId ? e.openHits + 1 : 1; e.openTarget = targetId; }
+    if (c.has('a_deadeye') && this.aimOn(u)) {
+      const k = (e.count.get('a_deadeye') ?? 0) + 1;
+      e.count.set('a_deadeye', k % ESS.deadeyeEvery);
+      if (k % ESS.deadeyeEvery === 0) e.deadeyeArmed = true;
+    }
+  }
+
   /** Execute as a sequence (director Nov 29): the cast lands, then each strike has a start and an impact time; damage is dealt at the impact, never by the view. */
   private startExecute(u: Unit, eff: AbilityEffectRow, value: number): void {
     const prev = this.execSeqs.get(u.id);
@@ -1919,6 +2445,7 @@ export class CombatSim {
       if (stored > 0.0) for (const f of this.units) if (f.enemy && f.alive && !f.removed && dist(u, f) <= N.reprisalRadius) this.cardRaw(u.id, f, stored * this.rk(u, 'iron_reprisal'));
     }
     if (u.cards.has('eternal_guardian') && this.units.some((s) => s.summon && s.alive && s.greater && s.owner === u.id)) u.abilityTimer = 0.0;
+    this.essTick(u, dt);
   }
   private stepCards(): void {
     if (this.delayed.length > 0) {
@@ -1939,7 +2466,7 @@ export class CombatSim {
       if (f.heal) {
         for (const a of this.units) if (!a.enemy && !a.summon && a.alive && hypot(a.x - f.x, a.y - f.y) <= f.r) this.applyHeal(f.src, a.id, f.scale * this.maxHp(a));
       } else {
-        this.damageAbility = 'ArcaneBloom';
+        this.damageAbility = f.ability ?? 'ArcaneBloom';
         for (const e of this.units) if (e.enemy && e.alive && !e.removed && hypot(e.x - f.x, e.y - f.y) <= f.r) this.dealDamage(f.src, e.id, f.scale, DamageTag.Ability | DamageTag.Card);
         this.damageAbility = '';
       }
@@ -1950,11 +2477,13 @@ export class CombatSim {
   private cardFightStart(): void {
     this.fields = [];
     this.delayed = [];
+    this.essRallied = false;
     const vet = this.partyCards.has('veteran_tactics') ? N.veteranCharge * this.partyRk('veteran_tactics') : 0.0;
     const mender = this.partyCards.has('menders_instinct');
     for (const u of this.units) {
       if (u.enemy || u.summon || !u.alive) continue;
       u.lastStandUsed = false;
+      if (this.partyCards.has('warding_start')) u.ess.ward = ESS.wardingStart * this.partyRk('warding_start') * this.maxHp(u);   // lasts until it is broken
       if (vet <= 0.0 && !mender) continue;
       if (u.abilityId !== '') { const cd = this.cooldownOf(u.abilityId, u); u.abilityTimer = mender && u.healer ? Math.max(u.abilityTimer, cd * this.partyRk('menders_instinct')) : Math.max(u.abilityTimer, vet * cd); }
       for (const x of u.extraAbilities) x.timer = Math.max(x.timer, vet * this.cooldownOf(x.id));
@@ -2494,8 +3023,9 @@ export class CombatSim {
         const healBase = kHealBase * u.autoHealScale * u.healFloorMult * power;
         const w = bound ? this.autoCastTime(u, true) : this.autoWindup(u);
         if (w > 0.0) { this.startCast(u, CastKind.AutoHeal, w, hurt.id, 0, healBase); return; }
-        this.applyHeal(u.id, hurt.id, healBase);
-        if (this.cardsOn) this.cardAutoHeal(u, hurt.id);
+        const hb = this.cardsOn ? this.essMendBase(u, hurt, healBase) : healBase;
+        this.applyHeal(u.id, hurt.id, hb);
+        if (this.cardsOn) { this.cardAutoHeal(u, hurt.id); this.essAfterMend(u, hurt, hb); }
         return;
       }
       tags |= DamageTag.Smite;
@@ -2683,6 +3213,7 @@ export class CombatSim {
     if (!quiet) this.note(`${this.label(u)} passive ${p.row.Name}`);
     for (const eff of effects) this.applyEffect(u, eff);
     restore();
+    if (this.cardsOn) this.essPassiveFired(u, p.row.Id);
   }
   /** A passive's effect rows: every AbilityEffectData row whose AbilityId is the passive (passives have no AbilityData row). */
   private passiveEffects(id: string): AbilityEffectRow[] {
@@ -2709,8 +3240,13 @@ export class CombatSim {
     bus.subscribe('DamageDealt', (ev) => {
       const s = this.getUnit(ev.source), t = this.getUnit(ev.target);
       if (!s || !t || ev.amount <= 0.0) return;
-      if ((ev.tags & DamageTag.Auto) && !(ev.tags & DamageTag.Summon) && t.enemy) {
-        this.eachPassive(s, 'EveryNthAttack', (p) => { if (++p.count >= Math.max(1, Math.round(p.row.TriggerValue))) { p.count = 0; this.firePassive(s, p); } });
+      if ((ev.tags & DamageTag.Auto) && !(ev.tags & (DamageTag.Summon | DamageTag.Card)) && t.enemy) {   // an Essence's extra hit is not an attack
+        this.eachPassive(s, 'EveryNthAttack', (p) => {
+          const over = p.row.Id === 'Overcharge' && this.cardsOn;
+          if (over && s.ess.weaveLeft > 0) { --s.ess.weaveLeft; this.firePassive(s, p); return; }   // Spellweave: every bolt bursts
+          const n = over && s.cards.has('c_quick_charge') ? ESS.quickChargeEvery : Math.max(1, Math.round(p.row.TriggerValue));
+          if (++p.count >= n) { p.count = 0; this.firePassive(s, p); }
+        });
       }
       if (s.enemy) this.eachPassive(t, 'OnHitTaken', (p) => this.firePassive(t, p, s.id));
     });
@@ -2875,8 +3411,9 @@ export class CombatSim {
       this.launchAuto(u, t!.id, u.castScale, u.castTags);
     } else if (kind === CastKind.AutoHeal) {
       if (!targetOk || t!.hp >= this.maxHp(t!) - 1e-9) { u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt); return; }
-      this.applyHeal(u.id, t!.id, u.castHeal);
-      if (this.cardsOn) this.cardAutoHeal(u, t!.id);
+      const hb = this.cardsOn ? this.essMendBase(u, t!, u.castHeal) : u.castHeal;
+      this.applyHeal(u.id, t!.id, hb);
+      if (this.cardsOn) { this.cardAutoHeal(u, t!.id); this.essAfterMend(u, t!, hb); }
     } else if (kind === CastKind.Ability) {
       this.resolveAbilityCast(u);
     }
@@ -2920,14 +3457,16 @@ export class CombatSim {
   /** One hex apart (the next ring is 1.73 hex spacings away, so 1.25 leaves room for a unit that is mid-step). */
   private adjacent(a: Unit, b: Unit): boolean { return dist(a, b) <= kHexSpacing * 1.25; }
   /** Shadowstep's target and the hex she lands on: the weakest enemy in reach with a free hex beside it (the hex nearest her). */
-  private leapVictim(u: Unit, eff: AbilityEffectRow): Unit | undefined {
-    const hexes = eff.Duration >= 1.0 ? Math.round(eff.Duration) : 2;
+  private leapVictim(u: Unit, eff: AbilityEffectRow, skip: readonly UnitId[] = []): Unit | undefined {
+    const hexes = (eff.Duration >= 1.0 ? Math.round(eff.Duration) : 2) + (this.cardsOn && u.cards.has('r_long_shadow') ? 1 : 0);   // Long Shadow: a hex farther
     const reach = hexes * kHexSpacing * 1.001;
+    const pinFirst = this.cardsOn && u.cards.has('s_shadow_pin');   // Shadow Pin: an enemy pinned by Pinning Shot comes first
     let best: Unit | undefined;
     for (const f of this.foes(u)) {
-      if (f.removed || f.summon || dist(u, f) > reach) continue;
+      if (f.removed || f.summon || skip.includes(f.id) || dist(u, f) > reach) continue;
       if (!this.adjacent(u, f) && !this.leapSpot(u, f)) continue;
-      if (!best || f.hp < best.hp - 1e-9) best = f;
+      const pinned = pinFirst && f.ess.pinLeft > 0.0, bestPinned = pinFirst && !!best && best.ess.pinLeft > 0.0;
+      if (!best || (pinned && !bestPinned) || (pinned === bestPinned && f.hp < best.hp - 1e-9)) best = f;
     }
     return best;
   }
@@ -2973,10 +3512,10 @@ export class CombatSim {
     }
     // Positional selectors (new-player session, Dec 9): "next to" is one hex (a little slack for units mid-step).
     if (sel === 'AdjacentAllies') return this.allies(u).filter((a) => a.id !== u.id && this.adjacent(u, a));
-    if (sel === 'SelfIfNoEnemyAdjacent') return this.foes(u).some((f) => !f.removed && !f.summon && this.adjacent(u, f)) ? [] : [u];
+    if (sel === 'SelfIfNoEnemyAdjacent') return (this.cardsOn && u.cards.has('a_unshaken') ? this.aimOn(u) : !this.foes(u).some((f) => !f.removed && !f.summon && this.adjacent(u, f))) ? [u] : [];
     if (sel === 'SelfIfNoAllyAdjacent') return this.allies(u).some((a) => a.id !== u.id && this.adjacent(u, a)) ? [] : [u];
     if (sel === 'AllAlliesIfOneLow') {   // Soothing Wave: every ally, but only once one is below the row's Duration column (a health share; 0.7 when unset)
-      const line = eff.Duration > 0.0 && eff.Duration < 1.0 ? eff.Duration : 0.7;
+      const line = (eff.Duration > 0.0 && eff.Duration < 1.0 ? eff.Duration : 0.7) + (this.cardsOn && eff.AbilityId === 'SoothingWave' && u.cards.has('h_watchful_eye') ? ESS.watchfulAdd * this.rk(u, 'h_watchful_eye') : 0.0);
       const all = this.allies(u);
       return all.some((a) => a.hp / this.maxHp(a) < line) ? all : [];
     }
@@ -3039,7 +3578,8 @@ export class CombatSim {
       return t ? [t] : [];
     }
     const hexReach = this.cfg.hexMovement ? this.cfg.abilityHexReach.get(eff.AbilityId) ?? kDefaultAbilityHexReach[eff.AbilityId] : undefined;
-    const reach = hexReach !== undefined ? Math.max(1, Math.round(hexReach)) * kHexSpacing * 1.001 : range * (this.cfg.hexMovement ? 1 : this.cfg.abilityReachMult.get(eff.AbilityId) ?? 1);
+    let reach = hexReach !== undefined ? Math.max(1, Math.round(hexReach)) * kHexSpacing * 1.001 : range * (this.cfg.hexMovement ? 1 : this.cfg.abilityReachMult.get(eff.AbilityId) ?? 1);
+    if (eff.AbilityId === 'PinningShot' && this.cardsOn && u.cards.has('a_eagle_eye')) reach = Math.max(reach, this.pinReach(u));   // Eagle Eye: a hex farther
     const inRange = foes.filter((f) => dist(u, f) <= reach);
     if (inRange.length === 0) return [];
     if (sel === 'WeakestEnemy') {
@@ -3052,6 +3592,7 @@ export class CombatSim {
       let centre = this.getUnit(u.target);
       if (!centre || !centre.alive || dist(u, centre) > range) centre = this.closestOf(u, inRange)!;
       const c = centre;
+      if (eff.AbilityId === 'ManaBurst') this.essCentre = { x: c.x, y: c.y };
       return foes.filter((f) => dist(c, f) <= this.baseRadius(eff.AbilityId, eff.Type === 'Slow' ? undefined : eff));   // a Slow row's Duration is seconds, not a radius
     }
     return [];
@@ -3208,6 +3749,7 @@ export class CombatSim {
     this.raiseAbilityCast(u, ab.Name, effects[0]);
     for (const eff of effects) this.applyEffect(u, eff);
     this.forcingCast = false;
+    if (this.cardsOn) this.essAfterCast(u, ab.Name);
     return true;
   }
 
@@ -3308,6 +3850,7 @@ export class CombatSim {
     if (this.effectTargets(u, effects[0]).length === 0) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility)); return; }
     this.raiseAbilityCast(u, ab.Name, effects[0]);
     for (const eff of effects) this.applyEffect(u, eff);
+    if (this.cardsOn) this.essAfterCast(u, ab.Name);
     const rec = u.enemy ? this.cfg.abilityRecovery.get(u.castAbility) ?? 0.0 : 0.0;
     if (rec > 0.0) u.attackTimer -= rec;   // recovery: no swing for this long after the blow
   }
@@ -3422,12 +3965,20 @@ export class CombatSim {
   private applyEffect(u: Unit, eff: AbilityEffectRow): void {
     const r = this.resolveValue(eff);
     if (!r) return;
-    const { duration } = r;
+    let { duration } = r;
+    let slowValue = r.value;
     const powerMult = this.abilityPower(eff.AbilityId);
     // Power scales damage, heals and buff strength; a Taunt's "value" is only a flag.
     let value = eff.Type === 'ApplyModifier' && (eff.Stat === 'Taunt' || eff.Stat === 'ThreatMult') ? r.value : r.value * powerMult;
     if (this.effValueMult !== 1.0 && eff.Type === 'ApplyModifier') value *= this.effValueMult;
     if (this.effDamageMult !== 1.0 && eff.Type === 'Damage') value *= this.effDamageMult;
+    const essOn = this.cardsOn && !u.enemy && !u.summon && u.cards.size > 0;
+    if (essOn) {
+      const e2 = this.essEffect(u, eff, eff.Type === 'Slow' ? r.value : value, duration);
+      if (eff.Type === 'Slow') slowValue = e2.value; else value = e2.value;
+      duration = e2.duration;
+    }
+    const baseValue = value;
     // Collect ids first: a target dying mid-loop must not break iteration.
     const ids = this.effectTargets(u, eff).map((t) => t.id);
     switch (eff.Type) {
@@ -3469,7 +4020,10 @@ export class CombatSim {
         }
         break;
       case 'Heal':
-        for (const id of ids) this.applyHeal(u.id, id, value * kHealBase);
+        for (const id of ids) {
+          if (essOn && eff.AbilityId === 'SoothingWave') this.essWaveHeal(u, id, value * kHealBase);
+          else this.applyHeal(u.id, id, value * kHealBase);
+        }
         break;
       case 'AddThreat':
         // Taunt rule: raise the caster's threat on each enemy to its current highest plus the flat bonus.
@@ -3487,6 +4041,7 @@ export class CombatSim {
         for (const id of ids) {
           const t = this.getUnit(id);
           if (!t) continue;
+          const value = essOn ? this.essModValue(u, eff, t, baseValue) : baseValue;
           if (eff.Stat === 'DamageTakenReduction') {   // the stronger live reduction is kept (Shield Wall must not cut a Shield Brace short)
             if (t.dmgReductionLeft > 0.0 && t.dmgReduction > value + 1e-9) continue;
             t.dmgReductionLeft = t.dmgReductionLeft > 0.0 && Math.abs(t.dmgReduction - value) < 1e-9 ? Math.max(t.dmgReductionLeft, duration) : duration;
@@ -3527,15 +4082,22 @@ export class CombatSim {
           if (!t) continue;
           t.mercyShield = Math.max(t.mercyShield, value * this.maxHp(t));
           t.mercyLeft = Math.max(t.mercyLeft, duration);
+          if (this.cardsOn && eff.AbilityId === 'LingeringRemedy' && !u.enemy) { t.ess.remedyOwner = u.id; t.ess.remedySize = t.mercyShield; }
         }
         break;
       case 'Slow':   // Value = share of move and attack speed lost, for Duration seconds (a stronger or longer slow is kept)
         for (const id of ids) {
           const t = this.getUnit(id);
           if (!t || !t.alive) continue;
-          const v = Math.min(0.9, Math.max(0.0, r.value)) * (t.boss ? 0.5 : 1.0);
+          let d = duration;
+          if (essOn && eff.AbilityId === 'PinningShot' && u.cards.has('a_nailed_down')) { const hold = ESS.nailSeconds * this.rk(u, 'a_nailed_down'); this.cardStun(t, hold); d += hold; }   // Nailed Down: held first, then slowed
+          const v = Math.min(0.9, Math.max(0.0, slowValue)) * (t.boss ? 0.5 : 1.0);
           t.slowAmt = t.slowLeft > 0.0 ? Math.max(t.slowAmt, v) : v;
-          t.slowLeft = Math.max(t.slowLeft, duration);
+          t.slowLeft = Math.max(t.slowLeft, d);
+          if (this.cardsOn && !u.enemy) {
+            if (eff.AbilityId === 'ManaBurst') t.ess.burstSlowLeft = Math.max(t.ess.burstSlowLeft, d);
+            if (eff.AbilityId === 'PinningShot') { t.ess.pinLeft = Math.max(t.ess.pinLeft, d); if (this.essPinned === kNoUnit) this.essPinned = t.id; }
+          }
         }
         break;
       case 'Leap': {   // Shadowstep: she is beside the target at once and makes it her target (the next rows strike it as AttackTarget)

@@ -21,6 +21,7 @@ import { kThemeId, roomHaze, type RoomView } from './roomView';
 import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
 import { cardDef, cardKindLabel, cardRankLabel, cardRanked, cardRarityLabel, cardText, kMaxRank, type CardRarity } from '../core/cards';
 import { heroLabel, skillOf, type HeroSkill } from '../core/heroSheet';
+import { basicClassLabel } from '../core/characters';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
 import { heroFaceKey, kShippedUnitSizes, spriteSizes } from './heroMotion';
@@ -1207,11 +1208,11 @@ export class Hud {
       const fs = Math.min(40 * S, ch * 0.2);
       const face = new Rect(b.x + 8 * S, b.y + 8 * S, fs, fs);
       if (d.owner === '*') this.texts.centered(`cp.f${i}`, 'All', face, fs * 0.5, rc, 1, true);
-      else if (!this.face(`cp${i}`, d.owner, face, false)) this.texts.centered(`cp.f${i}`, d.owner.slice(0, 1), face, fs * 0.6, 0xffffff, 1, true);
+      else if (!this.face(`cp${i}`, this.rm.essenceFaceOf(d.owner), face, false)) this.texts.centered(`cp.f${i}`, d.owner.slice(0, 1), face, fs * 0.6, 0xffffff, 1, true);
       const tx = face.right() + 8 * S;
       this.texts.fit(`cp.n${i}`, d.name, new Rect(tx, b.y + 6 * S, b.right() - tx - 8 * S, fs * 0.55), kBaseFontPx * 1.45 * S, kTextLight);
       const rankTag = !cardRanked(id) ? '' : offer.rankUp ? ` · Rank ${cardRankLabel(this.rm.cardRank(id))} → ${cardRankLabel(Math.min(kMaxRank, this.rm.cardRank(id) + 1))}` : ' · starts at Rank I';
-      this.texts.fit(`cp.k${i}`, `${cardRarityLabel(d.rarity)} · ${cardKindLabel(d.kind)} · ${d.owner === '*' ? 'Party' : heroLabel(d.owner)}${rankTag}`, new Rect(tx, b.y + 6 * S + fs * 0.55, b.right() - tx - 8 * S, fs * 0.45), kBaseFontPx * 1.0 * S, rc);
+      this.texts.fit(`cp.k${i}`, `${cardRarityLabel(d.rarity)} · ${cardKindLabel(d.kind)} · ${d.owner === '*' ? 'Party' : basicClassLabel(d.owner) || heroLabel(d.owner)}${rankTag}`, new Rect(tx, b.y + 6 * S + fs * 0.55, b.right() - tx - 8 * S, fs * 0.45), kBaseFontPx * 1.0 * S, rc);
       const body = offer.rankUp ? cardText(id, this.rm.cardRank(id), Math.min(kMaxRank, this.rm.cardRank(id) + 1)) : cardText(id);   // a new essence lists all three ranks, a rank-up shows from -> to
       this.wrap(`cp.t${i}`, body, b.x + 10 * S, b.y + fs + 18 * S, cw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
       if (d.needs.length > 0) this.texts.fit(`cp.s${i}`, `With ${d.needs.map(heroLabel).join(', ')}`, new Rect(b.x + 10 * S, b.bottom() - 24 * S, cw - 20 * S, 18 * S), kBaseFontPx * 1.0 * S, lin(0.7, 0.85, 1));
@@ -1343,6 +1344,7 @@ export class Hud {
   private drawShop(L: Layout, S: number): void {
     if (!this.snap.runActive || this.snap.runEnded || this.overlayOpen || !this.rm.inShop()) return;
     if (!this.rm.shopOpen()) {
+      if (this.rm.isTransitioning()) return;   // the party is still walking in: the button shows once it stands still in the room
       // The button hangs just below the goblin on screen (her feet), kept inside the room.
       const gob = this.rm.shopInfo()?.goblin;
       const foot = gob ? this.room.project(gob.x, gob.y, 0) : undefined;

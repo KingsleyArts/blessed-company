@@ -399,14 +399,16 @@ export class RunScene extends Phaser.Scene {
     this.tips.sync(this.tipContext());
     this.coach.sync(this.rm.isTutorialRun() ? this.rm.tutorialView() : undefined, this.overlay.isOpen() || covered || this.hud.ui.paused, area);
     this.meter.watch(this.rm.getSim());
-    // The side tabs (Meter, then Heroes) sit on the room's right edge, or on the hero panel's left edge while it is open.
+    // The side tabs (Meter, then Heroes) sit on the room's right edge, or on the open side panel's left edge.
     const sideTabs = !covered && !this.overlay.isOpen() && this.rm.getFlow().active();
     const heroesOpen = this.hud.heroInfoShown();
     if (heroesOpen && !this.heroesWereOpen) this.meterView.setOpen(false);
     this.heroesWereOpen = heroesOpen;
     const tabRight = heroesOpen ? this.hud.layout.essence.x : area.x + area.w;
     this.meterView.sync(sideTabs, area, tabRight);
-    this.heroTab.sync(sideTabs, tabRight, (this.meterView.handleBottom() ?? area.y + area.h * 0.12) + 8, heroesOpen);
+    // Both tabs stay together on the left of whichever side panel is open: with the meter open, the Heroes tab lines up under the Meter tab.
+    const heroTabRight = this.meterView.isOpen() ? this.meterView.handleRight() ?? tabRight : tabRight;
+    this.heroTab.sync(sideTabs, heroTabRight, (this.meterView.handleBottom() ?? area.y + area.h * 0.12) + 8, heroesOpen);
     const run = this.rm.getFlow().getRun();
     this.music.update(this.rm.getFlow().active(), run.floorNumber);
     this.unitTexts.end();

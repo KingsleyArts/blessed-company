@@ -398,7 +398,7 @@ export class UnitView {
     this.shieldT = t;
     for (const u of sim.getUnits()) {
       if (u.enemy || u.summon) continue;
-      const shielded = running && u.alive && u.mercyShield > 0 && this.rm.unitShown(u);
+      const shielded = running && u.alive && (u.mercyShield > 0 || u.ess.ward > 0) && this.rm.unitShown(u);
       let e = this.shields.get(u.id);
       if (!e) { if (!shielded) continue; e = { st: kShieldNone }; this.shields.set(u.id, e); }
       e.st = stepShield(e.st, shielded, step);

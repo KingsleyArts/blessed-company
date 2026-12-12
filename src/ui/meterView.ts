@@ -203,6 +203,11 @@ export class MeterView {
     return this.box && this.handle ? this.handle.getBoundingClientRect().bottom : undefined;
   }
 
+  /** Screen x of the Meter handle's right edge (the open panel's left edge), or undefined while it is not shown: the Heroes tab lines up there while the meter is open. */
+  handleRight(): number | undefined {
+    return this.box && this.handle ? this.handle.getBoundingClientRect().right : undefined;
+  }
+
   private drop(): void {
     this.box?.remove();
     this.box = undefined;

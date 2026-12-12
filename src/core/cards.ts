@@ -3,6 +3,7 @@
 // DRAFT numbers: every value a card uses lives in the CARD_NUM table below so the numbers are in one place (CardData.csv is the intended
 // home once the set is final; kept in code while the set is still moving).
 import { Rng } from './rng';
+import { characterClass } from './characters';
 
 export type CardKind = 'active' | 'passive' | 'basic' | 'synergy' | 'party';
 export type CardRarity = 'common' | 'rare' | 'epic';
@@ -44,6 +45,40 @@ export const CARD_NUM = {
   pullBloomBonus: 0.25, slowFraction: 0.3, slowSeconds: 3, wallShield: 0.3, steelSpeed: 0.2, steelSeconds: 5, mendingFraction: 0.03, mendingSeconds: 3,
   packBonus: 0.4, packSeconds: 5, furyExtend: 5, linkShare: 0.25,
   windHeal: 0.08, veteranCharge: 0.25, edgeDiscount: 0.2, surgeGauge: 0.15, slayerBonus: 0.25, overtimeCdr: 0.35,
+} as const;
+
+/** The basic-class Essences' numbers (DRAFT, director Dec 12: the draft pool goes in as written and is tuned in play tests). Each is the full
+ *  (Rank III) value; ranks scale it by 50% / 75% / 100% unless a comment says otherwise. Seconds are seconds, fractions are shares. */
+export const ESS = {
+  // Fighter
+  pommelEvery: 4, pommelStun: 1, sweepFraction: 0.5, exposeStep: 0.04, exposeMax: 5, exposeSeconds: 6, paceStep: 0.10, breathHeal: 0.02,
+  longBrace: 2, braceTogether: 0.20, slamFraction: 1.0, slamSlow: 0.3, slamSlowSeconds: 2, spikeFraction: 0.2, unbreakableShield: 0.20, unbreakableCdr: 3,
+  /** Phalanx: Shield Wall's 15% rises by this much x rank. */ phalanxAdd: 0.05, shoulderBonus: 0.10, holdReduction: 0.10, holdRegen: 0.01, holdAllies: 2,
+  /** Wide Wall: allies 2 hexes away get this share of Shield Wall. */ wideWallShare: 0.66, guardianBelow: 0.3, /** Guardian's Oath: 15% + this x rank. */ guardianAdd: 0.15,
+  // Healer
+  splashFraction: 0.5, steadyBelow: 0.4, steadyBonus: 0.20, moteBonus: 0.5, moteSlow: 0.2, moteSlowSeconds: 1.5, renewalFraction: 0.3, renewalSeconds: 4,
+  closeCare: 0.20, /** Watchful Eye: the 70% line rises by this x rank. */ watchfulAdd: 0.10, calmingSlow: 0.30, calmingSeconds: 3, tideDelay: 2, tideFraction: 0.5,
+  brimmingCap: 0.10, brimmingSeconds: 4, tidalSpeed: 0.20, tidalSeconds: 5, /** Thick Remedy: 5% + this x rank. */ thickAdd: 0.03, longRemedy: 4,
+  backlashFraction: 1.0, touchShield: 0.03, touchSeconds: 4, touchEvery: 4, graceHeal: 0.30,
+  // Caster
+  forkFraction: 0.6, focusStep: 0.08, focusMax: 5, staticStep: 0.10, staticMax: 3, staticSeconds: 2, quickStudy: 0.15, farHexes: 3, farBonus: 0.20,
+  wideBurstFraction: 1.0, afterDelay: 1.5, afterFraction: 0.7, riftSeconds: 4, riftFraction: 0.3, /** Binding Burst: 30% + this x rank, for bindSeconds. */ bindAdd: 0.15, bindSeconds: 3,
+  cascadeFraction: 0.8, quickChargeEvery: 3, /** Overload: 60% + this x rank. */ overloadAdd: 0.30, groundSlow: 0.2, groundSeconds: 2, feedback: 1,
+  distanceHexes: 2, distanceBonus: 0.20,
+  // Archer
+  nockEvery: 5, nockFraction: 1.0, pierceFraction: 0.6, markBonus: 0.06, markSeconds: 4, quickDraw: 0.15, crippleSlow: 0.15, crippleSeconds: 1.5, crippleBonus: 0.20,
+  deepPin: 2, nailSeconds: 1, volleyFraction: 0.8, finishBelow: 0.4, finishBonus: 0.5, finishCdr: 3, eagleHexes: 3, eagleBonus: 0.20,
+  /** Steadier Aim: 20% + this x rank. */ aimAdd: 0.10, composureCrit: 0.10, /** Light Feet: seconds between hops at Rank I, II, III. */ lightFeet: [8, 7, 6], unshaken: 2,
+  deadeyeEvery: 4, deadeyeFactor: 0.5,
+  // Rogue
+  envenomFraction: 0.10, envenomSeconds: 4, envenomMax: 3, flurryEvery: 5, flurryFraction: 1.0, flankBonus: 0.20, openingBonus: 0.25, bloodThief: 0.06,
+  longShadowBonus: 0.20, vanish: 1, hamstring: 0.40, hamstringSeconds: 3, twinShadows: 0.8, coupBelow: 0.4, coupBonus: 0.5, adrenaline: 0.20, adrenalineSeconds: 4,
+  nearMissWindow: 3, nearMiss: 4, slipAway: 0.30, slipSeconds: 3, spreeStep: 0.20, spreeMax: 3, danceFraction: 1.0,
+  // Synergy
+  anvil: 0.20, groundedShield: 0.04, groundedSeconds: 4, coveringFire: 0.20, fortifiedFlank: 0.20, blessedBrace: 0.30, manaTide: 2, spotter: 0.20, spotterSeconds: 3,
+  fieldMedic: 0.20, slowedPrey: 0.20, cutthroat: 0.20, shadowPin: 0.30,
+  // Party
+  tightStep: 0.04, tightMax: 2, skirmish: 0.06, eliteHunters: 0.20, firstStrike: 0.20, firstStrikeSeconds: 3, rally: 0.20, wardingStart: 0.08,
 } as const;
 
 export const kCardPool: readonly CardDef[] = [
@@ -113,7 +148,106 @@ export const kCardPool: readonly CardDef[] = [
   c('gauge_surge', 'Gauge Surge', '*', 'party', 'rare', '', 'Hits and heals fill the Miracle Gauge {7.5%|11%|15%} faster.'),
   c('menders_instinct', 'Mender\'s Instinct', '*', 'party', 'rare', '', 'Healing abilities start each fight {50%|75%|100%} charged (fully ready at Rank III).'),
   c('boss_slayer', 'Boss Slayer', '*', 'party', 'rare', '', 'The party deals {12.5%|19%|25%} more damage to bosses.'),
-  c('overtime', 'Overtime', '*', 'party', 'epic', '', 'Every cooldown recovers {17.5%|26%|35%} faster.'),
+  c('overtime', 'Overtime', '*', 'party', 'epic', '', 'Every cooldown recovers {17.5%|26%|35%} faster.'),  // ---- Fighter (basic classes, director Dec 12: the draft pool as written)
+  c('f_pommel_strike', 'Pommel Strike', 'BasicFighter', 'basic', 'common', 'FighterSlash', 'Every 4th Sword Slash stuns the target for {0.5 s|0.75 s|1 s}.'),
+  c('f_sweeping_cut', 'Sweeping Cut', 'BasicFighter', 'basic', 'common', 'FighterSlash', 'Sword Slash also hits one other enemy next to the Fighter for {25%|37.5%|50%} damage.'),
+  c('f_exposing_cuts', 'Exposing Cuts', 'BasicFighter', 'basic', 'rare', 'FighterSlash', 'Each Sword Slash makes the target take {2%|3%|4%} more damage from every hero, stacking up to 5 times, for 6 s.'),
+  c('f_measured_pace', 'Measured Pace', 'BasicFighter', 'basic', 'rare', 'FighterSlash', 'Sword Slash is {5%|7.5%|10%} faster for each ally standing next to the Fighter.'),
+  c('f_second_breath', 'Second Breath', 'BasicFighter', 'basic', 'common', 'FighterSlash', 'While Shield Brace is up, each Sword Slash heals the Fighter for {1%|1.5%|2%} of his max health.'),
+  c('f_long_brace', 'Long Brace', 'BasicFighter', 'active', 'common', 'ShieldBrace', 'Shield Brace lasts {1 s|1.5 s|2 s} longer.'),
+  c('f_brace_together', 'Brace Together', 'BasicFighter', 'active', 'rare', 'ShieldBrace', 'While Shield Brace is up, every ally next to the Fighter also takes {10%|15%|20%} less damage.'),
+  c('f_shield_slam', 'Shield Slam', 'BasicFighter', 'active', 'rare', 'ShieldBrace', 'When Shield Brace starts, the Fighter slams every enemy next to him for {50%|75%|100%} damage and slows them by 30% for 2 s.', ['f_spiked_shield']),
+  c('f_spiked_shield', 'Spiked Shield', 'BasicFighter', 'active', 'common', 'ShieldBrace', 'While Shield Brace is up, an enemy that hits the Fighter takes {10%|15%|20%} of the Fighter\'s damage back.', ['f_shield_slam']),
+  c('f_unbreakable', 'Unbreakable', 'BasicFighter', 'active', 'epic', 'ShieldBrace', 'Shield Brace also gives the Fighter a shield worth {10%|15%|20%} of max health. If the shield is still up when the brace ends, Shield Brace comes back 3 s sooner.'),
+  c('f_phalanx', 'Phalanx', 'BasicFighter', 'passive', 'common', 'ShieldWall', 'Shield Wall protects for {17.5%|18.75%|20%} instead of 15%.', ['f_wide_wall']),
+  c('f_shoulder_to_shoulder', 'Shoulder to Shoulder', 'BasicFighter', 'passive', 'common', 'ShieldWall', 'Allies next to the Fighter also deal {5%|7.5%|10%} more damage.'),
+  c('f_hold_the_line', 'Hold the Line', 'BasicFighter', 'passive', 'rare', 'ShieldWall', 'While two or more allies stand next to the Fighter, he takes {5%|7.5%|10%} less damage and regains 1% of his health each second.'),
+  c('f_wide_wall', 'Wide Wall', 'BasicFighter', 'passive', 'epic', 'ShieldWall', 'Shield Wall also reaches allies 2 hexes away, at {33%|50%|66%} of its strength.', ['f_phalanx']),
+  c('f_guardians_oath', 'Guardian\'s Oath', 'BasicFighter', 'passive', 'epic', 'ShieldWall', 'An ally next to the Fighter who is below 30% health takes {22.5%|26%|30%} less damage instead of 15%.'),
+  // ---- Healer (basic classes, director Dec 12: the draft pool as written)
+  c('h_splash_mend', 'Splash Mend', 'BasicHealer', 'basic', 'common', 'HealerMend', 'Mend also heals the most hurt ally next to its target for {25%|37.5%|50%} as much.'),
+  c('h_steady_hands', 'Steady Hands', 'BasicHealer', 'basic', 'common', 'HealerMend', 'Mend heals {10%|15%|20%} more on an ally below 40% health.'),
+  c('h_stinging_mote', 'Stinging Mote', 'BasicHealer', 'basic', 'common', 'HealerMend', 'Mend\'s mote of light deals {25%|37.5%|50%} more damage and slows the enemy by 20% for 1.5 s.'),
+  c('h_renewal', 'Renewal', 'BasicHealer', 'basic', 'rare', 'HealerMend', 'Mend also heals its target for {15%|22.5%|30%} more over the next 4 s.'),
+  c('h_close_care', 'Close Care', 'BasicHealer', 'basic', 'rare', 'HealerMend', 'Mend and Soothing Wave heal allies next to the Healer for {10%|15%|20%} more.'),
+  c('h_watchful_eye', 'Watchful Eye', 'BasicHealer', 'active', 'common', 'SoothingWave', 'Soothing Wave waits only until an ally is below {75%|78%|80%} health instead of 70%.'),
+  c('h_calming_tide', 'Calming Tide', 'BasicHealer', 'active', 'rare', 'SoothingWave', 'Soothing Wave also slows every enemy next to a hero by {15%|22.5%|30%} for 3 s.'),
+  c('h_second_tide', 'Second Tide', 'BasicHealer', 'active', 'rare', 'SoothingWave', 'Soothing Wave washes over the party again 2 s later for {25%|37.5%|50%} as much.', ['h_brimming_wave']),
+  c('h_brimming_wave', 'Brimming Wave', 'BasicHealer', 'active', 'rare', 'SoothingWave', 'Healing from Soothing Wave beyond full health becomes a shield worth up to {5%|7.5%|10%} of max health.', ['h_second_tide']),
+  c('h_tidal_surge', 'Tidal Surge', 'BasicHealer', 'active', 'epic', 'SoothingWave', 'Soothing Wave also gives every ally {10%|15%|20%} attack speed for 5 s.'),
+  c('h_thick_remedy', 'Thick Remedy', 'BasicHealer', 'passive', 'common', 'LingeringRemedy', 'Lingering Remedy\'s shield is worth {6.5%|7.25%|8%} of max health instead of 5%.'),
+  c('h_long_remedy', 'Long Remedy', 'BasicHealer', 'passive', 'common', 'LingeringRemedy', 'Lingering Remedy\'s shield lasts {2 s|3 s|4 s} longer.'),
+  c('h_backlash', 'Backlash', 'BasicHealer', 'passive', 'rare', 'LingeringRemedy', 'When a Lingering Remedy shield breaks, the enemy that broke it takes {50%|75%|100%} of the shield\'s size as damage.'),
+  c('h_remedy_touch', 'Remedy Touch', 'BasicHealer', 'passive', 'rare', 'LingeringRemedy', 'Mend also leaves a Lingering Remedy shield on its target worth {1.5%|2.25%|3%} of max health (once every 4 s per ally).'),
+  c('h_saving_grace', 'Saving Grace', 'BasicHealer', 'passive', 'epic', 'LingeringRemedy', 'Once per fight, an ally who would fall is healed for {15%|22.5%|30%} of their max health instead.'),
+  // ---- Caster (basic classes, director Dec 12: the draft pool as written)
+  c('c_forked_spark', 'Forked Spark', 'BasicCaster', 'basic', 'common', 'SparkBolt', 'Spark Bolt also hits a second enemy next to the target for {30%|45%|60%} damage.', ['c_focused_spark']),
+  c('c_focused_spark', 'Focused Spark', 'BasicCaster', 'basic', 'rare', 'SparkBolt', 'Each Spark Bolt on the same target deals {4%|6%|8%} more, stacking up to 5 times; switching target resets it.', ['c_forked_spark']),
+  c('c_static', 'Static', 'BasicCaster', 'basic', 'common', 'SparkBolt', 'Spark Bolt slows its target by {5%|7.5%|10%} for 2 s, stacking up to 3 times.'),
+  c('c_quick_study', 'Quick Study', 'BasicCaster', 'basic', 'common', 'SparkBolt', 'Spark Bolt casts {7.5%|11%|15%} faster.'),
+  c('c_far_sight', 'Far Sight', 'BasicCaster', 'basic', 'rare', 'SparkBolt', 'Spark Bolt deals {10%|15%|20%} more damage to targets 3 or more hexes away.'),
+  c('c_wide_burst', 'Wide Burst', 'BasicCaster', 'active', 'common', 'ManaBurst', 'Mana Burst also reaches enemies 2 hexes from the target, which take {50%|75%|100%} of its damage.'),
+  c('c_afterburst', 'Afterburst', 'BasicCaster', 'active', 'rare', 'ManaBurst', 'Mana Burst bursts again on the same spot 1.5 s later for {35%|52.5%|70%} of its damage.', ['c_mana_rift']),
+  c('c_mana_rift', 'Mana Rift', 'BasicCaster', 'active', 'rare', 'ManaBurst', 'Mana Burst leaves the hexes it hit charged for 4 s; enemies standing there take {15%|22.5%|30%} of its damage each second.', ['c_afterburst']),
+  c('c_binding_burst', 'Binding Burst', 'BasicCaster', 'active', 'common', 'ManaBurst', 'Mana Burst slows by {37.5%|41%|45%} instead of 30%, for 3 s.'),
+  c('c_cascade', 'Cascade', 'BasicCaster', 'active', 'epic', 'ManaBurst', 'An enemy killed by Mana Burst sets off a smaller burst on every enemy next to it for {40%|60%|80%} damage.'),
+  c('c_quick_charge', 'Quick Charge', 'BasicCaster', 'passive', 'rare', 'Overcharge', 'Overcharge bursts on every 3rd Spark Bolt instead of every 4th. (One rank: it does not rank up.)', ['c_overload']),
+  c('c_overload', 'Overload', 'BasicCaster', 'passive', 'common', 'Overcharge', 'Overcharge\'s burst deals {75%|82.5%|90%} damage instead of 60%.', ['c_quick_charge']),
+  c('c_grounding_charge', 'Grounding Charge', 'BasicCaster', 'passive', 'common', 'Overcharge', 'Overcharge\'s burst slows the enemies it hits by 20% for {1 s|1.5 s|2 s}.'),
+  c('c_feedback', 'Feedback', 'BasicCaster', 'passive', 'rare', 'Overcharge', 'Each Overcharge burst brings Mana Burst {0.5 s|0.75 s|1 s} closer.'),
+  c('c_arcane_distance', 'Arcane Distance', 'BasicCaster', 'passive', 'rare', 'Overcharge', 'While no enemy is within 2 hexes of the Caster, Spark Bolt and Mana Burst deal {10%|15%|20%} more damage.'),
+  c('c_spellweave', 'Spellweave', 'BasicCaster', 'passive', 'epic', 'Overcharge', 'After Mana Burst, the next {2|3|4} Spark Bolts all set off Overcharge.'),
+  // ---- Archer (basic classes, director Dec 12: the draft pool as written)
+  c('a_double_nock', 'Double Nock', 'BasicArcher', 'basic', 'rare', 'ArrowShot', 'Every 5th Arrow Shot looses a second arrow for {50%|75%|100%} damage.', ['a_piercing_arrow']),
+  c('a_piercing_arrow', 'Piercing Arrow', 'BasicArcher', 'basic', 'common', 'ArrowShot', 'Arrow Shot passes through to the enemy behind its target for {30%|45%|60%} damage.', ['a_double_nock']),
+  c('a_marked_prey', 'Marked Prey', 'BasicArcher', 'basic', 'common', 'ArrowShot', 'Arrow Shot marks its target: it takes {3%|4.5%|6%} more damage from every hero for 4 s.'),
+  c('a_quick_draw', 'Quick Draw', 'BasicArcher', 'basic', 'common', 'ArrowShot', 'Arrow Shot fires {7.5%|11%|15%} faster.'),
+  c('a_crippling_shot', 'Crippling Shot', 'BasicArcher', 'basic', 'rare', 'ArrowShot', 'Arrow Shot slows by 15% for 1.5 s, and deals {10%|15%|20%} more to slowed enemies.'),
+  c('a_deep_pin', 'Deep Pin', 'BasicArcher', 'active', 'common', 'PinningShot', 'Pinning Shot\'s slow lasts {1 s|1.5 s|2 s} longer.'),
+  c('a_nailed_down', 'Nailed Down', 'BasicArcher', 'active', 'rare', 'PinningShot', 'Pinning Shot holds its target in place for {0.5 s|0.75 s|1 s} before the slow starts.'),
+  c('a_volley', 'Volley', 'BasicArcher', 'active', 'rare', 'PinningShot', 'Pinning Shot also fires at the next weakest enemy in reach for {40%|60%|80%} damage.', ['a_finishing_shot']),
+  c('a_finishing_shot', 'Finishing Shot', 'BasicArcher', 'active', 'rare', 'PinningShot', 'Pinning Shot deals {25%|37.5%|50%} more to an enemy below 40% health, and comes back 3 s sooner if it kills.', ['a_volley']),
+  c('a_eagle_eye', 'Eagle Eye', 'BasicArcher', 'active', 'common', 'PinningShot', 'Pinning Shot reaches 1 hex farther and deals {10%|15%|20%} more to enemies 3 or more hexes away.'),
+  c('a_steadier_aim', 'Steadier Aim', 'BasicArcher', 'passive', 'common', 'SteadyAim', 'Steady Aim\'s bonus is {25%|27.5%|30%} instead of 20%.'),
+  c('a_composure', 'Composure', 'BasicArcher', 'passive', 'rare', 'SteadyAim', 'While Steady Aim is on, the Archer also has {5%|7.5%|10%} more crit chance.'),
+  c('a_light_feet', 'Light Feet', 'BasicArcher', 'passive', 'rare', 'SteadyAim', 'When an enemy moves next to the Archer, she steps 1 hex away from it (once every {8 s|7 s|6 s}).'),
+  c('a_unshaken', 'Unshaken', 'BasicArcher', 'passive', 'common', 'SteadyAim', 'Steady Aim stays on for {1 s|1.5 s|2 s} after an enemy reaches the Archer.'),
+  c('a_deadeye', 'Deadeye', 'BasicArcher', 'passive', 'epic', 'SteadyAim', 'While Steady Aim is on, every 4th Arrow Shot is a critical hit with {25%|37.5%|50%} extra crit damage.'),
+  // ---- Rogue (basic classes, director Dec 12: the draft pool as written)
+  c('r_envenomed', 'Envenomed', 'BasicRogue', 'basic', 'common', 'TwinDaggers', 'Hits poison the target for {5%|7.5%|10%} of the hit each second for 4 s, stacking up to 3 times.'),
+  c('r_flurry', 'Flurry', 'BasicRogue', 'basic', 'common', 'TwinDaggers', 'Every 5th hit strikes twice; the second strike deals {50%|75%|100%}.'),
+  c('r_flanking_cuts', 'Flanking Cuts', 'BasicRogue', 'basic', 'rare', 'TwinDaggers', 'Twin Daggers deal {10%|15%|20%} more while another hero stands next to the same target.'),
+  c('r_opening_cuts', 'Opening Cuts', 'BasicRogue', 'basic', 'common', 'TwinDaggers', 'The first {3|4|5} hits on a new target deal 25% more.'),
+  c('r_blood_thief', 'Blood Thief', 'BasicRogue', 'basic', 'rare', 'TwinDaggers', 'Twin Daggers heal the Rogue for {3%|4.5%|6%} of the damage they deal.'),
+  c('r_long_shadow', 'Long Shadow', 'BasicRogue', 'active', 'common', 'Backstab', 'Shadowstep reaches enemies up to 4 hexes away and deals {10%|15%|20%} more damage.'),
+  c('r_vanish', 'Vanish', 'BasicRogue', 'active', 'rare', 'Backstab', 'After Shadowstep the Rogue cannot be targeted for {0.5 s|0.75 s|1 s}.'),
+  c('r_hamstring', 'Hamstring', 'BasicRogue', 'active', 'common', 'Backstab', 'Shadowstep slows its target by {20%|30%|40%} for 3 s.'),
+  c('r_twin_shadows', 'Twin Shadows', 'BasicRogue', 'active', 'rare', 'Backstab', 'Shadowstep also strikes one enemy next to the target for {40%|60%|80%} damage.', ['r_coup']),
+  c('r_coup', 'Coup', 'BasicRogue', 'active', 'rare', 'Backstab', 'Shadowstep deals {25%|37.5%|50%} more to an enemy below 40% health.', ['r_twin_shadows']),
+  c('r_adrenaline', 'Adrenaline', 'BasicRogue', 'passive', 'common', 'Momentum', 'A kill also gives the Rogue {10%|15%|20%} attack speed for 4 s.'),
+  c('r_near_miss', 'Near Miss', 'BasicRogue', 'passive', 'rare', 'Momentum', 'When an enemy the Rogue hit in the last 3 s dies to someone else, Shadowstep comes {2 s|3 s|4 s} closer.'),
+  c('r_slip_away', 'Slip Away', 'BasicRogue', 'passive', 'rare', 'Momentum', 'After a kill the Rogue takes {15%|22.5%|30%} less damage for 3 s.'),
+  c('r_killing_spree', 'Killing Spree', 'BasicRogue', 'passive', 'epic', 'Momentum', 'Each Shadowstep that kills makes the next one deal {10%|15%|20%} more, stacking up to 3 times per fight.', ['r_shadow_dance']),
+  c('r_shadow_dance', 'Shadow Dance', 'BasicRogue', 'passive', 'epic', 'Momentum', 'After Momentum makes Shadowstep ready, the next Shadowstep also leaps on to a second enemy and strikes it for {50%|75%|100%}.', ['r_killing_spree']),
+  // ---- Synergy (basic classes, director Dec 12: the draft pool as written)
+  c('s_anvil', 'Hammer and Anvil', 'BasicCaster', 'synergy', 'rare', 'ManaBurst', 'Mana Burst deals {10%|15%|20%} more to enemies next to the Fighter.', [], ['BasicFighter']),
+  c('s_grounded_shield', 'Grounded Shield', 'BasicCaster', 'synergy', 'rare', 'Overcharge', 'An Overcharge burst that hits an enemy next to the Fighter gives the Fighter a shield worth {2%|3%|4%} of max health.', [], ['BasicFighter']),
+  c('s_covering_fire', 'Covering Fire', 'BasicArcher', 'synergy', 'rare', 'ArrowShot', 'Arrow Shot deals {10%|15%|20%} more to enemies attacking the Fighter.', [], ['BasicFighter']),
+  c('s_fortified_flank', 'Fortified Flank', 'BasicRogue', 'synergy', 'rare', 'TwinDaggers', 'Twin Daggers deal {10%|15%|20%} more to enemies next to the Fighter.', [], ['BasicFighter']),
+  c('s_blessed_brace', 'Blessed Brace', 'BasicFighter', 'synergy', 'common', 'ShieldBrace', 'While Shield Brace is up, heals on the Fighter are {15%|22.5%|30%} stronger.', [], ['BasicHealer']),
+  c('s_mana_tide', 'Mana Tide', 'BasicHealer', 'synergy', 'common', 'SoothingWave', 'Soothing Wave brings the Caster\'s Mana Burst {1 s|1.5 s|2 s} closer.', [], ['BasicCaster']),
+  c('s_spotter', 'Spotter', 'BasicArcher', 'synergy', 'common', 'ArrowShot', 'Arrow Shot deals {10%|15%|20%} more to an enemy hit by the Healer\'s mote in the last 3 s.', [], ['BasicHealer']),
+  c('s_field_medic', 'Field Medic', 'BasicHealer', 'synergy', 'rare', 'LingeringRemedy', 'While the Rogue has a Lingering Remedy shield, she attacks {10%|15%|20%} faster.', [], ['BasicRogue']),
+  c('s_slowed_prey', 'Slowed Prey', 'BasicArcher', 'synergy', 'common', 'ArrowShot', 'Arrow Shot deals {10%|15%|20%} more to enemies slowed by Mana Burst.', [], ['BasicCaster']),
+  c('s_cutthroat', 'Cutthroat', 'BasicRogue', 'synergy', 'rare', 'TwinDaggers', 'Enemies slowed by Mana Burst take {10%|15%|20%} more damage from Twin Daggers.', [], ['BasicCaster']),
+  c('s_shadow_pin', 'Shadow Pin', 'BasicRogue', 'synergy', 'rare', 'Backstab', 'Shadowstep picks an enemy pinned by Pinning Shot first, and deals {15%|22.5%|30%} more to it.', [], ['BasicArcher']),
+  // ---- Party (basic classes, director Dec 12: the draft pool as written)
+  c('tight_formation', 'Tight Formation', '*', 'party', 'common', '', 'Each hero deals {2%|3%|4%} more damage for every other hero next to them (up to 2).', ['skirmish_line']),
+  c('skirmish_line', 'Skirmish Line', '*', 'party', 'common', '', 'A hero with no other hero next to them attacks {3%|4.5%|6%} faster.', ['tight_formation']),
+  c('elite_hunters', 'Elite Hunters', '*', 'party', 'rare', '', 'The party deals {10%|15%|20%} more damage to elites.'),
+  c('first_strike', 'First Strike', '*', 'party', 'common', '', 'For the first 3 s of each fight, heroes deal {10%|15%|20%} more damage.'),
+  c('rally', 'Rally', '*', 'party', 'rare', '', 'The first time a hero falls in a fight, the others attack {10%|15%|20%} faster for the rest of it.'),
+  c('warding_start', 'Warding Start', '*', 'party', 'rare', '', 'Every hero starts each fight with a shield worth {4%|6%|8%} of max health.'),
 ];
 
 const byId = new Map<string, CardDef>(kCardPool.map((d) => [d.id, d]));
@@ -124,7 +258,14 @@ export const cardKindLabel = (k: CardKind): string => (k === 'active' ? 'Ability
 export const kMaxRank = 3;
 export const cardRankFactor = (rank: number): number => [0.5, 0.75, 1][Math.min(kMaxRank, Math.max(1, Math.round(rank))) - 1];
 /** Essences that are pure behaviours with no number worth splitting: one rank, never offered in a rank-up window. */
-const kUnranked = new Set(['gravity_well', 'eternal_guardian', 'legion']);
+const kUnranked = new Set(['gravity_well', 'eternal_guardian', 'legion', 'c_quick_charge']);
+/** Essences kept only so old saves still read: never offered (director: the Miracle Gauge is gone, so these do nothing). */
+const kRetired = new Set(['fortunes_edge', 'gauge_surge']);
+export const cardRetired = (id: string): boolean => kRetired.has(id);
+/** True when `owner` (a hero id, a basic class id, or '*') is in the party: a basic class owner is in it when any of its characters is. */
+export function ownerInParty(owner: string, party: readonly string[]): boolean {
+  return owner === '*' || party.includes(owner) || party.some((p) => characterClass(p) === owner);
+}
 export const cardRanked = (id: string): boolean => !kUnranked.has(id);
 export const cardRankLabel = (rank: number): string => ['I', 'II', 'III'][Math.min(kMaxRank, Math.max(1, rank)) - 1];
 
@@ -167,7 +308,7 @@ export class CardDeck {
   /** Owned essences that can still rank up for this party (the owner is in the party, or it is a party essence). */
   rankCandidates(party: readonly string[]): string[] {
     const out: string[] = [];
-    for (const [owner, ids] of this.taken) if (owner === '*' || party.includes(owner)) for (const id of ids) if (cardRanked(id) && this.rankOf(id) < kMaxRank) out.push(id);
+    for (const [owner, ids] of this.taken) if (ownerInParty(owner, party)) for (const id of ids) if (cardRanked(id) && !cardRetired(id) && this.rankOf(id) < kMaxRank) out.push(id);
     return out;
   }
   /** Rolls a rank-up offer of up to `n` distinct owned essences (equal weights). */
@@ -179,14 +320,17 @@ export class CardDeck {
   }
   has(owner: string, id: string): boolean { return (this.taken.get(owner) ?? []).includes(id); }
   ownedBy(owner: string): readonly string[] { return this.taken.get(owner) ?? []; }
+  /** Everything a hero uses: its own Essences plus its basic class's (a class Essence is shared by every character of that class). */
+  ownedFor(hero: string): readonly string[] { const cls = characterClass(hero); return cls === '' || cls === hero ? this.ownedBy(hero) : [...this.ownedBy(hero), ...this.ownedBy(cls)]; }
+  ranksFor(hero: string): Map<string, number> { return new Map(this.ownedFor(hero).map((id) => [id, this.rankOf(id)] as [string, number])); }
   all(): string[] { const out: string[] = []; for (const v of this.taken.values()) out.push(...v); return out; }
   count(): number { return this.all().length; }
   hasId(id: string): boolean { const d = cardDef(id); return !!d && this.has(d.owner, id); }
 
   /** Whether a card may be offered now for this party. */
   eligible(d: CardDef, party: readonly string[]): boolean {
-    if (d.owner !== '*' && !party.includes(d.owner)) return false;
-    if (d.needs.some((n) => !party.includes(n))) return false;
+    if (!ownerInParty(d.owner, party) || cardRetired(d.id)) return false;
+    if (d.needs.some((n) => !ownerInParty(n, party))) return false;
     if (this.has(d.owner, d.id) || this.locked.has(d.id)) return false;
     const mine = this.ownedBy(d.owner);
     if (d.vs.some((v) => mine.includes(v))) return false;

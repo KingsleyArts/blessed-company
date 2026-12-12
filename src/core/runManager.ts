@@ -31,7 +31,7 @@ import { RunStats, type DamageReport, type RoomDamage } from './runStats';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults, type ShopItem } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
-import { basicClassLabel, characterById, isCharacter, kBasicClassIds, passiveById } from './characters';
+import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, passiveById } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
@@ -536,7 +536,7 @@ export class RunManager {
     const sim = this.sim;
     if (!sim || !this.flow.cardsEnabled()) return;
     const deck = this.flow.getDeck();
-    for (const u of sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) sim.setCards(u.id, deck.ownedBy(u.name), deck.ranksOf(u.name));
+    for (const u of sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) sim.setCards(u.id, deck.ownedFor(u.name), deck.ranksFor(u.name));
     sim.setPartyCards(deck.ownedBy('*'), deck.ranksOf('*'));
   }
   cardsEnabled(): boolean { return this.flow.cardsEnabled(); }
@@ -558,10 +558,12 @@ export class RunManager {
   /** A hero's attack, ability and passive text with the cards taken so far folded in (the HUD's hero panel). */
   heroSkillsFor(cls: string): HeroSkill[] {
     const row = this.data.findClassRow(cls);
-    return row ? heroSkillsWithCards(row, this.flow.getDeck().ownedBy(cls), (id) => this.flow.getDeck().rankOf(id)) : [];
+    return row ? heroSkillsWithCards(row, this.flow.getDeck().ownedFor(cls), (id) => this.flow.getDeck().rankOf(id)) : [];
   }
-  /** Ids of the cards a hero has ('*' for the party's own). */
-  cardsOf(owner: string): readonly string[] { return this.flow.getDeck().ownedBy(owner); }
+  /** Whose face an Essence offer shows: a class Essence shows the first party hero of that class. */
+  essenceFaceOf(owner: string): string { return this.flow.getRun().party.find((p) => characterClass(p) === owner) ?? owner; }
+  /** Ids of the cards a hero uses, its class's included ('*' for the party's own). */
+  cardsOf(owner: string): readonly string[] { return owner === '*' ? this.flow.getDeck().ownedBy(owner) : this.flow.getDeck().ownedFor(owner); }
   /** A card pick is on screen (the HUD shows it over the room whenever an offer exists in a live run). */
   private pickWaiting(): boolean { return this.flow.cardsEnabled() && this.flow.active() && this.flow.currentOffer().length > 0; }
 

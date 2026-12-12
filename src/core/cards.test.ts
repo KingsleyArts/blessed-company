@@ -7,6 +7,7 @@ import { Dummy, data, StepSeconds } from './combatTestKit';
 import { StatId } from './statResolver';
 import { heroSkillsWithCards } from './heroSheet';
 import { Rng } from './rng';
+import { kBasicClassIds } from './characters';
 import { RunManager, MemoryMetaStore, makeRunManagerOptions } from './runManager';
 import { parseRunSave, serializeRunSave } from './runSave';
 
@@ -39,12 +40,14 @@ function makeSim(party: string[], enemies: string[], seed = 7): { sim: CombatSim
 const allClasses = ['Warrior', 'Priest', 'Mage', 'Assassin', 'Barbarian', 'Summoner'];
 
 describe('the card pool', () => {
-  it('has 59 cards: 8 for each hero but the Warrior (5, its Taunt cards are out), 7 synergy and 7 party', () => {
-    expect(kCardPool.length).toBe(59);
-    expect(new Set(kCardPool.map((d) => d.id)).size).toBe(59);
+  it('has 152 Essences: the 59 of the advanced heroes, and the 93 of the five basic classes (director Dec 12: the draft pool)', () => {
+    expect(kCardPool.length).toBe(152);
+    expect(new Set(kCardPool.map((d) => d.id)).size).toBe(152);
     for (const h of allClasses) expect(kCardPool.filter((d) => d.owner === h && d.kind !== 'synergy').length, h).toBe(h === 'Warrior' ? 5 : 8);
-    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(7);
-    expect(kCardPool.filter((d) => d.kind === 'party').length).toBe(7);
+    const per: Record<string, number> = { BasicFighter: 15, BasicHealer: 15, BasicCaster: 16, BasicArcher: 15, BasicRogue: 15 };
+    for (const [cls, n] of Object.entries(per)) expect(kCardPool.filter((d) => d.owner === cls && d.kind !== 'synergy').length, cls).toBe(n);
+    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(7 + 11);
+    expect(kCardPool.filter((d) => d.kind === 'party').length).toBe(7 + 6);
   });
   it('is consistent: exclusive pairs exist both ways and each card changes a skill its hero really has', () => {
     for (const d of kCardPool) {
@@ -55,7 +58,7 @@ describe('the card pool', () => {
         expect(o!.owner, `${d.id} vs ${v}`).toBe(d.owner);
         expect(o!.vs, `${v} vs ${d.id}`).toContain(d.id);
       }
-      for (const n of d.needs) expect(allClasses).toContain(n);
+      for (const n of d.needs) expect([...allClasses, ...kBasicClassIds]).toContain(n);
       if (d.owner === '*') { expect(d.skill).toBe(''); continue; }
       const row = data.findClassRow(d.owner)!;
       const skills = [row.AutoActionId, row.AbilityId, ...row.ExtraAbilityIds, row.PassiveId];
