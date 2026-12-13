@@ -1448,7 +1448,11 @@ export class Hud {
     // they stand, its name in green while it works and grey while it does not.
     let ai = 0;
     for (const au of this.rm.placementAuras()) {
-      if (!au.owner) { outline(au.hex, lin(0.45, 0.8, 1), 0.22, lin(0.6, 0.9, 1), 1, 4); continue; }
+      if (!au.owner) {   // the inner band a solid light-blue ring; Wide Wall's outer band a fainter, thinner one
+        if (au.outer) outline(au.hex, lin(0.45, 0.8, 1), 0.08, lin(0.6, 0.9, 1), 0.6, 2.5);
+        else outline(au.hex, lin(0.45, 0.8, 1), 0.22, lin(0.6, 0.9, 1), 1, 4);
+        continue;
+      }
       const c = hexCenter(au.hex);
       const p = this.room.project(c.x, c.y + kHexSize * 0.62, 2);
       const tw = 170 * S, th = 18 * S;
@@ -1480,7 +1484,7 @@ export class Hud {
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
-    this.texts.fit('pl.t', 'Place heroes on green hexes. Red: enemy targets. Blue: hero targets. Light-blue ring: guarded by Shield Wall', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.texts.fit('pl.t', 'Place heroes on green hexes. Red: enemy targets. Blue: hero targets. Light-blue ring: guarded by Shield Wall (faint ring: Wide Wall)', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });

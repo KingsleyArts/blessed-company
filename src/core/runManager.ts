@@ -31,7 +31,7 @@ import { RunStats, type DamageReport, type RoomDamage } from './runStats';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults, type ShopItem } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
-import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, passiveById } from './characters';
+import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, passiveById, pronounOf } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
@@ -162,7 +162,8 @@ export interface TutorialView {
 }
 
 /** Placement: a positional passive's state on a hex (Shield Wall cover, Steady Aim, Least Effort), so the player sees it before the fight. */
-export interface PlacementAura { hex: Hex; hero: string; label: string; on: boolean; owner: boolean }
+/** One placement marker: `owner` is the hero whose passive it is (a label under it), otherwise a hero it covers (a ring); `outer` marks Wide Wall's second band, 2 hexes out. */
+export interface PlacementAura { hex: Hex; hero: string; label: string; on: boolean; owner: boolean; outer?: boolean }
 
 export interface SidebarRowView {
   stat: string;
@@ -725,7 +726,12 @@ export class RunManager {
         if (eff.TargetSelector === 'AdjacentAllies') {
           const cov = heroes.filter((o) => o !== h && adj(o, h));
           for (const o of cov) out.push({ hex: hx(o), hero: o.name, label: p.Name, on: true, owner: false });
-          out.push({ hex: hx(h), hero: h.name, label: cov.length > 0 ? `${p.Name}: covers ${cov.length}` : `${p.Name}: no one beside him`, on: cov.length > 0, owner: true });
+          // Wide Wall: a second band 2 hexes out, at a share of the wall's strength.
+          const wide = h.cards.has('f_wide_wall') ? heroes.filter((o) => o !== h && hexDistance(hx(o), hx(h)) === 2) : [];
+          for (const o of wide) out.push({ hex: hx(o), hero: o.name, label: p.Name, on: true, owner: false, outer: true });
+          const n = cov.length + wide.length;
+          const what = wide.length > 0 ? `covers ${cov.length} + ${wide.length} wide` : `covers ${cov.length}`;
+          out.push({ hex: hx(h), hero: h.name, label: n > 0 ? `${p.Name}: ${what}` : `${p.Name}: no one beside ${pronounOf(h.name, 'him')}`, on: n > 0, owner: true });
         } else if (eff.TargetSelector === 'SelfIfNoEnemyAdjacent') {
           const on = !enemies.some((e) => adj(e, h));
           out.push({ hex: hx(h), hero: h.name, label: on ? p.Name : `${p.Name}: enemy beside`, on, owner: true });

@@ -221,6 +221,29 @@ describe('hex placement (director Dec 8)', () => {
     expect(rm.placeHero(a.name, outside)).toBe(false);
   });
 
+  it('Wide Wall: the placement rings show a second band on allies 2 hexes from the Fighter', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ companyRoster: true }));   // Training's party: Bram (Fighter), Elowen, Liriel
+    rm.setPlacementMode(true);
+    rm.startRunWithFights(7);
+    const heroes = rm.placementHeroes();
+    const f = heroes.find((h) => h.name === 'ftr_01')!;
+    expect(f).toBeDefined();
+    const other = heroes.find((h) => h.name !== 'ftr_01')!;
+    const rest = heroes.filter((h) => h !== f && h !== other);
+    const hexDist = (a: { q: number; r: number }, b: { q: number; r: number }): number => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+    // Everyone else far from the Fighter, the chosen ally exactly 2 hexes away.
+    const zone = rm.placementZone();
+    for (const h of rest) { const far = zone.find((z) => hexDist(z, f.hex) >= 3 && !rm.placementHeroes().some((p) => sameHex(p.hex, z)))!; rm.placeHero(h.name, far); }
+    const two = zone.find((z) => hexDist(z, f.hex) === 2 && !rm.placementHeroes().some((p) => sameHex(p.hex, z)))!;
+    rm.placeHero(other.name, two);
+    const ring = (): ReturnType<RunManager['placementAuras']> => rm.placementAuras().filter((a) => !a.owner && a.hero === other.name);
+    expect(ring()).toEqual([]);   // without Wide Wall, 2 hexes is out of the wall
+    rm.getSim()!.getUnits().find((u) => u.name === 'ftr_01')!.cards.add('f_wide_wall');
+    expect(ring().length).toBe(1);
+    expect(ring()[0].outer).toBe(true);
+    expect(rm.placementAuras().find((a) => a.owner && a.hero === 'ftr_01')!.label).toContain('covers 0 + 1 wide');
+  });
+
   it('intent lines point each enemy at the nearest hero, and follow a hero that moves', () => {
     const rm = start();
     const sim = rm.getSim()!;
