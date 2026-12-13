@@ -1,7 +1,7 @@
 // Roguelite cards (branch roguelite-cards): the pool, the deck rules, every card in a real fight, the behaviours that are easy to get wrong,
 // and the run flow that earns and saves picks.
 import { describe, expect, it } from 'vitest';
-import { CARD_NUM, CardDeck, cardDef, cardText, kCardPool } from './cards';
+import { CARD_NUM, CardDeck, cardDef, cardText, fillPronouns, kCardPool } from './cards';
 import { CombatSim, defaultCombatConfig, FightState, type CombatConfig } from './combatSim';
 import { Dummy, data, StepSeconds } from './combatTestKit';
 import { StatId } from './statResolver';
@@ -352,5 +352,28 @@ describe('essence text and Shadowstep', () => {
       sim.forceCastAbility(ids.Assassin, 'Execute');
       expect(e.threat[ids.Assassin]).toBeCloseTo(100 * (1 - 0.1 * rank), 6);   // the strike itself added none
     }
+  });
+});
+
+describe('Essence pronouns follow the hidden Gender tag', () => {
+  it('the holder: Bram reads he/his, Kestra reads she/her', () => {
+    expect(cardText('f_hold_the_line', 3, undefined, { self: 'ftr_01' })).toContain('he takes 10% less damage and regains 1% of his health');
+    expect(cardText('f_hold_the_line', 3, undefined, { self: 'ftr_02' })).toContain('she takes 10% less damage and regains 1% of her health');
+    expect(cardText('f_shield_slam', 1, undefined, { self: 'ftr_01' })).toContain('next to him');
+    expect(cardText('f_shield_slam', 1, undefined, { self: 'ftr_03' })).toContain('next to her');
+    expect(cardText('a_light_feet', 1, undefined, { self: 'arc_04' })).toContain('she steps');
+  });
+  it('a synergy partner: Field Medic speaks of the Rogue in the party', () => {
+    expect(cardText('s_field_medic', 1, undefined, { self: 'hlr_01', partner: 'rog_04' })).toContain('he attacks');
+    expect(cardText('s_field_medic', 1, undefined, { self: 'hlr_04', partner: 'rog_01' })).toContain('she attacks');
+  });
+  it('no hero known: "he or she", never a raw token', () => {
+    expect(cardText('f_hold_the_line')).toContain('he or she takes');
+    expect(cardText('f_second_breath')).toContain('his or her max health');
+    for (const d of kCardPool) expect(cardText(d.id, 1, undefined, { self: 'ftr_02', partner: 'rog_04' }), d.id).not.toMatch(/[{}]/);
+  });
+  it('capitals, every form', () => {
+    expect(fillPronouns('{He} saw {him}; {his} and {hers}, {himself}.', { self: 'ftr_02' })).toBe('She saw her; her and hers, herself.');
+    expect(fillPronouns('{He} saw {him}; {his} and {hers}, {himself}.', { self: 'ftr_01' })).toBe('He saw him; his and his, himself.');
   });
 });

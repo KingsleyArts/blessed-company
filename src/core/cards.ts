@@ -3,7 +3,7 @@
 // DRAFT numbers: every value a card uses lives in the CARD_NUM table below so the numbers are in one place (CardData.csv is the intended
 // home once the set is final; kept in code while the set is still moving).
 import { Rng } from './rng';
-import { characterClass } from './characters';
+import { characterClass, pronounOf, type PronounForm } from './characters';
 
 export type CardKind = 'active' | 'passive' | 'basic' | 'synergy' | 'party';
 export type CardRarity = 'common' | 'rare' | 'epic';
@@ -153,15 +153,15 @@ export const kCardPool: readonly CardDef[] = [
   c('f_sweeping_cut', 'Sweeping Cut', 'BasicFighter', 'basic', 'common', 'FighterSlash', 'Sword Slash also hits one other enemy next to the Fighter for {25%|37.5%|50%} damage.'),
   c('f_exposing_cuts', 'Exposing Cuts', 'BasicFighter', 'basic', 'rare', 'FighterSlash', 'Each Sword Slash makes the target take {2%|3%|4%} more damage from every hero, stacking up to 5 times, for 6 s.'),
   c('f_measured_pace', 'Measured Pace', 'BasicFighter', 'basic', 'rare', 'FighterSlash', 'Sword Slash is {5%|7.5%|10%} faster for each ally standing next to the Fighter.'),
-  c('f_second_breath', 'Second Breath', 'BasicFighter', 'basic', 'common', 'FighterSlash', 'While Shield Brace is up, each Sword Slash heals the Fighter for {1%|1.5%|2%} of his max health.'),
+  c('f_second_breath', 'Second Breath', 'BasicFighter', 'basic', 'common', 'FighterSlash', 'While Shield Brace is up, each Sword Slash heals the Fighter for {1%|1.5%|2%} of {his} max health.'),
   c('f_long_brace', 'Long Brace', 'BasicFighter', 'active', 'common', 'ShieldBrace', 'Shield Brace lasts {1 s|1.5 s|2 s} longer.'),
   c('f_brace_together', 'Brace Together', 'BasicFighter', 'active', 'rare', 'ShieldBrace', 'While Shield Brace is up, every ally next to the Fighter also takes {10%|15%|20%} less damage.'),
-  c('f_shield_slam', 'Shield Slam', 'BasicFighter', 'active', 'rare', 'ShieldBrace', 'When Shield Brace starts, the Fighter slams every enemy next to him for {50%|75%|100%} damage and slows them by 30% for 2 s.', ['f_spiked_shield']),
+  c('f_shield_slam', 'Shield Slam', 'BasicFighter', 'active', 'rare', 'ShieldBrace', 'When Shield Brace starts, the Fighter slams every enemy next to {him} for {50%|75%|100%} damage and slows them by 30% for 2 s.', ['f_spiked_shield']),
   c('f_spiked_shield', 'Spiked Shield', 'BasicFighter', 'active', 'common', 'ShieldBrace', 'While Shield Brace is up, an enemy that hits the Fighter takes {10%|15%|20%} of the Fighter\'s damage back.', ['f_shield_slam']),
   c('f_unbreakable', 'Unbreakable', 'BasicFighter', 'active', 'epic', 'ShieldBrace', 'Shield Brace also gives the Fighter a shield worth {10%|15%|20%} of max health. If the shield is still up when the brace ends, Shield Brace comes back 3 s sooner.'),
   c('f_phalanx', 'Phalanx', 'BasicFighter', 'passive', 'common', 'ShieldWall', 'Shield Wall protects for {17.5%|18.75%|20%} instead of 15%.', ['f_wide_wall']),
   c('f_shoulder_to_shoulder', 'Shoulder to Shoulder', 'BasicFighter', 'passive', 'common', 'ShieldWall', 'Allies next to the Fighter also deal {5%|7.5%|10%} more damage.'),
-  c('f_hold_the_line', 'Hold the Line', 'BasicFighter', 'passive', 'rare', 'ShieldWall', 'While two or more allies stand next to the Fighter, he takes {5%|7.5%|10%} less damage and regains 1% of his health each second.'),
+  c('f_hold_the_line', 'Hold the Line', 'BasicFighter', 'passive', 'rare', 'ShieldWall', 'While two or more allies stand next to the Fighter, {he} takes {5%|7.5%|10%} less damage and regains 1% of {his} health each second.'),
   c('f_wide_wall', 'Wide Wall', 'BasicFighter', 'passive', 'epic', 'ShieldWall', 'Shield Wall also reaches allies 2 hexes away, at {33%|50%|66%} of its strength.', ['f_phalanx']),
   c('f_guardians_oath', 'Guardian\'s Oath', 'BasicFighter', 'passive', 'epic', 'ShieldWall', 'An ally next to the Fighter who is below 30% health takes {22.5%|26%|30%} less damage instead of 15%.'),
   // ---- Healer (basic classes, director Dec 12: the draft pool as written)
@@ -210,7 +210,7 @@ export const kCardPool: readonly CardDef[] = [
   c('a_eagle_eye', 'Eagle Eye', 'BasicArcher', 'active', 'common', 'PinningShot', 'Pinning Shot reaches 1 hex farther and deals {10%|15%|20%} more to enemies 3 or more hexes away.'),
   c('a_steadier_aim', 'Steadier Aim', 'BasicArcher', 'passive', 'common', 'SteadyAim', 'Steady Aim\'s bonus is {25%|27.5%|30%} instead of 20%.'),
   c('a_composure', 'Composure', 'BasicArcher', 'passive', 'rare', 'SteadyAim', 'While Steady Aim is on, the Archer also has {5%|7.5%|10%} more crit chance.'),
-  c('a_light_feet', 'Light Feet', 'BasicArcher', 'passive', 'rare', 'SteadyAim', 'When an enemy moves next to the Archer, she steps 1 hex away from it (once every {8 s|7 s|6 s}).'),
+  c('a_light_feet', 'Light Feet', 'BasicArcher', 'passive', 'rare', 'SteadyAim', 'When an enemy moves next to the Archer, {he} steps 1 hex away from it (once every {8 s|7 s|6 s}).'),
   c('a_unshaken', 'Unshaken', 'BasicArcher', 'passive', 'common', 'SteadyAim', 'Steady Aim stays on for {1 s|1.5 s|2 s} after an enemy reaches the Archer.'),
   c('a_deadeye', 'Deadeye', 'BasicArcher', 'passive', 'epic', 'SteadyAim', 'While Steady Aim is on, every 4th Arrow Shot is a critical hit with {25%|37.5%|50%} extra crit damage.'),
   // ---- Rogue (basic classes, director Dec 12: the draft pool as written)
@@ -237,7 +237,7 @@ export const kCardPool: readonly CardDef[] = [
   c('s_blessed_brace', 'Blessed Brace', 'BasicFighter', 'synergy', 'common', 'ShieldBrace', 'While Shield Brace is up, heals on the Fighter are {15%|22.5%|30%} stronger.', [], ['BasicHealer']),
   c('s_mana_tide', 'Mana Tide', 'BasicHealer', 'synergy', 'common', 'SoothingWave', 'Soothing Wave brings the Caster\'s Mana Burst {1 s|1.5 s|2 s} closer.', [], ['BasicCaster']),
   c('s_spotter', 'Spotter', 'BasicArcher', 'synergy', 'common', 'ArrowShot', 'Arrow Shot deals {10%|15%|20%} more to an enemy hit by the Healer\'s mote in the last 3 s.', [], ['BasicHealer']),
-  c('s_field_medic', 'Field Medic', 'BasicHealer', 'synergy', 'rare', 'LingeringRemedy', 'While the Rogue has a Lingering Remedy shield, she attacks {10%|15%|20%} faster.', [], ['BasicRogue']),
+  c('s_field_medic', 'Field Medic', 'BasicHealer', 'synergy', 'rare', 'LingeringRemedy', 'While the Rogue has a Lingering Remedy shield, {p.he} attacks {10%|15%|20%} faster.', [], ['BasicRogue']),
   c('s_slowed_prey', 'Slowed Prey', 'BasicArcher', 'synergy', 'common', 'ArrowShot', 'Arrow Shot deals {10%|15%|20%} more to enemies slowed by Mana Burst.', [], ['BasicCaster']),
   c('s_cutthroat', 'Cutthroat', 'BasicRogue', 'synergy', 'rare', 'TwinDaggers', 'Enemies slowed by Mana Burst take {10%|15%|20%} more damage from Twin Daggers.', [], ['BasicCaster']),
   c('s_shadow_pin', 'Shadow Pin', 'BasicRogue', 'synergy', 'rare', 'Backstab', 'Shadowstep picks an enemy pinned by Pinning Shot first, and deals {15%|22.5%|30%} more to it.', [], ['BasicArcher']),
@@ -271,10 +271,19 @@ export const cardRankLabel = (rank: number): string => ['I', 'II', 'III'][Math.m
 
 /** The description with its rank numbers filled in. Numbers that change with rank are written {Rank I|Rank II|Rank III} in the data: with no rank given they read "a / b / c",
  *  with a rank they show that rank's value, and with `to` as well they show "from -> to" (a rank-up on offer). */
-export function cardText(id: string, rank?: number, to?: number): string {
+/** Whose pronouns an Essence's text uses: `self` is the hero holding it, `partner` the hero its synergy needs (character ids). */
+export interface CardWho { self?: string; partner?: string }
+/** Fills the pronoun tokens: {he} {him} {his} {hers} {himself} for the holder, {p.he} and so on for the synergy partner; a capital first letter ({He}) stays capital. */
+export function fillPronouns(text: string, who?: CardWho): string {
+  return text.replace(/\{(p\.)?(he|him|his|hers|himself|He|Him|His|Hers|Himself)\}/g, (_m, p: string | undefined, f: string) => {
+    const word = pronounOf(p ? who?.partner : who?.self, f.toLowerCase() as PronounForm);
+    return f[0] === f[0].toUpperCase() ? word[0].toUpperCase() + word.slice(1) : word;
+  });
+}
+export function cardText(id: string, rank?: number, to?: number, who?: CardWho): string {
   const d = byId.get(id);
   if (!d) return '';
-  return d.text.replace(/\{([^{}|]+)\|([^{}|]+)\|([^{}|]+)\}/g, (_m, a: string, b: string, c: string) => {
+  return fillPronouns(d.text, who).replace(/\{([^{}|]+)\|([^{}|]+)\|([^{}|]+)\}/g, (_m, a: string, b: string, c: string) => {
     const v = [a, b, c];
     if (rank === undefined) return `${a} / ${b} / ${c}`;
     const at = (r: number): string => v[Math.min(kMaxRank, Math.max(1, Math.round(r))) - 1];

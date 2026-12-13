@@ -1213,7 +1213,8 @@ export class Hud {
       this.texts.fit(`cp.n${i}`, d.name, new Rect(tx, b.y + 6 * S, b.right() - tx - 8 * S, fs * 0.55), kBaseFontPx * 1.45 * S, kTextLight);
       const rankTag = !cardRanked(id) ? '' : offer.rankUp ? ` · Rank ${cardRankLabel(this.rm.cardRank(id))} → ${cardRankLabel(Math.min(kMaxRank, this.rm.cardRank(id) + 1))}` : ' · starts at Rank I';
       this.texts.fit(`cp.k${i}`, `${cardRarityLabel(d.rarity)} · ${cardKindLabel(d.kind)} · ${d.owner === '*' ? 'Party' : basicClassLabel(d.owner) || heroLabel(d.owner)}${rankTag}`, new Rect(tx, b.y + 6 * S + fs * 0.55, b.right() - tx - 8 * S, fs * 0.45), kBaseFontPx * 1.0 * S, rc);
-      const body = offer.rankUp ? cardText(id, this.rm.cardRank(id), Math.min(kMaxRank, this.rm.cardRank(id) + 1)) : cardText(id);   // a new essence lists all three ranks, a rank-up shows from -> to
+      const who = this.rm.essenceWho(id);
+      const body = offer.rankUp ? cardText(id, this.rm.cardRank(id), Math.min(kMaxRank, this.rm.cardRank(id) + 1), who) : cardText(id, undefined, undefined, who);   // a new essence lists all three ranks, a rank-up shows from -> to
       this.wrap(`cp.t${i}`, body, b.x + 10 * S, b.y + fs + 18 * S, cw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
       if (d.needs.length > 0) this.texts.fit(`cp.s${i}`, `With ${d.needs.map(heroLabel).join(', ')}`, new Rect(b.x + 10 * S, b.bottom() - 24 * S, cw - 20 * S, 18 * S), kBaseFontPx * 1.0 * S, lin(0.7, 0.85, 1));
       else this.hideText(`cp.s${i}`);

@@ -75,3 +75,16 @@ export const characterClass = (id: string): string => characterById(id)?.Class ?
 export const basicClassLabel = (idOrClass: string): string => basicClassById(characterClass(idOrClass) || idOrClass)?.DisplayName ?? '';
 /** Subject pronoun for skill text. */
 export const characterPronoun = (id: string): 'he' | 'she' => (characterById(id)?.Gender === 'Male' ? 'he' : 'she');
+
+/** The pronoun forms text can ask for: {he} {him} {his} {hers} {himself}. */
+export type PronounForm = 'he' | 'him' | 'his' | 'hers' | 'himself';
+const kPronouns: Record<'Male' | 'Female' | 'Unknown', Record<PronounForm, string>> = {
+  Male: { he: 'he', him: 'him', his: 'his', hers: 'his', himself: 'himself' },
+  Female: { he: 'she', him: 'her', his: 'her', hers: 'hers', himself: 'herself' },
+  Unknown: { he: 'he or she', him: 'him or her', his: 'his or her', hers: 'his or hers', himself: 'himself or herself' },
+};
+/** A pronoun for a roster character, read from its hidden Gender tag; anything that is not a character (a class id, nothing) reads "he or she". */
+export function pronounOf(id: string | undefined, form: PronounForm): string {
+  const g = id === undefined ? undefined : characterById(id)?.Gender;
+  return kPronouns[g ?? 'Unknown'][form];
+}

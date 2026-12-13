@@ -2,7 +2,7 @@
 // the stats it would start a fight with: the class base plus hero level plus Temple gear (in-run Essence is not included).
 // The numbers are read from a party unit built exactly as a fight builds it, so the screen cannot drift from combat. Hero levels
 // were cut on Nov 19 and came back on Nov 30 (heroLevel.ts). Pure rules code: no Phaser imports.
-import { cardDef, cardRankLabel, cardRanked, cardText } from './cards';
+import { cardDef, cardRankLabel, cardRanked, cardText, type CardWho } from './cards';
 import type { ClassDataRow } from './dataTypes';
 import { basicClassLabel, characterById, passiveById, skillTextById } from './characters';
 import { StatId, type StatResolver } from './statResolver';
@@ -135,14 +135,14 @@ export function heroSkills(row: ClassDataRow): HeroSkill[] {
 }
 
 /** The skills as they stand with the cards taken: each skill the cards change lists them with what the skill does because of each. */
-export function heroSkillsWithCards(row: ClassDataRow, taken: readonly string[], rankOf?: (id: string) => number): HeroSkill[] {
+export function heroSkillsWithCards(row: ClassDataRow, taken: readonly string[], rankOf?: (id: string) => number, whoOf?: (id: string) => CardWho): HeroSkill[] {
   const list = heroSkills(row);
   for (const s of list) {
     const mine = taken.map((id) => cardDef(id)).filter((d) => d !== undefined && d.skill === s.id && d.owner !== '*');
     if (mine.length > 0) {
       const tag = (d: NonNullable<typeof mine[number]>): string => (rankOf && cardRanked(d.id) ? ` ${cardRankLabel(rankOf(d.id))}` : '');
       s.cards = mine.map((d) => `${d!.name}${tag(d!)}`);
-      s.extra = mine.map((d) => (rankOf ? cardText(d!.id, rankOf(d!.id)) : cardText(d!.id)));
+      s.extra = mine.map((d) => cardText(d!.id, rankOf ? rankOf(d!.id) : undefined, undefined, whoOf?.(d!.id)));
     }
   }
   return list;

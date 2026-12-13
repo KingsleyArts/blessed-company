@@ -41,7 +41,7 @@ import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, ge
 import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
-import { kCardPool, cardRarityLabel } from './cards';
+import { kCardPool, cardDef, cardRarityLabel, type CardWho } from './cards';
 import { branchesOf, isPromoted, kPromotionFee, kPromotionLevel, promote, promotedBranch } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
@@ -558,7 +558,14 @@ export class RunManager {
   /** A hero's attack, ability and passive text with the cards taken so far folded in (the HUD's hero panel). */
   heroSkillsFor(cls: string): HeroSkill[] {
     const row = this.data.findClassRow(cls);
-    return row ? heroSkillsWithCards(row, this.flow.getDeck().ownedFor(cls), (id) => this.flow.getDeck().rankOf(id)) : [];
+    return row ? heroSkillsWithCards(row, this.flow.getDeck().ownedFor(cls), (id) => this.flow.getDeck().rankOf(id), (id) => this.essenceWho(id, cls)) : [];
+  }
+  /** Whose pronouns an Essence's text uses: the hero given (or the first party hero of its class) and the party hero its synergy needs. */
+  essenceWho(id: string, hero?: string): CardWho {
+    const d = cardDef(id);
+    if (!d) return {};
+    const need = d.needs[0];
+    return { self: hero ?? (d.owner === '*' ? undefined : this.essenceFaceOf(d.owner)), partner: need === undefined ? undefined : this.essenceFaceOf(need) };
   }
   /** Whose face an Essence offer shows: a class Essence shows the first party hero of that class. */
   essenceFaceOf(owner: string): string { return this.flow.getRun().party.find((p) => characterClass(p) === owner) ?? owner; }
