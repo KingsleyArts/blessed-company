@@ -8,6 +8,7 @@
 //   * Auto: the bot walks the party room by room; it never spends Gold (only the soak bot does, Nov 14)
 //   * the saved meta through a MetaStore (the browser keeps it in localStorage); the Temple and the party picker between runs
 import { hexCenter, hexDistance, kHexSize, nearestFreeHex, partyZone, roomHexes, worldToHex, hexKey, sameHex, type Hex } from './hexGrid';
+import { rollTerrain } from './placement';
 import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
@@ -770,6 +771,10 @@ export class RunManager {
       m.x = p.x;
       m.y = p.y;
     }
+    // Terrain hexes (placement pass, Dec 13): rolled from the fight seed, never on a hex a unit starts on; none in Training or boss rooms.
+    const spec = this.flow.pendingFightSpec();
+    sim.setTerrain(rollTerrain(spec.seed, this.zone, this.grid, this.entryDoor, cfg.arenaW, cfg.arenaH, taken,
+      !this.flow.isTutorial() && spec.room !== RoomType.Boss && this.flow.fightPending()));
     this.placing = true;
   }
 
@@ -1356,6 +1361,7 @@ export class RunManager {
     this.staged = true;
     this.prepareNextFight();
     this.bodiesCleared = false;
+    sim.setSpawnPattern(spec.spawn);
     for (const e of spec.enemies) sim.addEnemy(e, spec.floor);
     this.addWave(spec);
     return true;
@@ -1371,6 +1377,7 @@ export class RunManager {
       for (const c of this.flow.getRun().party) {
         sim.addPartyUnit(c);
       }
+      sim.setSpawnPattern(spec.spawn);
       for (const e of spec.enemies) sim.addEnemy(e, spec.floor);
       this.sim = sim;
       ++this.fightSerial;
@@ -1386,6 +1393,7 @@ export class RunManager {
       } else {
         if (sim.getState() === FightState.Running) return false;
         if (sim.getState() !== FightState.NotStarted) this.prepareNextFight();
+        sim.setSpawnPattern(spec.spawn);
         for (const e of spec.enemies) sim.addEnemy(e, spec.floor);
         this.addWave(spec);
         if (!this.maybePlace()) this.beginFight();

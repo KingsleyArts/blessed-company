@@ -4,6 +4,7 @@
 import { hexCenter, hexCorners, hexKey, kHexSize, sameHex, worldToHex, type Hex } from '../core/hexGrid';
 import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, kDefaultAbilityHexRadius, kDefaultAbilityHexReach, kDefaultHexRange, type CombatSim, type Unit } from '../core/combatSim';
+import { Terrain, spawnPatternHint, terrainHint, terrainName } from '../core/placement';
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
 import { buffDef, buffLine, buffTierName, kBuffMaxActive } from '../core/buffs';
@@ -376,6 +377,7 @@ export class Hud {
     this.drawGearToast(L, S);
     const picking = this.drawCardPick(L, S);
     if (!picking) this.drawGearChoice(L, S);
+    this.drawTerrain(S);
     if (!picking && this.rm.getPendingGear().length === 0) { this.drawShop(L, S); this.drawRecovery(L, S); this.drawPlacement(L, S); }
     this.hideUnusedFaces();
   }
@@ -1411,6 +1413,37 @@ export class Hud {
     });
   }
 
+  /** Terrain hexes (placement pass, Dec 13): tinted under the units with a short name, while placing and through the fight. */
+  private drawTerrain(S: number): void {
+    const sim = this.sim();
+    if (!sim || !this.snap.runActive || this.snap.runEnded || this.overlayOpen) return;
+    const st = sim.getState();
+    if (st !== FightState.NotStarted && st !== FightState.Running) return;
+    const t = sim.getTerrain();
+    if (t.size === 0) return;
+    const gg = this.gGridLo;
+    const pulse = 0.5 + 0.5 * Math.sin(this.scene.time.now / 260);
+    let i = 0;
+    for (const [k, kind] of t) {
+      const [q, r] = k.split(',').map(Number);
+      const h = { q, r };
+      const pts = hexCorners(h).map((p) => this.room.project(p.x, p.y, 2));
+      const fill = kind === Terrain.Cover ? lin(0.88, 0.9, 0.95) : kind === Terrain.HighGround ? lin(0.95, 0.82, 0.45) : lin(1, 0.42, 0.1);
+      const fa = kind === Terrain.Embers ? 0.28 + 0.2 * pulse : kind === Terrain.Cover ? 0.4 : 0.32;
+      gg.fillStyle(fill, fa);
+      gg.lineStyle(2 * S, fill, 0.9);
+      gg.beginPath();
+      pts.forEach((p, j) => (j === 0 ? gg.moveTo(p.x, p.y) : gg.lineTo(p.x, p.y)));
+      gg.closePath();
+      gg.fillPath();
+      gg.strokePath();
+      const c = hexCenter(h);
+      const p = this.room.project(c.x, c.y + kHexSize * 0.55, 2);
+      const tw = 120 * S, th = 16 * S;
+      this.texts.centered(`tr${i++}`, terrainName(kind), new Rect(p.x - tw / 2, p.y - th / 2, tw, th), kBaseFontPx * 0.85 * S, fill);
+    }
+  }
+
   /** Hex placement (director Dec 8): the room's hexes are drawn, the party's zone lit; the fight waits for the Start Fight button. */
   private drawPlacement(L: Layout, S: number): void {
     if (!this.rm.isPlacing() || !this.snap.runActive || this.snap.runEnded || this.overlayOpen) { this.placeSel = undefined; return; }
@@ -1484,7 +1517,18 @@ export class Hud {
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
-    this.texts.fit('pl.t', 'Place heroes on green hexes. Red: enemy targets. Blue: hero targets. Light-blue ring: guarded by Shield Wall (faint ring: Wide Wall)', new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    // The banner: what a hovered terrain hex does, else the room's spawn pattern (if not the usual), then the legend.
+    const sim = this.sim();
+    const underMouse = hover && sim ? sim.getTerrain().get(hexKey(hover)) : undefined;
+    const pattern = sim ? spawnPatternHint(sim.getSpawnPattern()) : '';
+    const legend = 'Place heroes on green hexes. Red: enemy targets. Blue: hero targets. Light-blue ring: Shield Wall (faint: Wide Wall)';
+    const hint = underMouse !== undefined ? terrainHint(underMouse) : pattern;
+    if (hint !== '') {   // its own line under the banner, so the legend keeps its size
+      const hr = new Rect(r.x, r.bottom() + 4 * S, r.w, 26 * S);
+      plate(g, hr, S, kHud.panel, { edge: underMouse !== undefined ? kHud.goldLit : lin(1, 0.45, 0.35), sheen: 0.04 });
+      this.texts.centered('pl.h', hint, hr, kBaseFontPx * 1.2 * S, underMouse !== undefined ? kTextLight : lin(1, 0.75, 0.65));
+    } else this.hideText('pl.h');
+    this.texts.fit('pl.t', legend, new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });

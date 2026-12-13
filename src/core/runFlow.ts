@@ -17,6 +17,7 @@ import { endRun, makeRunState, nextFloor, startRun, type RunState } from './runS
 import { upgradeChance } from './gearUpgrade';
 import { GearSlot, gearKey } from './temple';
 import type { TutorialRoom } from './progression';
+import { SpawnPattern, rollSpawnPattern, withFlankers } from './placement';
 
 export enum RunOutcome { InProgress, Wiped, Abandoned, Victory }
 export function runOutcomeName(o: RunOutcome): string {
@@ -112,11 +113,13 @@ export interface FightSpec {
   waveEnemies: string[];
   /** Combat random seed for this fight (own stream). */
   seed: bigint;
+  /** Where the opening pack stands (placement pass, Dec 13). */
+  spawn: SpawnPattern;
 }
 
 export const makeFightSpec = (): FightSpec => ({
   nodeId: -1, floor: 1, room: RoomType.Combat, enemies: [], hasWave: false, waveAtSeconds: 0,
-  waveEnemies: [], seed: 0n,
+  waveEnemies: [], seed: 0n, spawn: SpawnPattern.Front,
 });
 
 export enum EntryKind { Rejected, Fight, Treasure, Passed, Exit, Shop, Recovery }
@@ -1006,6 +1009,10 @@ export class RunFlow {
     else RunFlow.appendPack(s.enemies, guards ?? node.pack);
     const fightRng = new Rng(floorSeed(this.run.seed, this.run.floor.number) ^ u64(FIGHT_SEED_MUL * BigInt(node.id + 1)));
     s.seed = fightRng.nextU64();
+    // Placement pass (Dec 13): flankers and the spawn pattern roll on their own streams from the fight seed (no other roll moves).
+    const plain = this.tutorialRooms !== undefined || node.type === RoomType.Boss;
+    s.enemies = withFlankers(s.enemies, s.floor, s.seed, plain);
+    s.spawn = rollSpawnPattern(s.floor, s.seed, plain);
     if (node.hasReinforcements && node.reinforcements.size > 0) {
       s.hasWave = true;
       RunFlow.appendPack(s.waveEnemies, node.reinforcements);

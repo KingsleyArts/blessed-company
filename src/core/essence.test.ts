@@ -416,8 +416,8 @@ describe('essence', () => {
   // this data, Nov 18): the port must reproduce them exactly, which covers RunFlow, RunAuto, RunBot, the sidebar and CombatSim together.
   // Beta: a floor is a route of eight rooms with no way back, so these were re-recorded (the native port numbers are retired).
   const kNativeDistribution = [
-    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 24.85, avg ranks 0.0, avg essence spent 0; floors: F3 x5 F4 x14 F5 x1',
-    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 26.95, avg ranks 113.7, avg essence spent 607; floors: F3 x4 F4 x11 F5 x5',
+    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 23.20, avg ranks 0.0, avg essence spent 0; floors: F3 x8 F4 x11 F5 x1',
+    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 26.50, avg ranks 112.2, avg essence spent 596; floors: F3 x5 F4 x11 F5 x4',
   ];
   it('bot_distribution_matches_native', () => {
     const lines: string[] = [];

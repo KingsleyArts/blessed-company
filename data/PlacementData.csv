@@ -1,0 +1,16 @@
+Key,Value,Notes
+FlankerFromFloor,2,DRAFT Dec 13: Grunts may become Cutthroats (flankers) from this floor. Training never has them.
+FlankerChance,0.35,DRAFT: chance each Grunt in a room is a Cutthroat instead.
+FlankerMaxPerRoom,2,DRAFT: at most this many Cutthroats in one room's opening pack (waves keep their Grunts).
+FlankerFrontlinePull,0.25,DRAFT: a Cutthroat's pull toward a frontline hero is multiplied by this (lower: it walks past the tank for the backline).
+SpawnFrontWeight,50,DRAFT: weight of the Front pattern (the pack across the room from the party).
+SpawnPincerWeight,30,DRAFT: weight of the Pincer pattern (two groups on the party's flanks).
+SpawnScatterWeight,20,DRAFT: weight of the Scattered pattern (anywhere away from the party).
+PincerFromFloor,1,DRAFT: Pincer can roll from this floor (Training and boss rooms keep the old spread).
+TerrainRoomChance,0.6,DRAFT: chance a combat room has terrain hexes.
+CoverHexes,2,DRAFT: Cover hexes in a room with terrain (in the party's third).
+HighGroundHexes,1,DRAFT: High Ground hexes in a room with terrain (in the party's third).
+EmberHexes,2,DRAFT: Ember hexes in a room with terrain (in the middle of the room).
+CoverRangedReduction,0.3,DRAFT: a unit on Cover takes this much less damage from ranged attackers.
+HighGroundRangeBonus,1,DRAFT: a ranged unit (reach 2 hexes or more) on High Ground reaches this many hexes further.
+EmberDamagePerSecond,0.03,DRAFT: share of max health lost each second while standing on Embers (heroes and enemies alike).

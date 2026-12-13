@@ -791,7 +791,7 @@ export class UnitView {
     const key = this.keyOf(u);
     let v = this.visuals.get(key);
     const party = !u.enemy && !u.summon;
-    const sprite = u.enemy && u.name === 'Grunt' && this.hasGoblin;
+    const sprite = u.enemy && (u.name === 'Grunt' || u.flanker) && this.hasGoblin;   // a Cutthroat (flanker) wears the goblin art, tinted
     if (!v) {
       v = { gfx: this.scene.add.graphics(), hurtClock: 99, moveClock: 99, lastX: u.x, lastY: u.y, lastHp: u.hp, faceRight: !u.enemy, anim: '', seen: true };
       if (sprite) v.sprite = this.scene.add.sprite(0, 0, 'gob_13_Idle_R_1').setOrigin(0.5, 1);
@@ -846,6 +846,7 @@ export class UnitView {
         v.anim = full;
         v.sprite.play(`gob_${full}`);
       }
+      if (u.flanker) v.sprite.setTint(0xb79cff);
       v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
       return;
     }
@@ -991,7 +992,7 @@ export class UnitView {
       }
       // Cast bar: amber over a unit that is casting or winding up (no bar for a sprite unit's melee swing).
       if (u.castKind !== CastKind.None && u.castTotal > 0 && !sim.finished()) {
-        const spriteMelee = u.castKind === CastKind.Auto && u.stats.get(StatId.Range) <= sim.config().tankMeleeFirstRange && u.enemy && u.name === 'Grunt' && this.hasGoblin;
+        const spriteMelee = u.castKind === CastKind.Auto && u.stats.get(StatId.Range) <= sim.config().tankMeleeFirstRange && u.enemy && (u.name === 'Grunt' || u.flanker) && this.hasGoblin;
         if (!spriteMelee) {
           const cw = barW;
           const chh = Math.max(2, 0.6 * barH);

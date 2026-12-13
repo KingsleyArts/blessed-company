@@ -51,6 +51,8 @@ export interface EnemyDataRow {
   RetreatDistance: number;
   /** Further abilities that replace a swing (Brute Crushing Blow), used only when CombatConfig.swingAbilities lists them. */
   ExtraAbilityIds: string[];
+  /** '' or 'Backline' (a flanker: frontline heroes pull it far less, so it walks past the tank; PlacementData FlankerFrontlinePull). */
+  TargetRule: string;
 }
 
 export interface StatDefRow {
@@ -142,6 +144,7 @@ export const enemyDataFromRecord = (r: Rec): EnemyDataRow => ({
   PreferredDistMax: flt(r, 'PreferredDistMax', 0),
   RetreatDistance: flt(r, 'RetreatDistance', 0),
   ExtraAbilityIds: list(r, 'ExtraAbilityIds'),
+  TargetRule: str(r, 'TargetRule'),
 });
 
 export const statDefFromRecord = (r: Rec): StatDefRow => ({

@@ -17,6 +17,7 @@ import { kExecuteBase, kExecuteCombo, distributeStrikes, type ExecuteSeqConfig }
 import { fmtF, padL } from './printf';
 import { CombatRng, u64 } from './rng';
 import { basicClassById, passiveById, type PassiveRow } from './characters';
+import { Terrain, SpawnPattern, kPlacement, patternSpot } from './placement';
 import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './statResolver';
 
 /** DESIGN-DECISIONS 3: the Priest's heal is 8 per cast; also the unit of Group Heal and the Shaman heal. DRAFT, no CSV home yet. */
@@ -413,6 +414,8 @@ export class Unit {
   owner: UnitId = kNoUnit;
   healer = false;
   archer = false;
+  /** A flanker (EnemyData TargetRule Backline): frontline heroes pull it far less, so it goes for the backline. */
+  flanker = false;
   elite = false;
   boss = false;
   taunts = false;
@@ -687,6 +690,10 @@ export class CombatSim {
   private manualCast = false;
   private partyCount = 0;
   private enemySpawnCount = 0;
+  /** Where the next fight's opening pack stands (placement pass, Dec 13); Scattered is the old random spot. */
+  private spawnPattern: SpawnPattern = SpawnPattern.Scattered;
+  /** The room's terrain hexes (hex key -> kind), set by the run for each fight; empty without terrain. */
+  private terrain = new Map<string, Terrain>();
   private fightIndex = 1;
   private tick = 0;
   private time = 0;
@@ -712,6 +719,14 @@ export class CombatSim {
   // ---- setup ----
   /** The door the party came through: 0 North, 1 East, 2 South, 3 West, -1 none (West rally point). */
   setPartyEntry(entryDoor: number): void { this.entryDoor = entryDoor; }
+  /** The opening pack's spawn pattern for the next fight (set before its enemies are added). */
+  setSpawnPattern(p: SpawnPattern): void { this.spawnPattern = p; }
+  getSpawnPattern(): SpawnPattern { return this.spawnPattern; }
+  /** The room's terrain hexes for this fight. */
+  setTerrain(t: ReadonlyMap<string, Terrain>): void { this.terrain = new Map(t); }
+  getTerrain(): ReadonlyMap<string, Terrain> { return this.terrain; }
+  /** The terrain under a unit (undefined: plain floor). */
+  terrainUnder(u: Unit): Terrain | undefined { return this.terrain.size === 0 ? undefined : this.terrain.get(hexKey(worldToHex(u.x, u.y))); }
   partyEntry(): number { return this.entryDoor; }
   partyRallyPoint(): { x: number; y: number } {
     let x = this.cfg.partySpawnX;
@@ -836,6 +851,7 @@ export class CombatSim {
     if (u.boss && this.cfg.bossReinforce && this.cfg.bossReinforce.intervalSeconds > 0.0) u.nextCallAt = this.time + this.cfg.bossReinforce.intervalSeconds;
     u.healer = row.RoleTag === 'Healer';
     u.archer = row.RoleTag === 'Ranged';
+    u.flanker = row.TargetRule === 'Backline';
     switch (row.RoleTag) {
       case 'Ranged': u.behavior = Behavior.Caster; break;
       case 'Healer': u.behavior = Behavior.Backline; break;
@@ -846,7 +862,11 @@ export class CombatSim {
       u.stats.addModifier(StatId.Damage, ModKind.Percent, this.enrageStep * this.cfg.enrageBonusPerStep, ModSource.Enrage);
     }
     const slot = this.enemySpawnCount++;
-    if (this.cfg.randomEnemySpawn) {
+    const spot = this.cfg.randomEnemySpawn && !reinforcement ? patternSpot(this.spawnPattern, slot, this.entryDoor, this.cfg.arenaW, this.cfg.arenaH, this.cfg.enemyEdgeMargin) : undefined;
+    if (spot) {
+      u.x = spot.x;
+      u.y = spot.y;
+    } else if (this.cfg.randomEnemySpawn) {
       this.placeEnemyRandomly(u, slot, reinforcement);
     } else {
       u.x = reinforcement ? this.cfg.reinforcementSpawnX : this.cfg.enemySpawnX;
@@ -1092,6 +1112,8 @@ export class CombatSim {
     this.pendingLifesteal = [];
     this.waves = [];
     this.enemySpawnCount = 0;
+    this.spawnPattern = SpawnPattern.Scattered;
+    this.terrain = new Map();
     this.enrageStep = 0;
     this.firstDeath = noDeath();
     this.enemiesKilled = 0;
@@ -1241,6 +1263,7 @@ export class CombatSim {
     const def = Math.min(this.cfg.defenseCap, Math.max(0.0, tgt.stats.get(StatId.DefensePercent) + (!tgt.enemy && !tgt.summon ? this.buffFx.defense : 0.0)));
     dmg *= 1.0 - def / 100.0;
     if (tgt.dmgReduction > 0.0) dmg *= 1.0 - Math.min(this.cfg.damageReductionCap, tgt.dmgReduction);
+    if (this.terrain.size > 0 && (tags & (DamageTag.Thorns | DamageTag.Card)) === 0 && this.rangeOf(src) > this.cfg.tankMeleeFirstRange && this.terrainUnder(tgt) === Terrain.Cover) dmg *= 1.0 - kPlacement.coverRangedReduction;   // Cover: ranged hits land softer
     if (this.cardsOn) dmg = this.cardIn(tgt, dmg);
     if (tgt.fortitude > 0.0) dmg = Math.max(1.0, dmg - tgt.fortitude);
     if (tgt.ess.ward > 0.0) {   // Warding Start soaks first
@@ -1609,6 +1632,7 @@ export class CombatSim {
     const dt = this.cfg.dt;
     u.stats.tick(dt);
     if (u.shieldLeft > 0.0) u.shieldLeft = Math.max(0.0, u.shieldLeft - dt);
+    if (this.terrain.size > 0 && !u.objective && this.terrainUnder(u) === Terrain.Embers) this.cardRaw(kNoUnit, u, kPlacement.emberDamagePerSecond * this.maxHp(u) * dt);   // Embers burn whoever stands on them
     if (this.cardsOn) this.tickCards(u, dt);
     if (u.mercyLeft > 0.0) {
       u.mercyLeft -= dt;
@@ -2579,6 +2603,7 @@ export class CombatSim {
     if (f.rageThreatLeft > 0.0) w *= f.rageThreatMult;
     if (this.cardsOn) w *= this.cardThreat(f);
     if (this.rangeOf(enemy) > this.cfg.tankMeleeFirstRange && f.behavior !== Behavior.Frontline) w *= this.cfg.rangedBacklinePull;
+    if (enemy.flanker && f.behavior === Behavior.Frontline) w *= kPlacement.flankerFrontlinePull;   // a Cutthroat walks past the tank
     return w;
   }
   /** The hero an enemy would pick: the best pull (nearest, once the role weights are even), ties to the higher threat, then the lower id. No randomness, so the placement pause can show it. */
@@ -2808,7 +2833,8 @@ export class CombatSim {
   private rangeOf(u: Unit): number {
     if (!this.cfg.hexMovement || u.summon) return u.stats.get(StatId.Range);
     const k = this.kitKey(u);
-    const n = Math.max(1, Math.round(this.cfg.hexRange.get(k) ?? kDefaultHexRange[k] ?? basicClassById(k)?.HexReach ?? 1));
+    let n = Math.max(1, Math.round(this.cfg.hexRange.get(k) ?? kDefaultHexRange[k] ?? basicClassById(k)?.HexReach ?? 1));
+    if (n >= 2 && this.terrain.size > 0 && this.terrainUnder(u) === Terrain.HighGround) n += Math.max(0, Math.round(kPlacement.highGroundRangeBonus));   // High Ground: a ranged unit reaches further
     return n * kHexSpacing * 1.001;
   }
   private hexCells: Map<string, Hex> | undefined;
