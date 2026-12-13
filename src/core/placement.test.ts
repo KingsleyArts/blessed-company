@@ -93,6 +93,10 @@ describe('terrain hexes', () => {
   it('Cover and High Ground in the party third, Embers in the middle, the same for a seed, none when not eligible', () => {
     const inZone = new Set(zone.map(hexKey));
     let rooms = 0;
+    const shipped = kPlacement.terrainRoomChance;
+    for (const s of seeds(60)) expect(rollTerrain(s, zone, grid, -1, c.arenaW, c.arenaH, true).size).toBe(0);   // shipped off for now (director Dec 13)
+    kPlacement.terrainRoomChance = 0.6;
+    try {
     for (const s of seeds(60)) {
       expect(rollTerrain(s, zone, grid, -1, c.arenaW, c.arenaH, false).size).toBe(0);
       const t = rollTerrain(s, zone, grid, -1, c.arenaW, c.arenaH, true);
@@ -106,6 +110,7 @@ describe('terrain hexes', () => {
     }
     expect(rooms).toBeGreaterThan(10);
     expect(rooms).toBeLessThan(60);
+    } finally { kPlacement.terrainRoomChance = shipped; }
   });
 
   it('Cover: a ranged hit lands softer on a unit on Cover; a melee hit does not', () => {

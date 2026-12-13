@@ -7,7 +7,7 @@ SpawnFrontWeight,50,DRAFT: weight of the Front pattern (the pack across the room
 SpawnPincerWeight,30,DRAFT: weight of the Pincer pattern (two groups on the party's flanks).
 SpawnScatterWeight,20,DRAFT: weight of the Scattered pattern (anywhere away from the party).
 PincerFromFloor,1,DRAFT: Pincer can roll from this floor (Training and boss rooms keep the old spread).
-TerrainRoomChance,0.6,DRAFT: chance a combat room has terrain hexes.
+TerrainRoomChance,0,DRAFT: chance a combat room has terrain hexes. Off (0) since Dec 13 by the director: units rarely stop on it and it has no look in the room yet. Was 0.6.
 CoverHexes,2,DRAFT: Cover hexes in a room with terrain (in the party's third).
 HighGroundHexes,1,DRAFT: High Ground hexes in a room with terrain (in the party's third).
 EmberHexes,2,DRAFT: Ember hexes in a room with terrain (in the middle of the room).
