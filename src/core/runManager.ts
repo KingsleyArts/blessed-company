@@ -8,7 +8,7 @@
 //   * Auto: the bot walks the party room by room; it never spends Gold (only the soak bot does, Nov 14)
 //   * the saved meta through a MetaStore (the browser keeps it in localStorage); the Temple and the party picker between runs
 import { hexCenter, hexDistance, kHexSize, nearestFreeHex, partyZone, roomHexes, worldToHex, hexKey, sameHex, type Hex } from './hexGrid';
-import { rollTerrain } from './placement';
+import { Terrain, rollTerrain } from './placement';
 import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
@@ -752,7 +752,13 @@ export class RunManager {
     this.grid = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin, kHexSize, true);
     const inZone = new Set(this.zone.map(hexKey));
     const enemyHexes = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin).filter((h) => !inZone.has(hexKey(h)));
-    const taken = new Set<string>();
+    // Terrain hexes (placement pass, Dec 13): rolled from the fight seed and the room alone (a resume gets the same ones); none in
+    // Training or boss rooms. Units are snapped around Embers so no one starts the fight burning.
+    const spec = this.flow.pendingFightSpec();
+    const terrain = rollTerrain(spec.seed, this.zone, this.grid, this.entryDoor, cfg.arenaW, cfg.arenaH,
+      !this.flow.isTutorial() && spec.room !== RoomType.Boss && this.flow.fightPending());
+    sim.setTerrain(terrain);
+    const taken = new Set<string>([...terrain].filter(([, t]) => t === Terrain.Embers).map(([k]) => k));
     for (const u of sim.getUnits()) {
       if (!u.enemy || u.removed || !u.alive) continue;
       const h = nearestFreeHex(u.x, u.y, enemyHexes, taken);
@@ -771,10 +777,6 @@ export class RunManager {
       m.x = p.x;
       m.y = p.y;
     }
-    // Terrain hexes (placement pass, Dec 13): rolled from the fight seed, never on a hex a unit starts on; none in Training or boss rooms.
-    const spec = this.flow.pendingFightSpec();
-    sim.setTerrain(rollTerrain(spec.seed, this.zone, this.grid, this.entryDoor, cfg.arenaW, cfg.arenaH, taken,
-      !this.flow.isTutorial() && spec.room !== RoomType.Boss && this.flow.fightPending()));
     this.placing = true;
   }
 

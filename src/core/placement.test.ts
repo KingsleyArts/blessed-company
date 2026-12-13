@@ -90,17 +90,16 @@ describe('terrain hexes', () => {
   const c = cfg();
   const zone = partyZone(-1, c.arenaW, c.arenaH, c.enemyEdgeMargin);
   const grid = roomHexes(c.arenaW, c.arenaH, c.enemyEdgeMargin, undefined, true);
-  it('Cover and High Ground in the party third, Embers in the middle, none on a unit, none when not eligible', () => {
+  it('Cover and High Ground in the party third, Embers in the middle, the same for a seed, none when not eligible', () => {
     const inZone = new Set(zone.map(hexKey));
-    const avoid = new Set([hexKey(zone[0]), hexKey(zone[1])]);
     let rooms = 0;
     for (const s of seeds(60)) {
-      expect(rollTerrain(s, zone, grid, -1, c.arenaW, c.arenaH, avoid, false).size).toBe(0);
-      const t = rollTerrain(s, zone, grid, -1, c.arenaW, c.arenaH, avoid, true);
+      expect(rollTerrain(s, zone, grid, -1, c.arenaW, c.arenaH, false).size).toBe(0);
+      const t = rollTerrain(s, zone, grid, -1, c.arenaW, c.arenaH, true);
+      expect([...rollTerrain(s, zone, grid, -1, c.arenaW, c.arenaH, true)]).toEqual([...t]);
       if (t.size === 0) continue;
       ++rooms;
       for (const [k, kind] of t) {
-        expect(avoid.has(k)).toBe(false);
         expect(inZone.has(k)).toBe(kind !== Terrain.Embers);
       }
       expect([...t.values()].filter((v) => v === Terrain.Cover).length).toBe(kPlacement.coverHexes);

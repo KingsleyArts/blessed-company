@@ -1551,7 +1551,7 @@ export class CombatSim {
         }
       }
       fd.topAmount = Math.max(0.0, best);
-      fd.text = `First to fall: ${this.label(victim)} at ${fmtF(this.time, 2)}s, killed by ${this.label(killer)}; most damage from ${this.label(fd.topSource)} (${fmtF(fd.topAmount, 1)})`;
+      fd.text = `First to fall: ${this.label(victim)} at ${fmtF(this.time, 2)}s, killed by ${this.getUnit(killer) ? this.label(killer) : 'Embers'}; most damage from ${this.label(fd.topSource)} (${fmtF(fd.topAmount, 1)})`;
     }
     this.bus.raise('UnitDied', { unit: victim.id, killer, wasEnemy: victim.enemy });
     if (victim.enemy) this.bus.raise('EnemyKilled', { enemy: victim.id, killer });

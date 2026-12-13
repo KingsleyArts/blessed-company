@@ -97,13 +97,14 @@ export function patternSpot(p: SpawnPattern, slot: number, entryDoor: number, ar
     return f.toWorld(0.42 + 0.14 * (row % 3), flank * (0.88 - 0.12 * Math.floor(row / 3)));
   }
   const lane = [0, 0.4, -0.4, 0.8, -0.8][slot % 5];
-  return f.toWorld(0.8 + 0.1 * Math.floor(slot / 5), lane);
+  return f.toWorld(Math.min(0.97, 0.8 + 0.1 * Math.floor(slot / 5)), lane);
 }
 
 /** A room's terrain hexes: Cover and High Ground among the party's hexes (toward the front of its third), Embers in the middle of
- *  the room. None on a hex in `avoid` (where units start), none in Training or boss rooms. */
+ *  the room; none in Training or boss rooms. Only the seed and the room decide them (not where units happen to stand), so a resumed
+ *  run gets the same hexes; the run keeps units off Embers when it snaps them. */
 export function rollTerrain(fightSeed: bigint, zone: readonly Hex[], grid: readonly Hex[], entryDoor: number, arenaW: number, arenaH: number,
-  avoid: ReadonlySet<string>, eligible: boolean): Map<string, Terrain> {
+  eligible: boolean): Map<string, Terrain> {
   const out = new Map<string, Terrain>();
   if (!eligible) return out;
   const rng = layoutRng(fightSeed, 0x6a09e667f3bcc908n);
@@ -112,7 +113,7 @@ export function rollTerrain(fightSeed: bigint, zone: readonly Hex[], grid: reado
   const depth = (h: Hex): number => { const c = hexCenter(h); return f.depthOf(c.x, c.y); };
   const inZone = new Set(zone.map(hexKey));
   const pick = (pool: Hex[], n: number, kind: Terrain): void => {
-    const free = pool.filter((h) => !out.has(hexKey(h)) && !avoid.has(hexKey(h)));
+    const free = pool.filter((h) => !out.has(hexKey(h)));
     for (let i = 0; i < n && free.length > 0; ++i) {
       const k = Math.min(free.length - 1, Math.floor(rng.nextDouble() * free.length));
       out.set(hexKey(free[k]), kind);
