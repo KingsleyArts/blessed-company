@@ -4,7 +4,7 @@
 import { hexCenter, hexCorners, hexKey, kHexSize, sameHex, worldToHex, type Hex } from '../core/hexGrid';
 import Phaser from 'phaser';
 import { CastKind, FightState, defaultCombatConfig, kDefaultAbilityHexRadius, kDefaultAbilityHexReach, kDefaultHexRange, type CombatSim, type Unit } from '../core/combatSim';
-import { Terrain, spawnPatternHint, terrainHint, terrainName } from '../core/placement';
+import { Terrain, kPlacement, spawnPatternHint, terrainHint, terrainName } from '../core/placement';
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
 import { buffDef, buffLine, buffTierName, kBuffMaxActive } from '../core/buffs';
@@ -54,14 +54,16 @@ const enemyBase = (name: string): TuneBases['enemies'][string] | undefined => tu
 const abilityBase = (id: string): TuneBases['abilities'][string] | undefined => tuneBase?.abilities[id];
 /** Tabs: heroes and enemies show one unit's block at a time (pick the unit under the tabs); the rest hold the shared rows. */
 const kTuneTabs = ['Heroes', 'Enemies', 'Party and miracles', 'Room and readability', 'Warrior'];
-const kTuneUnits: string[][] = [['Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'], ['All enemies', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion']];
+const kTuneUnits: string[][] = [['Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'], ['All enemies', 'Grunt', 'Cutthroat', 'Archer', 'Brute', 'Shaman', 'Champion']];
 const kAllEnemies = 'All enemies';
 /** [class, basic attack name] for every hero (heroSheet kHeroOrder); the unit names the sim keys its multipliers by. */
 const kTuneHeroes: [string, string][] = [['Warrior', 'Sword Strike'], ['Mage', 'Arcane Shot'], ['Assassin', 'Twin Blades'], ['Priest', 'Searing Light'],
   ['Barbarian', 'Axe Swing'], ['Summoner', 'Spirit Bolt'], ['Dragoon', 'Lance Thrust']];
 const kCastBound = ['Mage', 'Priest', 'Summoner'];
 /** [AbilityData id, shown name, owner hero, has a cast time, what its strength row measures] for every hero ability. */
-const kTuneEnemyNames = ['Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'];
+const kTuneEnemyNames = ['Grunt', 'Cutthroat', 'Archer', 'Brute', 'Shaman', 'Champion'];
+/** The shipped Cutthroat pull toward frontline heroes (PlacementData FlankerFrontlinePull), kept because the menu overwrites kPlacement. */
+const kShippedFlankPull = kPlacement.flankerFrontlinePull;
 const kEnemyAbilityNames: Record<string, string> = { BruteTaunt: 'Brute Taunt', CrushingBlow: 'Crushing Blow', CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave' };
 const kTuneAbilities: [string, string, string, boolean, string][] = [['SpiritHeal', 'Spirit healing', 'Summoner', false, 'healing per pulse (HP)'], ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['ArcaneBloom', 'Arcane Bloom', 'Mage', false, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
   ['GroupHeal', 'Healing Chorus', 'Priest', false, 'heal per ally (HP)'], ['PrimalFury', 'Primal Fury', 'Barbarian', false, 'attack speed bonus below half health (0.30 = +30%; lifesteal scales with it)'],
@@ -79,11 +81,11 @@ const kTune: TuneDef[] = [
   { id: 'hurtCooldown', name: 'Hurt sprite cooldown (s between flinches)', step: 0.25, min: 0, max: 5, tab: 1, unit: kAllEnemies },
   { id: 'enemySprites', name: 'All enemy sprites x', step: 0.05, min: 0.5, max: 2, tab: 1, unit: kAllEnemies },
   { id: 'partySprites', name: 'All party sprites x', step: 0.05, min: 0.5, max: 2, tab: 2 },
-  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
+  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', 'Grunt', 'Cutthroat', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
     id: `size:${n}`, name: 'Size x', step: 0.05, min: 0.3, max: 3, tab: kTuneUnits[0].includes(n) ? 0 : 1, unit: n,
   })),
   // Hex reach (director Dec 8): how many hexes each unit attacks from (the shipped values are in combatSim kDefaultHexRange; melee units reach 1).
-  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
+  ...['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', 'Grunt', 'Cutthroat', 'Archer', 'Brute', 'Shaman', 'Champion'].map((n) => ({
     id: `hexRange:${n}`, name: 'Reach (hexes)', step: 1, min: 1, max: 6, tab: n === 'Warrior' ? 4 : kTuneUnits[0].includes(n) ? 0 : 1, unit: n === 'Warrior' ? undefined : n,
   })),
   // Area radius in hexes (director Dec 8): the ring of hexes each area ability covers (shipped values in combatSim kDefaultAbilityHexRadius; 1 = the adjacent hexes).
@@ -168,6 +170,7 @@ const kTune: TuneDef[] = [
       ...(hasRecovery ? [{ id: `abRec:${id}`, name: `${name} recovery (s)`, step: 0.1, min: 0, max: 10, tab: 1, unit: owner, abs: { base: () => abilityBase(id)?.recovery ?? 0, dec: 1 } }] : []),
     ] as TuneDef[];
   }),
+  { id: 'flankPull', name: 'Pull toward frontline heroes x (lower: walks past the tank for the backline)', step: 0.05, min: 0, max: 1, tab: 1, unit: 'Cutthroat' },
   { id: 'blowPct:CrushingBlow', name: 'Crushing Blow damage (share of target max health, before defense)', step: 0.05, min: 0.05, max: 1, tab: 1, unit: 'Brute' },
   { id: 'rcCast', name: 'Call Reinforcements cast time (s)', step: 0.1, min: 0, max: 10, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().castSeconds, dec: 1 } },
   { id: 'rcEvery', name: 'Reinforcements also every (s, 0 = health marks only)', step: 1, min: 0, max: 120, tab: 1, unit: 'Champion', abs: { base: () => shippedReinforcements().intervalSeconds, dec: 0 } },
@@ -192,6 +195,7 @@ const tuneOrder = (d: TuneDef): number => {
   if (kind === 'healAmt') return 2;
   if (kind === 'healCast') return 3;
   if (kind === 'atkSwing') return 1;
+  if (d.id === 'flankPull') return 1.5;
   if (d.id === 'smiteThreshold') return 4;
   if (d.id === 'rcCast') return 160;
   if (d.id === 'rcEvery') return 161;
@@ -1675,6 +1679,7 @@ export class Hud {
       else if (kind === 'hexRange') c.hexRange.set(key, this.tuneValue[i]);
       else if (kind === 'hexRadius') c.abilityHexRadius.set(key, this.tuneValue[i]);
       else if (kind === 'blowPct') c.percentBlows.set(key, this.tuneValue[i]);
+      else if (d.id === 'flankPull') kPlacement.flankerFrontlinePull = this.tuneValue[i];   // testing only: the sim reads kPlacement directly
     });
   }
 
@@ -1704,6 +1709,7 @@ export class Hud {
         case 'pauseDim': return 0.6;
         case 'teleportDelay': return 1.5;
         case 'executeReach': return kDefaultAbilityHexReach.Execute;   // CombatSim abilityHexReach
+        case 'flankPull': return kShippedFlankPull;
       }
       if (d.id.startsWith('vfx:')) return kVfxShipped[d.id.slice(4) as keyof typeof kVfxShipped] ?? 1;
       if (d.id.startsWith('size:')) return kShippedUnitSizes[d.id.slice(5)] ?? 1;
