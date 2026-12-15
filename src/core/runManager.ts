@@ -42,7 +42,7 @@ import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearKey, gearNex
 import { bandCap, kDefaultGearUpgrade, kDungeonsOpen } from './gearUpgrade';
 import {
   addSigilRooms, applySigilsToSim, canOpenSocket, classSocketBonus, cleanSigilSave, grantSigil, heroGearLevel, kSigils, kSocket, openSocket, pickSigil, roomsToNextRank, setSocket,
-  sigilById, sigilDrops, sigilRank, sigilText, socketCount, socketKey, socketOf, trackCap,
+  copiesOf, mergeSigils, mergeSourceFor, rowOf, setSocketAllowed, sigilById, sigilDrops, sigilLabel, sigilRank, sigilText, socketCount, socketKey, socketOf, trackCap,
 } from './sigils';
 
 const mapsSame = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
@@ -462,9 +462,10 @@ export class RunManager {
       if (!sigilDrops(this.meta, e.source, e.roll)) continue;
       const id = pickSigil(this.meta, this.dungeon(), e.pick);
       if (id === undefined) continue;
-      const kind = grantSigil(this.meta, id);
+      grantSigil(this.meta, id);
       const name = sigilById(id)?.name ?? id;
-      this.lastGearDropText = kind === 'new' ? `Sigil found: ${name}! Socket it in the Office` : `Sigil found: another ${name} (it gains a rank's progress)`;
+      const copies = copiesOf(this.meta, id).length;
+      this.lastGearDropText = copies === 1 ? `Sigil found: ${name}! Socket it in the Office` : `Sigil found: ${name} (copy ${copies}): another hero can carry it, or merge it`;
       this.lastGearDropTime = this.clock;
       this.sigilsFound.push(id);
       changed = true;
@@ -486,10 +487,10 @@ export class RunManager {
         for (let i = 1; i <= n; ++i) {
           const key = socketKey(hero, slot, i);
           const id = m.sockets.get(key) ?? '';
-          const row = id === '' ? undefined : sigilById(id);
-          const anyOwned = kSigils.some((x) => x.slot === slot && m.sigils.has(x.id));
+          const row = id === '' ? undefined : rowOf(id);
+          const anyOwned = [...m.sigils.keys()].some((c) => rowOf(c)?.slot === slot);
           items.push({
-            column: 5, id: `Socket:${key}`, label: `${piece}${n > 1 ? ` ${i}` : ''}: ${row ? row.name : 'empty socket'}`,
+            column: 5, id: `Socket:${key}`, label: `${piece}${n > 1 ? ` ${i}` : ''}: ${row ? sigilLabel(m, id) : 'empty socket'}`,
             detail: `${row ? sigilText(row, sigilRank(m.sigils.get(id) ?? 0)) : anyOwned ? 'Tap to place a sigil.' : `No ${kind} sigil yet: bosses and Elites drop them.`} ` +
               `This ${kind} is at ${own} levels (the ${basicClassLabel(characterClass(hero)) || 'class'} has ${classLevel}).`,
             level: 0, maxLevel: 0, cost: 0, maxed: false, canBuy: anyOwned, action: anyOwned ? 'Change' : '',
@@ -504,16 +505,27 @@ export class RunManager {
         }
       }
     }
+    // The collection: every copy, by type. A copy that has a spare (unsocketed) copy of its type can Merge it in (director Dec 14).
     for (const x of kSigils) {
-      if (!m.sigils.has(x.id)) continue;
-      const rooms = m.sigils.get(x.id) ?? 0, rank = sigilRank(rooms), at = socketOf(m, x.id);
-      const where = at === undefined ? 'not socketed' : `in ${heroLabel(at.split('.')[0])}'s ${at.split('.')[1] === 'Weapon' ? 'weapon' : 'armor'}`;
-      const next = roomsToNextRank(rooms);
-      items.push({
-        column: 6, id: `Sigil:${x.id}`, label: x.name, action: `Rank ${rank}`,
-        detail: `${x.slot === GearSlot.Weapon ? 'Weapon' : 'Armor'}. ${sigilText(x, rank)} ${rank >= kSocket.maxRank ? x.rank10Text : `Rank ${kSocket.maxRank}: ${x.rank10Text}`} Now ${where}${next > 0 ? `; next rank in ${next} rooms` : ''}.`,
-        level: rank, maxLevel: kSocket.maxRank, cost: 0, maxed: rank >= kSocket.maxRank, canBuy: false, gained: true,
-      });
+      for (const copy of copiesOf(m, x.id)) {
+        const rooms = m.sigils.get(copy) ?? 0, rank = sigilRank(rooms), at = socketOf(m, copy);
+        const where = at === undefined ? 'not socketed' : `in ${heroLabel(at.split('.')[0])}'s ${at.split('.')[1] === 'Weapon' ? 'weapon' : 'armor'}`;
+        const next = roomsToNextRank(rooms);
+        const from = mergeSourceFor(m, copy);
+        const total = from === undefined ? rooms : rooms + (m.sigils.get(from) ?? 0) + kSocket.roomsPerRank;
+        const after = sigilRank(total);
+        const lost = after >= kSocket.maxRank && total > (kSocket.maxRank - 1) * kSocket.roomsPerRank ? total - (kSocket.maxRank - 1) * kSocket.roomsPerRank : 0;
+        const armed = from !== undefined && this.armedMerge === copy;
+        items.push({
+          column: 6, id: from === undefined ? `Sigil:${copy}` : `MergeSigil:${copy}`, label: sigilLabel(m, copy),
+          detail: `${x.slot === GearSlot.Weapon ? 'Weapon' : 'Armor'}, rank ${rank}. ${sigilText(x, rank)} ${rank >= kSocket.maxRank ? x.rank10Text : `Rank ${kSocket.maxRank}: ${x.rank10Text}`} ` +
+            `Now ${where}${next > 0 ? `; next rank in ${next} rooms` : ''}.` +
+            (from === undefined ? '' : armed ? ` TAP AGAIN to merge ${sigilLabel(m, from)} in for good: rank ${after}${lost > 0 ? ` (${lost} rooms past rank ${kSocket.maxRank} are lost)` : ''}.`
+              : ` A spare copy (${sigilLabel(m, from)}) can be merged in: rank ${after}.`),
+          level: rank, maxLevel: kSocket.maxRank, cost: 0, maxed: rank >= kSocket.maxRank, canBuy: from !== undefined,
+          action: from === undefined ? `Rank ${rank}` : armed ? 'Confirm' : 'Merge', ...(from === undefined ? { gained: true } : {}),
+        });
+      }
     }
   }
   /** A hero's own piece level from the class level: its sockets cost levels until the class climbs back (Phase 8, per hero). */
@@ -538,10 +550,24 @@ export class RunManager {
     this.saveMeta();
     return true;
   }
+  /** The sigil copy whose Merge was tapped once and waits for the confirming tap ('' = none); any other Office action clears it. */
+  private armedMerge = '';
+  /** Merges a spare (unsocketed) copy of the same sigil into `copy` (Equipment tab). */
+  mergeSigil(copy: string, from?: string): boolean {
+    if (this.flow.active() || !this.opts.permanentGear) return false;
+    this.ensureMetaLoaded();
+    const src = from ?? mergeSourceFor(this.meta, copy);
+    if (src === undefined || !mergeSigils(this.meta, copy, src)) return false;
+    this.saveMeta();
+    return true;
+  }
   /** The next choice for a socket when tapped: each owned sigil of its kind in turn, then empty. */
   nextSigilFor(key: string): string {
     const slot = key.split('.').slice(-2, -1)[0] === 'Armor' ? GearSlot.Armor : GearSlot.Weapon;
-    const owned = kSigils.filter((s) => s.slot === slot && this.meta.sigils.has(s.id)).map((s) => s.id);
+    // Unsocketed copies only (a copy on another hero is left there), and none of a type this hero already carries elsewhere.
+    const cur0 = this.meta.sockets.get(key) ?? '';
+    const owned = kSigils.filter((s) => s.slot === slot).flatMap((s) => copiesOf(this.meta, s.id))
+      .filter((c) => c === cur0 || (socketOf(this.meta, c) === undefined && setSocketAllowed(this.meta, key, c)));
     const cur = this.meta.sockets.get(key) ?? '';
     const i = cur === '' ? -1 : owned.indexOf(cur);
     return i + 1 < owned.length ? owned[i + 1] : '';
@@ -2021,6 +2047,7 @@ export class RunManager {
     if (this.flow.active()) return false;
     this.ensureMetaLoaded();
     const parts = itemId.split(':');
+    if (parts[0] !== 'MergeSigil') this.armedMerge = '';
     let ok = false;
     if (parts.length === 2 && parts[0] === 'Party') {
       const r = toggleActiveHero(this.meta, parts[1]);
@@ -2044,6 +2071,9 @@ export class RunManager {
       ok = this.openGearSocket(parts[1], Number(parts[2]) === 1 ? GearSlot.Armor : GearSlot.Weapon);
     } else if (parts.length === 2 && parts[0] === 'Socket') {
       ok = this.setSigilSocket(parts[1], this.nextSigilFor(parts[1]));
+    } else if (parts.length === 2 && parts[0] === 'MergeSigil') {
+      // Two taps (review Dec 14): the first arms the merge and says what is lost, the second merges.
+      if (this.armedMerge === parts[1]) { this.armedMerge = ''; ok = this.mergeSigil(parts[1]); } else { this.armedMerge = parts[1]; ok = true; }
     } else if (parts.length === 2 && parts[0] === 'Sanctum') {
       ok = buySanctum(this.meta, parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Essence') {

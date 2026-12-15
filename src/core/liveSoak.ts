@@ -12,7 +12,7 @@ import { characterClass } from './characters';
 import type { CombatData } from './combatData';
 import { FightState } from './combatSim';
 import { GearSlot } from './temple';
-import { kSigils, socketOf } from './sigils';
+import { copiesOf, kSigils, rowOf, socketOf } from './sigils';
 import { hexCenter, hexDistance, hexKey, hexNeighbours, type Hex } from './hexGrid';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions, type RunResultsView } from './runManager';
 
@@ -132,9 +132,14 @@ export class LiveSoakSession {
     for (const [key, id] of [...m.sockets].filter(([k]) => party.has(k.split('.')[0])).sort(([a], [b]) => (a < b ? -1 : 1))) {
       if (id !== '') continue;
       const slot = key.split('.').slice(-2, -1)[0] === 'Armor' ? GearSlot.Armor : GearSlot.Weapon;
-      const free = kSigils.filter((s) => s.slot === slot && m.sigils.has(s.id) && socketOf(m, s.id) === undefined)
-        .sort((a, b) => (m.sigils.get(b.id) ?? 0) - (m.sigils.get(a.id) ?? 0) || (a.id < b.id ? -1 : 1));
-      if (free.length > 0) rm.setSigilSocket(key, free[0].id);
+      const free = [...m.sigils.keys()].filter((c) => rowOf(c)?.slot === slot && socketOf(m, c) === undefined)
+        .sort((a, b) => (m.sigils.get(b) ?? 0) - (m.sigils.get(a) ?? 0) || (a < b ? -1 : 1));
+      if (free.length > 0) rm.setSigilSocket(key, free[0]);
+    }
+    // Spare copies left over once every party socket is filled are merged into the best socketed copy of their type.
+    for (const x of kSigils) {
+      const best = copiesOf(m, x.id).filter((c) => socketOf(m, c) !== undefined).sort((a, b) => (m.sigils.get(b) ?? 0) - (m.sigils.get(a) ?? 0))[0];
+      if (best !== undefined) while (rm.mergeSigil(best)) { /* next spare */ }
     }
   }
 

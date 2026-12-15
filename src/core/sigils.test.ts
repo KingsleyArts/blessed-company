@@ -5,7 +5,7 @@ import { upgradeChance } from './gearUpgrade';
 import { makeMeta, metaEquals, parseMeta, serializeMeta } from './metaSave';
 import {
   addSigilRooms, canOpenSocket, classSocketBonus, cleanSigilSave, grantSigil, heroGearLevel, kSigils, kSocket, maxSockets, openSocket, pickSigil, rankFactor,
-  setSocket, sigilById, sigilDrops, sigilFx, sigilRank, sigilText, sigilsOf, socketKey, trackCap,
+  setSocket, sigilById, sigilDrops, sigilFx, sigilRank, sigilText, sigilsOf, socketKey, trackCap, canMergeSigils, mergeSigils, mergeSourceFor, sigilLabel,
 } from './sigils';
 import { ModSource, StatId } from './statResolver';
 import { GearSlot } from './temple';
@@ -69,18 +69,19 @@ describe('sockets (per hero; the gear level is the class\'s, director Dec 14)', 
     openSocket(m, 'rog_01', GearSlot.Weapon);
     openSocket(m, 'rog_02', GearSlot.Weapon);
     const a = socketKey('rog_01', GearSlot.Weapon, 1), b = socketKey('rog_02', GearSlot.Weapon, 1);
-    expect(setSocket(m, a, 'SeveringEdge')).toBe(false);   // not owned
-    for (const id of ['SeveringEdge', 'ChainSpark', 'BulwarkStone']) grantSigil(m, id);
-    expect(setSocket(m, a, 'BulwarkStone')).toBe(false);   // armor sigil in a weapon socket
-    expect(setSocket(m, a, 'SeveringEdge')).toBe(true);
-    expect(setSocket(m, b, 'ChainSpark')).toBe(true);
+    expect(setSocket(m, a, 'SeveringEdge#1')).toBe(false);   // not owned
+    const [se, cs, bw] = ['SeveringEdge', 'ChainSpark', 'BulwarkStone'].map((id) => grantSigil(m, id));
+    expect(se).toBe('SeveringEdge#1');
+    expect(setSocket(m, a, bw)).toBe(false);   // armor sigil in a weapon socket
+    expect(setSocket(m, a, se)).toBe(true);
+    expect(setSocket(m, b, cs)).toBe(true);
     expect(sigilsOf(m, 'rog_01').map((x) => x.row.id)).toEqual(['SeveringEdge']);
     expect(sigilsOf(m, 'rog_02').map((x) => x.row.id)).toEqual(['ChainSpark']);
     expect(sigilsOf(m, 'rog_03')).toEqual([]);
     addSigilRooms(m, ['rog_01', 'rog_01', 'ftr_01'], 5);
-    expect(m.sigils.get('SeveringEdge')).toBe(5);
-    expect(m.sigils.get('ChainSpark')).toBe(0);
-    expect(setSocket(m, b, 'SeveringEdge')).toBe(true);
+    expect(m.sigils.get(se)).toBe(5);
+    expect(m.sigils.get(cs)).toBe(0);
+    expect(setSocket(m, b, se)).toBe(true);
     expect(m.sockets.get(a)).toBe('');
   });
 
@@ -88,9 +89,9 @@ describe('sockets (per hero; the gear level is the class\'s, director Dec 14)', 
     const m = makeMeta();
     m.gearLevels.set('BasicRogue.Armor', 20);
     openSocket(m, 'rog_01', GearSlot.Armor);
-    grantSigil(m, 'Rooted');
-    m.sigils.set('Rooted', 33);
-    setSocket(m, socketKey('rog_01', GearSlot.Armor, 1), 'Rooted');
+    const r = grantSigil(m, 'Rooted');
+    m.sigils.set(r, 33);
+    setSocket(m, socketKey('rog_01', GearSlot.Armor, 1), r);
     m.gearLevels.set('BasicCaster.Weapon', 20);
     openSocket(m, 'cst_01', GearSlot.Weapon);
     m.bossKills = 3;
@@ -100,7 +101,7 @@ describe('sockets (per hero; the gear level is the class\'s, director Dec 14)', 
     expect(back.meta.sockets.get(socketKey('cst_01', GearSlot.Weapon, 1))).toBe('');
   });
 
-  it('a loaded save is repaired: unknown sigils, wrong-kind or doubled sigils, extra sockets and class-keyed sockets', () => {
+  it('a loaded save is repaired: unknown sigils, wrong-kind or doubled sigils, extra sockets, class-keyed sockets; old single sigils become copy 1', () => {
     const m = makeMeta();
     m.sigils.set('Gone', 5);
     m.sigils.set('Rooted', 0);
@@ -113,7 +114,8 @@ describe('sockets (per hero; the gear level is the class\'s, director Dec 14)', 
     expect(cleanSigilSave(m)).toBe(true);
     expect(m.sigils.has('Gone')).toBe(false);
     expect(m.gearLevels.get('BasicFighter.Weapon')).toBe(20);
-    expect([...m.sockets].sort()).toEqual([['rog_01.Armor.1', 'Rooted'], ['rog_01.Weapon.1', ''], ['rog_02.Armor.1', '']]);
+    expect([...m.sigils]).toEqual([['Rooted#1', 0]]);
+    expect([...m.sockets].sort()).toEqual([['rog_01.Armor.1', 'Rooted#1'], ['rog_01.Weapon.1', ''], ['rog_02.Armor.1', '']]);
     expect(cleanSigilSave(m)).toBe(false);
   });
 });
@@ -129,8 +131,66 @@ describe('finding sigils', () => {
     expect(sigilDrops(m, 'elite', kSocket.eliteChance + 0.01)).toBe(false);
     for (const x of kSigils) if (x.id !== 'Rooted') grantSigil(m, x.id);
     expect(pickSigil(m, 1, 0.99)).toBe('Rooted');
-    expect(grantSigil(m, 'ChainSpark')).toBe('rank');
-    expect(m.sigils.get('ChainSpark')).toBe(kSocket.roomsPerRank);
+    expect(grantSigil(m, 'ChainSpark')).toBe('ChainSpark#2');   // a copy is its own sigil now (director Dec 14)
+    expect(m.sigils.get('ChainSpark#2')).toBe(0);
+  });
+});
+
+describe('copies and merging (director Dec 14)', () => {
+  it('two heroes carry the same sigil type; a spare copy merges in for its progress plus a rank', () => {
+    const m = makeMeta();
+    m.gearLevels.set('BasicRogue.Weapon', 20);
+    openSocket(m, 'rog_01', GearSlot.Weapon);
+    openSocket(m, 'rog_02', GearSlot.Weapon);
+    const [c1, c2, c3] = [0, 1, 2].map(() => grantSigil(m, 'SeveringEdge'));
+    expect([c1, c2, c3]).toEqual(['SeveringEdge#1', 'SeveringEdge#2', 'SeveringEdge#3']);
+    expect(setSocket(m, socketKey('rog_01', GearSlot.Weapon, 1), c1)).toBe(true);
+    expect(setSocket(m, socketKey('rog_02', GearSlot.Weapon, 1), c2)).toBe(true);
+    expect(sigilsOf(m, 'rog_01')[0].row.id).toBe('SeveringEdge');
+    expect(sigilsOf(m, 'rog_02')[0].row.id).toBe('SeveringEdge');
+    expect(sigilLabel(m, c2)).toBe('Severing Edge 2');
+    expect(mergeSourceFor(m, c1)).toBe(c3);   // the socketed c2 is never taken
+    m.sigils.set(c3, 7);
+    expect(mergeSigils(m, c1, c3)).toBe(true);
+    expect(m.sigils.get(c1)).toBe(7 + kSocket.roomsPerRank);
+    expect(sigilRank(m.sigils.get(c1)!)).toBe(2);
+    expect(m.sigils.has(c3)).toBe(false);
+    expect(mergeSourceFor(m, c1)).toBeUndefined();
+    expect(mergeSigils(m, c1, c2)).toBe(false);   // c2 is in a socket
+    expect(canMergeSigils(m, c1, grantSigil(m, 'ChainSpark'))).toBe(false);   // another type
+    expect(grantSigil(m, 'SeveringEdge')).toBe('SeveringEdge#3');   // numbering continues after the highest copy
+  });
+
+  it('a hero carries one copy of a type (a second would not stack)', () => {
+    const m = makeMeta();
+    m.gearLevels.set('BasicRogue.Weapon', 20);
+    m.gearLevels.set('BasicRogue.Armor', 20);
+    openSocket(m, 'rog_01', GearSlot.Weapon);
+    const c1 = grantSigil(m, 'SeveringEdge'), c2 = grantSigil(m, 'SeveringEdge');
+    expect(setSocket(m, socketKey('rog_01', GearSlot.Weapon, 1), c1)).toBe(true);
+    m.sockets.set(socketKey('rog_01', GearSlot.Weapon, 2), '');   // as if a second weapon socket were open (dungeon 3)
+    expect(setSocket(m, socketKey('rog_01', GearSlot.Weapon, 2), c2)).toBe(false);
+  });
+
+  it('Merge in the Office takes two taps, and any other action cancels the first', async () => {
+    const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
+    const store = new MemoryMetaStore();
+    const m0 = makeMeta();
+    const c1 = grantSigil(m0, 'Rooted');
+    grantSigil(m0, 'Rooted');
+    store.save(serializeMeta(m0));
+    const rm = new RunManager(data, store, liveRunManagerOptions(1.1));
+    rm.skipTraining();
+    const card = () => rm.getTempleSnapshot().items.find((i) => i.id === `MergeSigil:${c1}`);
+    expect(card()?.action).toBe('Merge');
+    expect(rm.templeBuy(`MergeSigil:${c1}`)).toBe(true);
+    expect(card()?.action).toBe('Confirm');
+    expect(rm.getMeta().sigils.size).toBe(2);
+    rm.templeBuy('Notice:none');   // anything else disarms it
+    expect(card()?.action).toBe('Merge');
+    rm.templeBuy(`MergeSigil:${c1}`);
+    rm.templeBuy(`MergeSigil:${c1}`);
+    expect([...rm.getMeta().sigils]).toEqual([[c1, kSocket.roomsPerRank]]);
   });
 });
 
@@ -220,9 +280,9 @@ describe('in the live game', () => {
     const m0 = makeMeta();
     m0.recruits = ['rog_01', 'rog_02'];
     m0.gearLevels.set('BasicRogue.Weapon', 20);
-    for (const id of ['SeveringEdge', 'ChainSpark']) grantSigil(m0, id);
+    const se2 = ['SeveringEdge', 'ChainSpark'].map((id) => grantSigil(m0, id))[0];
     openSocket(m0, 'rog_01', GearSlot.Weapon);
-    setSocket(m0, socketKey('rog_01', GearSlot.Weapon, 1), 'SeveringEdge');
+    setSocket(m0, socketKey('rog_01', GearSlot.Weapon, 1), se2);
     store.save(serializeMeta(m0));
     const rm = new RunManager(data, store, liveRunManagerOptions(1.1));
     rm.skipTraining();
