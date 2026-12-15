@@ -59,7 +59,7 @@ export interface CombatConfig {
   enrageBonusPerStep: number;
   runawayGuardSeconds: number;
   enemyStatMult: number;
-  /** Vows (director Nov 30): enemy attack speed, elite and boss health, Brute and Champion damage multipliers. */
+  /** Vows (director Nov 30): enemy attack speed, elite and boss health, Brute and Champion damage multipliers (Heavy Blows also scales the Crushing Blow's health share). */
   vowEnemyHaste: number;
   vowEliteHealth: number;
   vowHeavyBlows: number;
@@ -4028,7 +4028,11 @@ export class CombatSim {
         if (this.cfg.executeSequence && eff.AbilityId === 'Execute') this.startExecute(u, eff, value);
         else if (this.cardsOn && eff.AbilityId === 'Execute' && u.cards.size > 0) this.cardExecute(u, ids, value);
         else {
-          const pct = this.cfg.percentBlows.get(eff.AbilityId);
+          // A blow by health share never reads the attacker's Damage, so the Heavy Blows vow (a Damage multiplier on Brutes and
+          // Champions) raises the share itself (director Dec 14).
+          const heavy = u.name === 'Brute' || u.name === 'Champion' ? this.cfg.vowHeavyBlows : 1.0;
+          const share = this.cfg.percentBlows.get(eff.AbilityId);
+          const pct = share === undefined ? undefined : share * heavy;
           for (const id of ids) {
             const t = pct !== undefined ? this.getUnit(id) : undefined;
             this.dealDamage(u.id, id, value, DamageTag.Ability, t ? pct! * this.maxHp(t) : undefined);

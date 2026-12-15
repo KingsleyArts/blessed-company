@@ -816,9 +816,10 @@ describe('combat: swing redirect', () => {
 });
 
 describe('combat: percentage Crushing Blow', () => {
-  const landBlow = (cls: string): { before: number; taken: number; max: number; def: number } => {
+  const landBlow = (cls: string, heavyBlows = 1.0): { before: number; taken: number; max: number; def: number } => {
     const cfg = defaultCombatConfig();
     installShippedCastTimes(cfg);
+    cfg.vowHeavyBlows = heavyBlows;
     cfg.swingAbilities = ['CrushingBlow'];
     cfg.percentBlows = new Map([['CrushingBlow', 0.25]]);
     const s = new CombatSim(data, 1, cfg);
@@ -841,5 +842,9 @@ describe('combat: percentage Crushing Blow', () => {
     CHECK(w.def > 0);
     CHECK(Math.abs(w.taken - 0.25 * w.max * (1 - w.def / 100)) < 0.5);
     CHECK(w.taken / w.max < m.taken / m.max);   // the Warrior loses the smaller share
+  });
+  it('the Heavy Blows vow raises the share by its factor (director Dec 14)', () => {
+    const m = landBlow('Mage', 1.3);
+    CHECK(Math.abs(m.taken - 0.25 * 1.3 * m.max * (1 - m.def / 100)) < 0.5);
   });
 });

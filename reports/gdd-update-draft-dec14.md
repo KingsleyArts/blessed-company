@@ -164,7 +164,7 @@ Sources: the commit log since Dec 5, `reports/plans/revamp-phases.md`, `reports/
 Unchanged except where a later change touches them:
 - **Deeper Gauge:** **Replace** "larger miracle gauge" with "a larger gauge for group buffs" (the gauge now pays for buffs, not miracles). The in-game text still says "Miracle Gauge".
 - **Stat unlocks** (`src/core/essenceConfig.ts`): each unlock grows with hero level for the classes that can use it. Defense, Health Regen and Cooldown Reduction cover every class; Crit Chance and Crit Factor cover Fighter, Caster, Archer and Rogue; Heal Power covers the Healer. Hidden (director Dec 14): Spirit Damage and Spirit Duration, since no basic class has spirits, and Range, since reach is counted in whole hexes and the Range stat does not change it.
-- **Heavy Blows (vow):** "Brutes and Champions hit 30% harder" no longer covers the Brute's Crushing Blow, which is now a share of the target's health and ignores the Brute's damage. It still raises the Brute's other attacks and all of the Champion's. **Add** that note to the vow, or OPEN: make the vow raise the blow's share too.
+- **Heavy Blows (vow):** unchanged in the GDD. It raises the Crushing Blow too: the blow's share of max health is multiplied by 1.3 under the vow (fixed Dec 14; it had stopped applying when the blow became a health share).
 - Hasted Foes, Iron Hide, No Shop, Opening Blessing and the Epic Essence unlocks are unchanged.
 
 ### Company Office
@@ -202,4 +202,3 @@ Unchanged except where a later change touches them:
 
 ## Still OPEN for the director
 - How class branches fit Phase 7 promotion.
-- Whether Heavy Blows should raise the Crushing Blow's share.
