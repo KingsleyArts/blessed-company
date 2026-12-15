@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { characterClass } from './characters';
 import { data } from './combatTestKit';
 import { hexDistance } from './hexGrid';
+import { kSocket } from './sigils';
 import { LiveSoakSession, makeLiveSoakParams, type LiveSoakRecord } from './liveSoak';
 
 const floors = (rs: LiveSoakRecord[]): string => rs.map((r) => `F${r.results.floorReached}`).join(' ');
@@ -16,7 +17,31 @@ describe('live soak (the game\'s own RunManager and options, director Dec 14)', 
     expect(a.reduce((n, r) => n + r.buffsUsed, 0)).toBeGreaterThan(0);
     expect(a.reduce((n, r) => n + r.shopBuys, 0)).toBeGreaterThan(0);
     expect(a[a.length - 1].owned).toBeGreaterThan(5);   // recruitment between runs
-    expect(floors(a)).toBe('F3 F2 F2 F2 F3 F3 F5 F9');   // pin: re-record when balance or the bot changes on purpose
+    expect(floors(a)).toBe('F3 F2 F3 F2 F3 F3 F5 F9');   // pin: re-record when balance or the bot changes on purpose
+  });
+
+  it('keeps a shop sigil\'s price in gold when saving, and spends it when not', () => {
+    const goldLeft = (save: boolean): { gold: number; price: number } => {
+      const chance = kSocket.shopChance;
+      kSocket.shopChance = 0;   // no sigil in stock: only the reserve decides
+        try {
+        const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, saveForSigils: save }));
+        const rm = s.rm;
+        rm.setParty(rm.autoParty());
+        expect(rm.startRunWithFights(5)).toBe(true);
+        const flow = rm.getFlow();   // a new run makes a new flow
+        expect(flow.debugEnterShop()).toBe(true);
+        flow.setSigilShop(() => true);
+        flow.getRun().gold = 300;   // one gear buy would take it below next floor's 275 sigil
+        rm.openShop();
+        (s as unknown as { shop(): unknown }).shop();
+      return { gold: flow.getRun().gold, price: flow.shopSigilPrice(flow.getRun().floorNumber + 1) };
+      } finally { kSocket.shopChance = chance; }
+    };
+    const kept = goldLeft(true), spent = goldLeft(false);
+    expect(kept.price).toBeGreaterThan(0);
+    expect(kept.gold).toBeGreaterThanOrEqual(kept.price);
+    expect(spent.gold).toBeLessThan(kept.gold);
   });
 
   it('places the Fighter nearer the enemies than the Healer, from the first fight', () => {

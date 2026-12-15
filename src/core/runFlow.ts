@@ -658,7 +658,7 @@ export class RunFlow {
     const capped = (slot: GearSlot): boolean => this.permGear !== undefined && this.run.party.length > 0 && this.run.party.every((c) => this.upgradeChanceFor(c, slot) <= 0);
     // Rarely the goblin also has a sigil (Phase 8, DRAFT chance and price), rolled once per floor from the run seed; gear runs only.
     if (this.shopHasSigil()) {
-      base.push({ kind: 'sigil', name: 'Sigil', text: "A sigil for the company, from this dungeon's set (one you have none of, if any). Socket it in the Office.", price: px(kSocket.shopPrice), currency: 'gold' });
+      base.push({ kind: 'sigil', name: 'Sigil', text: "A sigil for the company, from this dungeon's set (one you have none of, if any). Socket it in the Office.", price: this.shopSigilPrice(), currency: 'gold' });
     }
     return base.map((x, i) => ({ ...x, sold: this.shopSold.has(i) || (x.kind === 'weapon' && capped(GearSlot.Weapon)) || (x.kind === 'armor' && capped(GearSlot.Armor)) || (x.kind === 'potion' && this.potions >= this.cfg.potionMax) || (x.kind === 'buff' && (this.buffs.get(x.buff ?? '') ?? 0) >= this.cfg.perkMaxStacks) }));
   }
@@ -703,6 +703,12 @@ export class RunFlow {
   private shopHasSigil(): boolean {
     if (!this.permGear || !this.sigilShop()) return false;
     return new Rng(floorSeed(this.run.seed, this.run.floor.number) ^ SHOP_SIGIL_XOR).nextDouble() < kSocket.shopChance;
+  }
+  /** What a shop sigil costs on `floor` (default this one; the shop's floor growth applied), or 0 when no shop in this run can sell one. */
+  shopSigilPrice(floor = this.run.floorNumber): number {
+    if (!this.permGear || !this.sigilShop()) return 0;
+    const grow = 1 + Math.max(0, this.cfg.shopPriceGrowth) * Math.max(0, floor - 1);
+    return Math.max(1, Math.round(kSocket.shopPrice * grow));
   }
   /** Whether bought sigils reach the company (set by the run manager: a debug run or the tutorial pays nothing into the save). */
   setSigilShop(fn: () => boolean): void { this.sigilShop = fn; }

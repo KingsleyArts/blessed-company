@@ -39,10 +39,11 @@ function runLive(): void {
     noBuy: flag('nobuy'),
     temple: flag('temple'),
     noSigils: flag('nosigils'),
+    saveForSigils: !flag('nosave'),
   });
   const quiet = flag('quiet');
   const mode = [`mult ${params.enemyMult}`, `cast times ${params.castTimes ? 'on' : 'off'}`, params.noBuy ? 'nobuy' : 'buffs and shop',
-    params.temple ? 'sanctum' : 'no sanctum', params.noSigils ? 'no sigils' : 'sigils'].join(', ');
+    params.temple ? 'sanctum' : 'no sanctum', params.noSigils ? 'no sigils' : 'sigils', params.saveForSigils ? 'saves for shop sigils' : 'no saving'].join(', ');
   console.log(`soak (live game): ${params.maxRuns} runs from seed ${params.seed} (${mode}), fresh company after Training`);
   const t0 = Date.now();
   const session = new LiveSoakSession(combatData, params);
@@ -50,7 +51,7 @@ function runLive(): void {
     if (quiet) return;
     const res = r.results;
     console.log(`run ${String(r.run).padStart(3)} seed ${r.seed}: ${res.outcome}${r.stuck ? ' (STUCK)' : ''} on floor ${res.floorReached}, ` +
-      `${res.roomsCleared} rooms, ${r.essencesTaken} essences, ${r.buffsUsed} buffs, ${r.shopsVisited} shops (${r.shopBuys} buys), ${r.recoveries} recoveries, party ${r.party.join(' ')}, ` +
+      `${res.roomsCleared} rooms, ${r.essencesTaken} essences, ${r.buffsUsed} buffs, ${r.shopsVisited} shops (${r.shopBuys} buys, ${r.shopSigils} sigils), ${r.recoveries} recoveries, party ${r.party.join(' ')}, ` +
       `faith ${r.faithAfterRun}, owned ${r.owned}${res.killerName ? `, killed by ${res.killerName}` : ''}`);
   });
   const n = records.length;
@@ -70,7 +71,7 @@ function runLive(): void {
   console.log(`first run to reach floor 3: ${firstReach(3)} | floor 4 (fourth slot): ${firstReach(4)} | floor 5: ${firstReach(5)} | floor 10: ${firstReach(10)}`);
   const firstSigil = records.find((r) => r.sigilsFound > 0), firstSocket = records.find((r) => r.socketsOpen > 0);
   const sm = session.rm.getMeta();
-  console.log(`sigils: found ${records.reduce((x, r) => x + r.sigilsFound, 0)} (first on run ${firstSigil ? firstSigil.run : '-'}), owned ${sm.sigils.size} ` +
+  console.log(`sigils: found ${records.reduce((x, r) => x + r.sigilsFound, 0)} (${records.reduce((x, r) => x + r.shopSigils, 0)} bought; first on run ${firstSigil ? firstSigil.run : '-'}), owned ${sm.sigils.size} ` +
     `[${[...sm.sigils].map(([k, v]) => `${k} ${v} rooms`).join(', ')}] | sockets open ${sm.sockets.size} (first after run ${firstSocket ? firstSocket.run : '-'})`);
   console.log(`company at the end: ${session.rm.getRecruitView().owned} heroes, faith ${session.rm.getMeta().gold}, best floor ${session.rm.getMeta().bestFloor} | ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   const jsonPath = arg('json');

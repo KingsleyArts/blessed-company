@@ -6,7 +6,8 @@
 //   * placement: the frontline (Fighter, then Rogue) takes the zone hexes nearest the enemies; the others take the free hexes next to the
 //     front hero that are farthest from the enemies (behind the Shield Wall), else the farthest free hexes
 //   * Essence and rank-up offers: the first card; Recovery: revive the first fallen hero, else heal; found gear: the hero with the lowest
-//     level in that slot; a Shop room: open it once, buy what the gems (and Faith) afford, cheapest first, close it
+//     level in that slot; a Shop room: open it once, buy a sigil if the goblin has one, then what the gems and gold
+//     afford, cheapest first, keeping a shop sigil's price in gold for later floors (`saveForSigils`), close it
 //   * buffs: any ready slot is used during a fight (`noBuy` turns buffs, shop and Sanctum spending off)
 import { characterClass } from './characters';
 import type { CombatData } from './combatData';
@@ -29,12 +30,14 @@ export interface LiveSoakParams {
   temple: boolean;
   /** Leave sockets closed and sigils out (a baseline to compare against, Phase 8). */
   noSigils: boolean;
+  /** Keep back a shop sigil's price in gold, so a sigil can be bought when a goblin has one (off: spend it all, cheapest first). */
+  saveForSigils: boolean;
   /** Safety cap per run, in 1/30 s ticks of game time. */
   maxTicksPerRun: number;
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, maxTicksPerRun: 30 * 60 * 60, ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, maxTicksPerRun: 30 * 60 * 60, ...over,
 });
 
 export interface LiveSoakRecord {
@@ -47,6 +50,8 @@ export interface LiveSoakRecord {
   essencesTaken: number;
   buffsUsed: number;
   shopBuys: number;
+  /** Sigils bought from the goblin (counted in sigilsFound too). */
+  shopSigils: number;
   /** Shop and Recovery rooms entered. The door bot (RunBot) does not seek them out the way a player would, so these run low. */
   shopsVisited: number;
   recoveries: number;
@@ -90,7 +95,7 @@ export class LiveSoakSession {
     rm.startNewRun(seed);
     if (rm.isPlacing()) { this.place(); rm.confirmPlacement(); }   // the first fight: setAuto would take the default formation
     rm.setAuto(true);
-    let essencesTaken = 0, buffsUsed = 0, shopBuys = 0, shopsVisited = 0, recoveries = 0, ticks = 0;
+    let essencesTaken = 0, buffsUsed = 0, shopBuys = 0, shopSigils = 0, shopsVisited = 0, recoveries = 0, ticks = 0;
     const shopsSeen = new WeakMap<object, Set<number>>();
     while (rm.getFlow().active() && ticks++ < this.params.maxTicksPerRun) {
       if (rm.isPlacing()) { this.place(); rm.confirmPlacement(); }
@@ -105,7 +110,7 @@ export class LiveSoakSession {
           shopsSeen.set(floor, seen);
           ++shopsVisited;
           rm.openShop();
-          if (!this.params.noBuy) shopBuys += this.shop();
+          if (!this.params.noBuy) { const b = this.shop(); shopBuys += b.bought; shopSigils += b.sigils; }
           rm.closeShop();   // leaving the goblin marks the room cleared, as in the game
         }
       }
@@ -117,7 +122,7 @@ export class LiveSoakSession {
     const stuck = rm.getFlow().active();
     if (stuck) rm.abandonRun();
     return {
-      run, seed, results: rm.getRunResults(), stuck, party, essencesTaken, buffsUsed, shopBuys, shopsVisited, recoveries, faithAfterRun: rm.getMeta().gold,
+      run, seed, results: rm.getRunResults(), stuck, party, essencesTaken, buffsUsed, shopBuys, shopSigils, shopsVisited, recoveries, faithAfterRun: rm.getMeta().gold,
       owned: rm.getRecruitView().owned, sigilsFound: rm.sigilsFound.length, sigilsOwned: rm.getMeta().sigils.size, socketsOpen: rm.getMeta().sockets.size,
     };
   }
@@ -196,24 +201,28 @@ export class LiveSoakSession {
     return party.sort((a, b) => rm.gearSlotLevel(a, slot) - rm.gearSlotLevel(b, slot) || a.localeCompare(b))[0];
   }
 
-  /** Buys what the money affords, cheapest first, until nothing more can be bought. Returns the number bought. */
-  private shop(): number {
-    const rm = this.rm;
-    let bought = 0;
+  /** Buys a sigil first when the goblin has one, then what the money affords, cheapest first, until nothing more can be bought.
+   *  With saveForSigils, gold buys leave next floor's shop sigil price in the purse for a later goblin, except on the boss floor
+   *  (the run ends after it while endRunAfterBossFloor holds). */
+  private shop(): { bought: number; sigils: number } {
+    const rm = this.rm, flow = rm.getFlow(), run = flow.getRun();
+    let bought = 0, sigils = 0;
+    const take = (i: number): boolean => {
+      if (!rm.buyShopItem(i)) return false;
+      ++bought;
+      while (rm.getCardOffer().ids.length > 0 && rm.pickCard(0)) { /* the bought Essence */ }
+      while (rm.getPendingGear().length > 0 && rm.assignPendingGear(this.gearTarget(rm.getPendingGear()[0].slot))) { /* bought gear */ }
+      return true;
+    };
+    const sigil = rm.getShopStock().findIndex((it) => it.kind === 'sigil' && !it.sold);
+    if (sigil >= 0 && take(sigil)) ++sigils;
+    const reserve = this.params.saveForSigils && !run.floor.isBoss ? flow.shopSigilPrice(run.floorNumber + 1) : 0;
     for (let guard = 0; guard < 40; ++guard) {
-      const stock = rm.getShopStock().map((it, i) => ({ it, i })).filter(({ it }) => !it.sold).sort((a, b) => a.it.price - b.it.price || a.i - b.i);
-      let any = false;
-      for (const { i } of stock) {
-        if (rm.buyShopItem(i)) {
-          ++bought;
-          any = true;
-          while (rm.getCardOffer().ids.length > 0 && rm.pickCard(0)) { /* the bought Essence */ }
-          while (rm.getPendingGear().length > 0 && rm.assignPendingGear(this.gearTarget(rm.getPendingGear()[0].slot))) { /* bought gear */ }
-          break;
-        }
-      }
-      if (!any) break;
+      const stock = rm.getShopStock().map((it, i) => ({ it, i })).filter(({ it }) => !it.sold && it.kind !== 'sigil')
+        .filter(({ it }) => it.currency !== 'gold' || run.gold - it.price >= reserve)
+        .sort((a, b) => a.it.price - b.it.price || a.i - b.i);
+      if (!stock.some(({ i }) => take(i))) break;
     }
-    return bought;
+    return { bought, sigils };
   }
 }
