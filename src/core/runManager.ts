@@ -255,6 +255,12 @@ export interface RunManagerOptions {
 
 export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): RunManagerOptions => ({ enemyMult: 1.3, castTimes: true, priestFromStart: false, gearChoice: false, permanentGear: false, treasureChest: false, cards: false, shop: false, companyRoster: false, ...over });
 
+/** The options the game itself runs with (RunScene), shared with the live soak so the two cannot drift apart (director Dec 14). The game
+ *  also turns placement on (setPlacementMode(true)). */
+export const liveRunManagerOptions = (enemyMult: number, castTimes = true): RunManagerOptions => makeRunManagerOptions({
+  enemyMult, castTimes, priestFromStart: true, companyRoster: true, gearChoice: true, permanentGear: true, treasureChest: true, cards: true, shop: true,
+});
+
 /** The test setup of the next playable run (one shot): start floor and the Priest already in the party (tol.NextRun). */
 export interface NextRunSetup { startFloor: number; priest: boolean }
 

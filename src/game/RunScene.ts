@@ -2,7 +2,7 @@
 // floor modules and walks the party between rooms, the unit view draws bodies and bars, the HUD draws on top and takes input.
 import Phaser from 'phaser';
 import { loadCombatData } from '../core/combatData';
-import { RunChange, RunManager, makeRunManagerOptions } from '../core/runManager';
+import { RunChange, RunManager, liveRunManagerOptions } from '../core/runManager';
 import { amountValue, formatResultLines, type ResultLine } from '../core/uiText';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../data/generated';
 import { Overlay } from '../ui/overlay';
@@ -72,7 +72,7 @@ export class RunScene extends Phaser.Scene {
     this.store = new SlotStore();
     this.store.migrateLegacy();
     if (this.params.reset) for (let i = 0; i < kSlotCount; ++i) this.store.erase(i);
-    this.rm = new RunManager(data, this.store, makeRunManagerOptions({ enemyMult: this.params.enemyMult, castTimes: this.params.castTimes, priestFromStart: true, companyRoster: true, gearChoice: true, permanentGear: true, treasureChest: true, cards: true, shop: true }));
+    this.rm = new RunManager(data, this.store, liveRunManagerOptions(this.params.enemyMult, this.params.castTimes));
     this.rm.setPlacementMode(true);   // fight rooms pause on a hex grid so the party can be placed (director Dec 8)
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());
     this.room = new RoomView(this.rm);
