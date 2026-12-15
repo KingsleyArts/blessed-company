@@ -46,7 +46,7 @@ export const kSocket = {
   levelCost: val('SocketLevelCost', 4), perPiece: val('SocketsPerPiece', 1), secondSocketDungeon: val('SecondSocketDungeon', 3),
   roomsPerRank: Math.max(1, val('SigilRoomsPerRank', 20)), maxRank: Math.max(1, val('SigilMaxRank', 10)), rankGrowth: val('SigilRankGrowth', 0.05),
   bossFirstClear: val('SigilBossFirstClear', 1) > 0, bossChance: val('SigilBossChance', 0.25), eliteChance: val('SigilEliteChance', 0.03),
-  shopChance: val('ShopSigilChance', 0.2), shopPrice: val('ShopSigilPrice', 150),
+  shopChance: val('ShopSigilChance', 0.1), shopPrice: val('ShopSigilPrice', 250),
 };
 
 // ---- ranks
