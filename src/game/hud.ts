@@ -1380,7 +1380,7 @@ export class Hud {
       const b = new Rect(r.x + pad + i * (bw + pad), r.y + 36 * S, bw, bh);
       const afford = (it.currency === 'gold' ? gold : gems) >= it.price && !it.sold;
       const hover = afford && b.contains(this.mouse.x, this.mouse.y);
-      const rc = it.kind === 'rankUp' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : it.kind === 'buff' ? lin(0.55, 0.9, 0.55) : it.kind === 'potion' ? lin(1, 0.5, 0.55) : lin(0.95, 0.8, 0.4);
+      const rc = it.kind === 'rankUp' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : it.kind === 'buff' ? lin(0.55, 0.9, 0.55) : it.kind === 'potion' ? lin(1, 0.5, 0.55) : it.kind === 'sigil' ? lin(0.8, 0.55, 1) : lin(0.95, 0.8, 0.4);
       plate(this.g, b, S, it.sold ? lin(0.06, 0.06, 0.08) : lin(0.1, 0.09, 0.2), { edge: hover ? kHud.goldLit : it.sold ? lin(0.25, 0.25, 0.3) : rc, radius: 5 * S, sheen: hover ? 0.12 : 0.04 });
       this.texts.fit(`sh.n${i}`, it.name, new Rect(b.x + 8 * S, b.y + 6 * S, b.w - 16 * S, 26 * S), kBaseFontPx * 1.45 * S, it.sold ? lin(0.5, 0.5, 0.55) : kTextLight);
       this.wrap(`sh.t${i}`, it.text, b.x + 10 * S, b.y + 40 * S, bw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);

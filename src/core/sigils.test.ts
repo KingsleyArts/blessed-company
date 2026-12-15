@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CombatSim, kHexSpacing, type SigilFx } from './combatSim';
+import { kNoUnit } from './eventBus';
 import { Dummy, Freeze, Place, StepSeconds, data } from './combatTestKit';
 import { upgradeChance } from './gearUpgrade';
 import { makeMeta, metaEquals, parseMeta, serializeMeta } from './metaSave';
@@ -25,9 +26,9 @@ function arena(): { s: CombatSim; w: number } {
 }
 
 describe('sigil data and ranks (director Dec 14)', () => {
-  it('has the eight first-dungeon sigils, four per slot, and rank values', () => {
-    expect(kSigils.length).toBe(8);
-    expect(kSigils.filter((x) => x.slot === GearSlot.Weapon).length).toBe(4);
+  it('has the ten first-dungeon sigils, five per slot, and rank values', () => {
+    expect(kSigils.length).toBe(10);
+    expect(kSigils.filter((x) => x.slot === GearSlot.Weapon).length).toBe(5);
     expect(sigilRank(0)).toBe(1);
     expect(sigilRank(kSocket.roomsPerRank)).toBe(2);
     expect(sigilRank(99999)).toBe(kSocket.maxRank);
@@ -137,6 +138,31 @@ describe('finding sigils', () => {
 });
 
 const rowOfId = (c: string): string => c.split('#')[0];
+
+describe('shop sigils (Phase 8, DRAFT chance and price)', () => {
+  it('a floor whose goblin has a sigil sells it for gold; buying it adds it to the company', async () => {
+    const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
+    const chance = kSocket.shopChance;
+    kSocket.shopChance = 1;
+    try {
+      const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+      rm.skipTraining();
+      expect(rm.startRunWithFights(5)).toBe(true);
+      expect(rm.getFlow().debugEnterShop()).toBe(true);   // the flow's own helper: not a debug run, so it pays out
+      rm.openShop();
+      const stock = rm.getShopStock();
+      const i = stock.findIndex((x) => x.kind === 'sigil');
+      expect(i).toBeGreaterThanOrEqual(0);
+      expect(stock[i].currency).toBe('gold');
+      expect(rm.buyShopItem(i)).toBe(true);
+      rm.tick(1 / 60);
+      expect(rm.getMeta().sigils.size).toBe(1);
+      expect(rm.getShopStock()[i].sold).toBe(true);
+      kSocket.shopChance = 0;
+      expect(rm.getShopStock().some((x) => x.kind === 'sigil')).toBe(false);
+    } finally { kSocket.shopChance = chance; }
+  });
+});
 
 describe('copies and merging (director Dec 14)', () => {
   it('two heroes carry the same sigil type; a spare copy merges in for its progress plus a rank', () => {
@@ -257,6 +283,51 @@ describe('sigil effects in combat', () => {
     s.setSigils(w, [fx('BulwarkStone')]);
     expect(s.dealDamage(e, w, 1, 0) / plainW).toBeCloseTo(0.92, 5);
     expect(s.dealDamage(e, ally, 1, 0) / plainA).toBeCloseTo(0.96, 5);
+  });
+
+  it("Vanguard's Call: +10% damage while no ally stands between the hero and the nearest enemy; rank 10 adds attack speed", () => {
+    const { s, w } = arena();
+    const e = Dummy(s, 'Grunt', 3 * kHexSpacing, 0);
+    const plain = s.dealDamage(w, e, 1, 0);
+    s.setSigils(w, [fx('VanguardsCall', 10)]);
+    const speed0 = s.getUnit(w)!.stats.get(StatId.AttackSpeed);
+    s.startFight();
+    StepSeconds(s, 0.1);
+    expect(s.dealDamage(w, e, 1, 0) / plain).toBeCloseTo(1 + 0.1 * rankFactor(10), 5);
+    expect(s.getUnit(w)!.stats.get(StatId.AttackSpeed) / speed0).toBeCloseTo(1.1, 5);
+    const ally = s.addPartyUnit('Mage');
+    Place(s, ally, 1.5 * kHexSpacing, 0.2 * kHexSpacing);   // in front, near the line
+    Freeze(s, ally);
+    StepSeconds(s, 0.1);
+    expect(s.dealDamage(w, e, 1, 0) / plain).toBeCloseTo(1, 5);
+    expect(s.getUnit(w)!.stats.get(StatId.AttackSpeed) / speed0).toBeCloseTo(1, 5);
+    Place(s, ally, 1.5 * kHexSpacing, 2 * kHexSpacing);   // off to the side: not between
+    StepSeconds(s, 0.1);
+    expect(s.dealDamage(w, e, 1, 0) / plain).toBeCloseTo(1 + 0.1 * rankFactor(10), 5);
+  });
+
+  it('Lifeward: health this hero is healed shields the nearest ally for 25% of it (twice as long at rank 10)', () => {
+    const { s, w } = arena();
+    const near = s.addPartyUnit('Mage'), far = s.addPartyUnit('Mage');
+    Place(s, near, kHexSpacing, 0);
+    Place(s, far, 4 * kHexSpacing, 0);
+    s.setSigils(w, [fx('Lifeward')]);
+    const u = s.mutableUnit(w)!;
+    u.hp = u.hp - 500;
+    const healed = s.applyHeal(w, w, 100);
+    expect(healed).toBeGreaterThan(0);
+    expect(s.getUnit(near)!.mercyShield).toBeCloseTo(0.25 * healed, 5);
+    expect(s.getUnit(near)!.mercyLeft).toBeCloseTo(3, 5);
+    expect(s.getUnit(far)!.mercyShield).toBe(0);
+    s.mutableUnit(near)!.mercyOwner = w;   // as if a Priest's shield had been there: Lifeward's bigger shield is its own
+    s.mutableUnit(near)!.mercyShield = 0;
+    u.hp = u.hp - 500;
+    s.applyHeal(w, w, 100);
+    expect(s.getUnit(near)!.mercyOwner).toBe(kNoUnit);
+    s.setSigils(w, [fx('Lifeward', 10)]);
+    u.hp = u.hp - 500;
+    s.applyHeal(w, w, 100);
+    expect(s.getUnit(near)!.mercyLeft).toBeCloseTo(6, 5);
   });
 
   it('Rooted and Second Wind work over time; Last Rally answers an adjacent ally falling', () => {

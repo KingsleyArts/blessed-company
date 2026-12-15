@@ -57,8 +57,10 @@ describe('the goblin\'s shop in a run', () => {
     expect(rm.shopOpen()).toBe(true);
     flow.getRun().gold = 500;
     const stock = rm.getShopStock();
-    expect(stock.map((s) => s.kind)).toEqual(['weapon', 'armor', 'essence', 'rankUp', 'buff', 'buff', 'potion']);
-    expect(stock.map((s) => s.currency)).toEqual(['gold', 'gold', 'gems', 'gems', 'gems', 'gems', 'gems']);
+    // the seven fixed slots; some floors add an eighth, a Sigil for gold (Phase 8, sigils.test.ts)
+    expect(stock.slice(0, 7).map((s) => s.kind)).toEqual(['weapon', 'armor', 'essence', 'rankUp', 'buff', 'buff', 'potion']);
+    expect(stock.slice(0, 7).map((s) => s.currency)).toEqual(['gold', 'gold', 'gems', 'gems', 'gems', 'gems', 'gems']);
+    expect(stock.slice(7).every((s) => s.kind === 'sigil' && s.currency === 'gold')).toBe(true);
     flow.grantGems(100);
     expect(rm.buyShopItem(0)).toBe(true);
     expect(flow.getRun().gold).toBe(500 - stock[0].price);

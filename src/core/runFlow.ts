@@ -15,6 +15,7 @@ import { Rng, u64 } from './rng';
 import { cloneRunConfig, defaultRunConfig, type RunConfig } from './runConfig';
 import { endRun, makeRunState, nextFloor, startRun, type RunState } from './runState';
 import { kDefaultGearUpgrade, upgradeChance } from './gearUpgrade';
+import { kSocket } from './sigils';
 import { GearSlot, gearKey, gearOwner } from './temple';
 import type { TutorialRoom } from './progression';
 import { SpawnPattern, rollSpawnPattern, withFlankers } from './placement';
@@ -180,7 +181,7 @@ export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: num
 export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** Old saves only: a shop piece from before Dec 14 lands for sure, unless the piece is at the cap. */ sure?: boolean }
 
 /** One thing the gold goblin sells. `kind` is what it gives: a weapon or armor upgrade (the player picks the hero), an Essence pick, or a better Essence pick. */
-export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rankUp' | 'buff' | 'potion'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
+export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rankUp' | 'buff' | 'potion' | 'sigil'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
 
 /** The shop's run-long perks (director Dec 8): bought with gems, they last the whole run and stack. Strengths per stack are DRAFT. */
 export const kShopBuffs: { id: string; name: string; text: string; per: number }[] = [
@@ -194,12 +195,13 @@ const FIGHT_SEED_MUL = 0xa24baed4963ee407n;
 /** Roguelite cards: a pick every this many cleared ordinary rooms (DRAFT), on top of floor clears, Elites, bosses and chests. */
 const CARD_SEED_XOR = 0xc0de5eed1234abcdn;
 /** Items the goblin sells on a floor (getShopStock). */
-const kShopSlots = 7;
+const kShopSlots = 8;
+const SHOP_SIGIL_XOR = 0x51a1c0de5eed7777n;
 const CHEST_SEED_MUL = 0x9fb21c651e98df25n;
 const GEAR_SEED_XOR = 0x6ea2d40f5eedc0den;
 const SIGIL_SEED_XOR = 0x51a11c0de5eedn;
 /** A Boss or Elite room cleared: the run manager decides with the company's collection whether a sigil drops (Phase 8). */
-export interface SigilEvent { source: 'boss' | 'elite'; roll: number; pick: number }
+export interface SigilEvent { source: 'boss' | 'elite' | 'shop'; roll: number; pick: number }
 
 export class RunFlow {
   private cfg: RunConfig;
@@ -654,6 +656,10 @@ export class RunFlow {
     ];
     // Gear nobody in the party can gain (every class at the dungeon cap) is not for sale (director Dec 14).
     const capped = (slot: GearSlot): boolean => this.permGear !== undefined && this.run.party.length > 0 && this.run.party.every((c) => this.upgradeChanceFor(c, slot) <= 0);
+    // Rarely the goblin also has a sigil (Phase 8, DRAFT chance and price), rolled once per floor from the run seed; gear runs only.
+    if (this.shopHasSigil()) {
+      base.push({ kind: 'sigil', name: 'Sigil', text: "A sigil for the company, from this dungeon's set (one you have none of, if any). Socket it in the Office.", price: px(kSocket.shopPrice), currency: 'gold' });
+    }
     return base.map((x, i) => ({ ...x, sold: this.shopSold.has(i) || (x.kind === 'weapon' && capped(GearSlot.Weapon)) || (x.kind === 'armor' && capped(GearSlot.Armor)) || (x.kind === 'potion' && this.potions >= this.cfg.potionMax) || (x.kind === 'buff' && (this.buffs.get(x.buff ?? '') ?? 0) >= this.cfg.perkMaxStacks) }));
   }
   /** The potion belt: charges held; the sim spends them in a fight and the run manager writes back what is left. */
@@ -693,6 +699,14 @@ export class RunFlow {
     const s = (id: string): number => (this.buffs.get(id) ?? 0) * (kShopBuffs.find((b) => b.id === id)?.per ?? 0);
     return { damage: s('might'), guard: Math.min(0.75, s('ward')), heal: s('vigor') };
   }
+  /** Whether this floor's shop sells a sigil: permanent gear on, and a per-floor roll from the run seed. */
+  private shopHasSigil(): boolean {
+    if (!this.permGear || !this.sigilShop()) return false;
+    return new Rng(floorSeed(this.run.seed, this.run.floor.number) ^ SHOP_SIGIL_XOR).nextDouble() < kSocket.shopChance;
+  }
+  /** Whether bought sigils reach the company (set by the run manager: a debug run or the tutorial pays nothing into the save). */
+  setSigilShop(fn: () => boolean): void { this.sigilShop = fn; }
+  private sigilShop: () => boolean = () => false;
   /** Buys item `index` (gold for gear, gems for Essence and buffs). False, changing nothing, when it is sold, too dear, or the party is not in the shop. */
   buyShopItem(index: number): boolean {
     if (!this.inShop()) return false;
@@ -702,6 +716,7 @@ export class RunFlow {
     if (!this.cardMode && (it.kind === 'essence' || it.kind === 'rankUp')) return false;
     if (it.currency === 'gold') { this.run.gold -= it.price; this.unsavedGold -= it.price; } else this.gems -= it.price;
     this.shopSold.add(index);
+    if (it.kind === 'sigil') this.sigilEvents.push({ source: 'shop', roll: 0, pick: this.sigilRng.nextDouble() });   // the run manager grants it
     if (it.kind === 'weapon' || it.kind === 'armor') {
       const slot = it.kind === 'weapon' ? GearSlot.Weapon : GearSlot.Armor;
       const suggested = this.run.party[0] ?? '';

@@ -465,7 +465,8 @@ export class RunManager {
       grantSigil(this.meta, id);
       const name = sigilById(id)?.name ?? id;
       const copies = copiesOf(this.meta, id).length;
-      this.lastGearDropText = copies === 1 ? `Sigil found: ${name}! Socket it in the Office` : `Sigil found: ${name} (you have ${copies}): another hero can carry it, or merge it`;
+      const verb = e.source === 'shop' ? 'bought' : 'found';
+      this.lastGearDropText = copies === 1 ? `Sigil ${verb}: ${name}! Socket it in the Office` : `Sigil ${verb}: ${name} (you have ${copies}): another hero can carry it, or merge it`;
       this.lastGearDropTime = this.clock;
       this.sigilsFound.push(id);
       changed = true;
@@ -650,6 +651,7 @@ export class RunManager {
   private applyMetaToFlow(flow: RunFlow = this.flow): void {
     flow.setPermanentGear(this.opts.permanentGear ? this.meta.gearLevels : undefined);
     flow.setGearCapBonus((c, s) => classSocketBonus(this.meta, c, s));
+    flow.setSigilShop(() => this.opts.permanentGear && !this.noPayout());
     flow.setHeroCanGain((h, s, lv) => !this.opts.permanentGear || !this.opts.companyRoster || lv - socketCount(this.meta, h, s) * kSocket.levelCost < bandCap(kDungeonsOpen));
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
     flow.getDeck().locked = lockedEssences(this.meta);

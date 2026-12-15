@@ -623,7 +623,11 @@ export class SigilState {
   lastY = NaN;
   rallyLeft = 0;
   rallyBonus = 0;
+  /** Vanguard's Call holds: no ally between this hero and the nearest enemy (set each tick). */
+  vanguardOn = false;
   rallyMod: ModifierId = kInvalidModifier;
+  /** Vanguard's Call at rank 10: the attack speed modifier while it holds. */
+  vanguardMod: ModifierId = kInvalidModifier;
 }
 
 export class EssState {
@@ -1064,6 +1068,7 @@ export class CombatSim {
     u.lastStandUsed = u.reprisalOn = false;
     u.ess = new EssState();
     if (u.sg.rallyMod !== kInvalidModifier) u.stats.removeModifier(u.sg.rallyMod);   // Last Rally's speed ends with the fight
+    if (u.sg.vanguardMod !== kInvalidModifier) u.stats.removeModifier(u.sg.vanguardMod);   // and Vanguard's Call's
     u.sg = new SigilState();
     u.momentumTarget = kNoUnit;
     for (let i = 0; i < u.passives.length; ++i) u.passives[i] = newPassiveState(u.passives[i].row);
@@ -1176,7 +1181,13 @@ export class CombatSim {
   /** A hero's socketed sigils (Phase 8): replaces what it had. */
   setSigils(id: UnitId, fx: readonly SigilFx[]): void {
     const u = this.getUnit(id);
-    if (u) u.sigils = fx.map((f) => ({ ...f }));
+    if (!u) return;
+    u.sigils = fx.map((f) => ({ ...f }));
+    if (u.sg.vanguardMod !== kInvalidModifier) {   // re-socketed: Vanguard's Call's speed is put back by the next tick if it still applies
+      u.stats.removeModifier(u.sg.vanguardMod);
+      u.sg.vanguardMod = kInvalidModifier;
+      u.sg.vanguardOn = false;
+    }
   }
   /** Autos in flight (drawn by the scene); empty once the fight is over. */
   getProjectiles(): readonly Projectile[] { return this.projectiles; }
@@ -1386,6 +1397,7 @@ export class CombatSim {
     if (this.cardsOn && tgt.cards.has('bonded_fury') && tgt.hp / this.maxHp(tgt) < 0.5) tgt.furyForce = N.furyExtend * this.rk(tgt, 'bonded_fury');
     tgt.hp += effective;
     this.bus.raise('HealApplied', { source: sourceId, target: targetId, effectiveAmount: effective });
+    this.lifeward(tgt, effective);
     return effective;
   }
 
@@ -1998,7 +2010,45 @@ export class CombatSim {
       if (os.top) src.sg.stunPending = os.v2;
     }
     if (src.sg.rallyLeft > 0.0) m *= 1.0 + src.sg.rallyBonus;
+    if (src.sg.vanguardOn) { const vc = this.sig(src, 'VanguardsCall'); if (vc) m *= 1.0 + vc.v; }
     return m;
+  }
+  /** Vanguard's Call: no living ally (hero or summon) nearer the hero's nearest enemy and within half a hex of the line to it. */
+  private vanguardHolds(u: Unit): boolean {
+    let foe: Unit | undefined, best = Infinity;
+    for (const f of this.units) {
+      if (!f.enemy || !f.alive || f.removed) continue;
+      const d = hypot(f.x - u.x, f.y - u.y);
+      if (d < best) { best = d; foe = f; }
+    }
+    if (!foe) return false;
+    const dx = foe.x - u.x, dy = foe.y - u.y, len2 = dx * dx + dy * dy;
+    for (const a of this.units) {
+      if (a === u || a.enemy || !a.alive || a.removed) continue;
+      if (hypot(foe.x - a.x, foe.y - a.y) >= best) continue;
+      const t = len2 > 0.0 ? Math.max(0.0, Math.min(1.0, ((a.x - u.x) * dx + (a.y - u.y) * dy) / len2)) : 0.0;
+      if (hypot(a.x - (u.x + t * dx), a.y - (u.y + t * dy)) <= 0.5 * kHexSpacing) return false;
+    }
+    return true;
+  }
+  /** Lifeward: health this hero was healed also shields its nearest ally (a bigger shield is kept). */
+  private lifeward(t: Unit, healed: number): void {
+    const lw = t.sigils.length > 0 && !t.enemy ? this.sig(t, 'Lifeward') : undefined;
+    if (!lw || healed <= 0.0) return;
+    // Its own shield, not a Priest's: it replaces a smaller shield and takes no owner, so Mercy and Lingering Remedy Essences never see it.
+    let near: Unit | undefined, best = Infinity;
+    for (const a of this.units) {
+      if (a === t || a.enemy || a.summon || !a.alive || a.removed) continue;
+      const d = hypot(a.x - t.x, a.y - t.y);
+      if (d < best) { best = d; near = a; }
+    }
+    if (!near) return;
+    const size = lw.v * healed;
+    if (size <= near.mercyShield) return;   // a bigger shield is kept as it is
+    near.mercyShield = size;
+    near.mercyLeft = lw.v2 * (lw.top ? 2.0 : 1.0);
+    near.mercyOwner = kNoUnit;
+    near.ess.remedyOwner = kNoUnit;
   }
   /** Damage a hero takes: Bulwark Stone (its own and the best adjacent ally's) and Rooted. */
   private sigilIn(tgt: Unit): number {
@@ -2101,6 +2151,15 @@ export class CombatSim {
       if (r.top && u.sg.stillFor >= r.v2) u.slowLeft = 0.0;
     }
     if (u.sg.rallyLeft > 0.0) u.sg.rallyLeft = Math.max(0.0, u.sg.rallyLeft - dt);
+    const vc = this.sig(u, 'VanguardsCall');
+    if (vc) {
+      const on = this.vanguardHolds(u);
+      if (on !== u.sg.vanguardOn && vc.top) {   // rank 10: attack speed while it holds
+        if (u.sg.vanguardMod !== kInvalidModifier) { u.stats.removeModifier(u.sg.vanguardMod); u.sg.vanguardMod = kInvalidModifier; }
+        if (on) u.sg.vanguardMod = u.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, vc.v3, ModSource.Sigil, 0.0);
+      }
+      u.sg.vanguardOn = on;
+    }
   }
   private essShield(t: Unit, fraction: number, seconds: number): void {
     t.mercyShield = Math.max(t.mercyShield, fraction * this.maxHp(t));
@@ -2113,6 +2172,7 @@ export class CombatSim {
     if (eff <= 0.0) return;
     t.hp += eff;
     this.bus.raise('HealApplied', { source: src.id, target: t.id, effectiveAmount: eff });
+    this.lifeward(t, eff);
   }
   private speedUp(t: Unit, fraction: number, seconds: number): void { t.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, fraction, ModSource.Buff, seconds); }
   /** The hero's own ability comes `seconds` closer (never past ready). */

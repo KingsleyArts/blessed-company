@@ -46,6 +46,7 @@ export const kSocket = {
   levelCost: val('SocketLevelCost', 4), perPiece: val('SocketsPerPiece', 1), secondSocketDungeon: val('SecondSocketDungeon', 3),
   roomsPerRank: Math.max(1, val('SigilRoomsPerRank', 20)), maxRank: Math.max(1, val('SigilMaxRank', 10)), rankGrowth: val('SigilRankGrowth', 0.05),
   bossFirstClear: val('SigilBossFirstClear', 1) > 0, bossChance: val('SigilBossChance', 0.25), eliteChance: val('SigilEliteChance', 0.03),
+  shopChance: val('ShopSigilChance', 0.2), shopPrice: val('ShopSigilPrice', 150),
 };
 
 // ---- ranks
@@ -208,7 +209,8 @@ export function pickSigil(m: MetaSave, dungeon: number, pick01: number): string 
   return pool[Math.min(pool.length - 1, Math.floor(pick01 * pool.length))].id;
 }
 /** Whether a cleared room drops a sigil: the first boss clear is sure, later ones and Elites roll. */
-export function sigilDrops(m: MetaSave, source: 'boss' | 'elite', roll01: number): boolean {
+export function sigilDrops(m: MetaSave, source: 'boss' | 'elite' | 'shop', roll01: number): boolean {
+  if (source === 'shop') return true;   // bought
   if (source === 'boss') return (kSocket.bossFirstClear && m.bossKills <= 1) || roll01 < kSocket.bossChance;
   return roll01 < kSocket.eliteChance;
 }
