@@ -595,7 +595,7 @@ export class Unit {
   second = false;
   /** Basic-class Essence state for this fight (reset with the unit's transient state). */
   ess = new EssState();
-  /** Sigils from this hero's class gear sockets (Phase 8, director Dec 14): set between fights by applySigilsToSim. */
+  /** Sigils in this hero's own gear sockets (Phase 8, director Dec 14): set between fights by applySigilsToSim. */
   sigils: SigilFx[] = [];
   /** Per-fight sigil state (reset with the other transient fields). */
   sg = new SigilState();

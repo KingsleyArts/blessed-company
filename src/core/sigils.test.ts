@@ -4,10 +4,10 @@ import { Dummy, Freeze, Place, StepSeconds, data } from './combatTestKit';
 import { upgradeChance } from './gearUpgrade';
 import { makeMeta, metaEquals, parseMeta, serializeMeta } from './metaSave';
 import {
-  addSigilRooms, canOpenSocket, cleanSigilSave, grantSigil, kSigils, kSocket, maxSockets, openSocket, pickSigil, pieceCap, rankFactor, setSocket, sigilById, sigilDrops,
-  sigilFx, sigilRank, sigilText, sigilsOf, socketCapBonus, socketKey,
+  addSigilRooms, canOpenSocket, classSocketBonus, cleanSigilSave, grantSigil, heroGearLevel, kSigils, kSocket, maxSockets, openSocket, pickSigil, rankFactor,
+  setSocket, sigilById, sigilDrops, sigilFx, sigilRank, sigilText, sigilsOf, socketKey, trackCap,
 } from './sigils';
-import { StatId } from './statResolver';
+import { ModSource, StatId } from './statResolver';
 import { GearSlot } from './temple';
 
 const fx = (id: string, rank = 1): SigilFx => sigilFx(sigilById(id)!, rank);
@@ -37,69 +37,83 @@ describe('sigil data and ranks (director Dec 14)', () => {
   });
 });
 
-describe('sockets', () => {
-  it('open only at the cap, cost 4 levels and raise the cap by 4; one per piece in dungeon 1', () => {
+describe('sockets (per hero; the gear level is the class\'s, director Dec 14)', () => {
+  it('open at the cap on one hero only: that hero counts 4 levels less, the class may climb 4 higher, other heroes keep the cap', () => {
     const m = makeMeta();
-    m.gearLevels.set('BasicFighter.Weapon', 19);
-    expect(canOpenSocket(m, 'ftr_01', GearSlot.Weapon)).toBe(false);
-    m.gearLevels.set('BasicFighter.Weapon', 20);
-    expect(openSocket(m, 'ftr_01', GearSlot.Weapon)).toBe(true);
-    expect(m.gearLevels.get('BasicFighter.Weapon')).toBe(16);
-    expect(pieceCap(m, 'BasicFighter', GearSlot.Weapon)).toBe(24);
-    expect(socketCapBonus(m, 'ftr_02', GearSlot.Weapon)).toBe(4);   // every Fighter shares the piece
+    m.gearLevels.set('BasicRogue.Weapon', 19);
+    expect(canOpenSocket(m, 'rog_01', GearSlot.Weapon)).toBe(false);
+    m.gearLevels.set('BasicRogue.Weapon', 20);
+    expect(openSocket(m, 'rog_01', GearSlot.Weapon)).toBe(true);
+    expect(m.gearLevels.get('BasicRogue.Weapon')).toBe(20);   // the class level is untouched
+    expect(heroGearLevel(m, 'rog_01', GearSlot.Weapon, 20)).toBe(16);
+    expect(heroGearLevel(m, 'rog_02', GearSlot.Weapon, 20)).toBe(20);
+    expect(trackCap(m, 'rog_02', GearSlot.Weapon)).toBe(24);
+    expect(trackCap(m, 'ftr_01', GearSlot.Weapon)).toBe(20);
+    expect(heroGearLevel(m, 'rog_01', GearSlot.Weapon, 24)).toBe(20);   // climbed back
+    expect(heroGearLevel(m, 'rog_02', GearSlot.Weapon, 24)).toBe(20);   // no higher than the band
+    expect(canOpenSocket(m, 'rog_02', GearSlot.Weapon)).toBe(true);
     expect(maxSockets()).toBe(1);
-    m.gearLevels.set('BasicFighter.Weapon', 24);
-    expect(canOpenSocket(m, 'ftr_01', GearSlot.Weapon)).toBe(false);
+    m.gearLevels.set('BasicRogue.Weapon', 24);
+    expect(canOpenSocket(m, 'rog_01', GearSlot.Weapon)).toBe(false);
     expect(maxSockets(3)).toBe(2);
+    expect(classSocketBonus(m, 'rog_03', GearSlot.Weapon)).toBe(4);
     // the climb back: the sure range and the cap move up with the socket
-    expect(upgradeChance(16, 10, undefined, 1, 4)).toBe(1);
+    expect(upgradeChance(20, 10, undefined, 1, 4)).toBe(1);
     expect(upgradeChance(23, 10, undefined, 1, 4)).toBeGreaterThan(0);
     expect(upgradeChance(24, 10, undefined, 1, 4)).toBe(0);
   });
 
-  it('hold owned sigils of their own kind; moving one is free and empties its old socket', () => {
+  it('two heroes of one class carry different sigils; moving one is free and empties its old socket', () => {
     const m = makeMeta();
-    for (const c of ['BasicFighter', 'BasicHealer']) { m.gearLevels.set(`${c}.Weapon`, 20); openSocket(m, c, GearSlot.Weapon); }
-    const a = socketKey('BasicFighter', GearSlot.Weapon, 1), b = socketKey('BasicHealer', GearSlot.Weapon, 1);
+    m.gearLevels.set('BasicRogue.Weapon', 20);
+    openSocket(m, 'rog_01', GearSlot.Weapon);
+    openSocket(m, 'rog_02', GearSlot.Weapon);
+    const a = socketKey('rog_01', GearSlot.Weapon, 1), b = socketKey('rog_02', GearSlot.Weapon, 1);
     expect(setSocket(m, a, 'SeveringEdge')).toBe(false);   // not owned
-    grantSigil(m, 'SeveringEdge');
-    grantSigil(m, 'BulwarkStone');
+    for (const id of ['SeveringEdge', 'ChainSpark', 'BulwarkStone']) grantSigil(m, id);
     expect(setSocket(m, a, 'BulwarkStone')).toBe(false);   // armor sigil in a weapon socket
     expect(setSocket(m, a, 'SeveringEdge')).toBe(true);
-    expect(sigilsOf(m, 'ftr_03').map((x) => x.row.id)).toEqual(['SeveringEdge']);
+    expect(setSocket(m, b, 'ChainSpark')).toBe(true);
+    expect(sigilsOf(m, 'rog_01').map((x) => x.row.id)).toEqual(['SeveringEdge']);
+    expect(sigilsOf(m, 'rog_02').map((x) => x.row.id)).toEqual(['ChainSpark']);
+    expect(sigilsOf(m, 'rog_03')).toEqual([]);
+    addSigilRooms(m, ['rog_01', 'rog_01', 'ftr_01'], 5);
+    expect(m.sigils.get('SeveringEdge')).toBe(5);
+    expect(m.sigils.get('ChainSpark')).toBe(0);
     expect(setSocket(m, b, 'SeveringEdge')).toBe(true);
     expect(m.sockets.get(a)).toBe('');
-    addSigilRooms(m, ['hlr_01', 'hlr_02', 'ftr_01'], 5);   // two Healers: counted once
-    expect(m.sigils.get('SeveringEdge')).toBe(5);
   });
 
   it('save and load keep sigils, sockets and boss clears', () => {
     const m = makeMeta();
     m.gearLevels.set('BasicRogue.Armor', 20);
-    openSocket(m, 'BasicRogue', GearSlot.Armor);
+    openSocket(m, 'rog_01', GearSlot.Armor);
     grantSigil(m, 'Rooted');
     m.sigils.set('Rooted', 33);
-    setSocket(m, socketKey('BasicRogue', GearSlot.Armor, 1), 'Rooted');
+    setSocket(m, socketKey('rog_01', GearSlot.Armor, 1), 'Rooted');
     m.gearLevels.set('BasicCaster.Weapon', 20);
-    openSocket(m, 'BasicCaster', GearSlot.Weapon);
+    openSocket(m, 'cst_01', GearSlot.Weapon);
     m.bossKills = 3;
     const back = parseMeta(serializeMeta(m));
     expect(back.ok).toBe(true);
     expect(metaEquals(back.meta, m)).toBe(true);
-    expect(back.meta.sockets.get(socketKey('BasicCaster', GearSlot.Weapon, 1))).toBe('');
+    expect(back.meta.sockets.get(socketKey('cst_01', GearSlot.Weapon, 1))).toBe('');
   });
 
-  it('a loaded save is repaired: unknown sigils, wrong-kind or doubled sigils and extra sockets', () => {
+  it('a loaded save is repaired: unknown sigils, wrong-kind or doubled sigils, extra sockets and class-keyed sockets', () => {
     const m = makeMeta();
     m.sigils.set('Gone', 5);
     m.sigils.set('Rooted', 0);
-    m.sockets.set('BasicFighter.Weapon.1', 'Rooted');   // armor sigil in a weapon socket
-    m.sockets.set('BasicFighter.Armor.1', 'Rooted');
-    m.sockets.set('BasicHealer.Armor.1', 'Rooted');   // the same sigil twice
-    m.sockets.set('BasicHealer.Armor.2', '');   // past one socket a piece
+    m.sockets.set('rog_01.Weapon.1', 'Rooted');   // armor sigil in a weapon socket
+    m.sockets.set('rog_01.Armor.1', 'Rooted');
+    m.sockets.set('rog_02.Armor.1', 'Rooted');   // the same sigil twice
+    m.sockets.set('rog_02.Armor.2', '');   // past one socket a piece
+    m.sockets.set('BasicFighter.Weapon.1', '');   // the first layout keyed sockets by class (and took 4 class levels)
+    m.gearLevels.set('BasicFighter.Weapon', 16);
     expect(cleanSigilSave(m)).toBe(true);
     expect(m.sigils.has('Gone')).toBe(false);
-    expect([...m.sockets].sort()).toEqual([['BasicFighter.Armor.1', 'Rooted'], ['BasicFighter.Weapon.1', ''], ['BasicHealer.Armor.1', '']]);
+    expect(m.gearLevels.get('BasicFighter.Weapon')).toBe(20);
+    expect([...m.sockets].sort()).toEqual([['rog_01.Armor.1', 'Rooted'], ['rog_01.Weapon.1', ''], ['rog_02.Armor.1', '']]);
     expect(cleanSigilSave(m)).toBe(false);
   });
 });
@@ -196,5 +210,45 @@ describe('sigil effects in combat', () => {
     s.debugKill(ally);
     expect(u.sg.rallyLeft).toBeCloseTo(6, 5);
     expect(s.dealDamage(w, e, 1, 0, 100)).toBeGreaterThan(0);
+  });
+});
+
+describe('in the live game', () => {
+  it('two Rogues share the class level but carry their own sockets, sigils and piece level', async () => {
+    const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
+    const store = new MemoryMetaStore();
+    const m0 = makeMeta();
+    m0.recruits = ['rog_01', 'rog_02'];
+    m0.gearLevels.set('BasicRogue.Weapon', 20);
+    for (const id of ['SeveringEdge', 'ChainSpark']) grantSigil(m0, id);
+    openSocket(m0, 'rog_01', GearSlot.Weapon);
+    setSocket(m0, socketKey('rog_01', GearSlot.Weapon, 1), 'SeveringEdge');
+    store.save(serializeMeta(m0));
+    const rm = new RunManager(data, store, liveRunManagerOptions(1.1));
+    rm.skipTraining();
+    rm.setParty(['rog_01', 'rog_02', 'hlr_01']);
+    rm.startNewRun(5);
+    const sim = rm.getSim()!;
+    const u = (id: string) => sim.getUnits().find((x) => x.name === id)!;
+    expect(u('rog_01').sigils.map((f) => f.id)).toEqual(['SeveringEdge']);
+    expect(u('rog_02').sigils).toEqual([]);
+    const gear = (id: string): number => {   // the gear's own Damage modifier: the stat with only it, over the bare base
+      const only = u(id).stats.clone();
+      const bare = u(id).stats.clone();
+      bare.removeBySource(ModSource.Gear);
+      for (let src = 0; src <= ModSource.Sigil; ++src) if (src !== ModSource.Gear) only.removeBySource(src);
+      return only.get(StatId.Damage) / bare.getBase(StatId.Damage);
+    };
+    expect(gear('rog_01')).toBeCloseTo(1.8, 5);   // +80%: 16 levels
+    expect(gear('rog_02')).toBeCloseTo(2.0, 5);   // +100%: 20 levels
+    // the in-run panel shows each hero's own piece; only the socketed Rogue can still gain from a class level
+    expect(rm.gearSlotLevel('rog_01', GearSlot.Weapon)).toBe(16);
+    expect(rm.gearSlotLevel('rog_02', GearSlot.Weapon)).toBe(20);
+    expect(rm.gearUpgradeChance('rog_01', GearSlot.Weapon)).toBeGreaterThan(0);
+    expect(rm.gearUpgradeChance('rog_02', GearSlot.Weapon)).toBe(0);
+    const flow = rm.getFlow() as unknown as { pendingGear: unknown[] };
+    flow.pendingGear.push({ slot: GearSlot.Weapon, suggested: 'rog_02' });
+    expect(rm.assignPendingGear('rog_02')).toBe(false);   // at its cap while rog_01 can gain
+    expect(rm.assignPendingGear('rog_01')).toBe(true);
   });
 });

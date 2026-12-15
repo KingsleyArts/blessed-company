@@ -1,8 +1,9 @@
 // Sockets and Sigils (Phase 8, director Dec 14; reports/plans/gear-and-sockets-draft.md sections 4 and 5).
-// A class's weapon or armor at its dungeon cap can open a socket: the piece loses SocketLevelCost levels and its cap rises by the same.
-// A socket holds one sigil: a permanent passive effect for every hero of that class. Sigils gain ranks from rooms cleared while socketed;
+// Gear levels are shared by the class; each hero's own weapon or armor at the cap can open a socket (its piece then counts
+// SocketLevelCost levels less, and the class may climb that much higher). A socket holds one sigil: a permanent passive effect for that hero. Sigils gain ranks from rooms cleared while socketed;
 // the second effect opens at the top rank. Values in data/SigilData.csv and data/GearProgressionData.csv.
 import { GearProgressionData, SigilData } from '../data/generated';
+import { kBasicClassIds } from './characters';
 import { bandCap, kDungeonsOpen } from './gearUpgrade';
 import type { CombatSim, SigilFx } from './combatSim';
 import type { MetaSave } from './metaSave';
@@ -47,37 +48,53 @@ export function sigilText(s: SigilRow, rank: number): string {
   return s.text.replace('{v}', show(s.value * f)).replace('{v2}', show(scaled2)).replace('{v3}', show(s.value3));
 }
 
-// ---- sockets
+// ---- sockets (per hero, director Dec 14): the gear LEVEL is the class's, shared; each hero has its own pieces, sockets and sigils.
+// A hero's piece counts SocketLevelCost levels less per socket it has opened, never past the band cap; the class's track may climb
+// SocketLevelCost higher for each socket the most-socketed hero of that class has in that slot, so a socketed hero climbs back.
 /** How many sockets a piece may have in this build (a second from SecondSocketDungeon). */
 export const maxSockets = (dungeonsOpen = kDungeonsOpen): number => kSocket.perPiece + (dungeonsOpen >= kSocket.secondSocketDungeon ? 1 : 0);
-export const socketKey = (owner: string, slot: GearSlot, n: number): string => `${gearOwner(owner)}.${gearSlotName(slot)}.${n}`;
-export function socketCount(m: MetaSave, owner: string, slot: GearSlot): number {
-  let n = 0;
-  while (m.sockets.has(socketKey(owner, slot, n + 1))) ++n;
-  return n;
-}
-/** Levels a piece's cap gains from its open sockets. */
-export const socketCapBonus = (m: MetaSave, owner: string, slot: GearSlot): number => socketCount(m, owner, slot) * kSocket.levelCost;
-/** The piece's cap: the dungeons' band plus what its sockets added. */
-export const pieceCap = (m: MetaSave, owner: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): number => bandCap(dungeonsOpen) + socketCapBonus(m, owner, slot);
-export function canOpenSocket(m: MetaSave, owner: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): boolean {
-  const level = m.gearLevels.get(gearKey(owner, slot)) ?? 0;
-  return socketCount(m, owner, slot) < maxSockets(dungeonsOpen) && level >= pieceCap(m, owner, slot, dungeonsOpen);
-}
-/** Opens a socket on a capped piece: it loses SocketLevelCost levels and its cap rises by the same. */
-export function openSocket(m: MetaSave, owner: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): boolean {
-  if (!canOpenSocket(m, owner, slot, dungeonsOpen)) return false;
-  const key = gearKey(owner, slot);
-  m.gearLevels.set(key, Math.max(0, (m.gearLevels.get(key) ?? 0) - kSocket.levelCost));
-  m.sockets.set(socketKey(owner, slot, socketCount(m, owner, slot) + 1), '');
-  return true;
-}
-/** The socket a sigil sits in, if any. */
-export const socketOf = (m: MetaSave, id: string): string | undefined => [...m.sockets].find(([, v]) => v === id)?.[0];
+export const socketKey = (hero: string, slot: GearSlot, n: number): string => `${hero}.${gearSlotName(slot)}.${n}`;
 const slotOfSocket = (key: string): GearSlot | undefined => {
   const parts = key.split('.');
   return parts.length < 3 ? undefined : parts[parts.length - 2] === 'Armor' ? GearSlot.Armor : parts[parts.length - 2] === 'Weapon' ? GearSlot.Weapon : undefined;
 };
+const heroOfSocket = (key: string): string => key.split('.').slice(0, -2).join('.');
+export function socketCount(m: MetaSave, hero: string, slot: GearSlot): number {
+  let n = 0;
+  while (m.sockets.has(socketKey(hero, slot, n + 1))) ++n;
+  return n;
+}
+/** Levels the class's track may climb past the band cap: SocketLevelCost per socket of its most-socketed hero in that slot. */
+export function classSocketBonus(m: MetaSave, owner: string, slot: GearSlot): number {
+  if (m.sockets.size === 0) return 0;
+  const cls = gearOwner(owner);
+  let most = 0;
+  for (const key of m.sockets.keys()) {
+    if (slotOfSocket(key) !== slot || gearOwner(heroOfSocket(key)) !== cls) continue;
+    most = Math.max(most, Number(key.split('.').pop()) || 0);
+  }
+  return most * kSocket.levelCost;
+}
+/** The class track's cap for a slot: the dungeons' band plus what its heroes' sockets added. */
+export const trackCap = (m: MetaSave, owner: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): number => bandCap(dungeonsOpen) + classSocketBonus(m, owner, slot);
+/** A hero's own piece level: the class level less what this hero's sockets cost, no higher than the band cap. */
+export function heroGearLevel(m: MetaSave, hero: string, slot: GearSlot, classLevel: number, dungeonsOpen = kDungeonsOpen): number {
+  const cap = bandCap(dungeonsOpen);
+  const lv = Math.max(0, classLevel - socketCount(m, hero, slot) * kSocket.levelCost);
+  return Number.isFinite(cap) ? Math.min(cap, lv) : lv;
+}
+export function canOpenSocket(m: MetaSave, hero: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): boolean {
+  const classLevel = m.gearLevels.get(gearKey(hero, slot)) ?? 0;
+  return socketCount(m, hero, slot) < maxSockets(dungeonsOpen) && classLevel - socketCount(m, hero, slot) * kSocket.levelCost >= bandCap(dungeonsOpen);
+}
+/** Opens a socket on a hero's piece at the cap. The class level is untouched; this hero's piece counts SocketLevelCost less from now. */
+export function openSocket(m: MetaSave, hero: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): boolean {
+  if (!canOpenSocket(m, hero, slot, dungeonsOpen)) return false;
+  m.sockets.set(socketKey(hero, slot, socketCount(m, hero, slot) + 1), '');
+  return true;
+}
+/** The socket a sigil sits in, if any. */
+export const socketOf = (m: MetaSave, id: string): string | undefined => [...m.sockets].find(([, v]) => v === id)?.[0];
 /** Puts an owned sigil in an open socket of its slot type, taking it out of wherever it was (moving is free). '' empties the socket. */
 export function setSocket(m: MetaSave, key: string, id: string): boolean {
   if (!m.sockets.has(key)) return false;
@@ -89,31 +106,34 @@ export function setSocket(m: MetaSave, key: string, id: string): boolean {
   m.sockets.set(key, id);
   return true;
 }
-/** The sigils a class uses, with their ranks: what its weapon and armor sockets hold. */
-export function sigilsOf(m: MetaSave, owner: string): { row: SigilRow; rank: number }[] {
+/** The sigils a hero carries, with their ranks: what its own weapon and armor sockets hold. */
+export function sigilsOf(m: MetaSave, hero: string): { row: SigilRow; rank: number }[] {
   const out: { row: SigilRow; rank: number }[] = [];
   for (const slot of [GearSlot.Weapon, GearSlot.Armor]) {
-    for (let n = 1; n <= socketCount(m, owner, slot); ++n) {
-      const id = m.sockets.get(socketKey(owner, slot, n)) ?? '';
+    for (let n = 1; n <= socketCount(m, hero, slot); ++n) {
+      const id = m.sockets.get(socketKey(hero, slot, n)) ?? '';
       const row = id === '' ? undefined : sigilById(id);
       if (row && row.slot === slot && m.sigils.has(id)) out.push({ row, rank: sigilRank(m.sigils.get(id) ?? 0) });
     }
   }
   return out;
 }
-
 /** Repairs a loaded save: unknown sigils are dropped; a socket holding an unowned, wrong-kind or already-socketed sigil is emptied;
- *  sockets past what a piece may have, or not numbered from 1, are closed. Returns true when anything changed. */
+ *  sockets past what a piece may have, not numbered from 1, or keyed by class (the first Dec 14 layout) are closed. True when anything changed. */
 export function cleanSigilSave(m: MetaSave, dungeonsOpen = kDungeonsOpen): boolean {
   let changed = false;
   for (const id of [...m.sigils.keys()]) if (!sigilById(id)) { m.sigils.delete(id); changed = true; }
   const used = new Set<string>();
   for (const key of [...m.sockets.keys()].sort()) {
-    const parts = key.split('.');
-    const n = Number(parts[parts.length - 1]);
+    const n = Number(key.split('.').pop());
     const slot = slotOfSocket(key);
-    const owner = parts.slice(0, -2).join('.');
-    if (slot === undefined || !Number.isInteger(n) || n < 1 || n > maxSockets(dungeonsOpen) || (n > 1 && !m.sockets.has(socketKey(owner, slot, n - 1)))) {
+    const hero = heroOfSocket(key);
+    if (slot !== undefined && kBasicClassIds.includes(hero)) {   // the first Dec 14 layout keyed sockets by class and took 4 class levels: give them back
+      const g = gearKey(hero, slot);
+      if (m.gearLevels.has(g)) m.gearLevels.set(g, Math.min(bandCap(dungeonsOpen), (m.gearLevels.get(g) ?? 0) + kSocket.levelCost));
+      m.sockets.delete(key); changed = true; continue;
+    }
+    if (slot === undefined || !Number.isInteger(n) || n < 1 || n > maxSockets(dungeonsOpen) || (n > 1 && !m.sockets.has(socketKey(hero, slot, n - 1)))) {
       m.sockets.delete(key); changed = true; continue;
     }
     const id = m.sockets.get(key) ?? '';
@@ -145,16 +165,10 @@ export function sigilDrops(m: MetaSave, source: 'boss' | 'elite', roll01: number
   if (source === 'boss') return (kSocket.bossFirstClear && m.bossKills <= 1) || roll01 < kSocket.bossChance;
   return roll01 < kSocket.eliteChance;
 }
-/** Rooms cleared count toward every socketed sigil of the classes that took part. */
-export function addSigilRooms(m: MetaSave, owners: readonly string[], rooms: number): void {
+/** Rooms cleared count toward every socketed sigil of the heroes that took part (a sigil sits in one socket, so it counts once). */
+export function addSigilRooms(m: MetaSave, heroes: readonly string[], rooms: number): void {
   if (rooms <= 0) return;
-  const seen = new Set<string>();
-  for (const o of owners) {
-    const g = gearOwner(o);
-    if (seen.has(g)) continue;
-    seen.add(g);
-    for (const { row } of sigilsOf(m, g)) m.sigils.set(row.id, (m.sigils.get(row.id) ?? 0) + rooms);
-  }
+  for (const h of new Set(heroes)) for (const { row } of sigilsOf(m, h)) m.sigils.set(row.id, (m.sigils.get(row.id) ?? 0) + rooms);
 }
 
 /** The rank-scaled values a sigil puts on a hero. */
@@ -162,7 +176,7 @@ export function sigilFx(row: SigilRow, rank: number): SigilFx {
   const f = rankFactor(rank);
   return { id: row.id, v: row.value * f, v2: row.id === 'BulwarkStone' ? row.value2 * f : row.value2, v3: row.value3, top: rank >= kSocket.maxRank };
 }
-/** Gives every hero in the sim its class's socketed sigils. Idempotent. */
+/** Gives every hero in the sim the sigils in its own sockets. Idempotent. */
 export function applySigilsToSim(sim: CombatSim, m: MetaSave): void {
   for (const u of sim.getUnits()) {
     if (u.enemy || u.summon) continue;

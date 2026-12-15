@@ -122,12 +122,14 @@ export class LiveSoakSession {
     };
   }
 
-  /** Between runs: open every socket the gear allows, then fill empty sockets with the highest-rank free sigil of the right kind. */
+  /** Between runs: the party's heroes open every socket their gear allows, then empty sockets in the party take the highest-rank
+   *  free sigil of the right kind (sockets are each hero's own, director Dec 14). */
   private equipSigils(): void {
     const rm = this.rm;
-    for (const it of rm.getTempleSnapshot().items) if (it.id.startsWith('OpenSocket:') && it.canBuy) rm.templeBuy(it.id);
+    const party = new Set(rm.autoParty());
+    for (const it of rm.getTempleSnapshot().items) if (it.id.startsWith('OpenSocket:') && it.canBuy && party.has(it.id.split(':')[1])) rm.templeBuy(it.id);
     const m = rm.getMeta();
-    for (const [key, id] of [...m.sockets].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    for (const [key, id] of [...m.sockets].filter(([k]) => party.has(k.split('.')[0])).sort(([a], [b]) => (a < b ? -1 : 1))) {
       if (id !== '') continue;
       const slot = key.split('.').slice(-2, -1)[0] === 'Armor' ? GearSlot.Armor : GearSlot.Weapon;
       const free = kSigils.filter((s) => s.slot === slot && m.sigils.has(s.id) && socketOf(m, s.id) === undefined)

@@ -251,6 +251,7 @@ export class RunFlow {
   private sigilEvents: SigilEvent[] = [];
   /** Levels a class piece's open sockets add to its cap (set by the run manager; Phase 8). */
   private capBonus: (className: string, slot: GearSlot) => number = () => 0;
+  private heroCanGain: (hero: string, slot: GearSlot, classLevel: number) => boolean = () => true;
   /** Roguelite cards (branch roguelite-cards): off by default; the live game turns it on. */
   private cardMode = false;
   private deck = new CardDeck();
@@ -744,6 +745,8 @@ export class RunFlow {
   /** Permanent gear mode: pass the meta's gear level map (mutated on a successful upgrade) or undefined for the old temporary dungeon levels. */
   setPermanentGear(levels: Map<string, number> | undefined): void { this.permGear = levels; }
   setGearCapBonus(fn: (className: string, slot: GearSlot) => number): void { this.capBonus = fn; }
+  /** Whether a hero's own piece still gains from one more class level (sockets are each hero's own; set by the run manager). */
+  setHeroCanGain(fn: (hero: string, slot: GearSlot, classLevel: number) => boolean): void { this.heroCanGain = fn; }
   consumeSigilEvents(): SigilEvent[] { const e = this.sigilEvents; this.sigilEvents = []; return e; }
   /** Rooms cleared this run so far. */
   roomsClearedNow(): number { return this.roomsCleared; }
@@ -752,7 +755,10 @@ export class RunFlow {
   permanentLevel(className: string, slot: GearSlot): number { return Math.max(0, this.permGear?.get(gearKey(className, slot)) ?? 0); }
   /** Chance an upgrade to this slot lands on the floor the party is on (1 outside permanent mode). */
   upgradeChanceFor(className: string, slot: GearSlot): number {
-    return this.permGear ? upgradeChance(this.permanentLevel(className, slot), this.run.floorNumber, kDefaultGearUpgrade, this.dungeon, this.capBonus(className, slot)) : 1;
+    if (!this.permGear) return 1;
+    const level = this.permanentLevel(className, slot);
+    if (!this.heroCanGain(className, slot, level)) return 0;   // this hero's own piece is at the cap: a level past it would only help others
+    return upgradeChance(level, this.run.floorNumber, kDefaultGearUpgrade, this.dungeon, this.capBonus(className, slot));
   }
   getPendingGear(): readonly PendingGear[] { return this.pendingGear; }
   /** Gives the pending piece `index` to `className` (a hero in the party). Returns false, changing nothing, for a bad index or hero. */
@@ -762,7 +768,7 @@ export class RunFlow {
     if (!p) return false;
     if (p.party) {   // the boss reward: every class in the party, each on its own chance (fallen heroes too)
       this.pendingGear.splice(index, 1);
-      for (const c of this.partyGearOwners()) this.applyGear(c, p.slot);
+      for (const c of this.partyGearOwners(p.slot)) this.applyGear(c, p.slot);
       return true;
     }
     if (!this.run.party.includes(className)) return false;
@@ -935,13 +941,18 @@ export class RunFlow {
     const party = boss && this.permGear !== undefined;
     if (this.permGear && this.run.party.every((c) => this.upgradeChanceFor(c, slot) <= 0)) return;   // every class at the cap: nothing to find
     if (this.gearChoice) this.pendingGear.push({ slot, suggested: className, ...(party ? { party: true } : {}) });
-    else if (party) for (const c of this.partyGearOwners()) this.applyGear(c, slot);
+    else if (party) for (const c of this.partyGearOwners(slot)) this.applyGear(c, slot);
     else this.applyGear(className, slot);
   }
   /** One party member per gear owner (two heroes of a class share its gear, director Dec 14), in party order. */
-  private partyGearOwners(): string[] {
-    const seen = new Set<string>();
-    return this.run.party.filter((c) => { const o = gearOwner(c); if (seen.has(o)) return false; seen.add(o); return true; });
+  /** For each class in the party, the hero whose chance is best for this slot (a socketed hero may still gain where its classmate cannot). */
+  private partyGearOwners(slot: GearSlot = GearSlot.Weapon): string[] {
+    const best = new Map<string, string>();
+    for (const c of this.run.party) {
+      const o = gearOwner(c), cur = best.get(o);
+      if (cur === undefined || this.upgradeChanceFor(c, slot) > this.upgradeChanceFor(cur, slot)) best.set(o, c);
+    }
+    return this.run.party.filter((c) => best.get(gearOwner(c)) === c);
   }
   private applyGear(className: string, slot: GearSlot, sure = false): void {
     const key = gearKey(className, slot);

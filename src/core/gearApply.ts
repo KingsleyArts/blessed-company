@@ -14,8 +14,9 @@ export function gearLevel(meta: MetaSave, dungeon: ReadonlyMap<string, number>, 
 }
 
 /** Returns the number of party units updated. */
+/** `heroLevel`: turns the shared (class) level into this hero's own piece level (sockets, Phase 8); default: unchanged. */
 export function applyGearToSim(sim: CombatSim, meta: MetaSave, dungeon: ReadonlyMap<string, number>,
-  cfg: TempleConfig = defaultTempleConfig()): number {
+  cfg: TempleConfig = defaultTempleConfig(), heroLevel: (name: string, slot: GearSlot, level: number) => number = (_n, _s, lv) => lv): number {
   let n = 0;
   const units = sim.getUnits();
   const count = units.length;
@@ -26,8 +27,8 @@ export function applyGearToSim(sim: CombatSim, meta: MetaSave, dungeon: Readonly
     if (!u) continue;
     const before = sim.maxHp(u);
     u.stats.removeBySource(ModSource.Gear);
-    const w = gearLevel(meta, dungeon, u.name, GearSlot.Weapon);
-    const a = gearLevel(meta, dungeon, u.name, GearSlot.Armor);
+    const w = heroLevel(u.name, GearSlot.Weapon, gearLevel(meta, dungeon, u.name, GearSlot.Weapon));
+    const a = heroLevel(u.name, GearSlot.Armor, gearLevel(meta, dungeon, u.name, GearSlot.Armor));
     if (w > 0) u.stats.addModifier(StatId.Damage, ModKind.Percent, w * cfg.gearBonusPerLevel, ModSource.Gear);
     if (a > 0) u.stats.addModifier(StatId.Health, ModKind.Percent, a * cfg.gearBonusPerLevel, ModSource.Gear);
     const after = sim.maxHp(u);

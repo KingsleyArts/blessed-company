@@ -8,7 +8,7 @@ MinChance,0.05,The chance never falls below this until the piece reaches the cap
 SocketLevelCost,4,"Opening a socket takes this many levels off the piece, and its cap rises by the same. Director Dec 14."
 SocketsPerPiece,1,"Sockets a piece can open before SecondSocketDungeon. Director Dec 14."
 SecondSocketDungeon,3,"From this dungeon a piece can open a second socket. Director Dec 14."
-SigilRoomsPerRank,20,"DRAFT: rooms cleared while socketed for a sigil to gain a rank (rank 10 after about 180 rooms, 4 to 5 deep runs)."
+SigilRoomsPerRank,40,"Director Dec 14 (was 20): rooms cleared while socketed for a sigil to gain a rank (rank 10 after 360 rooms, about 7 deep runs)."
 SigilMaxRank,10,"DRAFT: the highest rank; the second effect opens at this rank."
 SigilRankGrowth,0.05,"DRAFT: each rank past 1 adds this share of the rank-1 value (rank 10 = +45%)."
 SigilBossFirstClear,1,"A sigil is sure on the company's first clear of the dungeon boss. Director Dec 14."

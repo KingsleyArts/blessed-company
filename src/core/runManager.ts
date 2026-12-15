@@ -38,11 +38,11 @@ import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, fallenHeroes, partyHpFraction, recoveryRoom } from './runSim';
 import { ModKind, ModSource } from './statResolver';
-import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, migrateGearToClasses, statUnlocked, type TempleConfig } from './temple';
+import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearKey, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, migrateGearToClasses, statUnlocked, type TempleConfig } from './temple';
 import { bandCap, kDefaultGearUpgrade, kDungeonsOpen } from './gearUpgrade';
 import {
-  addSigilRooms, applySigilsToSim, canOpenSocket, cleanSigilSave, grantSigil, kSigils, kSocket, openSocket, pickSigil, pieceCap, roomsToNextRank, setSocket,
-  sigilById, sigilDrops, sigilRank, sigilText, socketCapBonus, socketCount, socketKey, socketOf,
+  addSigilRooms, applySigilsToSim, canOpenSocket, classSocketBonus, cleanSigilSave, grantSigil, heroGearLevel, kSigils, kSocket, openSocket, pickSigil, roomsToNextRank, setSocket,
+  sigilById, sigilDrops, sigilRank, sigilText, socketCount, socketKey, socketOf, trackCap,
 } from './sigils';
 
 const mapsSame = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
@@ -471,28 +471,34 @@ export class RunManager {
     }
     return changed;
   }
-  /** Equipment tab (Phase 8): column 5 = sockets (open one, or tap to change its sigil), column 6 = the sigil collection. */
+  /** Equipment tab (Phase 8): column 5 = each hero's sockets (open one at the cap, or tap to change its sigil), column 6 = the sigil
+   *  collection. Gear levels are the class's; sockets and sigils are each hero's own (director Dec 14), heroes in the party first. */
   private socketItems(m: MetaSave, items: TempleItem[]): void {
-    for (const cls of kBasicClassIds) {
+    const owned = ownedHeroes(m);
+    const heroes = [...owned.filter((h) => m.activeParty.includes(h)), ...owned.filter((h) => !m.activeParty.includes(h))];
+    for (const hero of heroes) {
       for (const slot of [GearSlot.Weapon, GearSlot.Armor]) {
-        const piece = `${basicClassLabel(cls)} ${slot === GearSlot.Weapon ? 'weapon' : 'armor'}`;
-        const n = socketCount(m, cls, slot);
+        const kind = slot === GearSlot.Weapon ? 'weapon' : 'armor';
+        const piece = `${heroLabel(hero)}'s ${kind}`;
+        const classLevel = m.gearLevels.get(gearKey(hero, slot)) ?? 0;
+        const own = heroGearLevel(m, hero, slot, classLevel);
+        const n = socketCount(m, hero, slot);
         for (let i = 1; i <= n; ++i) {
-          const key = socketKey(cls, slot, i);
+          const key = socketKey(hero, slot, i);
           const id = m.sockets.get(key) ?? '';
           const row = id === '' ? undefined : sigilById(id);
           const anyOwned = kSigils.some((x) => x.slot === slot && m.sigils.has(x.id));
           items.push({
             column: 5, id: `Socket:${key}`, label: `${piece}${n > 1 ? ` ${i}` : ''}: ${row ? row.name : 'empty socket'}`,
-            detail: row ? sigilText(row, sigilRank(m.sigils.get(id) ?? 0)) : anyOwned ? 'Tap to place a sigil' : `No ${slot === GearSlot.Weapon ? 'weapon' : 'armor'} sigil yet: bosses and Elites drop them`,
+            detail: `${row ? sigilText(row, sigilRank(m.sigils.get(id) ?? 0)) : anyOwned ? 'Tap to place a sigil.' : `No ${kind} sigil yet: bosses and Elites drop them.`} ` +
+              `This ${kind} is at ${own} levels (the ${basicClassLabel(characterClass(hero)) || 'class'} has ${classLevel}).`,
             level: 0, maxLevel: 0, cost: 0, maxed: false, canBuy: anyOwned, action: anyOwned ? 'Change' : '',
           });
         }
-        if (canOpenSocket(m, cls, slot)) {   // shown only for a piece at its cap (the gear card already shows how far each piece has to go)
-          const cap = pieceCap(m, cls, slot);
+        if (canOpenSocket(m, hero, slot)) {
           items.push({
-            column: 5, id: `OpenSocket:${cls}:${slot}`, label: `Open a socket: ${piece}`,
-            detail: `Takes ${kSocket.levelCost} levels; the cap rises to ${cap + kSocket.levelCost}`,
+            column: 5, id: `OpenSocket:${hero}:${slot}`, label: `Open a socket: ${piece}`,
+            detail: `Only this hero's ${kind} counts ${kSocket.levelCost} levels less until the class climbs ${kSocket.levelCost} more`,
             level: 0, maxLevel: 0, cost: 0, maxed: false, canBuy: true, action: 'Open',
           });
         }
@@ -501,7 +507,7 @@ export class RunManager {
     for (const x of kSigils) {
       if (!m.sigils.has(x.id)) continue;
       const rooms = m.sigils.get(x.id) ?? 0, rank = sigilRank(rooms), at = socketOf(m, x.id);
-      const where = at === undefined ? 'not socketed' : `in the ${basicClassLabel(at.split('.')[0])} ${at.split('.')[1] === 'Weapon' ? 'weapon' : 'armor'}`;
+      const where = at === undefined ? 'not socketed' : `in ${heroLabel(at.split('.')[0])}'s ${at.split('.')[1] === 'Weapon' ? 'weapon' : 'armor'}`;
       const next = roomsToNextRank(rooms);
       items.push({
         column: 6, id: `Sigil:${x.id}`, label: x.name, action: `Rank ${rank}`,
@@ -510,6 +516,9 @@ export class RunManager {
       });
     }
   }
+  /** A hero's own piece level from the class level: its sockets cost levels until the class climbs back (Phase 8, per hero). */
+  private readonly heroGear = (name: string, slot: GearSlot, level: number): number =>
+    this.opts.permanentGear ? heroGearLevel(this.meta, name, slot, level) : level;
   /** Sigils found this run, for the soak and the results (cleared when a run starts). */
   sigilsFound: string[] = [];
   private dungeon(): number { return 1; }
@@ -544,7 +553,7 @@ export class RunManager {
   /** Found gear still waiting for the player to pick a hero (empty unless the gearChoice option is on). */
   getPendingGear(): readonly PendingGear[] { return this.flow.getPendingGear(); }
   /** Levels gained in this slot (permanent mode), or Temple plus this run's dungeon levels. */
-  gearSlotLevel(className: string, slot: GearSlot): number { return gearLevel(this.meta, this.flow.getDungeonGear(), className, slot); }
+  gearSlotLevel(className: string, slot: GearSlot): number { return this.heroGear(className, slot, gearLevel(this.meta, this.flow.getDungeonGear(), className, slot)); }
   /** Chance the next upgrade lands on this slot right now (1 in the old temporary mode). */
   gearUpgradeChance(className: string, slot: GearSlot): number { return this.flow.upgradeChanceFor(className, slot); }
   /** The player gives the oldest pending piece of gear to `className`. */
@@ -593,7 +602,8 @@ export class RunManager {
 
   private applyMetaToFlow(flow: RunFlow = this.flow): void {
     flow.setPermanentGear(this.opts.permanentGear ? this.meta.gearLevels : undefined);
-    flow.setGearCapBonus((c, s) => socketCapBonus(this.meta, c, s));
+    flow.setGearCapBonus((c, s) => classSocketBonus(this.meta, c, s));
+    flow.setHeroCanGain((h, s, lv) => !this.opts.permanentGear || !this.opts.companyRoster || lv - socketCount(this.meta, h, s) * kSocket.levelCost < bandCap(kDungeonsOpen));
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
     flow.getDeck().locked = lockedEssences(this.meta);
   }
@@ -662,7 +672,7 @@ export class RunManager {
   private pushEssenceToSim(): void {
     if (!this.sim) return;
     applyEssenceToSim(this.sim, this.flow.getSidebar());
-    applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear(), this.gearConfig());
+    applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear(), this.gearConfig(), this.heroGear);
     if (this.opts.permanentGear) applySigilsToSim(this.sim, this.meta);
     applyLevelsToSim(this.sim, this.meta);
     this.applyCardsToSim();
@@ -1955,7 +1965,7 @@ export class RunManager {
         const level = gearTempleLevel(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor);
         const cost = gearNextCost(cfg, level);
         if (this.opts.permanentGear) {   // levels are earned in the dungeon: this tab only shows how many each piece has gained
-          const cap = this.opts.companyRoster ? pieceCap(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor) : bandCap(kDungeonsOpen);
+          const cap = this.opts.companyRoster ? trackCap(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor) : bandCap(kDungeonsOpen);
           s.items.push({
             column: 0, id: `Gear:${cls}:${slot}`, label: `${basicClassLabel(cls) || heroLabel(cls)} ${weapon ? 'weapon' : 'armor'}`,
             detail: `${weapon ? 'Damage' : 'Health'} +${Math.round(level * cfg.gearBonusPerLevel * 100)}% from ${level}` +
@@ -2090,7 +2100,7 @@ export class RunManager {
       const id = sim.addPartyUnit(cls);
       side.reset([cls]);
       applyEssenceToSim(sim, side);
-      applyGearToSim(sim, this.meta, new Map(), this.gearConfig());
+      applyGearToSim(sim, this.meta, new Map(), this.gearConfig(), this.heroGear);
       applyLevelsToSim(sim, this.meta);
       const u = sim.getUnit(id);
       if (!u) continue;
