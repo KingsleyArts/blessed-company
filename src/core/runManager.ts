@@ -38,7 +38,8 @@ import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, fallenHeroes, partyHpFraction, recoveryRoom } from './runSim';
 import { ModKind, ModSource } from './statResolver';
-import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, statUnlocked } from './temple';
+import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, migrateGearToClasses, statUnlocked, type TempleConfig } from './temple';
+import { bandCap, kDefaultGearUpgrade, kDungeonsOpen } from './gearUpgrade';
 import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
@@ -402,7 +403,21 @@ export class RunManager {
     }
     this.meta = parsed.meta;
     this.meta.companyRoster = this.opts.companyRoster;
+    // Gear became per class (director Dec 14): a save from before keeps each class's best piece, no higher than the cap.
+    if (this.opts.permanentGear && migrateGearToClasses(this.meta, bandCap(kDungeonsOpen))) this.store.save(serializeMeta(this.meta));
     this.ensureSaveSeed();
+  }
+
+  /** Share of the class's base stat one gear level adds (0.05 in the live game). */
+  gearBonusPerLevel(): number { return this.gearConfig().gearBonusPerLevel; }
+  /** Who a piece of gear belongs to, for the player: the class with the roster ("Fighter"), else the hero. */
+  gearOwnerLabel(name: string): string { return basicClassLabel(name) || heroLabel(name); }
+  /** The Temple numbers gear is applied with: permanent gear (the live game) adds GearProgressionData's share per level (5%, director Dec 14);
+   *  the old Temple mode keeps its 10%. */
+  private gearConfig(): TempleConfig {
+    const c = defaultTempleConfig();
+    if (this.opts.permanentGear) c.gearBonusPerLevel = kDefaultGearUpgrade.bonusPerLevel;
+    return c;
   }
   /** A company save gets its own seed once (recruitment offers are rolled from it, so reloading cannot reroll them). */
   private ensureSaveSeed(): void {
@@ -423,8 +438,9 @@ export class RunManager {
   /** Chance the next upgrade lands on this slot right now (1 in the old temporary mode). */
   gearUpgradeChance(className: string, slot: GearSlot): number { return this.flow.upgradeChanceFor(className, slot); }
   /** The player gives the oldest pending piece of gear to `className`. */
-  assignPendingGear(className: string): boolean {
-    if (!this.flow.assignGear(0, className)) return false;
+  /** `spend`: give it to a capped class anyway (the panel's choice when no class it shows can gain). */
+  assignPendingGear(className: string, spend = false): boolean {
+    if (!this.flow.assignGear(0, className, spend)) return false;
     this.syncMeta();
     return true;
   }
@@ -451,9 +467,10 @@ export class RunManager {
     if (drops.length > 0) {
       for (const d of drops) {
         const weapon = d.slot === GearSlot.Weapon;
-        const what = `${d.className} ${weapon ? 'weapon' : 'armor'}`;
+        const who = this.gearOwnerLabel(d.className);
+        const what = `${who} ${weapon ? 'weapon' : 'armor'}`;
         this.lastGearDropText = d.landed
-          ? `${heroLabel(d.className)}: ${weapon ? 'weapon' : 'armor'} +${d.dungeonLevel} (${weapon ? 'Damage' : 'Health'} +${d.dungeonLevel * 10}%)`
+          ? `${what} +${d.dungeonLevel} (${weapon ? 'Damage' : 'Health'} +${Math.round(d.dungeonLevel * this.gearConfig().gearBonusPerLevel * 100)}%)`
           : `The upgrade did not take: ${what} stays at +${d.dungeonLevel}`;
         this.lastGearDropTime = this.clock;
       }
@@ -533,7 +550,7 @@ export class RunManager {
   private pushEssenceToSim(): void {
     if (!this.sim) return;
     applyEssenceToSim(this.sim, this.flow.getSidebar());
-    applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear());
+    applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear(), this.gearConfig());
     applyLevelsToSim(this.sim, this.meta);
     this.applyCardsToSim();
   }
@@ -1813,17 +1830,20 @@ export class RunManager {
         note: owned ? '' : kLockedHeroes.includes(hero) ? heroLockNote : recruitNote(hero),
       });
     }
-    const cfg = defaultTempleConfig();
-    for (const cls of this.opts.permanentGear ? heroPool(m) : kTempleClasses) {   // permanent gear is earned by every hero
+    const cfg = this.gearConfig();
+    const cap = bandCap(kDungeonsOpen);
+    // Permanent gear is earned in the dungeon; with the roster it belongs to the class (director Dec 14), otherwise to each hero.
+    for (const cls of this.opts.permanentGear ? (this.opts.companyRoster ? kBasicClassIds : heroPool(m)) : kTempleClasses) {
       for (let slot = 0; slot < kGearSlotCount; ++slot) {
         const weapon = slot === 0;
         const level = gearTempleLevel(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor);
         const cost = gearNextCost(cfg, level);
         if (this.opts.permanentGear) {   // levels are earned in the dungeon: this tab only shows how many each piece has gained
           s.items.push({
-            column: 0, id: `Gear:${cls}:${slot}`, label: `${heroLabel(cls)} ${weapon ? 'weapon' : 'armor'}`,
-            detail: `${weapon ? 'Damage' : 'Health'} +${Math.round(level * cfg.gearBonusPerLevel * 100)}% from ${level} level${level === 1 ? '' : 's'} gained`,
-            level, maxLevel: 0, maxed: false, cost: 0, canBuy: false, gained: true,
+            column: 0, id: `Gear:${cls}:${slot}`, label: `${basicClassLabel(cls) || heroLabel(cls)} ${weapon ? 'weapon' : 'armor'}`,
+            detail: `${weapon ? 'Damage' : 'Health'} +${Math.round(level * cfg.gearBonusPerLevel * 100)}% from ${level}` +
+              (Number.isFinite(cap) ? ` of ${cap} levels${level >= cap ? ' (cap)' : ''}` : ` level${level === 1 ? '' : 's'} gained`),
+            level, maxLevel: Number.isFinite(cap) ? cap : 0, maxed: level >= cap, cost: 0, canBuy: false, gained: true,
           });
           continue;
         }
@@ -1948,7 +1968,7 @@ export class RunManager {
       const id = sim.addPartyUnit(cls);
       side.reset([cls]);
       applyEssenceToSim(sim, side);
-      applyGearToSim(sim, this.meta, new Map());
+      applyGearToSim(sim, this.meta, new Map(), this.gearConfig());
       applyLevelsToSim(sim, this.meta);
       const u = sim.getUnit(id);
       if (!u) continue;

@@ -14,8 +14,8 @@ import { padL } from './printf';
 import { Rng, u64 } from './rng';
 import { cloneRunConfig, defaultRunConfig, type RunConfig } from './runConfig';
 import { endRun, makeRunState, nextFloor, startRun, type RunState } from './runState';
-import { upgradeChance } from './gearUpgrade';
-import { GearSlot, gearKey } from './temple';
+import { kDefaultGearUpgrade, upgradeChance } from './gearUpgrade';
+import { GearSlot, gearKey, gearOwner } from './temple';
 import type { TutorialRoom } from './progression';
 import { SpawnPattern, rollSpawnPattern, withFlankers } from './placement';
 
@@ -175,7 +175,7 @@ export function formatRoomLine(floor: number, node: number, room: string, result
 export interface PartyLuck { essencePerKill: number; essencePerRoom: number; goldPerKill: number; goldPerRoom: number }
 export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: number; /** false when a permanent upgrade's roll failed (dungeonLevel is then the unchanged level). */ landed: boolean }
 /** A found piece of gear waiting for the player to pick a hero. `suggested` is the hero the old random roll picked (what Auto gives it to). */
-export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** Bought in the shop: the upgrade always lands. */ sure?: boolean }
+export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** Old saves only: a shop piece from before Dec 14 lands for sure, unless the piece is at the cap. */ sure?: boolean }
 
 /** One thing the gold goblin sells. `kind` is what it gives: a weapon or armor upgrade (the player picks the hero), an Essence pick, or a better Essence pick. */
 export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rankUp' | 'buff' | 'potion'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
@@ -238,6 +238,8 @@ export class RunFlow {
   private shopPanel = false;
   /** Permanent gear mode (live game): upgrades are permanent levels kept in this map (the MetaSave's), rolled against upgradeChance. */
   private permGear: Map<string, number> | undefined;
+  /** The dungeon the run is in (1 until a second dungeon exists): its gear band sets the upgrade chance and cap (director Dec 14). */
+  private dungeon = 1;
   private pendingGear: PendingGear[] = [];
   private gearRng = new Rng(0);
   /** Roguelite cards (branch roguelite-cards): off by default; the live game turns it on. */
@@ -635,7 +637,9 @@ export class RunFlow {
       { kind: 'buff', name: b1.name, text: perkText(b1), price: perkPrice(b1.id), currency: 'gems', buff: b1.id },
       { kind: 'potion', name: 'Healing potions', text: `+${this.cfg.potionsPerBuy} charges. When a hero falls below ${Math.round(this.cfg.potionBelow * 100)}% health a charge heals them ${Math.round(this.cfg.potionHeal * 100)}%. Belt: ${this.potions}/${this.cfg.potionMax}.`, price: this.cfg.shopGemPotion, currency: 'gems' },
     ];
-    return base.map((x, i) => ({ ...x, sold: this.shopSold.has(i) || (x.kind === 'potion' && this.potions >= this.cfg.potionMax) || (x.kind === 'buff' && (this.buffs.get(x.buff ?? '') ?? 0) >= this.cfg.perkMaxStacks) }));
+    // Gear nobody in the party can gain (every class at the dungeon cap) is not for sale (director Dec 14).
+    const capped = (slot: GearSlot): boolean => this.permGear !== undefined && this.run.party.length > 0 && this.run.party.every((c) => this.upgradeChanceFor(c, slot) <= 0);
+    return base.map((x, i) => ({ ...x, sold: this.shopSold.has(i) || (x.kind === 'weapon' && capped(GearSlot.Weapon)) || (x.kind === 'armor' && capped(GearSlot.Armor)) || (x.kind === 'potion' && this.potions >= this.cfg.potionMax) || (x.kind === 'buff' && (this.buffs.get(x.buff ?? '') ?? 0) >= this.cfg.perkMaxStacks) }));
   }
   /** The potion belt: charges held; the sim spends them in a fight and the run manager writes back what is left. */
   getPotions(): number { return this.potions; }
@@ -686,8 +690,8 @@ export class RunFlow {
     if (it.kind === 'weapon' || it.kind === 'armor') {
       const slot = it.kind === 'weapon' ? GearSlot.Weapon : GearSlot.Armor;
       const suggested = this.run.party[0] ?? '';
-      if (this.gearChoice) this.pendingGear.push({ slot, suggested, sure: true });
-      else if (suggested !== '') this.applyGear(suggested, slot, true);
+      if (this.gearChoice) this.pendingGear.push({ slot, suggested });   // shop gear rolls the same chance as found gear (director Dec 14)
+      else if (suggested !== '') this.applyGear(suggested, slot);
     } else if (it.kind === 'buff' && it.buff) {
       this.buffs.set(it.buff, Math.min(this.cfg.perkMaxStacks, (this.buffs.get(it.buff) ?? 0) + 1));
     } else if (it.kind === 'potion') {
@@ -730,19 +734,22 @@ export class RunFlow {
   permanentLevel(className: string, slot: GearSlot): number { return Math.max(0, this.permGear?.get(gearKey(className, slot)) ?? 0); }
   /** Chance an upgrade to this slot lands on the floor the party is on (1 outside permanent mode). */
   upgradeChanceFor(className: string, slot: GearSlot): number {
-    return this.permGear ? upgradeChance(this.permanentLevel(className, slot), this.run.floorNumber) : 1;
+    return this.permGear ? upgradeChance(this.permanentLevel(className, slot), this.run.floorNumber, kDefaultGearUpgrade, this.dungeon) : 1;
   }
   getPendingGear(): readonly PendingGear[] { return this.pendingGear; }
   /** Gives the pending piece `index` to `className` (a hero in the party). Returns false, changing nothing, for a bad index or hero. */
-  assignGear(index: number, className: string): boolean {
+  /** `spend`: the player gives it to a capped class knowing nothing is gained (the panel offers that only when no class it shows can gain). */
+  assignGear(index: number, className: string, spend = false): boolean {
     const p = this.pendingGear[index];
     if (!p) return false;
-    if (p.party) {   // the boss reward: everyone, each on their own chance (fallen heroes too)
+    if (p.party) {   // the boss reward: every class in the party, each on its own chance (fallen heroes too)
       this.pendingGear.splice(index, 1);
-      for (const c of this.run.party) this.applyGear(c, p.slot);
+      for (const c of this.partyGearOwners()) this.applyGear(c, p.slot);
       return true;
     }
     if (!this.run.party.includes(className)) return false;
+    // A class at the cap gains nothing: the piece goes to a class that can use it; with every class capped it is spent.
+    if (!spend && this.permGear && this.upgradeChanceFor(className, p.slot) <= 0 && this.run.party.some((c) => this.upgradeChanceFor(c, p.slot) > 0)) return false;
     this.pendingGear.splice(index, 1);
     this.applyGear(className, p.slot, p.sure === true);
     return true;
@@ -905,15 +912,22 @@ export class RunFlow {
       }
     }
     const party = boss && this.permGear !== undefined;
+    if (this.permGear && this.run.party.every((c) => this.upgradeChanceFor(c, slot) <= 0)) return;   // every class at the cap: nothing to find
     if (this.gearChoice) this.pendingGear.push({ slot, suggested: className, ...(party ? { party: true } : {}) });
-    else if (party) for (const c of this.run.party) this.applyGear(c, slot);
+    else if (party) for (const c of this.partyGearOwners()) this.applyGear(c, slot);
     else this.applyGear(className, slot);
+  }
+  /** One party member per gear owner (two heroes of a class share its gear, director Dec 14), in party order. */
+  private partyGearOwners(): string[] {
+    const seen = new Set<string>();
+    return this.run.party.filter((c) => { const o = gearOwner(c); if (seen.has(o)) return false; seen.add(o); return true; });
   }
   private applyGear(className: string, slot: GearSlot, sure = false): void {
     const key = gearKey(className, slot);
     if (this.permGear) {
       const cur = this.permanentLevel(className, slot);
-      const landed = this.gearRng.nextDouble() < this.upgradeChanceFor(className, slot) || sure;
+      const chance = this.upgradeChanceFor(className, slot);
+      const landed = this.gearRng.nextDouble() < chance || (sure && chance > 0);   // the cap holds even for an old sure piece
       if (landed) this.permGear.set(key, cur + 1);
       this.drops.push({ className, slot, dungeonLevel: landed ? cur + 1 : cur, landed });
       return;

@@ -1,5 +1,6 @@
 // Temple port (Core/Temple.h): the permanent upgrade shop between runs. Spends MetaSave.gold (shown as Faith) on gear levels. The stat blessings
 // and Party Luck were removed on Nov 30 (hero XP and levels replace them). Pure functions over a MetaSave; the caller saves after a purchase.
+import { characterClass, isCharacter } from './characters';
 import type { MetaSave } from './metaSave';
 
 export enum GearSlot { Weapon = 0, Armor = 1 }
@@ -7,7 +8,26 @@ export const kGearSlotCount = 2;
 export const kGearMaxTempleLevel = 5;
 
 export const gearSlotName = (s: GearSlot): string => (s === GearSlot.Weapon ? 'Weapon' : 'Armor');
-export const gearKey = (className: string, s: GearSlot): string => `${className}.${gearSlotName(s)}`;
+/** Whose gear a unit uses: a roster character uses its basic class's gear (director Dec 14), anything else its own name. */
+export const gearOwner = (name: string): string => characterClass(name) || name;
+export const gearKey = (className: string, s: GearSlot): string => `${gearOwner(className)}.${gearSlotName(s)}`;
+
+/** Gear became per class (director Dec 14): a save keyed by roster character moves each piece to its class at the highest level any hero of
+ *  that class reached, no higher than `cap`. Idempotent; returns true when anything changed. */
+export function migrateGearToClasses(m: MetaSave, cap: number): boolean {
+  let changed = false;
+  for (const [key, level] of [...m.gearLevels]) {
+    const dot = key.lastIndexOf('.');
+    if (dot < 0) continue;
+    const owner = key.slice(0, dot);
+    if (!isCharacter(owner)) continue;
+    const to = `${characterClass(owner)}${key.slice(dot)}`;
+    m.gearLevels.delete(key);
+    m.gearLevels.set(to, Math.min(cap, Math.max(m.gearLevels.get(to) ?? 0, level)));
+    changed = true;
+  }
+  return changed;
+}
 
 export interface TempleConfig {
   gearCosts: number[];

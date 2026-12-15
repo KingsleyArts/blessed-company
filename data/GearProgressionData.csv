@@ -1,0 +1,7 @@
+Key,Value,Notes
+BonusPerLevel,0.05,DRAFT Dec 14 (director): Damage (weapon) or Health (armor) added per gear level as a share of the class base. Was 0.1.
+LevelsPerDungeon,20,DRAFT Dec 14 (director): each dungeon adds this many gear levels to the cap; a dungeon only fills its own band.
+DungeonsOpen,1,How many dungeons the build has; the gear cap is DungeonsOpen x LevelsPerDungeon.
+SureLevelsPerFloor,1,An upgrade is sure while the piece is at or below band start + this x floor number.
+ChanceDecay,0.6,Past the sure range each level over multiplies the chance by this.
+MinChance,0.05,The chance never falls below this until the piece reaches the cap (then 0).

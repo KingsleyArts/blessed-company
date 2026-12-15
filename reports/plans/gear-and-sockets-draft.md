@@ -90,6 +90,17 @@ Each dungeon adds its own set of about 6 to 10 sigils (theme by dungeon), which 
 2. Live soak, 60 runs: runs to reach the middle and the top of the dungeon 1 band, and whether floor 10 is reached around the middle of the band.
 3. Then sockets and 6 to 8 sigils, soak again: a socketed party at cap should be a little stronger than an unsocketed one, never weaker after the climb back.
 
+## Step 1 built (Dec 14): class gear, dungeon bands, the new upgrade rule
+Values in `data/GearProgressionData.csv`. Live soak, 60 runs, fresh company:
+
+| Upgrade rule | Avg floor, runs 31-60 | Fighter gear reaches 10 | Reaches 20 | Victories |
+|---|---|---|---|---|
+| As built: sure up to band start + floor | 6.1 | run 44 | never | 0 |
+| Sure up to 2 x floor (SureLevelsPerFloor 2) | 6.5 | run 22 | never | 0 |
+| Sure up to floor + 3 | 6.2 | run 26 | never | 0 |
+
+Gear grows far slower than Section 2 estimated (that used the old rate, when every hero had their own gear and shop gear always landed), and it is self-limiting: a level is sure only up to the floor reached, and the floor reached depends on gear. Even at +50% gear, runs stall around floor 6: enemy health and damage grow 1.25x per floor (floor 10 is about 7.5x floor 1), which only the old runaway gear (+400%) could outpace. Next: tune enemy floor scaling to a party in the middle of the band (Section 2), and pick the sure-level rule.
+
 ## Open questions
 Answered Dec 14: an earlier dungeon fills only its own band; the stones are Sigils. Proposed, awaiting the director: advanced classes share their basic class's gear (Section 1).
 

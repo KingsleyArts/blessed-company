@@ -1577,9 +1577,10 @@ export class Hud {
     this.hit(r, 2, () => undefined);   // clicks on the banner do not reach the room
     const more = pending.length > 1 ? `  (${pending.length - 1} more waiting)` : '';
     const perm = this.rm.getFlow().permanentGear();
+    const pct = Math.round(this.rm.gearBonusPerLevel() * 100);
     const title = item.party
-      ? `Boss reward: every hero's ${weapon ? 'weapon' : 'armor'} upgrades (each on its own chance). Tap to claim${more}`
-      : `Found a ${weapon ? 'weapon' : 'armor'} upgrade (${weapon ? 'Damage' : 'Health'} +10%): who gets it?${more}`;
+      ? `Boss reward: every class's ${weapon ? 'weapon' : 'armor'} upgrades (each on its own chance). Tap to claim${more}`
+      : `Found a ${weapon ? 'weapon' : 'armor'} upgrade (${weapon ? 'Damage' : 'Health'} +${pct}%): which class gets it?${more}`;
     this.texts.centered('gc.title', title,
       new Rect(r.x, r.y + 4 * S, r.w, 26 * S), kBaseFontPx * 1.3 * S, lin(1, 0.92, 0.6));
     const pad = 8 * S, bw = (r.w - pad * (party.length + 1)) / party.length, bh = r.h - 36 * S - pad;
@@ -1593,12 +1594,14 @@ export class Hud {
       const tx = new Rect(face.right() + 6 * S, b.y, b.right() - face.right() - 10 * S, b.h);
       const level = this.rm.gearSlotLevel(u.name, item.slot);
       const chance = this.rm.gearUpgradeChance(u.name, item.slot);
-      const pctText = chance >= 1 ? '100%' : `${Math.max(1, Math.round(chance * 100))}%`;
-      this.texts.fit(`gc.n${i}`, heroLabel(u.name), new Rect(tx.x, tx.y + 2 * S, tx.w, tx.h * 0.5), kBaseFontPx * 1.25 * S, kTextLight);
+      const pctText = chance <= 0 ? 'at cap' : chance >= 1 ? '100%' : `${Math.max(1, Math.round(chance * 100))}%`;
+      this.texts.fit(`gc.n${i}`, `${heroLabel(u.name)} (${this.rm.gearOwnerLabel(u.name)})`, new Rect(tx.x, tx.y + 2 * S, tx.w, tx.h * 0.5), kBaseFontPx * 1.25 * S, kTextLight);
       this.texts.fit(`gc.l${i}`, `${weapon ? 'Weapon' : 'Armor'} +${level} → +${level + 1}${perm ? `  ${pctText}` : ''}`,
         new Rect(tx.x, tx.y + tx.h * 0.5, tx.w, tx.h * 0.42), kBaseFontPx * 1.05 * S, !perm || chance >= 1 ? kTextDim : lin(1, 0.78, 0.35));
       const cls = u.name;
-      this.hit(b, 3, () => { this.rm.assignPendingGear(cls); this.sideDirty = true; });
+      // A capped class gains nothing: its button does nothing while another shown class can gain; if none can, any button spends the piece.
+      const anyGain = !perm || party.some((o) => this.rm.gearUpgradeChance(o.name, item.slot) > 0);
+      this.hit(b, 3, () => { if (perm && chance <= 0 && anyGain && !item.party) return; this.rm.assignPendingGear(cls, perm && !anyGain); this.sideDirty = true; });
     });
   }
 
