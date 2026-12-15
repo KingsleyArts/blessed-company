@@ -51,7 +51,7 @@ describe('units: Archer data', () => {
     for (const floorNo of [1, 2, 3, 5, 10]) {
       const s = new CombatSim(data, 1);
       const u = s.getUnit(s.addEnemy('Archer', floorNo))!;
-      const f = Math.pow(1.25, floorNo - 1);
+      const f = Math.pow(s.config().floorScaling, floorNo - 1);
       NEAR(s.maxHp(u), ArcherRow().BaseStats.HP * f, 1e-6);
       NEAR(u.hp, ArcherRow().BaseStats.HP * f, 1e-6);
       NEAR(u.stats.get(StatId.Damage), ArcherRow().BaseStats.Damage * f, 1e-6);

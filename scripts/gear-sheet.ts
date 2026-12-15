@@ -1,6 +1,7 @@
 // Balance sheet for the gear upgrade chance: npx tsx scripts/gear-sheet.ts > reports/balance/gear-upgrade.md
 import { generate, RoomType } from '../src/core/floorGenerator';
 import { guaranteedLevel, kDefaultGearUpgrade as C, upgradeChance } from '../src/core/gearUpgrade';
+import { kEnemyFloorGrowth as kGrowth } from '../src/core/combatSim';
 
 const pct = (p: number): string => `${Math.round(p * 100)}%`;
 const out: string[] = [];
@@ -57,10 +58,10 @@ P('|---|---|---|---|---|---|---|---|---|');
 for (let f = 1; f <= 10; ++f) {
   const i = f - 1;
   const avg = sumLv[i] / RUNS;
-  P(`| ${f} | ${(drops[i] / RUNS).toFixed(1)} | ${(landed[i] / RUNS).toFixed(1)} | ${(wasted[i] / RUNS).toFixed(1)} | ${avg.toFixed(1)} | ${(sumMin[i] / RUNS).toFixed(1)} | ${(sumMax[i] / RUNS).toFixed(1)} | +${pct(avg * C.bonusPerLevel)} | x${Math.pow(1.08, f - 1).toFixed(2)} |`);
+  P(`| ${f} | ${(drops[i] / RUNS).toFixed(1)} | ${(landed[i] / RUNS).toFixed(1)} | ${(wasted[i] / RUNS).toFixed(1)} | ${avg.toFixed(1)} | ${(sumMin[i] / RUNS).toFixed(1)} | ${(sumMax[i] / RUNS).toFixed(1)} | +${pct(avg * C.bonusPerLevel)} | x${Math.pow(kGrowth, f - 1).toFixed(2)} |`);
 }
 P();
-P('Enemy HP x floor is the floor scaling alone (+8% per floor, before the boss spike); the gear bonus is the party average. Treasure, Elite and Boss rooms drop; Combat and Rest do not.');
+P(`Enemy HP x floor is the floor scaling alone (x${kGrowth} per floor from data/EnemyScalingData.csv, before the boss spike); the gear bonus is the party average. Treasure, Elite and Boss rooms drop; Combat and Rest do not.`);
 // Run after run: levels are permanent, so repeated runs that end at the same floor climb until the chance bites.
 function career(maxFloor: number, runs: number, trials: number): { landed: number; wasted: number; avg: number }[] {
   const acc = Array.from({ length: runs }, () => ({ landed: 0, wasted: 0, avg: 0 }));

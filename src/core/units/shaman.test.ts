@@ -63,7 +63,7 @@ describe('units: Shaman data', () => {
       s.getBus().subscribe('HealApplied', (e) => { if (e.source === sh && healed < 0) healed = e.effectiveAmount; });
       s.startFight();
       StepSeconds(s, 2);
-      NEAR(healed, shamanHealValue() * kHealBase * Math.pow(1.25, floor - 1), 1e-9, `floor ${floor}`);
+      NEAR(healed, shamanHealValue() * kHealBase * Math.pow(s.config().floorScaling, floor - 1), 1e-9, `floor ${floor}`);
     }
   });
 });
@@ -501,7 +501,7 @@ describe('units: Shaman formerly pending, now implemented', () => {
       ++k;
     }
     CHECK(healed[0] > 0);
-    NEAR(healed[1] / healed[0], Math.pow(1.25, 5), 1e-9);
+    NEAR(healed[1] / healed[0], Math.pow(defaultCombatConfig().floorScaling, 5), 1e-9);
   });
   it('ShamanHealRaisesNoThreat', () => {
     const s = new CombatSim(data, 1);

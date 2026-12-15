@@ -826,9 +826,9 @@ describe('run', () => {
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
     // Beta (a route of eight rooms a floor, no way back): the distribution changed from the native port; these are the beta numbers.
     const native = [
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, avg gold 138, avg fights 20.3',
-      '  floor reached: F3 x8 F4 x11 F5 x1',
-      '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x3 Cutthroat x6 Grunt x10',   // Dec 13: Cutthroats from floor 2
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, avg gold 177, avg fights 25.9',   // Dec 14: enemies x1.17 a floor (was 1.25)
+      '  floor reached: F3 x2 F4 x7 F5 x10 F6 x1',
+      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x4 Cutthroat x4 Grunt x10',   // Dec 13: Cutthroats from floor 2
     ];
     const got = BotRunsOver20Seeds(true);
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);

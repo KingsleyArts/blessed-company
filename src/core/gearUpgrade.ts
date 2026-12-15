@@ -28,7 +28,7 @@ const val = (key: string, fallback: number): number => {
 
 /** data/GearProgressionData.csv (DRAFT, director Dec 14): 5% per level, 20 levels per dungeon. */
 export const kDefaultGearUpgrade: GearUpgradeConfig = {
-  freeBase: 0, freePerFloor: val('SureLevelsPerFloor', 1), decay: val('ChanceDecay', 0.6), minChance: val('MinChance', 0.05),
+  freeBase: 0, freePerFloor: val('SureLevelsPerFloor', 2), decay: val('ChanceDecay', 0.6), minChance: val('MinChance', 0.05),
   bonusPerLevel: val('BonusPerLevel', 0.05), levelsPerDungeon: val('LevelsPerDungeon', 20),
 };
 /** Dungeons in the build: the company's gear cap is this x levelsPerDungeon. */

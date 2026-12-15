@@ -19,6 +19,14 @@ import { CombatRng, u64 } from './rng';
 import { basicClassById, passiveById, type PassiveRow } from './characters';
 import { Terrain, SpawnPattern, kPlacement, patternSpot } from './placement';
 import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './statResolver';
+import { EnemyScalingData } from '../data/generated';
+
+/** data/EnemyScalingData.csv FloorGrowth: enemy Health and Damage growth per floor (director Dec 14: 1.17, was 1.25). */
+export const kEnemyFloorGrowth = ((): number => {
+  const r = (EnemyScalingData as readonly Record<string, unknown>[]).find((x) => String(x.Key) === 'FloorGrowth');
+  const v = r === undefined ? NaN : Number(r.Value);
+  return Number.isFinite(v) && v > 0 ? v : 1.17;   // fallback = the shipped value
+})();
 
 /** DESIGN-DECISIONS 3: the Priest's heal is 8 per cast; also the unit of Group Heal and the Shaman heal. DRAFT, no CSV home yet. */
 /** How long a tapped active waits for the hero to finish its current swing or cast. */
@@ -251,7 +259,7 @@ export function defaultCombatConfig(): CombatConfig {
     vowEnemyHaste: 1.0,
     vowEliteHealth: 1.0,
     vowHeavyBlows: 1.0,
-    floorScaling: 1.25,
+    floorScaling: kEnemyFloorGrowth,
     floorHealthScaling: -1.0,
     floorDamageScaling: -1.0,
     arenaW: 2400.0,

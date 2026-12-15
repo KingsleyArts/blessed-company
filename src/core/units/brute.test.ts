@@ -77,9 +77,9 @@ describe('units: Brute data and stats', () => {
     const id5 = s.addEnemy('Brute', 5);
     const id10 = s.addEnemy('Brute', 10);
     const b = Enemy('Brute');
-    NEAR(s.config().floorScaling, 1.25, 1e-12);
-    const f5 = Math.pow(1.25, 4);
-    const f10 = Math.pow(1.25, 9);
+    NEAR(s.config().floorScaling, 1.17, 1e-12);   // data/EnemyScalingData.csv (director Dec 14, was 1.25)
+    const f5 = Math.pow(s.config().floorScaling, 4);
+    const f10 = Math.pow(s.config().floorScaling, 9);
     NEAR(s.maxHp(s.getUnit(id1)!), b.BaseStats.HP, 1e-6);
     NEAR(s.maxHp(s.getUnit(id5)!), b.BaseStats.HP * f5, 1e-4);
     NEAR(s.getUnit(id5)!.hp, b.BaseStats.HP * f5, 1e-4);

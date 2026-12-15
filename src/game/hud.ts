@@ -137,7 +137,7 @@ const kTune: TuneDef[] = [
   { id: 'warThreat', name: 'Threat stat', step: 0.1, min: 0.1, max: 10, tab: 4, abs: { base: () => heroBase('Warrior')?.threat ?? 1, dec: 2 } },
   { id: 'warThreatMult', name: 'Threat multiplier (enemy targeting pull)', step: 0.05, min: 0.1, max: 5, tab: 4, abs: { base: () => heroBase('Warrior')?.threatMult ?? 1, dec: 2 } },
   { id: 'executeReach', name: 'Execute reach (hexes)', step: 1, min: 1, max: 6, tab: 0, unit: 'Assassin' },
-  // Enemy growth per floor, health and damage apart (director Nov 22): each floor multiplies by this (shipped 1.25 for both).
+  // Enemy growth per floor, health and damage apart (director Nov 22): each floor multiplies by this (shipped: data/EnemyScalingData.csv FloorGrowth for both, 1.17 since Dec 14).
   { id: 'floorHealth', name: 'Enemy health growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
   { id: 'floorDamage', name: 'Enemy damage growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
   // Heroes' basic attack / heal and abilities in real numbers, each in its hero's block (director Nov 22). Adding a hero or an ability: add it to
