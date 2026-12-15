@@ -31,11 +31,9 @@ export const rowOf = (copy: string): SigilRow | undefined => sigilById(sigilType
 export const copiesOf = (m: MetaSave, type: string): string[] =>
   [...m.sigils.keys()].filter((k) => sigilType(k) === type).sort((a, b) => copyNumber(a) - copyNumber(b));
 const copyNumber = (copy: string): number => { const i = copy.indexOf('#'); return i < 0 ? 0 : Number(copy.slice(i + 1)) || 0; };
-/** A copy's name for the player: the sigil's name, numbered when the company owns more than one of it. */
-export function sigilLabel(m: MetaSave, copy: string): string {
-  const row = rowOf(copy);
-  const name = row ? row.name : copy;
-  return copiesOf(m, sigilType(copy)).length > 1 ? `${name} ${copyNumber(copy)}` : name;
+/** A copy's name for the player: the sigil's name only. Copy numbers are internal (director Dec 15: sigils behave like inventory items). */
+export function sigilLabel(_m: MetaSave, copy: string): string {
+  return rowOf(copy)?.name ?? copy;
 }
 
 const rows = GearProgressionData as readonly Record<string, unknown>[];

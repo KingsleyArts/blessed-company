@@ -136,6 +136,8 @@ describe('finding sigils', () => {
   });
 });
 
+const rowOfId = (c: string): string => c.split('#')[0];
+
 describe('copies and merging (director Dec 14)', () => {
   it('two heroes carry the same sigil type; a spare copy merges in for its progress plus a rank', () => {
     const m = makeMeta();
@@ -148,7 +150,7 @@ describe('copies and merging (director Dec 14)', () => {
     expect(setSocket(m, socketKey('rog_02', GearSlot.Weapon, 1), c2)).toBe(true);
     expect(sigilsOf(m, 'rog_01')[0].row.id).toBe('SeveringEdge');
     expect(sigilsOf(m, 'rog_02')[0].row.id).toBe('SeveringEdge');
-    expect(sigilLabel(m, c2)).toBe('Severing Edge 2');
+    expect(sigilLabel(m, c2)).toBe('Severing Edge');   // copy numbers stay internal (director Dec 15)
     expect(mergeSourceFor(m, c1)).toBe(c3);   // the socketed c2 is never taken
     m.sigils.set(c3, 7);
     expect(mergeSigils(m, c1, c3)).toBe(true);
@@ -183,6 +185,16 @@ describe('copies and merging (director Dec 14)', () => {
     rm.skipTraining();
     const card = () => rm.getTempleSnapshot().items.find((i) => i.id === `MergeSigil:${c1}`);
     expect(card()?.action).toBe('Merge');
+    expect(card()?.label).toBe('Rooted x2');
+    // tapping a socket steps once per type and rank: two equal spare Rooted are one choice, then empty
+    rm.getMeta().gearLevels.set('BasicRogue.Armor', 20);
+    expect(openSocket(rm.getMeta(), 'rog_01', GearSlot.Armor)).toBe(true);
+    const sk = socketKey('rog_01', GearSlot.Armor, 1);
+    expect(rowOfId(rm.nextSigilFor(sk))).toBe('Rooted');
+    rm.setSigilSocket(sk, rm.nextSigilFor(sk));
+    expect(rm.nextSigilFor(sk)).toBe('');
+    rm.setSigilSocket(sk, '');   // two unsocketed copies at one rank stack on one card, no numbers
+    expect(rm.getTempleSnapshot().items.filter((i) => i.column === 6)).toHaveLength(1);
     expect(rm.templeBuy(`MergeSigil:${c1}`)).toBe(true);
     expect(card()?.action).toBe('Confirm');
     expect(rm.getMeta().sigils.size).toBe(2);

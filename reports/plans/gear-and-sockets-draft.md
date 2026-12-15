@@ -75,7 +75,7 @@ Each dungeon adds its own set of about 6 to 10 sigils (theme by dungeon), which 
 - Each dungeon boss: one guaranteed sigil from that dungeon's set on the first clear, then a chance on later clears.
 - Elite rooms: a small chance (OPEN: about 3%).
 - The Shop: rarely, one sigil for Faith.
-- A duplicate turns into rank experience for the copy you own.
+- Every sigil found is its own item (director Dec 14-15): several heroes can carry the same type, and unsocketed copies stack like inventory items (no numbers shown). A spare can be merged into another copy of its type for its progress plus a rank (two taps).
 
 ## 6. What changes in the build
 - `gearLevels` keyed by class instead of hero; save migration (Section 1).

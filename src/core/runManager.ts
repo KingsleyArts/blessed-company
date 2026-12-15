@@ -42,7 +42,7 @@ import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearKey, gearNex
 import { bandCap, kDefaultGearUpgrade, kDungeonsOpen } from './gearUpgrade';
 import {
   addSigilRooms, applySigilsToSim, canOpenSocket, classSocketBonus, cleanSigilSave, grantSigil, heroGearLevel, kSigils, kSocket, openSocket, pickSigil, roomsToNextRank, setSocket,
-  copiesOf, mergeSigils, mergeSourceFor, rowOf, setSocketAllowed, sigilById, sigilDrops, sigilLabel, sigilRank, sigilText, socketCount, socketKey, socketOf, trackCap,
+  copiesOf, mergeSigils, mergeSourceFor, rowOf, setSocketAllowed, sigilById, sigilType, sigilDrops, sigilLabel, sigilRank, sigilText, socketCount, socketKey, socketOf, trackCap,
 } from './sigils';
 
 const mapsSame = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
@@ -465,7 +465,7 @@ export class RunManager {
       grantSigil(this.meta, id);
       const name = sigilById(id)?.name ?? id;
       const copies = copiesOf(this.meta, id).length;
-      this.lastGearDropText = copies === 1 ? `Sigil found: ${name}! Socket it in the Office` : `Sigil found: ${name} (copy ${copies}): another hero can carry it, or merge it`;
+      this.lastGearDropText = copies === 1 ? `Sigil found: ${name}! Socket it in the Office` : `Sigil found: ${name} (you have ${copies}): another hero can carry it, or merge it`;
       this.lastGearDropTime = this.clock;
       this.sigilsFound.push(id);
       changed = true;
@@ -505,9 +505,20 @@ export class RunManager {
         }
       }
     }
-    // The collection: every copy, by type. A copy that has a spare (unsocketed) copy of its type can Merge it in (director Dec 14).
+    // The collection, like an inventory (director Dec 15): each socketed sigil on its own card (it names its hero); unsocketed sigils of
+    // one type and rank stack on one card ("Severing Edge x2"). Copy ids stay internal. A card with a spare of its type can Merge it in.
     for (const x of kSigils) {
-      for (const copy of copiesOf(m, x.id)) {
+      const all = copiesOf(m, x.id);
+      const byRooms = (a: string, b: string): number => (m.sigils.get(b) ?? 0) - (m.sigils.get(a) ?? 0);
+      const stacks: string[][] = all.filter((c) => socketOf(m, c) !== undefined).map((c) => [c]);
+      const loose = new Map<number, string[]>();
+      for (const c of all.filter((c) => socketOf(m, c) === undefined).sort(byRooms)) {
+        const r = sigilRank(m.sigils.get(c) ?? 0);
+        loose.set(r, [...(loose.get(r) ?? []), c]);
+      }
+      stacks.push(...[...loose.keys()].sort((a, b) => b - a).map((r) => loose.get(r)!));
+      for (const stack of stacks) {
+        const copy = stack[0];   // the stack's best-progressed copy stands for it
         const rooms = m.sigils.get(copy) ?? 0, rank = sigilRank(rooms), at = socketOf(m, copy);
         const where = at === undefined ? 'not socketed' : `in ${heroLabel(at.split('.')[0])}'s ${at.split('.')[1] === 'Weapon' ? 'weapon' : 'armor'}`;
         const next = roomsToNextRank(rooms);
@@ -517,11 +528,11 @@ export class RunManager {
         const lost = after >= kSocket.maxRank && total > (kSocket.maxRank - 1) * kSocket.roomsPerRank ? total - (kSocket.maxRank - 1) * kSocket.roomsPerRank : 0;
         const armed = from !== undefined && this.armedMerge === copy;
         items.push({
-          column: 6, id: from === undefined ? `Sigil:${copy}` : `MergeSigil:${copy}`, label: sigilLabel(m, copy),
+          column: 6, id: from === undefined ? `Sigil:${copy}` : `MergeSigil:${copy}`, label: `${sigilLabel(m, copy)}${stack.length > 1 ? ` x${stack.length}` : ''}`,
           detail: `${x.slot === GearSlot.Weapon ? 'Weapon' : 'Armor'}, rank ${rank}. ${sigilText(x, rank)} ${rank >= kSocket.maxRank ? x.rank10Text : `Rank ${kSocket.maxRank}: ${x.rank10Text}`} ` +
             `Now ${where}${next > 0 ? `; next rank in ${next} rooms` : ''}.` +
-            (from === undefined ? '' : armed ? ` TAP AGAIN to merge ${sigilLabel(m, from)} in for good: rank ${after}${lost > 0 ? ` (${lost} rooms past rank ${kSocket.maxRank} are lost)` : ''}.`
-              : ` A spare copy (${sigilLabel(m, from)}) can be merged in: rank ${after}.`),
+            (from === undefined ? '' : armed ? ` TAP AGAIN to merge a spare (rank ${sigilRank(m.sigils.get(from) ?? 0)}) in for good: rank ${after}${lost > 0 ? ` (${lost} rooms past rank ${kSocket.maxRank} are lost)` : ''}.`
+              : ` A spare ${x.name} (rank ${sigilRank(m.sigils.get(from) ?? 0)}) can be merged in: rank ${after}.`),
           level: rank, maxLevel: kSocket.maxRank, cost: 0, maxed: rank >= kSocket.maxRank, canBuy: from !== undefined,
           action: from === undefined ? `Rank ${rank}` : armed ? 'Confirm' : 'Merge', ...(from === undefined ? { gained: true } : {}),
         });
@@ -564,13 +575,23 @@ export class RunManager {
   /** The next choice for a socket when tapped: each owned sigil of its kind in turn, then empty. */
   nextSigilFor(key: string): string {
     const slot = key.split('.').slice(-2, -1)[0] === 'Armor' ? GearSlot.Armor : GearSlot.Weapon;
-    // Unsocketed copies only (a copy on another hero is left there), and none of a type this hero already carries elsewhere.
-    const cur0 = this.meta.sockets.get(key) ?? '';
-    const owned = kSigils.filter((s) => s.slot === slot).flatMap((s) => copiesOf(this.meta, s.id))
-      .filter((c) => c === cur0 || (socketOf(this.meta, c) === undefined && setSocketAllowed(this.meta, key, c)));
+    // Unsocketed copies only (a copy on another hero is left there), and none of a type this hero already carries elsewhere. Like an
+    // inventory (director Dec 15): one step per type and rank, each the best-progressed copy of that stack; the socketed one counts as its own.
     const cur = this.meta.sockets.get(key) ?? '';
-    const i = cur === '' ? -1 : owned.indexOf(cur);
-    return i + 1 < owned.length ? owned[i + 1] : '';
+    const rank = (c: string): number => sigilRank(this.meta.sigils.get(c) ?? 0);
+    const choices: string[] = [];
+    for (const x of kSigils.filter((s) => s.slot === slot)) {
+      const free = copiesOf(this.meta, x.id).filter((c) => c === cur || (socketOf(this.meta, c) === undefined && setSocketAllowed(this.meta, key, c)))
+        .sort((a, b) => (this.meta.sigils.get(b) ?? 0) - (this.meta.sigils.get(a) ?? 0));
+      const seen = new Set<number>();
+      for (const c of free) {
+        if (c === cur) { choices.push(c); continue; }
+        if (seen.has(rank(c)) || (sigilType(cur) === x.id && rank(cur) === rank(c))) continue;
+        seen.add(rank(c)); choices.push(c);
+      }
+    }
+    const i = cur === '' ? -1 : choices.indexOf(cur);
+    return i + 1 < choices.length ? choices[i + 1] : '';
   }
 
   /** Saves a settings change (volume, default speed) made directly on getMeta(). */
