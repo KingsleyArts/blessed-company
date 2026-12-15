@@ -73,6 +73,7 @@ function runLive(): void {
   const sm = session.rm.getMeta();
   console.log(`sigils: found ${records.reduce((x, r) => x + r.sigilsFound, 0)} (${records.reduce((x, r) => x + r.shopSigils, 0)} bought; first on run ${firstSigil ? firstSigil.run : '-'}), owned ${sm.sigils.size} ` +
     `[${[...sm.sigils].map(([k, v]) => `${k} ${v} rooms`).join(', ')}] | sockets open ${sm.sockets.size} (first after run ${firstSocket ? firstSocket.run : '-'})`);
+  printEconomy(records);
   console.log(`company at the end: ${session.rm.getRecruitView().owned} heroes, faith ${session.rm.getMeta().gold}, best floor ${session.rm.getMeta().bestFloor} | ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   const jsonPath = arg('json');
   if (jsonPath) {
@@ -138,4 +139,28 @@ function runLegacy(): void {
     }));
     writeFileSync(jsonPath, JSON.stringify({ params, records: out }, null, 2));
   }
+}
+
+/** The economy review (Dec 15): income by floor, shop and Temple spending, from the live soak's per-run tallies. */
+function printEconomy(records: LiveSoakRecord[]): void {
+  const n = records.length;
+  const perFloor = (pick: (r: LiveSoakRecord) => number[]): string => {
+    const out: string[] = [];
+    for (let f = 0; f < 10; ++f) {
+      const on = records.filter((r) => pick(r).length > f);
+      if (on.length > 0) out.push(`F${f + 1} ${(on.reduce((a, r) => a + pick(r)[f], 0) / on.length).toFixed(0)}`);
+    }
+    return out.join(' ');
+  };
+  const sumBy = (pick: (r: LiveSoakRecord) => Record<string, number>): string => {
+    const t = new Map<string, number>();
+    for (const r of records) for (const [k, v] of Object.entries(pick(r))) t.set(k, (t.get(k) ?? 0) + v);
+    return [...t].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(v / n).toFixed(0)}`).join(', ') || '-';
+  };
+  const avg = (f: (r: LiveSoakRecord) => number): string => (records.reduce((a, r) => a + f(r), 0) / n).toFixed(1);
+  console.log(`economy: gold earned by floor (runs on it) ${perFloor((r) => r.econ.goldByFloor)}`);
+  console.log(`economy: gems earned by floor ${perFloor((r) => r.econ.gemsByFloor)} | gems lost at run end avg ${avg((r) => r.econ.gemsLeft)}`);
+  console.log(`economy: shop gold per run ${sumBy((r) => r.econ.shopGold)} | shop gems per run ${sumBy((r) => r.econ.shopGems)}`);
+  console.log(`economy: Faith spent per run ${sumBy((r) => r.econ.templeSpend)} | permits per run ${avg((r) => r.econ.permitsEarned)} | ` +
+    `class gear avg at runs 10/20/40/60 ${[10, 20, 40, 60].map((k) => records[k - 1]?.econ.gearAvg.toFixed(1) ?? '-').join('/')}`);
 }

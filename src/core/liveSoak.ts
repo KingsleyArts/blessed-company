@@ -61,6 +61,27 @@ export interface LiveSoakRecord {
   sigilsFound: number;
   sigilsOwned: number;
   socketsOpen: number;
+  /** The economy review (Dec 15): where this run's money came from and went. */
+  econ: LiveSoakEcon;
+}
+
+/** One run's money: run gold (banked as Faith as it is earned, times the Vow multiplier) and gems by floor, shop spending by item kind, Faith spent between runs. */
+export interface LiveSoakEcon {
+  /** Gold and gems earned on floor i + 1 (shop spending left out). */
+  goldByFloor: number[];
+  gemsByFloor: number[];
+  /** Shop spending by item kind ('weapon', 'essence', 'buff', ...): gold and gems. */
+  shopGold: Record<string, number>;
+  shopGems: Record<string, number>;
+  /** Gems held when the run ended (lost: gems do not carry over). */
+  gemsLeft: number;
+  /** Faith held before the between-run visit, and spent there by Temple tab ('Sanctum', 'Stat', 'Essence', ...). */
+  faithBefore: number;
+  templeSpend: Record<string, number>;
+  /** Recruitment permits earned by this run's Renown. */
+  permitsEarned: number;
+  /** Average class gear level (weapon and armor of the five basic classes) after the run. */
+  gearAvg: number;
 }
 
 const kDt = 1 / 30;
@@ -85,8 +106,20 @@ export class LiveSoakSession {
     return out;
   }
 
+  /** Shop spending so far this run (the income tally adds it back). */
+  private spentGold = 0;
+  private spentGems = 0;
+  private econ: LiveSoakEcon = LiveSoakSession.emptyEcon(0);
+  private static emptyEcon(faith: number): LiveSoakEcon {
+    return { goldByFloor: [], gemsByFloor: [], shopGold: {}, shopGems: {}, gemsLeft: 0, faithBefore: faith, templeSpend: {}, permitsEarned: 0, gearAvg: 0 };
+  }
+  private static add(rec: Record<string, number>, key: string, n: number): void { if (n !== 0) rec[key] = (rec[key] ?? 0) + n; }
+  private static addAt(list: number[], i: number, n: number): void { while (list.length <= i) list.push(0); list[i] += n; }
+
   private runOne(run: number, seed: number): LiveSoakRecord {
     const rm = this.rm;
+    const econ = this.econ = LiveSoakSession.emptyEcon(rm.getMeta().gold);
+    const permits0 = rm.getMeta().permitsEarned;
     this.recruit();
     if (this.params.temple && !this.params.noBuy) this.visitSanctum();
     if (!this.params.noSigils) this.equipSigils();
@@ -98,6 +131,8 @@ export class LiveSoakSession {
     let essencesTaken = 0, buffsUsed = 0, shopBuys = 0, shopSigils = 0, shopsVisited = 0, recoveries = 0, ticks = 0;
     const shopsSeen = new WeakMap<object, Set<number>>();
     while (rm.getFlow().active() && ticks++ < this.params.maxTicksPerRun) {
+      const flow = rm.getFlow(), fi = flow.getRun().floorNumber - 1;
+      const gold0 = flow.getRun().gold + this.spentGold, gems0 = flow.getGems() + this.spentGems;
       if (rm.isPlacing()) { this.place(); rm.confirmPlacement(); }
       while (rm.getCardOffer().ids.length > 0 && rm.pickCard(0)) ++essencesTaken;
       if (rm.inRecovery()) { const f = rm.recoveryFallen(); if (rm.chooseRecovery(f.length > 0 ? f[0].id : undefined)) ++recoveries; }
@@ -118,12 +153,18 @@ export class LiveSoakSession {
         rm.buffSlots().forEach((b, i) => { if (b.ready && rm.useBuff(i)) ++buffsUsed; });
       }
       rm.tick(kDt);
+      LiveSoakSession.addAt(econ.goldByFloor, fi, Math.max(0, flow.getRun().gold + this.spentGold - gold0));
+      LiveSoakSession.addAt(econ.gemsByFloor, fi, Math.max(0, flow.getGems() + this.spentGems - gems0));
     }
+    econ.gemsLeft = rm.getFlow().getGems();
     const stuck = rm.getFlow().active();
     if (stuck) rm.abandonRun();
+    econ.permitsEarned = rm.getMeta().permitsEarned - permits0;
+    const levels = ['BasicFighter', 'BasicRogue', 'BasicArcher', 'BasicCaster', 'BasicHealer'].flatMap((c) => ['Weapon', 'Armor'].map((k) => rm.getMeta().gearLevels.get(`${c}.${k}`) ?? 0));
+    econ.gearAvg = levels.reduce((a, b) => a + b, 0) / levels.length;
     return {
       run, seed, results: rm.getRunResults(), stuck, party, essencesTaken, buffsUsed, shopBuys, shopSigils, shopsVisited, recoveries, faithAfterRun: rm.getMeta().gold,
-      owned: rm.getRecruitView().owned, sigilsFound: rm.sigilsFound.length, sigilsOwned: rm.getMeta().sigils.size, socketsOpen: rm.getMeta().sockets.size,
+      owned: rm.getRecruitView().owned, sigilsFound: rm.sigilsFound.length, sigilsOwned: rm.getMeta().sigils.size, socketsOpen: rm.getMeta().sockets.size, econ,
     };
   }
 
@@ -164,7 +205,9 @@ export class LiveSoakSession {
         .filter((i) => i.canBuy && !i.maxed && !refused.has(i.id) && /^(Gear|Stat|Sanctum|Essence):/.test(i.id))
         .sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id));
       if (items.length === 0) return;
+      const before = rm.getMeta().gold;
       if (!rm.templeBuy(items[0].id)) refused.add(items[0].id);
+      else LiveSoakSession.add(this.econ.templeSpend, items[0].id.split(':')[0], before - rm.getMeta().gold);
     }
   }
 
@@ -208,8 +251,11 @@ export class LiveSoakSession {
     const rm = this.rm, flow = rm.getFlow(), run = flow.getRun();
     let bought = 0, sigils = 0;
     const take = (i: number): boolean => {
+      const it = rm.getShopStock()[i];
       if (!rm.buyShopItem(i)) return false;
       ++bought;
+      if (it.currency === 'gold') { this.spentGold += it.price; LiveSoakSession.add(this.econ.shopGold, it.kind, it.price); }
+      else { this.spentGems += it.price; LiveSoakSession.add(this.econ.shopGems, it.kind, it.price); }
       while (rm.getCardOffer().ids.length > 0 && rm.pickCard(0)) { /* the bought Essence */ }
       while (rm.getPendingGear().length > 0 && rm.assignPendingGear(this.gearTarget(rm.getPendingGear()[0].slot))) { /* bought gear */ }
       return true;

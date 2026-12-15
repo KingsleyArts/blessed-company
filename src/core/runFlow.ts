@@ -704,10 +704,10 @@ export class RunFlow {
     if (!this.permGear || !this.sigilShop()) return false;
     return new Rng(floorSeed(this.run.seed, this.run.floor.number) ^ SHOP_SIGIL_XOR).nextDouble() < kSocket.shopChance;
   }
-  /** What a shop sigil costs on `floor` (default this one; the shop's floor growth applied), or 0 when no shop in this run can sell one. */
+  /** What a shop sigil costs on `floor` (default this one; ShopSigilPriceGrowth per floor past the first), or 0 when no shop in this run can sell one. */
   shopSigilPrice(floor = this.run.floorNumber): number {
     if (!this.permGear || !this.sigilShop()) return 0;
-    const grow = 1 + Math.max(0, this.cfg.shopPriceGrowth) * Math.max(0, floor - 1);
+    const grow = 1 + Math.max(0, kSocket.shopGrowth) * Math.max(0, floor - 1);
     return Math.max(1, Math.round(kSocket.shopPrice * grow));
   }
   /** Whether bought sigils reach the company (set by the run manager: a debug run or the tutorial pays nothing into the save). */

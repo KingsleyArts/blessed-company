@@ -15,4 +15,5 @@ SigilBossFirstClear,1,"A sigil is sure on the company's first clear of the dunge
 SigilBossChance,0.25,"DRAFT: chance of a sigil on each later boss clear."
 SigilEliteChance,0.03,"DRAFT (draft open question): chance of a sigil from an Elite room."
 ShopSigilChance,0.1,"Director Dec 15 (draft was 0.2): chance a floor's gold goblin also sells a sigil."
-ShopSigilPrice,250,"Director Dec 15 (draft was 150): gold for the shop sigil on floor 1; it grows by floor like the other prices (shopPriceGrowth)."
+ShopSigilPrice,250,"Director Dec 15 (draft was 150): gold for the shop sigil on floor 1; it grows by floor by ShopSigilPriceGrowth."
+ShopSigilPriceGrowth,0.1,"Share of the floor-1 sigil price added per floor past the first (same as the other shop prices; economy review Dec 15). 0 keeps the price flat."
