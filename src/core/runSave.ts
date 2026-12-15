@@ -84,7 +84,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
   if (!isBool(f.crystalFound) || !isBool(f.bossKilled)) return undefined;
   if (!isInt(f.floorKills) || !isInt(f.runKills) || !isInt(f.roomsCleared) || !isNum(f.essenceEarned) || !isNum(f.essenceSpent)) return undefined;
   if (!isPairList(f.dungeonGear)) return undefined;
-  let pendingGear: { slot: number; suggested: string; party?: boolean }[] | undefined;
+  let pendingGear: { slot: number; suggested: string; party?: boolean; sure?: boolean }[] | undefined;
   if (f.pendingGear !== undefined) {
     if (!Array.isArray(f.pendingGear)) return undefined;
     pendingGear = [];

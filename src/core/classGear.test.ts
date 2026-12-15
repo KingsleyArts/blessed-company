@@ -71,7 +71,7 @@ describe('class gear (director Dec 14)', () => {
     const stock = flow.getShopStock();
     expect(stock.find((i) => i.kind === 'armor')!.sold).toBe(true);   // no class in the party can gain armor
     expect(stock.find((i) => i.kind === 'weapon')!.sold).toBe(false);
-    // spend: the panel's way out when no class it shows can gain; an old 'sure' shop piece still stops at the cap
+    // spend: the panel's way out when no class it shows can gain; a sure shop piece still stops at the cap
     (flow as unknown as { pendingGear: unknown[] }).pendingGear.push({ slot: GearSlot.Armor, suggested: healer, sure: true });
     expect(rm.assignPendingGear(healer)).toBe(true);   // every party class is capped for armor: assigning is allowed and gains nothing
     expect(meta.gearLevels.get(gearKey(healer, GearSlot.Armor))).toBe(20);
@@ -80,5 +80,24 @@ describe('class gear (director Dec 14)', () => {
     expect(rm.assignPendingGear(fighter, true)).toBe(true);
     expect(meta.gearLevels.get(gearKey(fighter, GearSlot.Weapon))).toBe(20);
     expect(flow.getPendingGear().length).toBe(0);
+  });
+
+  it('a bought piece is a sure upgrade where found gear would roll (director Dec 15)', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    rm.skipTraining();
+    rm.setParty([fighter, healer, kStarterIds.find((id) => id.startsWith('cst'))!]);
+    rm.startNewRun(3);
+    const flow = rm.getFlow();
+    const meta = rm.getMeta();
+    const chance = (c: string): number => (flow as unknown as { upgradeChanceFor(c: string, s: GearSlot): number }).upgradeChanceFor(c, GearSlot.Weapon);
+    meta.gearLevels.set('BasicFighter.Weapon', 18);
+    expect(chance(fighter)).toBeGreaterThan(0);
+    expect(chance(fighter)).toBeLessThan(0.5);
+    for (let i = 0; i < 2; i++) {
+      (flow as unknown as { pendingGear: unknown[] }).pendingGear.push({ slot: GearSlot.Weapon, suggested: fighter, sure: true });
+      expect(rm.assignPendingGear(fighter)).toBe(true);
+    }
+    expect(meta.gearLevels.get('BasicFighter.Weapon')).toBe(20);   // both landed; the cap still holds after
+    expect(chance(fighter)).toBe(0);
   });
 });

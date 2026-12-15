@@ -67,7 +67,7 @@ describe('the goblin\'s shop in a run', () => {
     expect(rm.getShopStock()[0].sold).toBe(true);
     expect(rm.buyShopItem(0)).toBe(false);   // already sold
     expect(flow.getPendingGear().length).toBe(1);
-    expect(flow.getPendingGear()[0].sure).toBeUndefined();   // shop gear rolls the same chance as found gear (director Dec 14)
+    expect(flow.getPendingGear()[0].sure).toBe(true);   // bought gear is a sure upgrade, up to the cap (director Dec 15)
     const gems = flow.getGems();
     expect(rm.buyShopItem(2)).toBe(true);
     expect(flow.getGems()).toBe(gems - stock[2].price);

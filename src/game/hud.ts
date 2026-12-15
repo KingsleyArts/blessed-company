@@ -1580,7 +1580,7 @@ export class Hud {
     const pct = Math.round(this.rm.gearBonusPerLevel() * 100);
     const title = item.party
       ? `Boss reward: every class's ${weapon ? 'weapon' : 'armor'} upgrades (each on its own chance). Tap to claim${more}`
-      : `Found a ${weapon ? 'weapon' : 'armor'} upgrade (${weapon ? 'Damage' : 'Health'} +${pct}%): which class gets it?${more}`;
+      : `${item.sure ? 'Bought' : 'Found'} a ${weapon ? 'weapon' : 'armor'} upgrade (${weapon ? 'Damage' : 'Health'} +${pct}%): which class gets it?${more}`;
     this.texts.centered('gc.title', title,
       new Rect(r.x, r.y + 4 * S, r.w, 26 * S), kBaseFontPx * 1.3 * S, lin(1, 0.92, 0.6));
     const pad = 8 * S, bw = (r.w - pad * (party.length + 1)) / party.length, bh = r.h - 36 * S - pad;
@@ -1593,7 +1593,8 @@ export class Hud {
       if (!this.face(`gc${i}`, u.name, face, !u.alive)) this.texts.centered(`gc.i${i}`, u.name.slice(0, 1), face, fs * 0.6, 0xffffff, 1, true);
       const tx = new Rect(face.right() + 6 * S, b.y, b.right() - face.right() - 10 * S, b.h);
       const level = this.rm.gearSlotLevel(u.name, item.slot);
-      const chance = this.rm.gearUpgradeChance(u.name, item.slot);
+      const rolled = this.rm.gearUpgradeChance(u.name, item.slot);
+      const chance = item.sure && rolled > 0 ? 1 : rolled;   // a bought piece lands for sure below the cap (director Dec 15)
       const pctText = chance <= 0 ? 'at cap' : chance >= 1 ? '100%' : `${Math.max(1, Math.round(chance * 100))}%`;
       this.texts.fit(`gc.n${i}`, `${heroLabel(u.name)} (${this.rm.gearOwnerLabel(u.name)})`, new Rect(tx.x, tx.y + 2 * S, tx.w, tx.h * 0.5), kBaseFontPx * 1.25 * S, kTextLight);
       this.texts.fit(`gc.l${i}`, `${weapon ? 'Weapon' : 'Armor'} +${level} → +${level + 1}${perm ? `  ${pctText}` : ''}`,

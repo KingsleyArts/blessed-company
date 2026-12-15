@@ -178,7 +178,7 @@ export function formatRoomLine(floor: number, node: number, room: string, result
 export interface PartyLuck { essencePerKill: number; essencePerRoom: number; goldPerKill: number; goldPerRoom: number }
 export interface GearDrop { className: string; slot: GearSlot; dungeonLevel: number; /** false when a permanent upgrade's roll failed (dungeonLevel is then the unchanged level). */ landed: boolean }
 /** A found piece of gear waiting for the player to pick a hero. `suggested` is the hero the old random roll picked (what Auto gives it to). */
-export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** Old saves only: a shop piece from before Dec 14 lands for sure, unless the piece is at the cap. */ sure?: boolean }
+export interface PendingGear { slot: GearSlot; suggested: string; /** Boss reward: every hero gets the upgrade, each on their own chance. */ party?: boolean; /** A piece bought in the shop: it lands for sure, unless the piece is at the cap (director Dec 15). */ sure?: boolean }
 
 /** One thing the gold goblin sells. `kind` is what it gives: a weapon or armor upgrade (the player picks the hero), an Essence pick, or a better Essence pick. */
 export interface ShopItem { kind: 'weapon' | 'armor' | 'essence' | 'rankUp' | 'buff' | 'potion' | 'sigil'; name: string; text: string; price: number; currency: 'gold' | 'gems'; sold: boolean; /** Buff id (kind 'buff'). */ buff?: string }
@@ -725,9 +725,10 @@ export class RunFlow {
     if (it.kind === 'sigil') this.sigilEvents.push({ source: 'shop', roll: 0, pick: this.sigilRng.nextDouble() });   // the run manager grants it
     if (it.kind === 'weapon' || it.kind === 'armor') {
       const slot = it.kind === 'weapon' ? GearSlot.Weapon : GearSlot.Armor;
-      const suggested = this.run.party[0] ?? '';
-      if (this.gearChoice) this.pendingGear.push({ slot, suggested });   // shop gear rolls the same chance as found gear (director Dec 14)
-      else if (suggested !== '') this.applyGear(suggested, slot);
+      // Bought gear is a sure upgrade, up to the cap (director Dec 15; it rolled found gear's chance from Dec 14). Suggest a hero who can gain.
+      const suggested = this.run.party.find((c) => this.upgradeChanceFor(c, slot) > 0) ?? this.run.party[0] ?? '';
+      if (this.gearChoice) this.pendingGear.push({ slot, suggested, sure: true });
+      else if (suggested !== '') this.applyGear(suggested, slot, true);
     } else if (it.kind === 'buff' && it.buff) {
       this.buffs.set(it.buff, Math.min(this.cfg.perkMaxStacks, (this.buffs.get(it.buff) ?? 0) + 1));
     } else if (it.kind === 'potion') {
