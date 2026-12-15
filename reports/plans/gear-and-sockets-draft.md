@@ -1,13 +1,16 @@
 # Gear, dungeon caps and socket stones (DRAFT for the director, Dec 14, 2026)
 
-Revamp Phase 8. Plans for a full release of 4 to 6 dungeons. Decided by the director on Dec 14: gear belongs to the class, 20 levels per dungeon at 5% each, a socket costs levels but raises that piece's cap by the same amount, one socket per piece with a second from dungeon 3. Everything else here is a proposal; all numbers are DRAFT and get checked with the live soak before anything is built.
+Revamp Phase 8. Plans for a full release of 4 to 6 dungeons. Decided by the director on Dec 14: gear belongs to the class, 20 levels per dungeon at 5% each, a socket costs levels but raises that piece's cap by the same amount, one socket per piece with a second from dungeon 3, an earlier dungeon only fills its own band, and the stones are called Sigils. Everything else here is a proposal; all numbers are DRAFT and get checked with the live soak before anything is built.
 
 Background: `reports/balance/live-soak-balance-dec14.md`. Today gear belongs to each hero, adds 10% per level and has no cap; by run 40 weapons reach level 40 (+400% damage), which is why the soak reaches floor 10.
 
 ## 1. Gear belongs to the class
 - Two pieces per class: a weapon (Damage) and armor (Health). Five basic classes, so ten gear tracks for the company.
 - Every hero of a class uses that class's gear. A benched or newly recruited hero is never behind, so recruiting and swapping heroes stays worth it.
-- When the advanced classes arrive (Phase 7 promotion), a promoted hero keeps using its basic class's gear. OPEN: or advanced classes get their own tracks.
+- When the advanced classes arrive (Phase 7 promotion), a promoted hero keeps using its basic class's gear: no new tracks. Proposed (Dec 14, awaiting the director):
+  - Promotion is a reward; separate tracks would start an advanced class behind, so promoting would make the hero weaker for a while.
+  - Two or more advanced classes per basic class would mean 20+ tracks, most of them always behind: the benched-hero problem again.
+  - Advanced classes already differ by kit and passives. If they need more identity, give them sigils only they can use (or one extra socket), not their own gear.
 - Save migration: each class track starts at the highest level any hero of that class reached, capped at the dungeon 1 cap.
 
 ## 2. Levels and dungeon caps
@@ -22,7 +25,7 @@ Background: `reports/balance/live-soak-balance-dec14.md`. Today gear belongs to 
 | 5 | 100 | +500% |
 | 6 | 120 | +600% |
 
-- The cap is set by the deepest dungeon the company has unlocked, so returning to an earlier dungeon still pays levels until that dungeon's band is full. OPEN: whether an earlier dungeon can level gear past its own cap (proposal: no; each dungeon only fills its own band of 20).
+- The cap is set by the deepest dungeon the company has unlocked. An earlier dungeon only fills its own band of 20 (director Dec 14): once a piece is past that band, the earlier dungeon pays no more levels for it.
 - Enemy strength per dungeon is tuned to a party at about the middle of that dungeon's band ("ready for the next dungeon" at half, about level 10 of the band).
 - Pace at today's drop rate (about 6 levels a run for a party of four, so about 0.75 per gear piece per run): about 13 runs to be ready for the next dungeon, about 27 runs to fill a band. The drop rate is a separate lever if that is too slow or too fast.
 
@@ -38,7 +41,7 @@ Background: `reports/balance/live-soak-balance-dec14.md`. Today gear belongs to 
 - A stone can be taken out and moved to another piece at no cost; the socket stays open. OPEN: a small Faith fee to move.
 
 ## 5. The stones
-Naming: the in-run currency is already called Gems, so the stones need another name. Working name **Sigils** (OPEN: Sigils, Relics, or another word).
+The stones are called **Sigils** (director Dec 14; the in-run currency keeps the name Gems).
 
 What they are:
 - Permanent, found rarely, a collection that grows across dungeons.
@@ -88,10 +91,9 @@ Each dungeon adds its own set of about 6 to 10 sigils (theme by dungeon), which 
 3. Then sockets and 6 to 8 sigils, soak again: a socketed party at cap should be a little stronger than an unsocketed one, never weaker after the climb back.
 
 ## Open questions
-1. Can an earlier dungeon fill gear past its own band?
-2. Do advanced classes (Phase 7) get their own gear tracks?
-3. The stones' name.
-4. The rank needed for the second effect, and how fast ranks come.
-5. A fee to move a sigil, or free.
-6. Shop gear price curve.
-7. Elite sigil chance.
+Answered Dec 14: an earlier dungeon fills only its own band; the stones are Sigils. Proposed, awaiting the director: advanced classes share their basic class's gear (Section 1).
+
+1. The rank needed for the second effect, and how fast ranks come.
+2. A fee to move a sigil, or free.
+3. Shop gear price curve.
+4. Elite sigil chance.
