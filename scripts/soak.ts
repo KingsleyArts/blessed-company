@@ -38,10 +38,11 @@ function runLive(): void {
     castTimes: (arg('cast-times') ?? '1') !== '0',
     noBuy: flag('nobuy'),
     temple: flag('temple'),
+    noSigils: flag('nosigils'),
   });
   const quiet = flag('quiet');
   const mode = [`mult ${params.enemyMult}`, `cast times ${params.castTimes ? 'on' : 'off'}`, params.noBuy ? 'nobuy' : 'buffs and shop',
-    params.temple ? 'sanctum' : 'no sanctum'].join(', ');
+    params.temple ? 'sanctum' : 'no sanctum', params.noSigils ? 'no sigils' : 'sigils'].join(', ');
   console.log(`soak (live game): ${params.maxRuns} runs from seed ${params.seed} (${mode}), fresh company after Training`);
   const t0 = Date.now();
   const session = new LiveSoakSession(combatData, params);
@@ -67,6 +68,10 @@ function runLive(): void {
     '(the door bot does not seek Shop or Recovery rooms, so these are lower than a player\'s)');
   console.log(`killed by: ${[...killers].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} x${v}`).join(' ')}`);
   console.log(`first run to reach floor 3: ${firstReach(3)} | floor 4 (fourth slot): ${firstReach(4)} | floor 5: ${firstReach(5)} | floor 10: ${firstReach(10)}`);
+  const firstSigil = records.find((r) => r.sigilsFound > 0), firstSocket = records.find((r) => r.socketsOpen > 0);
+  const sm = session.rm.getMeta();
+  console.log(`sigils: found ${records.reduce((x, r) => x + r.sigilsFound, 0)} (first on run ${firstSigil ? firstSigil.run : '-'}), owned ${sm.sigils.size} ` +
+    `[${[...sm.sigils].map(([k, v]) => `${k} ${v} rooms`).join(', ')}] | sockets open ${sm.sockets.size} (first after run ${firstSocket ? firstSocket.run : '-'})`);
   console.log(`company at the end: ${session.rm.getRecruitView().owned} heroes, faith ${session.rm.getMeta().gold}, best floor ${session.rm.getMeta().bestFloor} | ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   const jsonPath = arg('json');
   if (jsonPath) {

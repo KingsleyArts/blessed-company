@@ -54,6 +54,13 @@ export interface MetaSave {
   notices: string[];
   masterVolume: number;
   defaultSpeed: number;
+  // ---- Sockets and Sigils (Phase 8, director Dec 14).
+  /** Owned sigil id -> rooms cleared while socketed (its rank comes from this, see sigils.ts). */
+  sigils: Map<string, number>;
+  /** Open sockets: "BasicFighter.Weapon.1" -> the sigil id in it, '' when empty. */
+  sockets: Map<string, string>;
+  /** Times the company has beaten the dungeon boss (the first clear pays a sure sigil). */
+  bossKills: number;
 }
 
 export function makeMeta(): MetaSave {
@@ -61,13 +68,14 @@ export function makeMeta(): MetaSave {
     gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
     tutorialDone: false, training2Done: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
+    sigils: new Map(), sockets: new Map(), bossKills: 0,
   };
 }
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
     ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
-    recruitOffer: [...m.recruitOffer], notices: [...m.notices],
+    recruitOffer: [...m.recruitOffer], notices: [...m.notices], sigils: new Map(m.sigils), sockets: new Map(m.sockets),
   };
 }
 
@@ -91,6 +99,9 @@ export function resetProgress(m: MetaSave): void {
   m.priestUnlocked = false;
   m.bestFloor = 0;
   m.gearLevels = new Map();
+  m.sigils = new Map();
+  m.sockets = new Map();
+  m.bossKills = 0;
   m.heroXp = new Map();
   m.unlockedStats = [];
   m.heroPath = new Map();
@@ -114,7 +125,8 @@ export function metaEquals(a: MetaSave, b: MetaSave): boolean {
     a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v) &&
     a.tutorialDone === b.tutorialDone && a.training2Done === b.training2Done && a.tutorialRewarded === b.tutorialRewarded && a.slot4 === b.slot4 && a.permits === b.permits && a.renown === b.renown &&
     a.permitsEarned === b.permitsEarned && arraysEqual(a.recruitOffer, b.recruitOffer) && a.recruitRolls === b.recruitRolls && a.saveSeed === b.saveSeed &&
-    arraysEqual(a.notices, b.notices);
+    arraysEqual(a.notices, b.notices) && a.bossKills === b.bossKills && mapsEqual(a.sigils, b.sigils) &&
+    a.sockets.size === b.sockets.size && [...a.sockets].every(([k, v]) => b.sockets.get(k) === v);
 }
 
 /** v4 (Dec 9): the new-player keys. A v3 file is migrated on load (see migrateV3). v5 (Dec 9): Training 2 (a v4 save past Training is past both). */
@@ -152,6 +164,9 @@ export function serializeMeta(m: MetaSave): string {
   levels('gearLevels', m.gearLevels);
   levels('heroXp', m.heroXp);
   levels('sanctum', m.sanctum);
+  if (m.sigils.size > 0) out += `sigils=${sortedKeys(m.sigils).map((k) => `${k}:${m.sigils.get(k)}`).join('|')}\n`;
+  if (m.sockets.size > 0) out += `sockets=${[...m.sockets.keys()].sort().map((k) => `${k}:${m.sockets.get(k) || '-'}`).join('|')}\n`;
+  if (m.bossKills > 0) out += `bossKills=${m.bossKills}\n`;
   out += `cardUnlocks=${m.essenceUnlocks.join('|')}
 `;
   out += `vows=${m.vows.join('|')}
@@ -285,6 +300,22 @@ export function parseMeta(text: string): MetaParseResult {
         if (lv < 0 || lv > cap) { r.warnings.push(`${key} level out of range, clamped`); lv = lv < 0 ? 0 : cap; }
         dst.set(t.slice(0, colon), lv);
       }
+    } else if (key === 'sigils' || key === 'sockets') {
+      for (const t of cells(val)) {
+        if (t === '') continue;
+        const colon = t.lastIndexOf(':');
+        if (colon <= 0) { r.warnings.push(`bad ${key} entry: ${t.slice(0, 24)}`); continue; }
+        const k = t.slice(0, colon), v = t.slice(colon + 1);
+        if (key === 'sockets') { r.meta.sockets.set(k, v === '-' ? '' : v); continue; }
+        let xp = parseLongStrict(v);
+        if (xp === undefined) { r.warnings.push(`bad sigils entry: ${t.slice(0, 24)}`); continue; }
+        if (xp < 0 || xp > 100000) { r.warnings.push('sigil rooms out of range, clamped'); xp = xp < 0 ? 0 : 100000; }
+        r.meta.sigils.set(k, xp);
+      }
+    } else if (key === 'bossKills') {
+      const iv = parseLongStrict(val);
+      if (iv === undefined || iv < 0) { bad(key); continue; }
+      r.meta.bossKills = Math.min(1000000, iv);
     } else if (key === 'masterVolume') {
       const p = strtod(val);
       if (val === '' || p === undefined || p.end !== val.length || Number.isNaN(p.value)) { bad('masterVolume'); continue; }

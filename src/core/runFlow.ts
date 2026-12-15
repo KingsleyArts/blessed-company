@@ -85,6 +85,8 @@ export interface FlowCheckpoint {
   sidebar: { className: string; ranks: [string, number][] }[];
   dungeonGear: [string, number][];
   gearRng: bigint;
+  /** Sigil drop rolls (Phase 8); absent in older saves. */
+  sigilRng?: bigint;
   /** Gear found but not yet given to a hero (choice mode, director Nov 21); absent in older saves. */
   pendingGear?: PendingGear[];
   /** Elite and boss rooms won so far (Renown, Dec 9); absent in older saves and when zero. */
@@ -195,6 +197,9 @@ const CARD_SEED_XOR = 0xc0de5eed1234abcdn;
 const kShopSlots = 7;
 const CHEST_SEED_MUL = 0x9fb21c651e98df25n;
 const GEAR_SEED_XOR = 0x6ea2d40f5eedc0den;
+const SIGIL_SEED_XOR = 0x51a11c0de5eedn;
+/** A Boss or Elite room cleared: the run manager decides with the company's collection whether a sigil drops (Phase 8). */
+export interface SigilEvent { source: 'boss' | 'elite'; roll: number; pick: number }
 
 export class RunFlow {
   private cfg: RunConfig;
@@ -242,6 +247,10 @@ export class RunFlow {
   private dungeon = 1;
   private pendingGear: PendingGear[] = [];
   private gearRng = new Rng(0);
+  private sigilRng = new Rng(0);
+  private sigilEvents: SigilEvent[] = [];
+  /** Levels a class piece's open sockets add to its cap (set by the run manager; Phase 8). */
+  private capBonus: (className: string, slot: GearSlot) => number = () => 0;
   /** Roguelite cards (branch roguelite-cards): off by default; the live game turns it on. */
   private cardMode = false;
   private deck = new CardDeck();
@@ -300,6 +309,8 @@ export class RunFlow {
     this.drops = [];
     this.pendingGear = [];
     this.gearRng = new Rng(s ^ GEAR_SEED_XOR);
+    this.sigilRng = new Rng(s ^ SIGIL_SEED_XOR);
+    this.sigilEvents = [];
     this.deck.reset();
     this.pickBonus = [];
     this.pickKinds = [];
@@ -390,6 +401,7 @@ export class RunFlow {
       sidebar: this.sidebar.exportRanks(),
       dungeonGear: [...this.dungeonGear.entries()],
       gearRng: this.gearRng.getState(),
+      sigilRng: this.sigilRng.getState(),
       ...(this.pendingGear.length > 0 ? { pendingGear: this.pendingGear.map((p) => ({ ...p })) } : {}),
       ...(this.cardMode ? { cards: this.cardsCheckpoint() } : {}),
       ...(this.shopSold.size > 0 ? { shopSold: [...this.shopSold] } : {}),
@@ -453,6 +465,8 @@ export class RunFlow {
     this.drops = [];
     this.pendingGear = (cp.pendingGear ?? []).map((p) => ({ ...p }));
     this.gearRng = new Rng(cp.gearRng);
+    this.sigilRng = new Rng(cp.sigilRng ?? (cp.gearRng ^ SIGIL_SEED_XOR));
+    this.sigilEvents = [];
     this.deck.importState(cp.cards ? { taken: cp.cards.taken, pending: cp.cards.bonus.length, offer: cp.cards.offer, ranks: cp.cards.ranks, offerKind: cp.cards.offerKind } : undefined);
     this.pickBonus = cp.cards ? [...cp.cards.bonus] : [];
     this.pickKinds = this.pickBonus.map((_, i) => cp.cards?.kinds?.[i] === 'rank' ? 'rank' : 'new');
@@ -729,12 +743,16 @@ export class RunFlow {
   }
   /** Permanent gear mode: pass the meta's gear level map (mutated on a successful upgrade) or undefined for the old temporary dungeon levels. */
   setPermanentGear(levels: Map<string, number> | undefined): void { this.permGear = levels; }
+  setGearCapBonus(fn: (className: string, slot: GearSlot) => number): void { this.capBonus = fn; }
+  consumeSigilEvents(): SigilEvent[] { const e = this.sigilEvents; this.sigilEvents = []; return e; }
+  /** Rooms cleared this run so far. */
+  roomsClearedNow(): number { return this.roomsCleared; }
   permanentGear(): boolean { return this.permGear !== undefined; }
   /** Levels gained so far in this slot (permanent mode: the meta's; otherwise the Temple level is the caller's to add). */
   permanentLevel(className: string, slot: GearSlot): number { return Math.max(0, this.permGear?.get(gearKey(className, slot)) ?? 0); }
   /** Chance an upgrade to this slot lands on the floor the party is on (1 outside permanent mode). */
   upgradeChanceFor(className: string, slot: GearSlot): number {
-    return this.permGear ? upgradeChance(this.permanentLevel(className, slot), this.run.floorNumber, kDefaultGearUpgrade, this.dungeon) : 1;
+    return this.permGear ? upgradeChance(this.permanentLevel(className, slot), this.run.floorNumber, kDefaultGearUpgrade, this.dungeon, this.capBonus(className, slot)) : 1;
   }
   getPendingGear(): readonly PendingGear[] { return this.pendingGear; }
   /** Gives the pending piece `index` to `className` (a hero in the party). Returns false, changing nothing, for a bad index or hero. */
@@ -824,6 +842,9 @@ export class RunFlow {
     ++this.roomsCleared;
     if (this.pending.room === RoomType.Elite) ++this.elitesCleared;
     if (this.pending.room === RoomType.Boss) ++this.bossesCleared;
+    if (this.pending.room === RoomType.Elite || this.pending.room === RoomType.Boss) {   // sigils (Phase 8): the run manager rolls against the company
+      this.sigilEvents.push({ source: this.pending.room === RoomType.Boss ? 'boss' : 'elite', roll: this.sigilRng.nextDouble(), pick: this.sigilRng.nextDouble() });
+    }
     if (this.pending.room !== RoomType.Treasure) this.cardRoomWon(this.pending.room);
     const perRoom = RunFlow.scaled(this.cfg.essencePerRoom, this.luck.essencePerRoom);
     this.run.essence += perRoom;

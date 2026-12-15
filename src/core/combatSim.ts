@@ -18,7 +18,7 @@ import { fmtF, padL } from './printf';
 import { CombatRng, u64 } from './rng';
 import { basicClassById, passiveById, type PassiveRow } from './characters';
 import { Terrain, SpawnPattern, kPlacement, patternSpot } from './placement';
-import { ModKind, ModSource, StatId, StatResolver, type ModifierId } from './statResolver';
+import { ModKind, ModSource, StatId, StatResolver, kInvalidModifier, type ModifierId } from './statResolver';
 import { EnemyScalingData } from '../data/generated';
 
 /** data/EnemyScalingData.csv FloorGrowth: enemy Health and Damage growth per floor (director Dec 14: 1.17, was 1.25). */
@@ -595,9 +595,37 @@ export class Unit {
   second = false;
   /** Basic-class Essence state for this fight (reset with the unit's transient state). */
   ess = new EssState();
+  /** Sigils from this hero's class gear sockets (Phase 8, director Dec 14): set between fights by applySigilsToSim. */
+  sigils: SigilFx[] = [];
+  /** Per-fight sigil state (reset with the other transient fields). */
+  sg = new SigilState();
 }
 
 /** What the basic-class Essences track on a unit during one fight (all zero without Essences). */
+/** One socketed sigil on a unit, its values already scaled by rank (sigils.ts). `top`: the rank-10 effect is open. */
+export interface SigilFx { id: string; v: number; v2: number; v3: number; top: boolean }
+export class SigilState {
+  openingDone = false;
+  stunPending = 0;
+  markTarget: UnitId = kNoUnit;
+  markUsed = false;
+  /** On an enemy: extra damage it takes from the party (Hunter's Mark). */
+  markedBonus = 0;
+  hitOn: UnitId = kNoUnit;
+  hitCount = 0;
+  /** On an enemy: Severing Edge wounds (damage per second, seconds left, from whom). */
+  wounds: { src: UnitId; dps: number; left: number }[] = [];
+  windUsed = false;
+  regenLeft = 0;
+  regenPerSec = 0;
+  stillFor = 0;
+  lastX = NaN;
+  lastY = NaN;
+  rallyLeft = 0;
+  rallyBonus = 0;
+  rallyMod: ModifierId = kInvalidModifier;
+}
+
 export class EssState {
   /** Every-Nth counters, by Essence id. */
   count = new Map<string, number>();
@@ -1035,6 +1063,8 @@ export class CombatSim {
     u.poisonStacks = u.poisonDps = u.poisonLeft = u.lastStandLeft = u.storedDamage = u.cardSwings = u.gripStacks = u.surgeShots = u.furyForce = 0;
     u.lastStandUsed = u.reprisalOn = false;
     u.ess = new EssState();
+    if (u.sg.rallyMod !== kInvalidModifier) u.stats.removeModifier(u.sg.rallyMod);   // Last Rally's speed ends with the fight
+    u.sg = new SigilState();
     u.momentumTarget = kNoUnit;
     for (let i = 0; i < u.passives.length; ++i) u.passives[i] = newPassiveState(u.passives[i].row);
     u.momentumStacks = 0;
@@ -1143,6 +1173,11 @@ export class CombatSim {
   /** The tuning menu changes live values (enemy stats apply to enemies spawned afterwards). */
   mutableConfig(): CombatConfig { return this.cfg; }
   getUnits(): readonly Unit[] { return this.units; }
+  /** A hero's socketed sigils (Phase 8): replaces what it had. */
+  setSigils(id: UnitId, fx: readonly SigilFx[]): void {
+    const u = this.getUnit(id);
+    if (u) u.sigils = fx.map((f) => ({ ...f }));
+  }
   /** Autos in flight (drawn by the scene); empty once the fight is over. */
   getProjectiles(): readonly Projectile[] { return this.projectiles; }
   primaryAbilityCooldown(id: UnitId): AbilityCooldown { return this.abilityCooldown(id, 0); }
@@ -1256,6 +1291,7 @@ export class CombatSim {
       else if (opp) dmg *= 1.0 + bonus * this.rk(src, 'opportunist');
     }
     if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg, tags);
+    if (!src.enemy) dmg *= this.sigilOut(src, tgt, tags);
     if (!src.enemy && !src.summon) dmg *= (1.0 + this.partyBuff.damage) * (1.0 + this.buffFx.damage);
     if (!tgt.enemy) dmg *= (1.0 - this.partyBuff.guard) * (1.0 - this.buffFx.guard);
     let crit = false;
@@ -1268,8 +1304,9 @@ export class CombatSim {
       const factor = src.stats.get(StatId.CritFactor);
       dmg *= (factor > 0.0 ? factor : this.cfg.baseCritFactor) + (deadeye ? ESS.deadeyeFactor * this.rk(src, 'a_deadeye') : 0.0);
     }
-    const def = Math.min(this.cfg.defenseCap, Math.max(0.0, tgt.stats.get(StatId.DefensePercent) + (!tgt.enemy && !tgt.summon ? this.buffFx.defense : 0.0)));
+    const def = Math.min(this.cfg.defenseCap, Math.max(0.0, tgt.stats.get(StatId.DefensePercent) + (!tgt.enemy && !tgt.summon ? this.buffFx.defense + this.rootedDefense(tgt) : 0.0)));
     dmg *= 1.0 - def / 100.0;
+    if (!tgt.enemy && !tgt.summon) dmg *= this.sigilIn(tgt);
     if (tgt.dmgReduction > 0.0) dmg *= 1.0 - Math.min(this.cfg.damageReductionCap, tgt.dmgReduction);
     if (this.terrain.size > 0 && (tags & (DamageTag.Thorns | DamageTag.Card)) === 0 && this.rangeOf(src) > this.cfg.tankMeleeFirstRange && this.terrainUnder(tgt) === Terrain.Cover) dmg *= 1.0 - kPlacement.coverRangedReduction;   // Cover: ranged hits land softer
     if (this.cardsOn) dmg = this.cardIn(tgt, dmg);
@@ -1303,8 +1340,12 @@ export class CombatSim {
     if (this.cardsOn && tgt.reprisalOn) tgt.storedDamage += applied;
     this.bus.raise('DamageDealt', { source: sourceId, target: targetId, amount: applied, crit, tags, ability: this.damageAbility });
     this.bus.raise('DamageTaken', { target: targetId, source: sourceId, amount: applied, crit, tags });
+    this.lastBlow = applied;
+    this.blowVictim = tgt.id;
     if (tgt.hp <= 1e-9) this.kill(tgt, sourceId);
+    this.blowVictim = kNoUnit;
     if (this.cardsOn) this.cardOnHit(src, tgt, applied, tags, scale);
+    if (src.sigils.length > 0 && !src.enemy) this.sigilOnHit(src, tgt, tags);
     return applied;
   }
 
@@ -1535,6 +1576,7 @@ export class CombatSim {
     if (victim.summon) { this.retireSummon(victim, 'is destroyed'); return; }
     victim.alive = false;
     victim.hp = 0.0;
+    this.sigilOnKill(victim, killer);
     if (victim.enemy && this.buffFx.killHeal > 0.0) for (const a of this.units) if (!a.enemy && !a.summon && !a.removed && a.alive) a.hp = Math.min(this.maxHp(a), a.hp + this.buffFx.killHeal * this.maxHp(victim));
     victim.castKind = CastKind.None;
     victim.target = kNoUnit;
@@ -1639,6 +1681,8 @@ export class CombatSim {
   private tickTimers(u: Unit): void {
     const dt = this.cfg.dt;
     u.stats.tick(dt);
+    if (u.sigils.length > 0 || u.sg.wounds.length > 0) this.sigilTick(u, dt);
+    if (!u.alive) return;
     if (u.shieldLeft > 0.0) u.shieldLeft = Math.max(0.0, u.shieldLeft - dt);
     if (this.terrain.size > 0 && !u.objective && this.terrainUnder(u) === Terrain.Embers) this.cardRaw(kNoUnit, u, kPlacement.emberDamagePerSecond * this.maxHp(u) * dt);   // Embers burn whoever stands on them
     if (this.cardsOn) this.tickCards(u, dt);
@@ -1935,6 +1979,128 @@ export class CombatSim {
     const v = Math.min(0.9, Math.max(0.0, amount)) * (t.boss ? 0.5 : 1.0);
     t.slowAmt = t.slowLeft > 0.0 ? Math.max(t.slowAmt, v) : v;
     t.slowLeft = Math.max(t.slowLeft, seconds);
+  }
+  // ---- Sigils (Phase 8, director Dec 14; data/SigilData.csv) ----
+  /** The last blow's damage, for Chain Spark. */
+  private lastBlow = 0;
+  /** The unit the blow in lastBlow landed on, while that blow is being resolved (a kill by poison or a wound has none). */
+  private blowVictim: UnitId = kNoUnit;
+  private arcing = false;
+  private sig(u: Unit, id: string): SigilFx | undefined { return u.sigils.length > 0 ? u.sigils.find((f) => f.id === id) : undefined; }
+  /** Damage a party unit deals: Opening Strike, Last Rally, and Hunter's Mark on the target. */
+  private sigilOut(src: Unit, tgt: Unit, tags: number): number {
+    let m = tgt.sg.markedBonus > 0.0 ? 1.0 + tgt.sg.markedBonus : 1.0;
+    if (src.sigils.length === 0) return m;
+    const os = this.sig(src, 'OpeningStrike');
+    if (os && !src.sg.openingDone && (tags & (DamageTag.Thorns | DamageTag.Card)) === 0) {   // the hero's own first strike, not thorns or an Essence
+      src.sg.openingDone = true;
+      m *= 1.0 + os.v;
+      if (os.top) src.sg.stunPending = os.v2;
+    }
+    if (src.sg.rallyLeft > 0.0) m *= 1.0 + src.sg.rallyBonus;
+    return m;
+  }
+  /** Damage a hero takes: Bulwark Stone (its own and the best adjacent ally's) and Rooted. */
+  private sigilIn(tgt: Unit): number {
+    let m = 1.0;
+    const own = this.sig(tgt, 'BulwarkStone');
+    if (own) m *= 1.0 - own.v;
+    let ally = 0.0;
+    for (const a of this.units) {
+      if (a === tgt || a.enemy || a.summon || !a.alive || a.removed || a.sigils.length === 0) continue;
+      const b = this.sig(a, 'BulwarkStone');
+      if (b && this.adjacent(a, tgt)) ally = Math.max(ally, b.v2 * (b.top ? 2.0 : 1.0));
+    }
+    m *= 1.0 - ally;
+    return Math.max(0.0, m);
+  }
+  /** Rooted: defense points once the hero has stood still long enough (capped with the rest of defense). */
+  private rootedDefense(u: Unit): number {
+    const r = u.sigils.length > 0 ? this.sig(u, 'Rooted') : undefined;
+    return r && u.sg.stillFor >= r.v2 ? r.v : 0.0;
+  }
+  private sigilOnHit(src: Unit, tgt: Unit, tags: number): void {
+    if (src.sg.stunPending > 0.0) { if (tgt.alive) this.cardStun(tgt, src.sg.stunPending); src.sg.stunPending = 0.0; }
+    if (!tgt.enemy || (tags & (DamageTag.Thorns | DamageTag.Card)) !== 0) return;
+    const hm = this.sig(src, 'HuntersMark');
+    if (hm && !src.sg.markUsed && tgt.alive) {
+      src.sg.markUsed = true;
+      src.sg.markTarget = tgt.id;
+      tgt.sg.markedBonus = Math.max(tgt.sg.markedBonus, hm.v);
+    }
+    const se = this.sig(src, 'SeveringEdge');
+    if (se && tgt.alive) {
+      if (src.sg.hitOn !== tgt.id) { src.sg.hitOn = tgt.id; src.sg.hitCount = 0; }
+      if (++src.sg.hitCount % Math.max(1, Math.round(se.v2)) === 0) {
+        const dps = se.v * this.maxHp(tgt);
+        const mine = tgt.sg.wounds.filter((w) => w.src === src.id);
+        if (se.top && mine.length < 3) tgt.sg.wounds.push({ src: src.id, dps, left: se.v3 });
+        else if (mine.length > 0) { const w = mine.reduce((a, b) => (a.left <= b.left ? a : b)); w.dps = dps; w.left = se.v3; }
+        else tgt.sg.wounds.push({ src: src.id, dps, left: se.v3 });
+      }
+    }
+  }
+  private sigilOnKill(victim: Unit, killerId: UnitId): void {
+    const k = this.getUnit(killerId);
+    if (victim.enemy) {
+      victim.sg.wounds = [];
+      if (victim.sg.markedBonus > 0.0) {   // Hunter's Mark at rank 10: the mark moves on
+        for (const a of this.units) {
+          const hm = a.enemy ? undefined : this.sig(a, 'HuntersMark');
+          if (hm?.top && a.sg.markTarget === victim.id) { a.sg.markUsed = false; a.sg.markTarget = kNoUnit; }
+        }
+      }
+      const cs = k && !k.enemy ? this.sig(k, 'ChainSpark') : undefined;
+      if (cs && !this.arcing && this.blowVictim === victim.id && this.lastBlow > 0.0) {
+        this.arcing = true;
+        const amount = cs.v * this.lastBlow;
+        let from: Unit = victim;
+        const hit: UnitId[] = [victim.id];
+        for (let j = 0; j < (cs.top ? 2 : 1); ++j) {
+          const next = this.othersNear(from, hit, cs.v2 * kHexSpacing * 1.05)[0];
+          if (!next) break;
+          hit.push(next.id);
+          this.cardRaw(k!.id, next, amount);
+          from = next;
+        }
+        this.arcing = false;
+      }
+      return;
+    }
+    if (victim.summon) return;
+    for (const a of this.units) {   // Last Rally: an adjacent ally fell
+      if (a === victim || a.enemy || a.summon || !a.alive || a.removed) continue;
+      const lr = this.sig(a, 'LastRally');
+      if (!lr || !this.adjacent(a, victim)) continue;
+      a.sg.rallyLeft = lr.v2;
+      a.sg.rallyBonus = lr.v;
+      if (a.sg.rallyMod !== kInvalidModifier) a.stats.removeModifier(a.sg.rallyMod);   // a second fall refreshes, it does not stack
+      a.sg.rallyMod = a.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, lr.v, ModSource.Sigil, lr.v2);
+      if (lr.top) this.rawHeal(a, a, lr.v3 * this.maxHp(a));
+    }
+  }
+  private sigilTick(u: Unit, dt: number): void {
+    if (u.sg.wounds.length > 0) {
+      for (const w of u.sg.wounds) { if (u.alive) this.cardRaw(w.src, u, w.dps * Math.min(dt, w.left)); w.left -= dt; }
+      u.sg.wounds = u.sg.wounds.filter((w) => w.left > 1e-9);
+    }
+    if (!u.alive || u.sigils.length === 0) return;
+    const sw = this.sig(u, 'SecondWind');
+    if (sw && !u.sg.windUsed && u.hp / this.maxHp(u) <= sw.v3) {
+      u.sg.windUsed = true;
+      u.sg.regenLeft = sw.v2;
+      u.sg.regenPerSec = sw.v * this.maxHp(u) / Math.max(0.1, sw.v2);
+      if (sw.top) this.essShield(u, 0.15, 3.0);
+    }
+    if (u.sg.regenLeft > 0.0) { this.rawHeal(u, u, u.sg.regenPerSec * Math.min(dt, u.sg.regenLeft)); u.sg.regenLeft -= dt; }
+    const r = this.sig(u, 'Rooted');
+    if (r) {
+      const moved = Number.isNaN(u.sg.lastX) || Math.abs(u.x - u.sg.lastX) + Math.abs(u.y - u.sg.lastY) > 0.5;
+      u.sg.stillFor = moved ? 0.0 : u.sg.stillFor + dt;
+      u.sg.lastX = u.x; u.sg.lastY = u.y;
+      if (r.top && u.sg.stillFor >= r.v2) u.slowLeft = 0.0;
+    }
+    if (u.sg.rallyLeft > 0.0) u.sg.rallyLeft = Math.max(0.0, u.sg.rallyLeft - dt);
   }
   private essShield(t: Unit, fraction: number, seconds: number): void {
     t.mercyShield = Math.max(t.mercyShield, fraction * this.maxHp(t));

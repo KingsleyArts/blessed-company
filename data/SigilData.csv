@@ -1,0 +1,9 @@
+Id,Name,Slot,Dungeon,Value,Value2,Value3,Text,Rank10Text,Notes
+SeveringEdge,Severing Edge,Weapon,1,0.03,4,4,"Every {v2}th hit on the same enemy opens a wound: {v}% of its max health per second for {v3} s.",Wounds stack up to 3.,DRAFT Dec 14. Value = max health share per second (grows with rank); Value2 = hits; Value3 = seconds.
+ChainSpark,Chain Spark,Weapon,1,0.5,2,0,A kill arcs to the nearest enemy within {v2} hexes for {v}% of the killing blow.,The arc can jump twice.,DRAFT Dec 14. Value = share of the killing blow (grows with rank); Value2 = hexes.
+HuntersMark,Hunter's Mark,Weapon,1,0.08,0,0,The hero's first target each fight takes +{v}% damage from the whole party.,The mark moves to a new target when the marked enemy dies.,DRAFT Dec 14. Value = extra damage taken (grows with rank).
+OpeningStrike,Opening Strike,Weapon,1,0.6,1,0,The first hit of each fight deals +{v}% damage.,It also stuns for {v2} s.,DRAFT Dec 14. Value = extra damage (grows with rank); Value2 = stun seconds at rank 10.
+BulwarkStone,Bulwark Stone,Armor,1,0.08,0.04,0,Takes {v}% less damage; allies on adjacent hexes take {v2}% less.,The allies' share doubles.,DRAFT Dec 14. Value = own reduction (grows with rank); Value2 = adjacent allies' reduction (grows with rank).
+SecondWind,Second Wind,Armor,1,0.3,3,0.25,"Once a fight, at {v3}% health, heals {v}% of max health over {v2} s.",It also shields 15% of max health for 3 s.,DRAFT Dec 14. Value = heal share (grows with rank); Value2 = seconds; Value3 = health threshold.
+Rooted,Rooted,Armor,1,12,2,0,"After {v2} s without moving, +{v} defense.",Immune to slows while rooted.,DRAFT Dec 14. Value = defense points (grows with rank); Value2 = seconds still.
+LastRally,Last Rally,Armor,1,0.15,6,0.1,"When an adjacent ally falls, +{v}% damage and attack speed for {v2} s.",It also heals {v3}% of max health.,DRAFT Dec 14. Value = damage and attack speed (grows with rank); Value2 = seconds; Value3 = heal share at rank 10.

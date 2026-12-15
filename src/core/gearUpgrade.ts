@@ -42,15 +42,16 @@ export const bandCap = (dungeon: number, cfg: GearUpgradeConfig = kDefaultGearUp
   cfg.levelsPerDungeon > 0 ? Math.max(1, dungeon) * cfg.levelsPerDungeon : Infinity;
 
 /** The highest level a slot can have and still be guaranteed its next upgrade on this floor of this dungeon. */
-export function guaranteedLevel(floor: number, cfg: GearUpgradeConfig = kDefaultGearUpgrade, dungeon = 1): number {
-  return Math.max(0, bandStart(dungeon, cfg) + cfg.freeBase + cfg.freePerFloor * floor);
+export function guaranteedLevel(floor: number, cfg: GearUpgradeConfig = kDefaultGearUpgrade, dungeon = 1, extraCap = 0): number {
+  return Math.max(0, bandStart(dungeon, cfg) + extraCap + cfg.freeBase + cfg.freePerFloor * floor);
 }
 
 /** Chance that an upgrade lands on a slot currently at `level` (levels already gained) on `floor` of `dungeon`. 1 = guaranteed,
  *  0 at the dungeon's cap (an earlier dungeon only fills its own band). */
-export function upgradeChance(level: number, floor: number, cfg: GearUpgradeConfig = kDefaultGearUpgrade, dungeon = 1): number {
-  if (level >= bandCap(dungeon, cfg)) return 0;
-  const over = level + 1 - guaranteedLevel(floor, cfg, dungeon);   // how far the level this would reach is past the floor's guaranteed range
+export function upgradeChance(level: number, floor: number, cfg: GearUpgradeConfig = kDefaultGearUpgrade, dungeon = 1, extraCap = 0): number {
+  // extraCap: levels a piece's open sockets added to its cap (Phase 8); the sure range moves up with it.
+  if (level >= bandCap(dungeon, cfg) + extraCap) return 0;
+  const over = level + 1 - guaranteedLevel(floor, cfg, dungeon, extraCap);   // how far the level this would reach is past the floor's guaranteed range
   if (over <= 0) return 1;
   return Math.max(cfg.minChance, Math.pow(cfg.decay, over));
 }

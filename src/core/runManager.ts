@@ -40,6 +40,12 @@ import { exitRoomRevive, fallenHeroes, partyHpFraction, recoveryRoom } from './r
 import { ModKind, ModSource } from './statResolver';
 import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, migrateGearToClasses, statUnlocked, type TempleConfig } from './temple';
 import { bandCap, kDefaultGearUpgrade, kDungeonsOpen } from './gearUpgrade';
+import {
+  addSigilRooms, applySigilsToSim, canOpenSocket, cleanSigilSave, grantSigil, kSigils, kSocket, openSocket, pickSigil, pieceCap, roomsToNextRank, setSocket,
+  sigilById, sigilDrops, sigilRank, sigilText, socketCapBonus, socketCount, socketKey, socketOf,
+} from './sigils';
+
+const mapsSame = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
@@ -223,6 +229,8 @@ export interface TempleItem {
   canBuy: boolean;
   /** Information only (the Equipment tab in permanent gear mode): `level` is the levels gained. */
   gained?: boolean;
+  /** A button word in place of a price (the Equipment tab's socket actions, Phase 8). */
+  action?: string;
   /** A Vow card: whether it is switched on, and why it is not yet available (empty when it is). */
   on?: boolean;
   locked?: string;
@@ -404,7 +412,11 @@ export class RunManager {
     this.meta = parsed.meta;
     this.meta.companyRoster = this.opts.companyRoster;
     // Gear became per class (director Dec 14): a save from before keeps each class's best piece, no higher than the cap.
-    if (this.opts.permanentGear && migrateGearToClasses(this.meta, bandCap(kDungeonsOpen))) this.store.save(serializeMeta(this.meta));
+    if (this.opts.permanentGear) {   // both always run: a save may need either repair
+      const moved = migrateGearToClasses(this.meta, bandCap(kDungeonsOpen));
+      const cleaned = cleanSigilSave(this.meta);
+      if (moved || cleaned) this.store.save(serializeMeta(this.meta));
+    }
     this.ensureSaveSeed();
   }
 
@@ -427,6 +439,104 @@ export class RunManager {
   }
 
   private saveMeta(): void { this.store.save(serializeMeta(this.meta)); }
+
+  // ---- Sockets and Sigils (Phase 8, director Dec 14)
+  private roomsSynced = 0;
+  /** Rooms cleared feed socketed sigils' ranks; Boss and Elite rooms may drop a sigil. Only in a run that keeps its gear. */
+  private syncSigils(): boolean {
+    const rooms = this.flow.roomsClearedNow();
+    if (rooms < this.roomsSynced) this.roomsSynced = 0;   // a new run
+    const delta = rooms - this.roomsSynced;
+    this.roomsSynced = rooms;
+    const events = this.flow.consumeSigilEvents();
+    if (!this.opts.permanentGear || !this.flow.permanentGear() || this.noPayout()) return false;
+    let changed = false;
+    if (delta > 0) {
+      const before = new Map(this.meta.sigils);
+      addSigilRooms(this.meta, this.flow.getRun().party, delta);
+      changed = !mapsSame(before, this.meta.sigils);
+      if (changed) this.pushEssenceToSim();   // a rank may have changed the values
+    }
+    for (const e of events) {
+      if (e.source === 'boss') { ++this.meta.bossKills; changed = true; }
+      if (!sigilDrops(this.meta, e.source, e.roll)) continue;
+      const id = pickSigil(this.meta, this.dungeon(), e.pick);
+      if (id === undefined) continue;
+      const kind = grantSigil(this.meta, id);
+      const name = sigilById(id)?.name ?? id;
+      this.lastGearDropText = kind === 'new' ? `Sigil found: ${name}! Socket it in the Office` : `Sigil found: another ${name} (it gains a rank's progress)`;
+      this.lastGearDropTime = this.clock;
+      this.sigilsFound.push(id);
+      changed = true;
+    }
+    return changed;
+  }
+  /** Equipment tab (Phase 8): column 5 = sockets (open one, or tap to change its sigil), column 6 = the sigil collection. */
+  private socketItems(m: MetaSave, items: TempleItem[]): void {
+    for (const cls of kBasicClassIds) {
+      for (const slot of [GearSlot.Weapon, GearSlot.Armor]) {
+        const piece = `${basicClassLabel(cls)} ${slot === GearSlot.Weapon ? 'weapon' : 'armor'}`;
+        const n = socketCount(m, cls, slot);
+        for (let i = 1; i <= n; ++i) {
+          const key = socketKey(cls, slot, i);
+          const id = m.sockets.get(key) ?? '';
+          const row = id === '' ? undefined : sigilById(id);
+          const anyOwned = kSigils.some((x) => x.slot === slot && m.sigils.has(x.id));
+          items.push({
+            column: 5, id: `Socket:${key}`, label: `${piece}${n > 1 ? ` ${i}` : ''}: ${row ? row.name : 'empty socket'}`,
+            detail: row ? sigilText(row, sigilRank(m.sigils.get(id) ?? 0)) : anyOwned ? 'Tap to place a sigil' : `No ${slot === GearSlot.Weapon ? 'weapon' : 'armor'} sigil yet: bosses and Elites drop them`,
+            level: 0, maxLevel: 0, cost: 0, maxed: false, canBuy: anyOwned, action: anyOwned ? 'Change' : '',
+          });
+        }
+        if (canOpenSocket(m, cls, slot)) {   // shown only for a piece at its cap (the gear card already shows how far each piece has to go)
+          const cap = pieceCap(m, cls, slot);
+          items.push({
+            column: 5, id: `OpenSocket:${cls}:${slot}`, label: `Open a socket: ${piece}`,
+            detail: `Takes ${kSocket.levelCost} levels; the cap rises to ${cap + kSocket.levelCost}`,
+            level: 0, maxLevel: 0, cost: 0, maxed: false, canBuy: true, action: 'Open',
+          });
+        }
+      }
+    }
+    for (const x of kSigils) {
+      if (!m.sigils.has(x.id)) continue;
+      const rooms = m.sigils.get(x.id) ?? 0, rank = sigilRank(rooms), at = socketOf(m, x.id);
+      const where = at === undefined ? 'not socketed' : `in the ${basicClassLabel(at.split('.')[0])} ${at.split('.')[1] === 'Weapon' ? 'weapon' : 'armor'}`;
+      const next = roomsToNextRank(rooms);
+      items.push({
+        column: 6, id: `Sigil:${x.id}`, label: x.name, action: `Rank ${rank}`,
+        detail: `${x.slot === GearSlot.Weapon ? 'Weapon' : 'Armor'}. ${sigilText(x, rank)} ${rank >= kSocket.maxRank ? x.rank10Text : `Rank ${kSocket.maxRank}: ${x.rank10Text}`} Now ${where}${next > 0 ? `; next rank in ${next} rooms` : ''}.`,
+        level: rank, maxLevel: kSocket.maxRank, cost: 0, maxed: rank >= kSocket.maxRank, canBuy: false, gained: true,
+      });
+    }
+  }
+  /** Sigils found this run, for the soak and the results (cleared when a run starts). */
+  sigilsFound: string[] = [];
+  private dungeon(): number { return 1; }
+  /** Opens a socket on a class's capped weapon or armor (Equipment tab). */
+  openGearSocket(owner: string, slot: GearSlot): boolean {
+    if (this.flow.active() || !this.opts.permanentGear) return false;
+    this.ensureMetaLoaded();
+    if (!openSocket(this.meta, owner, slot)) return false;
+    this.saveMeta();
+    return true;
+  }
+  /** Puts an owned sigil in a socket (moving it if it sat elsewhere; '' empties the socket). Free (draft). */
+  setSigilSocket(key: string, id: string): boolean {
+    if (this.flow.active() || !this.opts.permanentGear) return false;
+    this.ensureMetaLoaded();
+    if (!setSocket(this.meta, key, id)) return false;
+    this.saveMeta();
+    return true;
+  }
+  /** The next choice for a socket when tapped: each owned sigil of its kind in turn, then empty. */
+  nextSigilFor(key: string): string {
+    const slot = key.split('.').slice(-2, -1)[0] === 'Armor' ? GearSlot.Armor : GearSlot.Weapon;
+    const owned = kSigils.filter((s) => s.slot === slot && this.meta.sigils.has(s.id)).map((s) => s.id);
+    const cur = this.meta.sockets.get(key) ?? '';
+    const i = cur === '' ? -1 : owned.indexOf(cur);
+    return i + 1 < owned.length ? owned[i + 1] : '';
+  }
 
   /** Saves a settings change (volume, default speed) made directly on getMeta(). */
   saveSettings(): void { this.ensureMetaLoaded(); this.saveMeta(); }
@@ -462,6 +572,7 @@ export class RunManager {
         this.lastGearDropTime = this.clock;
       }
     }
+    if (this.syncSigils()) changed = true;   // sigil finds and rank progress are saved at once, like gold
     if (changed) this.saveMeta();
     const drops = this.flow.consumeGearDrops();
     if (drops.length > 0) {
@@ -482,6 +593,7 @@ export class RunManager {
 
   private applyMetaToFlow(flow: RunFlow = this.flow): void {
     flow.setPermanentGear(this.opts.permanentGear ? this.meta.gearLevels : undefined);
+    flow.setGearCapBonus((c, s) => socketCapBonus(this.meta, c, s));
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
     flow.getDeck().locked = lockedEssences(this.meta);
   }
@@ -551,6 +663,7 @@ export class RunManager {
     if (!this.sim) return;
     applyEssenceToSim(this.sim, this.flow.getSidebar());
     applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear(), this.gearConfig());
+    if (this.opts.permanentGear) applySigilsToSim(this.sim, this.meta);
     applyLevelsToSim(this.sim, this.meta);
     this.applyCardsToSim();
   }
@@ -1094,6 +1207,8 @@ export class RunManager {
     this.ensureMetaLoaded();
     this.playSpeed = Math.max(1, this.meta.defaultSpeed);
     if (seed === 0) seed = randomSeed();
+    this.sigilsFound = [];
+    this.roomsSynced = 0;
     this.flowStart(seed, true);
     this.bot = new RunBot(seed);
     this.inFirstFight = true;
@@ -1174,6 +1289,8 @@ export class RunManager {
       this.flow = this.newFlow();
       return false;
     }
+    this.roomsSynced = flow.roomsClearedNow();   // the restored run's rooms already counted toward sigil ranks
+    this.sigilsFound = [];
     // The best floor when the run began (saved with the run since Dec 9): without it every floor of a resumed run would count as new.
     this.bestAtStart = cp.bestAtStart ?? this.meta.bestFloor;
     this.renownOk = cp.renownOk ?? true;
@@ -1831,7 +1948,6 @@ export class RunManager {
       });
     }
     const cfg = this.gearConfig();
-    const cap = bandCap(kDungeonsOpen);
     // Permanent gear is earned in the dungeon; with the roster it belongs to the class (director Dec 14), otherwise to each hero.
     for (const cls of this.opts.permanentGear ? (this.opts.companyRoster ? kBasicClassIds : heroPool(m)) : kTempleClasses) {
       for (let slot = 0; slot < kGearSlotCount; ++slot) {
@@ -1839,6 +1955,7 @@ export class RunManager {
         const level = gearTempleLevel(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor);
         const cost = gearNextCost(cfg, level);
         if (this.opts.permanentGear) {   // levels are earned in the dungeon: this tab only shows how many each piece has gained
+          const cap = this.opts.companyRoster ? pieceCap(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor) : bandCap(kDungeonsOpen);
           s.items.push({
             column: 0, id: `Gear:${cls}:${slot}`, label: `${basicClassLabel(cls) || heroLabel(cls)} ${weapon ? 'weapon' : 'armor'}`,
             detail: `${weapon ? 'Damage' : 'Health'} +${Math.round(level * cfg.gearBonusPerLevel * 100)}% from ${level}` +
@@ -1854,6 +1971,7 @@ export class RunManager {
         });
       }
     }
+    if (this.opts.permanentGear && this.opts.companyRoster) this.socketItems(m, s.items);
     for (const def of shippedEssenceConfig().stats) {
       if (def.tier < 1 || statUnlocked(m, def.name)) continue;
       const who = this.statUnlockClasses(def.name, def.classes);
@@ -1912,6 +2030,10 @@ export class RunManager {
     } else if (parts.length === 2 && parts[0] === 'Notice') {
       ok = this.meta.notices.includes(parts[1]);
       this.meta.notices = this.meta.notices.filter((n) => n !== parts[1]);
+    } else if (parts.length === 3 && parts[0] === 'OpenSocket') {
+      ok = this.openGearSocket(parts[1], Number(parts[2]) === 1 ? GearSlot.Armor : GearSlot.Weapon);
+    } else if (parts.length === 2 && parts[0] === 'Socket') {
+      ok = this.setSigilSocket(parts[1], this.nextSigilFor(parts[1]));
     } else if (parts.length === 2 && parts[0] === 'Sanctum') {
       ok = buySanctum(this.meta, parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Essence') {

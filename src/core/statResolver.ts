@@ -50,6 +50,7 @@ export enum ModSource {
   Enrage,
   Relic,
   Level,
+  Sigil,
 }
 
 export type ModifierId = number;

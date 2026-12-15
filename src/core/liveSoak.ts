@@ -12,6 +12,7 @@ import { characterClass } from './characters';
 import type { CombatData } from './combatData';
 import { FightState } from './combatSim';
 import { GearSlot } from './temple';
+import { kSigils, socketOf } from './sigils';
 import { hexCenter, hexDistance, hexKey, hexNeighbours, type Hex } from './hexGrid';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions, type RunResultsView } from './runManager';
 
@@ -26,12 +27,14 @@ export interface LiveSoakParams {
   noBuy: boolean;
   /** Spend Faith in the Sanctum between runs. */
   temple: boolean;
+  /** Leave sockets closed and sigils out (a baseline to compare against, Phase 8). */
+  noSigils: boolean;
   /** Safety cap per run, in 1/30 s ticks of game time. */
   maxTicksPerRun: number;
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, maxTicksPerRun: 30 * 60 * 60, ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, maxTicksPerRun: 30 * 60 * 60, ...over,
 });
 
 export interface LiveSoakRecord {
@@ -49,6 +52,10 @@ export interface LiveSoakRecord {
   recoveries: number;
   faithAfterRun: number;
   owned: number;
+  /** Sigils found this run and, after it, sigils owned and sockets open (Phase 8). */
+  sigilsFound: number;
+  sigilsOwned: number;
+  socketsOpen: number;
 }
 
 const kDt = 1 / 30;
@@ -77,6 +84,7 @@ export class LiveSoakSession {
     const rm = this.rm;
     this.recruit();
     if (this.params.temple && !this.params.noBuy) this.visitSanctum();
+    if (!this.params.noSigils) this.equipSigils();
     rm.setParty(rm.autoParty());
     const party = [...rm.autoParty()];
     rm.startNewRun(seed);
@@ -110,8 +118,22 @@ export class LiveSoakSession {
     if (stuck) rm.abandonRun();
     return {
       run, seed, results: rm.getRunResults(), stuck, party, essencesTaken, buffsUsed, shopBuys, shopsVisited, recoveries, faithAfterRun: rm.getMeta().gold,
-      owned: rm.getRecruitView().owned,
+      owned: rm.getRecruitView().owned, sigilsFound: rm.sigilsFound.length, sigilsOwned: rm.getMeta().sigils.size, socketsOpen: rm.getMeta().sockets.size,
     };
+  }
+
+  /** Between runs: open every socket the gear allows, then fill empty sockets with the highest-rank free sigil of the right kind. */
+  private equipSigils(): void {
+    const rm = this.rm;
+    for (const it of rm.getTempleSnapshot().items) if (it.id.startsWith('OpenSocket:') && it.canBuy) rm.templeBuy(it.id);
+    const m = rm.getMeta();
+    for (const [key, id] of [...m.sockets].sort(([a], [b]) => (a < b ? -1 : 1))) {
+      if (id !== '') continue;
+      const slot = key.split('.').slice(-2, -1)[0] === 'Armor' ? GearSlot.Armor : GearSlot.Weapon;
+      const free = kSigils.filter((s) => s.slot === slot && m.sigils.has(s.id) && socketOf(m, s.id) === undefined)
+        .sort((a, b) => (m.sigils.get(b.id) ?? 0) - (m.sigils.get(a.id) ?? 0) || (a.id < b.id ? -1 : 1));
+      if (free.length > 0) rm.setSigilSocket(key, free[0].id);
+    }
   }
 
   private recruit(): void {

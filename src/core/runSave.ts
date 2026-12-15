@@ -28,7 +28,7 @@ export function serializeRunSave(cp: RunCheckpoint): string {
   const f = cp.flow;
   return JSON.stringify({
     v: kRunSaveVersion,
-    flow: { ...f, seed: f.seed.toString(), gearRng: f.gearRng.toString(), ...(f.cards ? { cards: { ...f.cards, rng: f.cards.rng.toString() } } : {}) },
+    flow: { ...f, seed: f.seed.toString(), gearRng: f.gearRng.toString(), ...(f.sigilRng === undefined ? {} : { sigilRng: f.sigilRng.toString() }), ...(f.cards ? { cards: { ...f.cards, rng: f.cards.rng.toString() } } : {}) },
     units: cp.units,
     gauge: cp.gauge,
     ...(cp.bestAtStart !== undefined ? { bestAtStart: cp.bestAtStart } : {}),
@@ -77,6 +77,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
   const seed = u64Text(f.seed);
   const gearRng = u64Text(f.gearRng);
   if (seed === undefined || gearRng === undefined) return undefined;
+  const sigilRng = f.sigilRng === undefined ? undefined : u64Text(f.sigilRng);   // Phase 8; older saves have none
   if (!isInt(f.floorNumber) || !isInt(f.currentNode) || !isNum(f.gold) || !isNum(f.essence)) return undefined;
   if (!Array.isArray(f.party) || !f.party.every(isStr)) return undefined;
   if (!isIntList(f.revealed) || !isIntList(f.known) || !isIntList(f.cleared)) return undefined;
@@ -146,7 +147,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
     flow: {
       ...(floorSize ? { floorSize } : {}),
       ...(f.priestStartTutorial === undefined ? {} : { priestStartTutorial: f.priestStartTutorial }),
-      seed, gearRng,
+      seed, gearRng, ...(sigilRng === undefined ? {} : { sigilRng }),
       floorNumber: f.floorNumber, currentNode: f.currentNode, party: [...(f.party as string[])], gold: f.gold, essence: f.essence,
       revealed: f.revealed, known: f.known, cleared: f.cleared,
       crystalFound: f.crystalFound, bossKilled: f.bossKilled, floorKills: f.floorKills, runKills: f.runKills, roomsCleared: f.roomsCleared,

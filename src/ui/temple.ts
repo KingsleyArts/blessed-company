@@ -438,13 +438,14 @@ function itemCard(it: TempleItem, buy: (id: string) => void): HTMLButtonElement 
   const ic = el('span', 'ic');
   ic.appendChild(icon(itemIcon(it)));
   const cost = el('span', 'cost');
-  if (it.on !== undefined) cost.textContent = it.locked ? it.locked : it.on ? 'ON' : 'OFF';
+  if (it.action !== undefined) cost.textContent = it.action;
+  else if (it.on !== undefined) cost.textContent = it.locked ? it.locked : it.on ? 'ON' : 'OFF';
   else if (it.gained) cost.textContent = `+${it.level}`;
   else if (it.maxed) cost.textContent = unlock ? 'Owned' : 'MAX';
   else cost.append(icon('faith'), formatCount(it.cost));
   b.title = `${it.label}: ${it.detail}`;   // the full text when the card cuts it short
   const side = el('span', 'side');
-  side.append(el('span', 'lv', unlock || it.gained ? '' : `Lv ${it.level}/${it.maxLevel}`), cost);
+  side.append(el('span', 'lv', it.action !== undefined || unlock || it.gained ? '' : `Lv ${it.level}/${it.maxLevel}`), cost);
   if (it.on) b.classList.add('buy', 'on');
   b.append(ic, el('span', 'nm', it.label), el('span', 'ds', it.detail), side);
   if (it.canBuy) b.addEventListener('click', (ev) => { ev.stopPropagation(); buy(it.id); });
@@ -879,6 +880,15 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
   if (v.tab === 'equipment') {
     const grid = el('div', 'tp-grid');
     for (const it of t.items.filter((i) => i.column === 0)) grid.appendChild(itemCard(it, a.buy));
+    const sockets = t.items.filter((i) => i.column === 5), sigils = t.items.filter((i) => i.column === 6);
+    if (sockets.length > 0) {
+      grid.appendChild(el('p', 'tp-sub', 'Sockets: a piece at its cap can open one; a sigil in it works for every hero of that class'));
+      for (const it of sockets) grid.appendChild(itemCard(it, a.buy));
+    }
+    if (sigils.length > 0) {
+      grid.appendChild(el('p', 'tp-sub', 'Sigils: they gain ranks from rooms cleared while socketed'));
+      for (const it of sigils) grid.appendChild(itemCard(it, a.buy));
+    }
     return grid;
   }
   if (v.tab === 'sanctum') {
