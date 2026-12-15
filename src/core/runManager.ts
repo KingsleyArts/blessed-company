@@ -613,6 +613,15 @@ export class RunManager {
     return cfg;
   }
 
+  /** Who a Sanctum stat unlock helps, as the Sanctum shows it: 'every class', or the classes the company can field (the basic classes with
+   *  the company roster, director Dec 14). Undefined when none of them can use it. */
+  private statUnlockClasses(classes: readonly string[]): string | undefined {
+    if (classes.length === 0) return 'every class';
+    if (!this.opts.companyRoster) return classes.join(', ');
+    const names = kBasicClassIds.filter((c) => classes.includes(c)).map((c) => basicClassLabel(c));
+    return names.length > 0 ? names.join(', ') : undefined;
+  }
+
   /** The shipped numbers behind the testing menu's absolute rows, from a scratch sim at each class's base stats (no gear, essence or blessings,
    *  before enemy defense): per hero its auto damage, swing or cast seconds and heal amount; per ability its cooldown, cast seconds and strength
    *  (damage per target, heal per ally, Rage's attack-speed bonus, Taunt's threat bonus, a spirit's heal). */
@@ -1819,9 +1828,11 @@ export class RunManager {
     }
     for (const def of shippedEssenceConfig().stats) {
       if (def.tier < 1 || statUnlocked(m, def.name)) continue;
+      const who = this.statUnlockClasses(def.classes);
+      if (who === undefined) continue;   // no hero the company can field uses it (the Spirit stats with the roster)
       s.items.push({
         column: 1, id: `Stat:${def.name}`, label: `Unlock ${templeStatLabel(def.name)}`,
-        detail: `Grows with hero level for ${def.classes.length === 0 ? 'every class' : def.classes.join(', ')}`,
+        detail: `Grows with hero level for ${who}`,
         maxLevel: 1, level: 0, cost: cfg.statUnlockCost, maxed: false, canBuy: m.gold >= cfg.statUnlockCost,
       });
     }
@@ -1880,6 +1891,8 @@ export class RunManager {
     } else if (parts.length === 2 && parts[0] === 'Vow') {
       ok = toggleVow(this.meta, parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Stat') {
+      const def = shippedEssenceConfig().stats.find((d) => d.name === parts[1]);
+      if (def && this.statUnlockClasses(def.classes) === undefined) return false;   // hidden: nobody could use it
       ok = buyStatUnlock(this.meta, parts[1]).ok;
     } else if (parts.length === 3 && parts[0] === 'Gear') {
       if (this.opts.permanentGear) return false;

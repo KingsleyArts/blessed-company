@@ -163,7 +163,7 @@ Sources: the commit log since Dec 5, `reports/plans/revamp-phases.md`, `reports/
 ### Sanctum and vows
 Unchanged except where a later change touches them:
 - **Deeper Gauge:** **Replace** "larger miracle gauge" with "a larger gauge for group buffs" (the gauge now pays for buffs, not miracles). The in-game text still says "Miracle Gauge".
-- **Stat unlocks:** each unlock is limited to the classes listed in `data/StatDef.csv`, and those lists still name only the old classes. Defense, Health Regen and Cooldown Reduction are open to all classes, so they reach roster heroes. Crit Chance, Crit Factor, Range, Heal Power and the Spirit stats name only old classes, so for roster heroes they do nothing. OPEN: map those stats to the basic classes (for example Crit to Archer and Rogue, Heal Power to Healer), or drop them from the Sanctum.
+- **Stat unlocks** (`src/core/essenceConfig.ts`): each unlock grows with hero level for the classes that can use it. Defense, Health Regen and Cooldown Reduction cover every class; Crit Chance and Crit Factor cover Fighter, Caster, Archer and Rogue; Range covers Healer, Caster and Archer; Heal Power covers the Healer. The Spirit Damage and Spirit Duration unlocks are hidden, since no basic class has spirits (director Dec 14). OPEN: Range does not change reach in hexes, so in the live game its unlock does nothing.
 - **Heavy Blows (vow):** "Brutes and Champions hit 30% harder" no longer covers the Brute's Crushing Blow, which is now a share of the target's health and ignores the Brute's damage. It still raises the Brute's other attacks and all of the Champion's. **Add** that note to the vow, or OPEN: make the vow raise the blow's share too.
 - Hasted Foes, Iron Hide, No Shop, Opening Blessing and the Epic Essence unlocks are unchanged.
 
@@ -198,9 +198,9 @@ Unchanged except where a later change touches them:
 2. Class branches: explained under Levels and class upgrades (on hold; OPEN how they fit Phase 7).
 3. Heal on kill is only part of the Spoils of War buff.
 4. Divine Shield is an absorb shield, so it soaks a Crushing Blow (whole at Standard or Great strength).
-5. Sanctum and vows change only where a later change contradicts them or makes them redundant: the Deeper Gauge wording, the class lists on stat unlocks, and Heavy Blows versus the Crushing Blow.
+5. Sanctum and vows change only where a later change contradicts them or makes them redundant: the Deeper Gauge wording, the stat unlocks (mapped to the basic classes; Spirit unlocks hidden), and Heavy Blows versus the Crushing Blow.
 
 ## Still OPEN for the director
 - How class branches fit Phase 7 promotion.
-- Whether Sanctum stat unlocks get basic-class lists or are dropped.
+- What the Range unlock should do in hex mode (more reach in hexes, or drop it).
 - Whether Heavy Blows should raise the Crushing Blow's share.

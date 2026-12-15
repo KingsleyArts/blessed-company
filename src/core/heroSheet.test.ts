@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { data } from './combatTestKit';
 import { heroStatLines } from './heroSheet';
-import { MemoryMetaStore, RunManager } from './runManager';
+import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
 
 describe('hero sheets', () => {
   it('a new save shows the class base stats, crit stats locked, and who is owned', () => {
@@ -52,6 +52,20 @@ describe('hero sheets', () => {
     const before = pCrit();
     rm.getMeta().heroXp.set('Priest', 100000);
     expect(pCrit()).toBe(before);
+  });
+
+  it('with the company roster the Sanctum names the basic classes and hides unlocks no basic class can use (director Dec 14)', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ companyRoster: true }));
+    rm.getMeta().gold = 1e6;
+    const items = rm.getTempleSnapshot().items;
+    const detail = (stat: string): string | undefined => items.find((i) => i.id === `Stat:${stat}`)?.detail;
+    expect(detail('CritChance')).toBe('Grows with hero level for Fighter, Caster, Archer, Rogue');
+    expect(detail('HealPower')).toBe('Grows with hero level for Healer');
+    expect(detail('DefensePct')).toBe('Grows with hero level for every class');
+    expect(detail('SpiritDamage')).toBeUndefined();
+    expect(detail('SpiritDuration')).toBeUndefined();
+    expect(rm.templeBuy('Stat:SpiritDamage')).toBe(false);
+    expect(rm.getMeta().gold).toBe(1e6);
   });
 
   it('the sheet equals the hero at the start of a real fight, after levels and gear', () => {
