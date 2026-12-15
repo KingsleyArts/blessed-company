@@ -1,0 +1,32 @@
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { data } from './combatTestKit';
+import { LiveSoakSession, makeLiveSoakParams, type LiveSoakRecord } from './liveSoak';
+const summary = (name: string, rs: LiveSoakRecord[]): string => {
+  const f = rs.map((r) => r.results.floorReached);
+  const avg = (a: number[]): string => (a.reduce((s, x) => s + x, 0) / a.length).toFixed(1);
+  return `${name}: runs1-6 avg F${avg(f.slice(0, 6))} | runs 7-20 F${avg(f.slice(6, 20))} | runs 21-40 F${avg(f.slice(20))} | wins ${rs.filter((r) => r.results.victory).length} | first F10 ${(rs.find((r) => r.results.floorReached >= 10)?.run) ?? '-'}`;
+};
+it('probe', () => {
+  const out: string[] = [];
+  const variant = (name: string, over: Parameters<typeof makeLiveSoakParams>[0], after?: (s: LiveSoakSession) => void): void => {
+    const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 40, ...over }));
+    const rs: LiveSoakRecord[] = [];
+    if (after) after(s);
+    for (let i = 1; i <= 40; i++) { rs.push(...((s as any).runOne ? [(s as any).runOne(i, i)] : [])); if (after) after(s); }
+    out.push(summary(name, rs));
+  };
+  const noShopGear = (s: LiveSoakSession): void => {
+    const rm = s.rm as any;
+    if (rm.__patched) return;
+    rm.__patched = true;
+    const orig = rm.buyShopItem.bind(rm);
+    rm.buyShopItem = (i: number): boolean => { const it = rm.getShopStock()[i]; return it && (it.kind === 'weapon' || it.kind === 'armor') ? false : orig(i); };
+  };
+  const cap = (n: number) => (s: LiveSoakSession): void => { const g = s.rm.getMeta().gearLevels; for (const [k, v] of g) if (v > n) g.set(k, n); };
+  variant('gear cap 5', {}, cap(5));
+  variant('gear cap 10', {}, cap(10));
+  variant('gear cap 15', {}, cap(15));
+  variant('gear cap 10, no shop gear', {}, (s) => { cap(10)(s); noShopGear(s); });
+  writeFileSync('C:/Users/chukw/AppData/Local/Temp/claude/s/178251187393/scratchpad/probe.txt', out.join('\n'));
+}, 900000);
