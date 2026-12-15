@@ -1,6 +1,7 @@
 // Temple port (Core/Temple.h): the permanent upgrade shop between runs. Spends MetaSave.gold (shown as Faith) on gear levels. The stat blessings
 // and Party Luck were removed on Nov 30 (hero XP and levels replace them). Pure functions over a MetaSave; the caller saves after a purchase.
 import { characterClass, isCharacter } from './characters';
+import { econList, econNum } from './economyData';
 import type { MetaSave } from './metaSave';
 
 export enum GearSlot { Weapon = 0, Armor = 1 }
@@ -38,9 +39,9 @@ export interface TempleConfig {
 
 export function defaultTempleConfig(): TempleConfig {
   return {
-    gearCosts: [150, 300, 600, 1200, 2400],
+    gearCosts: econList('TempleGearCosts', [150, 300, 600, 1200, 2400], true),   // one per Temple level (kGearMaxTempleLevel)
     gearBonusPerLevel: 0.1,
-    statUnlockCost: 300,
+    statUnlockCost: econNum('StatUnlockCost', 300),
     unlockableStats: ['DefensePct', 'CritChance', 'CritFactor', 'HealthRegen', 'CooldownReduction', 'Range', 'HealPower', 'SpiritDamage', 'SpiritDuration'],
   };
 }

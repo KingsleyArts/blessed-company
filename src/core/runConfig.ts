@@ -1,6 +1,7 @@
 // RunConfig port (Core/RunConfig.h): the run layer's tunable numbers in one place. DOC values come from DESIGN-DECISIONS
 // section 3; PLACEHOLDER values were drafted by the run-programmer (see the C++ header for each note).
 import { EssenceConfig, shippedEssenceConfig } from './essenceConfig';
+import { econNum } from './economyData';
 import { defaultConfig, type Config } from './floorGenerator';
 
 export interface RunConfig {
@@ -48,26 +49,27 @@ export function defaultRunConfig(): RunConfig {
   return {
     essencePerKill: 5,
     essencePerRoom: 10,
-    goldCombat: 10,
-    goldElite: 25,
-    goldRoomMult: 1.5,
-    goldBoss: 50,
-    goldTreasure: 15,
-    shopGearPrice: 40,
+    // Gold, gems and shop prices: data/EconomyData.csv (economy review, director Dec 15).
+    goldCombat: econNum('GoldCombat', 10),
+    goldElite: econNum('GoldElite', 25),
+    goldRoomMult: econNum('GoldRoomMult', 1.5),
+    goldBoss: econNum('GoldBoss', 50),
+    goldTreasure: econNum('GoldTreasure', 15),
+    shopGearPrice: econNum('ShopGearPrice', 40),
     shopEssencePrice: 70,
-    shopPriceGrowth: 0.1,
-    gemsCombat: 2,
-    gemsElite: 5,
-    gemsBoss: 10,
-    gemsChest: 4,
-    shopGemEssence: 12,
-    shopGemRareEssence: 20,
-    shopGemBuff: 8,
-    perkPriceStep: 0.25,
-    perkMaxStacks: 5,
-    shopGemPotion: 6,
-    potionsPerBuy: 2,
-    potionMax: 6,
+    shopPriceGrowth: econNum('ShopPriceGrowth', 0.1),
+    gemsCombat: econNum('GemsCombat', 2),
+    gemsElite: econNum('GemsElite', 5),
+    gemsBoss: econNum('GemsBoss', 10),
+    gemsChest: econNum('GemsChest', 4),
+    shopGemEssence: econNum('ShopGemEssence', 12),
+    shopGemRareEssence: econNum('ShopGemRareEssence', 20),
+    shopGemBuff: econNum('ShopGemBuff', 8),
+    perkPriceStep: econNum('PerkPriceStep', 0.25),
+    perkMaxStacks: econNum('PerkMaxStacks', 5),
+    shopGemPotion: econNum('ShopGemPotion', 6),
+    potionsPerBuy: econNum('PotionsPerBuy', 2),
+    potionMax: econNum('PotionMax', 6),
     potionBelow: 0.35,
     potionHeal: 0.4,
     startParty: ['Warrior', 'Mage'],

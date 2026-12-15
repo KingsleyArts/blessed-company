@@ -2,10 +2,11 @@
 // level cap to 20, gives a flat stat jump and a passive stat tilt. A second hero of the same class may take the other branch. DRAFT numbers
 // (reports/temple-rework.md). Ability patches and Essence-pool bias per branch are the next step. Pure rules code.
 import { ModKind, StatId } from './statResolver';
+import { econNum } from './economyData';
 import type { MetaSave } from './metaSave';
 
 export const kPromotionLevel = 10;
-export const kPromotionFee = 800;
+export const kPromotionFee = econNum('PromotionFee', 800);   // data/EconomyData.csv
 
 export interface BranchMod { stat: StatId; kind: ModKind; value: number }
 export interface PromotionBranch { id: string; name: string; blurb: string; mods: BranchMod[] }
