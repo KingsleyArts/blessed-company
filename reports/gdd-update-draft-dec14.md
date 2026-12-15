@@ -52,9 +52,9 @@ Sources: the commit log since Dec 5, `reports/plans/revamp-phases.md`, `reports/
 >
 > Each hero carries a hidden gender tag (Male or Female) that only Essence text reads, to write he/him/his or she/her/hers.
 >
-> **Advanced classes.** The six earlier classes (Warrior, Barbarian, Assassin, Mage, Priestess, Summoner) and the Dragoon are planned as promotions of the basic classes (revamp Phase 7, not built). **VERIFY** whether they can still be picked in the current build, and say so here.
+> **Advanced classes.** The six earlier classes (Warrior, Barbarian, Assassin, Mage, Priestess, Summoner) and the Dragoon cannot be picked. They are planned as promotions of the basic classes (revamp Phase 7, not built).
 
-**Replace** "Dragoon (not yet built)" with "Dragoon". It was added on Dec 6 with its lance, Dragon Dive and art. If the Dragoon section stays, add: Dragon Dive lands in a 1-hex area.
+**Replace** "Dragoon (not yet built)" with "Dragoon". It was added on Dec 6 with its lance, Dragon Dive and art, but it is not pickable now (see Advanced classes). If the Dragoon section stays, move it under a heading for the planned advanced classes. Also add: Dragon Dive lands in a 1-hex area.
 
 ### Using abilities
 **Replace** the whole subsection with:
@@ -62,7 +62,11 @@ Sources: the commit log since Dec 5, `reports/plans/revamp-phases.md`, `reports/
 > Every active fires by itself when its condition is met; the player does not cast abilities. There is no Auto button. Area abilities cover whole hexes (radius 1 for most, 2 for the Champion's Sweeping Cleave). Cooldown timers hold between rooms.
 
 ### Levels and class upgrades
-No change needed, except: **VERIFY** that the level-10 class branch still applies to roster heroes.
+**Replace** with:
+
+> - Every hero on an expedition earns XP, win or lose; benched heroes earn 25%. Each roster hero levels on their own.
+> - Levels give small growth in Damage, Health and Attack Speed. The cap is 10; XP past it is banked.
+> - **Class branches are on hold.** In the build, the level-10 branch (800 Faith, cap raised to 20, a stat boost) exists only for the Warrior, Mage, Priestess and Assassin. Those classes are no longer pickable, and the five basic classes have no branches. So no roster hero can take a branch, and every roster hero stops at level 10. OPEN: fold this into Phase 7 promotion (basic class -> advanced class at level 10), or give the basic classes branches of their own.
 
 ## Recruitment (new section, after Heroes)
 **Add**:
@@ -95,7 +99,7 @@ No change needed, except: **VERIFY** that the level-10 class branch still applie
 >   - Offense: Battle Fury, Quickened Blades, Keen Edge, Hastened Spirits, Divine Smite.
 >   - Defense: Stone Skin, Divine Shield, Warding Light.
 >   - Sustain: Gentle Mending, Divine Healing, Spoils of War, Vampiric Edge.
-> - **Heal on kill.** Each enemy that dies heals every hero for a share of its health. **VERIFY** whether this is always on or only the Spoils of War buff.
+> - **Heal on kill** is not always on. It is only the Spoils of War buff: while it runs, each enemy that dies heals every hero for a share of its health.
 
 **Replace** in Scaling: "currently 1.3" -> "currently 1.1 in the live game (soaks and tests still run at 1.3)".
 
@@ -133,7 +137,11 @@ No change needed, except: **VERIFY** that the level-10 class branch still applie
 
 > Crushing Blow: a 1.5 s telegraphed heavy hit on a locked target (red ring) for 25% of the target's max health, then defense. It stays on the hero it was aimed at. 12 s cooldown, staggered openers; the Brute stands still until it lands.
 
-Drop "Divine Shield negates it" unless the Divine Shield buff still does. **VERIFY**.
+**Replace** "Divine Shield negates it" with:
+
+> The Divine Shield buff gives each hero an absorb shield worth 30% of their max health at Standard strength (18% Small, 45% Great) for 20 s. A Crushing Blow is 25% of max health before defense, so a fresh Standard or Great shield soaks it whole and a Small one soaks most of it. Warding Light (less damage taken) also reduces it.
+
+(The old miracle Divine Shield made a hero take no damage at all. That rule is still in the sim but nothing turns it on now.)
 
 **Add** after the table:
 
@@ -151,6 +159,13 @@ Drop "Divine Shield negates it" unless the Divine Shield buff still does. **VERI
 **Replace** in Gear: "Gear comes from Elite clears, gold chests, the boss and the shop" -> "Gear comes from Gear rooms (two pieces from an Elite), the boss and the shop".
 
 **Remove** "Fragile Faith" if it appears anywhere else (it was removed Dec 8).
+
+### Sanctum and vows
+Unchanged except where a later change touches them:
+- **Deeper Gauge:** **Replace** "larger miracle gauge" with "a larger gauge for group buffs" (the gauge now pays for buffs, not miracles). The in-game text still says "Miracle Gauge".
+- **Stat unlocks:** each unlock is limited to the classes listed in `data/StatDef.csv`, and those lists still name only the old classes. Defense, Health Regen and Cooldown Reduction are open to all classes, so they reach roster heroes. Crit Chance, Crit Factor, Range, Heal Power and the Spirit stats name only old classes, so for roster heroes they do nothing. OPEN: map those stats to the basic classes (for example Crit to Archer and Rogue, Heal Power to Healer), or drop them from the Sanctum.
+- **Heavy Blows (vow):** "Brutes and Champions hit 30% harder" no longer covers the Brute's Crushing Blow, which is now a share of the target's health and ignores the Brute's damage. It still raises the Brute's other attacks and all of the Champion's. **Add** that note to the vow, or OPEN: make the vow raise the blow's share too.
+- Hasted Foes, Iron Hide, No Shop, Opening Blessing and the Epic Essence unlocks are unchanged.
 
 ### Company Office
 **Add** a Recruit tab to the tab list. Add that a Training card floats over the Office until both Trainings are done, and that owned heroes are listed first.
@@ -178,9 +193,14 @@ Drop "Divine Shield negates it" unless the Divine Shield buff still does. **VERI
 
 ---
 
-## Things still to check (VERIFY list in one place)
-1. Can the old six classes and the Dragoon still be picked, or is the roster the only party?
-2. Does the level-10 class branch apply to roster heroes?
-3. Is heal on kill always on, or only the Spoils of War buff?
-4. Does Divine Shield still negate Crushing Blow?
-5. Are vows and Sanctum unchanged since Dec 5?
+## Director answers (Dec 14), now in the draft above
+1. The old six classes and the Dragoon cannot be picked.
+2. Class branches: explained under Levels and class upgrades (on hold; OPEN how they fit Phase 7).
+3. Heal on kill is only part of the Spoils of War buff.
+4. Divine Shield is an absorb shield, so it soaks a Crushing Blow (whole at Standard or Great strength).
+5. Sanctum and vows change only where a later change contradicts them or makes them redundant: the Deeper Gauge wording, the class lists on stat unlocks, and Heavy Blows versus the Crushing Blow.
+
+## Still OPEN for the director
+- How class branches fit Phase 7 promotion.
+- Whether Sanctum stat unlocks get basic-class lists or are dropped.
+- Whether Heavy Blows should raise the Crushing Blow's share.
