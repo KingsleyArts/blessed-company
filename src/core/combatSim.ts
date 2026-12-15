@@ -17,6 +17,7 @@ import { kExecuteBase, kExecuteCombo, distributeStrikes, type ExecuteSeqConfig }
 import { fmtF, padL } from './printf';
 import { CombatRng, u64 } from './rng';
 import { basicClassById, passiveById, type PassiveRow } from './characters';
+import { econNum } from './economyData';
 import { Terrain, SpawnPattern, kPlacement, patternSpot } from './placement';
 import { ModKind, ModSource, StatId, StatResolver, kInvalidModifier, type ModifierId } from './statResolver';
 import { EnemyScalingData } from '../data/generated';
@@ -38,12 +39,12 @@ const DBL_MAX = Number.MAX_VALUE;
 export const kHexSpacing = kHexSize * Math.sqrt(3);
 /** Hex mode: seconds a unit may be boxed out of its target before it gives that target up. */
 const kStuckGiveUpSeconds = 1.0;
-/** Reach in whole hexes for the units that shoot from a distance; any other unit reaches 1 (adjacent). Heroes 3 and the Shaman 2 (director Dec 8); the Archer is a placeholder at 3. The testing menu changes each (CombatConfig.hexRange). */
 /** Hex mode: area radius in whole hexes by ability id (a hex ring around the centre; anything not listed is 1). The testing menu changes each (CombatConfig.abilityHexRadius). Director Dec 8. */
-export const kDefaultAbilityHexRadius: Readonly<Record<string, number>> = { SweepingCleave: 2 };
+export const kDefaultAbilityHexRadius: Readonly<Record<string, number>> = kPlacement.abilityHexRadius;   // data/PlacementData.csv
 /** Hex mode: cast reach in whole hexes for abilities that reach past a plain swing's own reach by id (CombatConfig.abilityHexReach). Execute 1 (the old 1.6 x melee, 305 units, reached exactly the adjacent ring). */
-export const kDefaultAbilityHexReach: Readonly<Record<string, number>> = { Execute: 1 };
-export const kDefaultHexRange: Readonly<Record<string, number>> = { Mage: 3, Priest: 3, Summoner: 3, Archer: 3, Shaman: 2 };
+export const kDefaultAbilityHexReach: Readonly<Record<string, number>> = kPlacement.abilityHexReach;   // data/PlacementData.csv
+/** Reach in whole hexes for the units that shoot from a distance; any other unit reaches 1 (adjacent). Heroes 3 and the Shaman 2 (director Dec 8); the Archer is a placeholder at 3. The testing menu changes each (CombatConfig.hexRange). */
+export const kDefaultHexRange: Readonly<Record<string, number>> = kPlacement.hexReach;   // data/PlacementData.csv
 
 /** One roster passive on a unit: the row and what it has done this fight (reset by resetTransientState). */
 export interface PassiveState {
@@ -314,7 +315,7 @@ export function defaultCombatConfig(): CombatConfig {
     rallyInsetY: 250.0,
     enemyMinRallyDistance: 900.0,
     enemyMinSpacing: 170.0,
-    enemyEdgeMargin: 150.0,
+    enemyEdgeMargin: kPlacement.enemyEdgeMargin,   // data/PlacementData.csv
     areaRadius: 300.0,
     tauntCastRange: 0.0,
     spiritHp: 40.0,
@@ -1226,8 +1227,8 @@ export class CombatSim {
   buffFx: BuffEffects = noBuffEffects();
   /** The party potion belt (director Dec 8): when a hero falls below `potionBelow` of max health a charge heals them `potionHeal` of it. The run manager loads and reads back `potions`. */
   potions = 0;
-  potionBelow = 0.35;
-  potionHeal = 0.4;
+  potionBelow = econNum('PotionBelow', 0.35);   // data/EconomyData.csv; the run manager also sets both before each fight
+  potionHeal = econNum('PotionHeal', 0.4);
   /** Charges spent this fight (for the log and tests). */
   potionsUsed = 0;
   setBuffEffects(fx: BuffEffects): void { this.buffFx = { ...fx }; }

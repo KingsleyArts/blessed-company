@@ -40,7 +40,7 @@ export interface TempleConfig {
 export function defaultTempleConfig(): TempleConfig {
   return {
     gearCosts: econList('TempleGearCosts', [150, 300, 600, 1200, 2400], true),   // one per Temple level (kGearMaxTempleLevel)
-    gearBonusPerLevel: 0.1,
+    gearBonusPerLevel: econNum('TempleGearBonusPerLevel', 0.1),   // the old Temple gear mode; permanent gear uses GearProgressionData
     statUnlockCost: econNum('StatUnlockCost', 300),
     unlockableStats: ['DefensePct', 'CritChance', 'CritFactor', 'HealthRegen', 'CooldownReduction', 'Range', 'HealPower', 'SpiritDamage', 'SpiritDuration'],
   };

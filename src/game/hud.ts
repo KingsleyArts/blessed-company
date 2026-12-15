@@ -1718,7 +1718,7 @@ export class Hud {
       if (d.id.startsWith('vfx:')) return kVfxShipped[d.id.slice(4) as keyof typeof kVfxShipped] ?? 1;
       if (d.id.startsWith('size:')) return kShippedUnitSizes[d.id.slice(5)] ?? 1;
       if (d.id.startsWith('hexRange:')) return kDefaultHexRange[d.id.slice(9)] ?? 1;
-      if (d.id.startsWith('blowPct:')) return 0.25;   // runManager combatConfig percentBlows
+      if (d.id.startsWith('blowPct:')) return kPlacement.crushingBlowHealthShare;   // runManager combatConfig percentBlows (data/PlacementData.csv)
       if (d.id.startsWith('hexRadius:')) return kDefaultAbilityHexRadius[d.id.slice(10)] ?? 1;
       return 1;
     });

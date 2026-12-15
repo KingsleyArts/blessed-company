@@ -11,9 +11,12 @@ import { Rng } from './rng';
 const rows = PlacementData as readonly Record<string, unknown>[];
 const val = (key: string, fallback: number): number => {
   const r = rows.find((x) => String(x.Key) === key);
-  const v = r === undefined ? NaN : Number(r.Value);
+  const v = r === undefined || String(r.Value).trim() === '' ? NaN : Number(r.Value);
   return Number.isFinite(v) ? v : fallback;
 };
+
+/** A value that must be above zero (a size, a share or a reach): zero, negative or blank falls back. */
+const pos = (key: string, fallback: number): number => { const v = val(key, fallback); return v > 0 ? v : fallback; };
 
 export const kPlacement = {
   flankerFromFloor: val('FlankerFromFloor', 2),
@@ -29,6 +32,19 @@ export const kPlacement = {
   coverRangedReduction: val('CoverRangedReduction', 0.3),
   highGroundRangeBonus: val('HighGroundRangeBonus', 1),
   emberDamagePerSecond: val('EmberDamagePerSecond', 0.03),
+  /** Hex mode (director Dec 8): how far inside the room's walls enemies stand and the hex grid ends (world units). */
+  enemyEdgeMargin: pos('EnemyEdgeMargin', 150),
+  /** The Brute's Crushing Blow: share of the target's max health it hits for, before defense (director Dec 8, PLACEHOLDER). */
+  crushingBlowHealthShare: pos('CrushingBlowHealthShare', 0.25),
+  /** Reach in whole hexes for units that shoot from a distance; any unit not listed reaches 1 (director Dec 8; Archer a placeholder). */
+  hexReach: {
+    Mage: pos('HexReachMage', 3), Priest: pos('HexReachPriest', 3), Summoner: pos('HexReachSummoner', 3),
+    Archer: pos('HexReachArcher', 3), Shaman: pos('HexReachShaman', 2),
+  } as Readonly<Record<string, number>>,
+  /** Area radius in whole hexes by ability id; an ability not listed is 1. */
+  abilityHexRadius: { SweepingCleave: pos('AbilityHexRadiusSweepingCleave', 2) } as Readonly<Record<string, number>>,
+  /** Cast reach in whole hexes for abilities that reach past a plain swing (Execute 1: the adjacent ring). */
+  abilityHexReach: { Execute: pos('AbilityHexReachExecute', 1) } as Readonly<Record<string, number>>,
 };
 
 export const kFlankerName = 'Cutthroat';

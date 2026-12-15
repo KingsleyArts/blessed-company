@@ -47,8 +47,8 @@ export interface RunConfig {
 
 export function defaultRunConfig(): RunConfig {
   return {
-    essencePerKill: 5,
-    essencePerRoom: 10,
+    essencePerKill: econNum('EssencePerKill', 5),
+    essencePerRoom: econNum('EssencePerRoom', 10),
     // Gold, gems and shop prices: data/EconomyData.csv (economy review, director Dec 15).
     goldCombat: econNum('GoldCombat', 10),
     goldElite: econNum('GoldElite', 25),
@@ -70,8 +70,8 @@ export function defaultRunConfig(): RunConfig {
     shopGemPotion: econNum('ShopGemPotion', 6),
     potionsPerBuy: econNum('PotionsPerBuy', 2),
     potionMax: econNum('PotionMax', 6),
-    potionBelow: 0.35,
-    potionHeal: 0.4,
+    potionBelow: econNum('PotionBelow', 0.35),
+    potionHeal: econNum('PotionHeal', 0.4),
     startParty: ['Warrior', 'Mage'],
     rescueClass: 'Priest',
     waveMinSeconds: 6,

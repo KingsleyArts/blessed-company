@@ -2,8 +2,16 @@
 // entry-door third of the room before the fight starts; enemies start on hexes of the rest. Once the fight runs, units move freely as
 // before (placement only). Axial coordinates (q, r); world units are the sim's (the room is arenaW x arenaH, centred on the origin).
 
-export const kHexSize = 110;   // centre to corner
-export const kWallRowGap = 30;   // a wall row's centre sits this far inside the top or bottom wall
+import { PlacementData } from '../data/generated';
+
+// data/PlacementData.csv (read here, not through placement.ts, which imports this file); the fallbacks are the old code values.
+const hexVal = (key: string, fallback: number): number => {
+  const r = (PlacementData as readonly Record<string, unknown>[]).find((x) => String(x.Key) === key);
+  const v = r === undefined || String(r.Value).trim() === '' ? NaN : Number(r.Value);
+  return Number.isFinite(v) && v > 0 ? v : fallback;
+};
+export const kHexSize = hexVal('HexSize', 110);   // centre to corner
+export const kWallRowGap = hexVal('WallRowGap', 30);   // a wall row's centre sits this far inside the top or bottom wall
 const kSqrt3 = Math.sqrt(3);
 
 export interface Hex { q: number; r: number }

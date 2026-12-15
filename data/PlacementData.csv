@@ -14,3 +14,14 @@ EmberHexes,2,DRAFT: Ember hexes in a room with terrain (in the middle of the roo
 CoverRangedReduction,0.3,DRAFT: a unit on Cover takes this much less damage from ranged attackers.
 HighGroundRangeBonus,1,DRAFT: a ranged unit (reach 2 hexes or more) on High Ground reaches this many hexes further.
 EmberDamagePerSecond,0.03,DRAFT: share of max health lost each second while standing on Embers (heroes and enemies alike).
+HexSize,110,"PLACEHOLDER (director Dec 8): hex size, centre to corner, in world units."
+WallRowGap,30,"PLACEHOLDER (director Dec 8): an extra party row against the top or bottom wall sits this far inside it."
+EnemyEdgeMargin,150,"PLACEHOLDER: how far inside the room walls enemies stand and the hex grid ends (world units)."
+CrushingBlowHealthShare,0.25,"PLACEHOLDER (director Dec 8): the Brute's Crushing Blow hits for this share of the target's max health, then defense applies."
+HexReachMage,3,"Director Dec 8: reach in whole hexes (units not listed reach 1)."
+HexReachPriest,3,"Director Dec 8: reach in whole hexes."
+HexReachSummoner,3,"Director Dec 8: reach in whole hexes."
+HexReachArcher,3,"PLACEHOLDER (director Dec 8): the goblin Archer's reach in whole hexes."
+HexReachShaman,2,"Director Dec 8: reach in whole hexes."
+AbilityHexRadiusSweepingCleave,2,"Director Dec 8: the Champion's Sweeping Cleave covers this many hex rings (other area abilities 1)."
+AbilityHexReachExecute,1,"Director Dec 8: Execute casts from this many hexes (the adjacent ring)."
