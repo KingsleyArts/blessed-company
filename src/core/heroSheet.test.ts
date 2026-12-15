@@ -54,7 +54,7 @@ describe('hero sheets', () => {
     expect(pCrit()).toBe(before);
   });
 
-  it('with the company roster the Sanctum names the basic classes and hides unlocks no basic class can use (director Dec 14)', () => {
+  it('with the company roster the Sanctum names the basic classes and hides unlocks no basic class can use, and Range (director Dec 14)', () => {
     const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({ companyRoster: true }));
     rm.getMeta().gold = 1e6;
     const items = rm.getTempleSnapshot().items;
@@ -64,7 +64,9 @@ describe('hero sheets', () => {
     expect(detail('DefensePct')).toBe('Grows with hero level for every class');
     expect(detail('SpiritDamage')).toBeUndefined();
     expect(detail('SpiritDuration')).toBeUndefined();
+    expect(detail('Range')).toBeUndefined();   // reach is whole hexes; the Range stat does not change it
     expect(rm.templeBuy('Stat:SpiritDamage')).toBe(false);
+    expect(rm.templeBuy('Stat:Range')).toBe(false);
     expect(rm.getMeta().gold).toBe(1e6);
   });
 

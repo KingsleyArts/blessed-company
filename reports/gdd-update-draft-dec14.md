@@ -163,7 +163,7 @@ Sources: the commit log since Dec 5, `reports/plans/revamp-phases.md`, `reports/
 ### Sanctum and vows
 Unchanged except where a later change touches them:
 - **Deeper Gauge:** **Replace** "larger miracle gauge" with "a larger gauge for group buffs" (the gauge now pays for buffs, not miracles). The in-game text still says "Miracle Gauge".
-- **Stat unlocks** (`src/core/essenceConfig.ts`): each unlock grows with hero level for the classes that can use it. Defense, Health Regen and Cooldown Reduction cover every class; Crit Chance and Crit Factor cover Fighter, Caster, Archer and Rogue; Range covers Healer, Caster and Archer; Heal Power covers the Healer. The Spirit Damage and Spirit Duration unlocks are hidden, since no basic class has spirits (director Dec 14). OPEN: Range does not change reach in hexes, so in the live game its unlock does nothing.
+- **Stat unlocks** (`src/core/essenceConfig.ts`): each unlock grows with hero level for the classes that can use it. Defense, Health Regen and Cooldown Reduction cover every class; Crit Chance and Crit Factor cover Fighter, Caster, Archer and Rogue; Heal Power covers the Healer. Hidden (director Dec 14): Spirit Damage and Spirit Duration, since no basic class has spirits, and Range, since reach is counted in whole hexes and the Range stat does not change it.
 - **Heavy Blows (vow):** "Brutes and Champions hit 30% harder" no longer covers the Brute's Crushing Blow, which is now a share of the target's health and ignores the Brute's damage. It still raises the Brute's other attacks and all of the Champion's. **Add** that note to the vow, or OPEN: make the vow raise the blow's share too.
 - Hasted Foes, Iron Hide, No Shop, Opening Blessing and the Epic Essence unlocks are unchanged.
 
@@ -202,5 +202,4 @@ Unchanged except where a later change touches them:
 
 ## Still OPEN for the director
 - How class branches fit Phase 7 promotion.
-- What the Range unlock should do in hex mode (more reach in hexes, or drop it).
 - Whether Heavy Blows should raise the Crushing Blow's share.

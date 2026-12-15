@@ -614,8 +614,10 @@ export class RunManager {
   }
 
   /** Who a Sanctum stat unlock helps, as the Sanctum shows it: 'every class', or the classes the company can field (the basic classes with
-   *  the company roster, director Dec 14). Undefined when none of them can use it. */
-  private statUnlockClasses(classes: readonly string[]): string | undefined {
+   *  the company roster, director Dec 14). Undefined when none of them can use it, and for Range: reach is whole hexes in the game
+   *  (hexMovement is always on), which the Range stat does not change (director Dec 14: hidden until a hex version exists). */
+  private statUnlockClasses(name: string, classes: readonly string[]): string | undefined {
+    if (name === 'Range') return undefined;
     if (classes.length === 0) return 'every class';
     if (!this.opts.companyRoster) return classes.join(', ');
     const names = kBasicClassIds.filter((c) => classes.includes(c)).map((c) => basicClassLabel(c));
@@ -1828,7 +1830,7 @@ export class RunManager {
     }
     for (const def of shippedEssenceConfig().stats) {
       if (def.tier < 1 || statUnlocked(m, def.name)) continue;
-      const who = this.statUnlockClasses(def.classes);
+      const who = this.statUnlockClasses(def.name, def.classes);
       if (who === undefined) continue;   // no hero the company can field uses it (the Spirit stats with the roster)
       s.items.push({
         column: 1, id: `Stat:${def.name}`, label: `Unlock ${templeStatLabel(def.name)}`,
@@ -1892,7 +1894,7 @@ export class RunManager {
       ok = toggleVow(this.meta, parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Stat') {
       const def = shippedEssenceConfig().stats.find((d) => d.name === parts[1]);
-      if (def && this.statUnlockClasses(def.classes) === undefined) return false;   // hidden: nobody could use it
+      if (def && this.statUnlockClasses(def.name, def.classes) === undefined) return false;   // hidden: nobody could use it
       ok = buyStatUnlock(this.meta, parts[1]).ok;
     } else if (parts.length === 3 && parts[0] === 'Gear') {
       if (this.opts.permanentGear) return false;
