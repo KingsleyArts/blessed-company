@@ -2,6 +2,8 @@
 
 Status: DRAFT. Nothing here is built or tested. Every number is a first guess that a soak must check.
 
+**Director's answer (Dec 16):** Stormcaller, Sharpshooter and Duelist are accepted. The Trapper is provisional: the director is undecided on keeping it and will test it before deciding.
+
 This fills the four empty places in the advanced class list from [promotion-options.md](promotion-options.md): the Caster's second path, both Archer paths and the Rogue's second path.
 
 ## How to answer
