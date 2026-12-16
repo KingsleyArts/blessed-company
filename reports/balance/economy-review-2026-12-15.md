@@ -2,6 +2,8 @@
 
 Status: DRAFT for the director. No balance values have changed. The trial below ran on a scratch copy of `data/GearProgressionData.csv`, and the file was put back afterwards.
 
+**Update Dec 16:** items 3 and 4 were trialled in `economy-trials-2026-12-16.md`. Finding 4 below was mostly a bug: class Epic Essences could not be unlocked.
+
 ## Summary
 
 1. **Gold and Faith are one pool.** Gold earned in a run is banked as Faith as soon as it is earned, and shop gold buys take it back out (`RunFlow.pay`, `buyShopItem`; this matches the GDD Economy table). So every shop gold purchase competes with the Office (Sanctum, stat unlocks, Epic Essences).

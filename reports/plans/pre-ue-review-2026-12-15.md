@@ -21,8 +21,8 @@ Status: for the director. Built from `reports/plans/revamp-phases.md`, the gear 
 ### Economy (report `reports/balance/economy-review-2026-12-15.md`)
 | # | Decision | Recommended |
 |---|---|---|
-| E1 | Faith piles up after run 30 (12,210 by run 60) | Faith fees: open a socket ~300, move a sigil ~100 |
-| E2 | Shop prices grow 10%/floor, income is flat | Price growth 5% |
+| E1 | Faith piles up after run 30 (12,210 by run 60) | Trialled Dec 16: mostly caused by the Epic unlock bug, now fixed (about 1,700-2,900 left at run 60). No fees for now; a 300 socket fee is safe (`reports/balance/economy-trials-2026-12-16.md`) |
+| E2 | Shop prices grow 10%/floor, income is flat | Trialled Dec 16: 5% has no clear effect. Leave 10% |
 | E3 | Renown once the roster is full | Leave until Phase 7 |
 | E4 | Shop gear made sure again today (`5fe2b77`); the spending bot still wins fewer runs (38 vs 47 saving) because it skips sigils | Accept, or lower the gear price |
 
