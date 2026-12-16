@@ -19,7 +19,7 @@ export const trainingStage = (m: MetaSave): 0 | 1 | 2 => (!m.companyRoster ? 0 :
 export const trainingOver = (m: MetaSave): boolean => trainingStage(m) === 0;
 export const rosterPriestClass = (): string => 'Priest';
 
-export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon'];
+export const kAllHeroes = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner'];
 /** Heroes held back until they are tuned (director Nov 30): not pickable, not in Auto Party. How heroes are earned is revisited after the course. */
 export const kLockedHeroes: readonly string[] = ['Barbarian', 'Summoner'];
 export const heroLockNote = 'Locked: still being tuned';

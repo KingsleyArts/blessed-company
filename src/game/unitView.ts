@@ -6,7 +6,7 @@ import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatS
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
 import { kBasicClassFxByAbility, kBasicProjectiles, kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey, type BasicClassFx } from './executeFxAssets';
-import { kArcaneStripByKey, kDiveStripByKey, kSearingStripByKey } from './executeFxAssets';
+import { kArcaneStripByKey, kLeapStripByKey, kSearingStripByKey } from './executeFxAssets';
 import { arcaneCastFrame, arcaneImpactFrame, arcaneProjFrame, kArcaneFps, kArcaneVfx } from '../core/arcaneVfx';
 import { kSearingVfx, searingCastFrame, searingImpactFrame, searingTravelFrame } from '../core/searingVfx';
 import { kTauntVfx, markFrame } from '../core/tauntVfx';
@@ -77,8 +77,8 @@ interface ExecView {
   cutAt?: number; cutFrame: number;   // cutAt is on the view's own clock: the sim stops ticking once a fight is over
 }
 const kSlashSeconds = 0.32;
-/** The Dragon Dive landing burst: seconds it plays, world units per strip pixel, and how high above the floor its centre sits. */
-const kDiveImpact = { seconds: 0.5, uuPerPx: 3.6, liftUu: 40 };
+/** The leap landing burst: seconds it plays, world units per strip pixel, and how high above the floor its centre sits. */
+const kLeapImpact = { seconds: 0.5, uuPerPx: 3.6, liftUu: 40 };
 
 export class UnitView {
   private visuals = new Map<string, Visual>();
@@ -134,9 +134,9 @@ export class UnitView {
   private arcProj = new Map<number, { img: Phaser.GameObjects.Image; x0: number; y0: number }>();
   private arcImpacts: { target: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
   private chorus: { x: number; y: number; w: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
-  /** Dragoon Dragon Dive landings (sim time): the impact burst at the dive target's feet. */
-  private diveImpacts: { x: number; y: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
-  private diveSim: CombatSim | undefined;
+  /** Leap landings (sim time): the impact burst at the landing spot. */
+  private leapImpacts: { x: number; y: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
+  private leapSim: CombatSim | undefined;
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
   /** Assassins whose Execute was just cast and whose damage has not landed yet (unit id -> seconds waited). */
@@ -233,7 +233,7 @@ export class UnitView {
       if (fx && (ev.tags & DamageTag.Ability) !== 0) { this.classFxPending.delete(ev.source); this.classFx.push({ fx, unit: ev.target, t0: sim.getTime() }); }
     });
     sim.getBus().subscribe('ExecuteFx', (ev) => this.onExecuteFx(sim, ev));
-    sim.getBus().subscribe('DiveFx', (ev) => { if (ev.phase === 'land') this.diveImpacts.push({ x: ev.x, y: ev.y, t0: sim.getTime() }); });   // the landing is the moment Dragon Dive acts
+    sim.getBus().subscribe('LeapFx', (ev) => { this.leapImpacts.push({ x: ev.x, y: ev.y, t0: sim.getTime() }); });
     sim.getBus().subscribe('FightEnded', () => { for (const q of this.execViews.values()) q.cutAt ??= this.clock; });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
     sim.getBus().subscribe('DamageDealt', (ev) => {
@@ -318,7 +318,7 @@ export class UnitView {
     this.drawTaunts(sim);
     this.drawSearing(sim);
     this.drawArcane(sim);
-    this.drawDive(sim);
+    this.drawLeap(sim);
     this.drawClassFx(sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     else this.clearProjImgs();
@@ -624,19 +624,19 @@ export class UnitView {
       return true;
     });
   }
-  /** Dragon Dive (Dragoon): the 6-frame impact burst plays once where she lands, centred on the burst, on sim time (pause and fast-forward carry over). */
-  private drawDive(sim: CombatSim | undefined): void {
-    const strip = kDiveStripByKey.get('fx_dragoon_dive_impact');
-    if (this.diveSim !== sim) { for (const q of this.diveImpacts) q.img?.destroy(); this.diveImpacts = []; this.diveSim = sim; }
-    if (!sim || !strip || !this.scene.textures.exists(strip.key)) { for (const q of this.diveImpacts) q.img?.destroy(); this.diveImpacts = []; return; }
+  /** Leaps: the 6-frame impact burst plays once where the hero lands, centred on the burst, on sim time (pause and fast-forward carry over). */
+  private drawLeap(sim: CombatSim | undefined): void {
+    const strip = kLeapStripByKey.get('fx_leap_impact');
+    if (this.leapSim !== sim) { for (const q of this.leapImpacts) q.img?.destroy(); this.leapImpacts = []; this.leapSim = sim; }
+    if (!sim || !strip || !this.scene.textures.exists(strip.key)) { for (const q of this.leapImpacts) q.img?.destroy(); this.leapImpacts = []; return; }
     const t = sim.getTime();
-    this.diveImpacts = this.diveImpacts.filter((q) => {
-      const age = t - q.t0, foot = this.room.project(q.x, q.y, kDiveImpact.liftUu);
-      if (age >= kDiveImpact.seconds || age < 0 || foot.depth <= 0 || sim.getState() !== FightState.Running) { q.img?.destroy(); return false; }
-      const pxPerUu = Math.abs(this.room.project(q.x + 100, q.y, kDiveImpact.liftUu).x - foot.x) / 100;
+    this.leapImpacts = this.leapImpacts.filter((q) => {
+      const age = t - q.t0, foot = this.room.project(q.x, q.y, kLeapImpact.liftUu);
+      if (age >= kLeapImpact.seconds || age < 0 || foot.depth <= 0 || sim.getState() !== FightState.Running) { q.img?.destroy(); return false; }
+      const pxPerUu = Math.abs(this.room.project(q.x + 100, q.y, kLeapImpact.liftUu).x - foot.x) / 100;
       q.img ??= this.scene.add.image(0, 0, strip.key, 0).setOrigin(strip.px / strip.w, strip.py / strip.h);
-      q.img.setFrame(Math.min(strip.n - 1, Math.floor((age / kDiveImpact.seconds) * strip.n))).setVisible(true).setPosition(foot.x, foot.y)
-        .setScale(kDiveImpact.uuPerPx * pxPerUu).setDepth(100 + (q.y + 5000) / 100 + 0.9);
+      q.img.setFrame(Math.min(strip.n - 1, Math.floor((age / kLeapImpact.seconds) * strip.n))).setVisible(true).setPosition(foot.x, foot.y)
+        .setScale(kLeapImpact.uuPerPx * pxPerUu).setDepth(100 + (q.y + 5000) / 100 + 0.9);
       return true;
     });
   }
@@ -902,7 +902,6 @@ export class UnitView {
       won: !u.enemy && sim.getState() === FightState.Won, faceRight: v.faceRight,
     }, fx);
     const foot = this.room.project(p.x + pose.dx, p.y, 0);
-    if (u.airborne && u.diveTotal > 0) pose.lift += kHeroMotion.diveArcUu * Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - u.diveLeft / u.diveTotal)));   // Dragon Dive: she arcs over the field
     const lifted = this.room.project(p.x + pose.dx, p.y, pose.lift);
     const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
     // Shadow stays on the floor and shrinks a little as the hero rises.

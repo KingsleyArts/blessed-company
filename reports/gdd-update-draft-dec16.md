@@ -54,9 +54,9 @@ Sources: the rules spec, the commit log since Dec 5, `reports/plans/revamp-phase
 >
 > Each hero carries a hidden gender tag (Male or Female) that only Essence text reads, to write he/him/his or she/her/hers.
 >
-> **Advanced classes.** The six earlier classes (Warrior, Barbarian, Assassin, Mage, Priestess, Summoner) and the Dragoon cannot be picked. They are planned as promotions of the basic classes (revamp Phase 7, not built).
+> **Advanced classes.** The six earlier classes (Warrior, Barbarian, Assassin, Mage, Priestess, Summoner) cannot be picked. They are planned as promotions of the basic classes (revamp Phase 7, not built).
 
-**Replace** "Dragoon (not yet built)" with "Dragoon". It was added on Dec 6 with its lance, Dragon Dive and art, but it is not pickable now (see Advanced classes). If the Dragoon section stays, move it under a heading for the planned advanced classes. Also add: Dragon Dive lands in a 1-hex area.
+**Remove** the Dragoon section and every other mention of the Dragoon. It was removed from the game on Dec 16 (director: it was a test for a class assignment).
 
 ### Using abilities
 **Replace** the whole subsection with:
@@ -234,7 +234,7 @@ Unchanged except where a later change touches them:
 ---
 
 ## Director answers (Dec 14), now in the draft above
-1. The old six classes and the Dragoon cannot be picked.
+1. The old six classes cannot be picked. The Dragoon is removed from the game.
 2. Class branches: explained under Levels and class upgrades (on hold; OPEN how they fit Phase 7).
 3. Heal on kill is only part of the Spoils of War buff.
 4. Divine Shield is an absorb shield, so it soaks a Crushing Blow (whole at Standard or Great strength).

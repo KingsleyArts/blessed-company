@@ -8,7 +8,7 @@ Nothing here is built and no value has changed. It answers D1 to D3 in `reports/
 |---|---|
 | 1 | At level 10 on a base class, a hero can be promoted to one of two advanced classes. The unused stat branches in the code (Bulwark, Vanguard and so on) are replaced by this |
 | 2 | Promotion is permanent and happens between runs. Essences last one run, so the two only meet in which Essences a promoted hero is offered in later runs |
-| 3 | **OPEN**: the list of advanced classes. Two per base class is decided (answer 1), so ten in all |
+| 3 | **OPEN**: the list of advanced classes. Two per base class is decided (answer 1), so ten in all. **The Dragoon is removed from the game (Dec 16)**: it was a test for a class assignment. Six advanced classes exist (Warrior, Barbarian, Priestess, Summoner, Mage, Assassin), so four are new: one Caster, two Archer and one Rogue |
 | 4 | The player chooses, per hero, for good |
 | 5 | Gear is shared with the base class; sockets and Sigils stay on the hero |
 | 6 | 400 Faith per hero (was a draft of 800) |
@@ -35,7 +35,7 @@ Same trial method as below: 400 Faith, promotions first, +15% Damage and Health,
 - **Win rate is about the same** as with saved XP: 0 to 2 fewer victories in 60, within what three seeds can show.
 - **One thing to show the player:** a hero waiting at level 10 earns nothing, so the hero sheet should say that promotion is what starts XP again.
 
-The options as first written follow, for reference.
+The options as first written follow, for reference. They still mention the Dragoon, which has since been removed: read the Rogue's second path as a new class.
 
 ## The recommended version in short
 

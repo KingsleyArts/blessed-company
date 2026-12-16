@@ -32,11 +32,11 @@ export const kArcaneStrips: readonly ExecuteStrip[] = [
 ];
 export const kArcaneStripByKey = new Map(kArcaneStrips.map((e) => [e.key, e] as const));
 
-// Dragoon Dragon Dive strip (round 0): the landing burst pivots on the middle of the burst, at the dive target's feet.
-export const kDiveStrips: readonly ExecuteStrip[] = [
-  s('dragoon_dive_impact', 106, 120, 6, 53.0, 60.0),
+// Leap landing burst (Shadowstep, Shadow Dance, Light Feet): pivots on the middle of the burst, at the landing spot.
+export const kLeapStrips: readonly ExecuteStrip[] = [
+  s('leap_impact', 106, 120, 6, 53.0, 60.0),
 ];
-export const kDiveStripByKey = new Map(kDiveStrips.map((e) => [e.key, e] as const));
+export const kLeapStripByKey = new Map(kLeapStrips.map((e) => [e.key, e] as const));
 
 // Roster basic-class strips (Dec 9, Phase Two): one shared effect per class active ability, played once. 'self' on the caster, 'allies' at every living
 // ally's feet, 'target' on the enemy the ability hit first. The healer wave pivots at its ground ring (bottom centre); the rest centre on the frame.

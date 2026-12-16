@@ -79,7 +79,7 @@ const kTier1PerRank: ReadonlyArray<readonly [string, number]> = [
 
 /** The tier 1 stats of the Temple shop (hidden in the sidebar until unlocked). */
 export function addTier1Stats(c: EssenceConfig): void {
-  const crit = ['Warrior', 'Assassin', 'Barbarian', 'Summoner', 'Mage', 'Dragoon', 'BasicFighter', 'BasicCaster', 'BasicArcher', 'BasicRogue'];
+  const crit = ['Warrior', 'Assassin', 'Barbarian', 'Summoner', 'Mage', 'BasicFighter', 'BasicCaster', 'BasicArcher', 'BasicRogue'];
   const defs: Array<[string, StatId, string[], number, number, string]> = [
     ['DefensePct', StatId.DefensePercent, [], 0.2, 100, '%'],
     ['CritChance', StatId.CritChance, crit, 0.005, 100, ''],

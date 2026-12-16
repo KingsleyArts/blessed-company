@@ -2,7 +2,7 @@
 
 Scope: everything that lasts between expeditions. The company and its heroes, the party, Training, recruitment, hero levels, Faith and what it buys, Vows, class gear, sockets and Sigils, promotion, and the save file.
 
-This describes the LIVE game only: the options in `liveRunManagerOptions` (in code: `src/core/runManager.ts:269-271`), which turn on the company roster, permanent gear, gear choice, chests, Essences and the shop. The older heroes (Warrior, Mage, Priest, Assassin, Barbarian, Summoner, Dragoon) are hidden in this mode and are not part of the port.
+This describes the LIVE game only: the options in `liveRunManagerOptions` (in code: `src/core/runManager.ts:269-271`), which turn on the company roster, permanent gear, gear choice, chests, Essences and the shop. The older heroes (Warrior, Mage, Priest, Assassin, Barbarian, Summoner) are hidden in this mode and are not part of the port.
 
 Related sections: `01-run.md` (the expedition: rooms, rewards, shop, gold amounts), `02-combat.md` (stats, abilities, passives, how each Sigil works in a fight), `04-data.md` (data tables and class stats).
 

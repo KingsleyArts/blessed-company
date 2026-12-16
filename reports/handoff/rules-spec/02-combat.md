@@ -13,7 +13,7 @@ Words:
 - **Next to / adjacent**: distance between the two units <= 1.25 x S (238.2). The slack allows for a unit that is mid-step (`combatSim.ts:3732`).
 - **Within n hexes** (Essence rules): distance <= (n + 0.25) x S. **At least n hexes away**: distance >= (n - 0.5) x S (`combatSim.ts:1982-1983`).
 
-Live heroes are the 20 roster characters. Each one is one of five basic classes (`BasicFighter`, `BasicHealer`, `BasicCaster`, `BasicArcher`, `BasicRogue` in `ClassData.csv`) plus one personal passive (`PassiveData.csv`, Kind `Personal`). The seven older classes in `ClassData.csv` (Warrior, Priest, Assassin, Barbarian, Summoner, Mage, Dragoon) and their abilities, passives and Essences cannot appear in a live party and are not specified here.
+Live heroes are the 20 roster characters. Each one is one of five basic classes (`BasicFighter`, `BasicHealer`, `BasicCaster`, `BasicArcher`, `BasicRogue` in `ClassData.csv`) plus one personal passive (`PassiveData.csv`, Kind `Personal`). The six older classes in `ClassData.csv` (Warrior, Priest, Assassin, Barbarian, Summoner, Mage) and their abilities, passives and Essences cannot appear in a live party and are not specified here.
 
 ---
 
@@ -1001,7 +1001,7 @@ Before the next fight (`combatSim.ts:1048-1169`): enemies are removed. For each 
 | Trigger modes other than OnCooldown; target priorities other than Closest | never set |
 | `rangedBacklinePull`, `retargetMargin` | 1.0 / unused with sticky targets |
 | Fortitude, DeathDefy and the other tier 2-3 stats in `StatDef.csv` | never set (all -1) |
-| Legacy heroes and everything keyed to them: Warrior, Priest, Assassin, Barbarian, Summoner, Mage, Dragoon; Execute sequence, Bloodrush, Dragon Dive, spirits, Mercy, Arcane Momentum, Flanker, Steel Arc, Primal Fury, and their Essences in `CARD_NUM` | not in any live party |
+| Legacy heroes and everything keyed to them: Warrior, Priest, Assassin, Barbarian, Summoner, Mage; Execute sequence, Bloodrush, spirits, Mercy, Arcane Momentum, Flanker, Steel Arc, Primal Fury, and their Essences in `CARD_NUM` | not in any live party |
 | Elite flag on enemies | no enemy has it (OPEN-4) |
 
 ---

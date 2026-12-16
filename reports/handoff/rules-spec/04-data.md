@@ -58,7 +58,7 @@ When the sheet has the row, the sheet wins. These two code fallbacks are stale, 
 | `SkillText.csv` | The whole file | Basic Attacks + Active Abilities |
 | `ProgressionData.csv` | The whole file | Progression |
 | `TutorialData.csv` | The whole file | Tutorial |
-| `ClassData.csv` | Only rows whose `Name` starts with `Basic` (5 rows). The 7 older hero rows are kept as they are. | Basic Classes |
+| `ClassData.csv` | Only rows whose `Name` starts with `Basic` (5 rows). The 6 older hero rows are kept as they are. | Basic Classes |
 | `AbilityData.csv` | Only the 5 active abilities of the basic classes (`ShieldBrace`, `SoothingWave`, `ManaBurst`, `PinningShot`, `Backstab`) | Active Abilities |
 | `AbilityEffectData.csv` | Every effect row whose `AbilityId` is a basic attack, an active ability, or a passive from the workbook (35 rows, `Notes` = "roster workbook") | Basic Attacks, Active Abilities, Class Passives, Personal Passives |
 
@@ -80,12 +80,12 @@ Meant for text lines and prompts. It is **empty** (only a `.gitkeep`). All playe
 
 | File | Rows | Shape | Read by (`src/core`) | From workbook |
 |---|---|---|---|---|
-| `AbilityData.csv` | 22 | one row per ability | `combatData.ts` `parseAbilityDataCsv` | 5 rows |
-| `AbilityEffectData.csv` | 61 | one row per effect | `combatData.ts` `parseAbilityEffectCsv` | 35 rows |
+| `AbilityData.csv` | 21 | one row per ability | `combatData.ts` `parseAbilityDataCsv` | 5 rows |
+| `AbilityEffectData.csv` | 59 | one row per effect | `combatData.ts` `parseAbilityEffectCsv` | 35 rows |
 | `BasicClassData.csv` | 5 | one row per basic class | `characters.ts` `kBasicClasses` | all |
 | `BuffData.csv` | 12 | one row per group buff | `buffs.ts` `kBuffPool` | no |
 | `CharacterData.csv` | 20 | one row per character | `characters.ts` `kCharacters` | all |
-| `ClassData.csv` | 12 | one row per class | `combatData.ts` `parseClassRowsFull` (numbers via `classData.ts` `parseClassDataCsv`) | 5 rows |
+| `ClassData.csv` | 11 | one row per class | `combatData.ts` `parseClassRowsFull` (numbers via `classData.ts` `parseClassDataCsv`) | 5 rows |
 | `EconomyData.csv` | 30 | key/value | `economyData.ts` `econNum` / `econList` | no |
 | `EnemyData.csv` | 7 | one row per enemy type | `combatData.ts` `parseEnemyDataCsv` | no |
 | `EnemyScalingData.csv` | 1 | key/value | `combatSim.ts` `kEnemyFloorGrowth` | no |
@@ -105,12 +105,12 @@ Counted by the word appearing anywhere in the row. A row with both words is coun
 
 | File | Rows | DRAFT | PLACEHOLDER | OPEN | Any | Other flags |
 |---|---|---|---|---|---|---|
-| `AbilityData.csv` | 22 | 3 | 13 | 0 | 15 | 3 rows marked UNUSED (`Rage`, `SummonSpirit`, `Fireball`) |
-| `AbilityEffectData.csv` | 61 | 4 | 12 | 0 | 16 | 1 row UNUSED (`SummonSpirit_1`); the 35 workbook rows carry no flag but the workbook says all its combat numbers are draft |
+| `AbilityData.csv` | 21 | 2 | 13 | 0 | 14 | 3 rows marked UNUSED (`Rage`, `SummonSpirit`, `Fireball`) |
+| `AbilityEffectData.csv` | 59 | 2 | 12 | 0 | 14 | 1 row UNUSED (`SummonSpirit_1`); the 35 workbook rows carry no flag but the workbook says all its combat numbers are draft |
 | `BasicClassData.csv` | 5 | 0 | 0 | 0 | 0 | no Notes column |
 | `BuffData.csv` | 12 | 0 | 1 | 0 | 1 | the one note says all the numbers are placeholders |
 | `CharacterData.csv` | 20 | 0 | 0 | 0 | 0 | no Notes column |
-| `ClassData.csv` | 12 | 0 | 0 | 0 | 0 | no Notes column |
+| `ClassData.csv` | 11 | 0 | 0 | 0 | 0 | no Notes column |
 | `EconomyData.csv` | 30 | 11 | 7 | 0 | 18 | |
 | `EnemyData.csv` | 7 | 1 | 6 (7 counting the `PLACEHOLDER_...` ids) | 0 | 7 | 6 rows say numbers are INVENTED |
 | `EnemyScalingData.csv` | 1 | 0 | 0 | 0 | 0 | |
@@ -133,7 +133,7 @@ Counted by the word appearing anywhere in the row. A row with both words is coun
 
 Purpose: the base stats, movement and kit ids of every class a party unit can be. A roster character ("ftr_01") has no row of its own: `CombatData.findClassRow(id)` copies the row of its basic class, renames it to the character id and adds the character's personal passive.
 
-Row ids (12): `Warrior`, `Priest`, `Assassin`, `Barbarian`, `Summoner`, `Mage`, `Dragoon` (the older heroes), `BasicFighter`, `BasicHealer`, `BasicCaster`, `BasicArcher`, `BasicRogue` (the live roster's classes, from the workbook).
+Row ids (11): `Warrior`, `Priest`, `Assassin`, `Barbarian`, `Summoner`, `Mage` (the older heroes), `BasicFighter`, `BasicHealer`, `BasicCaster`, `BasicArcher`, `BasicRogue` (the live roster's classes, from the workbook).
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -246,7 +246,7 @@ Row ids (10): attacks `FighterSlash`, `HealerMend`, `SparkBolt`, `ArrowShot`, `T
 
 Purpose: cooldown and effect list of every ability (hero actives, enemy abilities, and a few passives of the older heroes that reuse the effect system).
 
-Row ids (22): `Taunt`, `GroupHeal`, `Execute`, `Rage` (unused), `PrimalFury` (passive), `ArcaneBloom`, `SummonSpirit` (unused), `Fireball` (unused), `Cleave` (Warrior passive Steel Arc), `GreaterSpirit`, `Bloodrush`, `BruteTaunt`, `ShamanHeal`, `CrushingBlow`, `CrushingStrike`, `SweepingCleave`, `DragonDive`, `ShieldBrace`, `SoothingWave`, `ManaBurst`, `PinningShot`, `Backstab`.
+Row ids (21): `Taunt`, `GroupHeal`, `Execute`, `Rage` (unused), `PrimalFury` (passive), `ArcaneBloom`, `SummonSpirit` (unused), `Fireball` (unused), `Cleave` (Warrior passive Steel Arc), `GreaterSpirit`, `Bloodrush`, `BruteTaunt`, `ShamanHeal`, `CrushingBlow`, `CrushingStrike`, `SweepingCleave`, `ShieldBrace`, `SoothingWave`, `ManaBurst`, `PinningShot`, `Backstab`.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -257,7 +257,7 @@ Row ids (22): `Taunt`, `GroupHeal`, `Execute`, `Rage` (unused), `PrimalFury` (pa
 | `ThreatMultiplier` | number | Multiplies the damage-based threat of this ability's Damage effects. 1 everywhere except `Bloodrush` (3). A missing column means 1. |
 | `Notes` | text | Not read. |
 
-Cooldowns today: Taunt 8, GroupHeal 18, Execute 10, Rage 16, ArcaneBloom 9, SummonSpirit 15, Fireball 9, Cleave 3, GreaterSpirit 30, Bloodrush 8, BruteTaunt 12, CrushingBlow 12, CrushingStrike 14, SweepingCleave 11, DragonDive 10, ShieldBrace 12, SoothingWave 12, ManaBurst 10, PinningShot 9, Backstab 8.
+Cooldowns today: Taunt 8, GroupHeal 18, Execute 10, Rage 16, ArcaneBloom 9, SummonSpirit 15, Fireball 9, Cleave 3, GreaterSpirit 30, Bloodrush 8, BruteTaunt 12, CrushingBlow 12, CrushingStrike 14, SweepingCleave 11, ShieldBrace 12, SoothingWave 12, ManaBurst 10, PinningShot 9, Backstab 8.
 
 Cast times, windups and recovery are **not** in this table; they are in code (section 4.3).
 
@@ -267,7 +267,7 @@ Purpose: what an ability, basic attack or passive does, one row per effect. Foun
 
 Row ids (61):
 
-- Older heroes and enemies (26): `Taunt_3`, `Taunt_1`, `Taunt_2`, `GroupHeal_1`, `Execute_1`, `Rage_1`..`Rage_4`, `PrimalFury_1`, `PrimalFury_2`, `ArcaneBloom_1`, `SummonSpirit_1`, `Fireball_1`, `GreaterSpirit_1`, `Cleave_1`, `Cleave_2`, `BruteTaunt_1`, `ShamanHeal_1`, `Bloodrush_1`, `CrushingBlow_1`, `CrushingStrike_1`, `SweepingCleave_1`, `HealOrSmite_1`, `DragonDive_1`, `DragonDive_2`.
+- Older heroes and enemies (24): `Taunt_3`, `Taunt_1`, `Taunt_2`, `GroupHeal_1`, `Execute_1`, `Rage_1`..`Rage_4`, `PrimalFury_1`, `PrimalFury_2`, `ArcaneBloom_1`, `SummonSpirit_1`, `Fireball_1`, `GreaterSpirit_1`, `Cleave_1`, `Cleave_2`, `BruteTaunt_1`, `ShamanHeal_1`, `Bloodrush_1`, `CrushingBlow_1`, `CrushingStrike_1`, `SweepingCleave_1`, `HealOrSmite_1`.
 - Basic attacks (1): `HealerMend_1`.
 - Basic class actives (8): `ShieldBrace_1`, `SoothingWave_1`, `ManaBurst_1`, `ManaBurst_2`, `PinningShot_1`, `PinningShot_2`, `Backstab_1`, `Backstab_2`.
 - Class passives (5): `ShieldWall_1`, `LingeringRemedy_1`, `Overcharge_1`, `SteadyAim_1`, `Momentum_1`.
@@ -301,7 +301,7 @@ Effect types:
 | `Slow` | Targets move and attack `Value` slower for `Duration` seconds (half on a boss; the stronger slow is kept). |
 | `Leap` | The hero steps at once to a free hex beside the first target and makes it the attack target. |
 
-Target selectors in use: `Self`, `SelfIfEnemyInRange`, `SelfIfNoEnemyAdjacent`, `SelfIfNoAllyAdjacent`, `AllAllies`, `AllAlliesIfOneLow`, `AdjacentAllies`, `AllEnemies`, `CurrentTarget`, `AttackTarget`, `TriggerUnit`, `WeakestEnemy`, `FarthestEnemy`, `AreaAroundSelf`, `AreaAroundTarget`, `AreaAtPoint`, `AreaAroundDiveTarget`, `RushTarget`, `LeapTarget`. The workbook also allows `LowestAlly` and `ClosestEnemy` (no row uses them). In the live game (hex movement) an area is one hex ring around the centre regardless of the radius number, except where `PlacementData.AbilityHexRadius*` says otherwise.
+Target selectors in use: `Self`, `SelfIfEnemyInRange`, `SelfIfNoEnemyAdjacent`, `SelfIfNoAllyAdjacent`, `AllAllies`, `AllAlliesIfOneLow`, `AdjacentAllies`, `AllEnemies`, `CurrentTarget`, `AttackTarget`, `TriggerUnit`, `WeakestEnemy`, `AreaAroundSelf`, `AreaAroundTarget`, `AreaAtPoint`, `RushTarget`, `LeapTarget`. The workbook also allows `LowestAlly` and `ClosestEnemy` (no row uses them). In the live game (hex movement) an area is one hex ring around the centre regardless of the radius number, except where `PlacementData.AbilityHexRadius*` says otherwise.
 
 Stats used in the `Stat` column: `Taunt`, `DamageTakenReduction`, `AttackSpeed`, `Lifesteal`, `ThreatMult`, `Damage`, `Greater`.
 
@@ -350,7 +350,7 @@ Read by `src/core/combatSim.ts:26` (`kEnemyFloorGrowth`); fallback 1.17.
 
 Purpose: meant to hold gear pieces. **No game code reads it.** A row type and converter exist (`GearDataRow`, `gearDataFromRecord` in `src/core/dataTypes.ts`) but nothing calls them. Live gear is a level per class and slot, driven by `GearProgressionData`.
 
-Row ids (12): `<Class>_Weapon` and `<Class>_Armor` for Warrior, Priest, Assassin, Barbarian, Summoner, Mage. No rows for the Dragoon or the basic classes.
+Row ids (12): `<Class>_Weapon` and `<Class>_Armor` for Warrior, Priest, Assassin, Barbarian, Summoner, Mage. No rows for the basic classes.
 
 | Column | Type | Meaning | Value on every row |
 |---|---|---|---|
@@ -676,7 +676,7 @@ CLAUDE.md says every tunable lives in `data/*.csv`. These do not. Each is a numb
 
 | Value | Line | Value |
 |---|---|---|
-| Swing windups by unit | 9-10 | Warrior 0.3, Barbarian 0.3, Assassin 0.15, Dragoon 0.2, Grunt 0.3, Cutthroat 0.3, Brute 0.5, Archer 0.5, Shaman 0.6, Champion 0.4 |
+| Swing windups by unit | 9-10 | Warrior 0.3, Barbarian 0.3, Assassin 0.15, Grunt 0.3, Cutthroat 0.3, Brute 0.5, Archer 0.5, Shaman 0.6, Champion 0.4 |
 | Basic attack cast times | 16 | Mage 2.0, Priest 1.5, Summoner 1.5 |
 | Units whose basic attack is a projectile | 20 | Mage, Priest, Summoner (plus basic classes from `BasicClassData`) |
 | `projectileSpeed` | 21 | 1400 world units per second |
@@ -727,7 +727,6 @@ Constants:
 | `spiritHealScale`, `greaterSpiritHealScale` | 331, 336 | 0.5, 1.5 |
 | `spiritHealIdleRadius` | 335 | 80 |
 | `bloodrushSpeedMult`, `bloodrushRange`, `bloodrushMaxSeconds` | 332-334 | 2.5, 900, 3.0 |
-| `piercing` (Dragoon) | 351 | fraction 0.35, length 250, width 100 |
 | `diveSeconds` | 352 | 1.0 |
 | `enemyOpenerSeconds`, `enemyOpenerStagger` | 353-354 | 5.0, 2.0 |
 | `readyAtStartAbilities` | 361 | Taunt |

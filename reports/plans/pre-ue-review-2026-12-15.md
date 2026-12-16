@@ -11,7 +11,7 @@ Options for D1 to D3 (Dec 16): `reports/plans/promotion-options.md`.
 |---|---|---|
 | D1 | Phase 7: how basic classes promote into the advanced heroes, and how the old class branches (level 10, 800 Faith) fit it | revamp-phases Phase 7; GDD draft "Still OPEN" |
 | D2 | Do advanced classes share their basic class's gear? (proposed yes) | gear draft Section 1 |
-| D3 | Advanced class list (Dragoon and the old six are not pickable today) | revamp memory "Open" |
+| D3 | Advanced class list (the old six are not pickable today; the Dragoon was removed on Dec 16) | revamp memory "Open" |
 | D4 | Which milestones grant permits | Phase 6 |
 | D5 | Room types offered per door choice | Phase 1 |
 | D6 | Strip the dormant code (chest sequence, post-fight revive, FragileFaith, Treasure room, threat/Taunt leftovers, `shopEssencePrice`) or keep it | Phase 2 |

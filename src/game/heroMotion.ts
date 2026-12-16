@@ -18,8 +18,6 @@ export const kHeroMotion = {
   weakFraction: 0.25,
   koSeconds: 0.3,
   victoryHopUu: 22, victoryHz: 1.6,
-  /** Dragoon Dragon Dive: how high she arcs above the floor at the middle of the leap. */
-  diveArcUu: 260,
 };
 
 /** Sprite pixels to sink a hero's picture below its foot point, for sprites whose feet are not at the bottom edge (the Warrior's sword
@@ -106,11 +104,11 @@ export const enemyKoTextureKey = (name: string): string => `enemy_ko_${name}`;
 export const kEnemyKoFacesLeft: Record<string, boolean> = { Archer: true, Shaman: true, Brute: false, Champion: false };
 
 /** The heroes that have a combat sprite (all six since the Barbarian and Summoner came online, Nov 21). */
-export const kHeroSpriteClasses: readonly string[] = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', 'Dragoon', ...kCharacterIds];   // + the 20 roster characters (Dec 9)
+export const kHeroSpriteClasses: readonly string[] = ['Warrior', 'Mage', 'Assassin', 'Priest', 'Barbarian', 'Summoner', ...kCharacterIds];   // + the 20 roster characters (Dec 9)
 export const heroTextureKey = (cls: string): string => `hero_${cls}`;
 /** Heroes with a knocked-out sprite (the director's sheets, Nov 21; Warrior, Mage and Priest Dec 5): it replaces the code-only tip-over.
  *  All are drawn facing right, as the standing sprites are. */
-export const kHeroKoClasses: readonly string[] = ['Warrior', 'Mage', 'Priest', 'Barbarian', 'Assassin', 'Summoner', 'Dragoon', ...kCharacterIds];
+export const kHeroKoClasses: readonly string[] = ['Warrior', 'Mage', 'Priest', 'Barbarian', 'Assassin', 'Summoner', ...kCharacterIds];
 export const heroKoTextureKey = (cls: string): string => `hero_ko_${cls}`;
 /** Hero KO sprites drawn facing LEFT (head on the left). Every other hero KO is drawn facing right; this sets the flip so the body falls the way the
  *  hero was facing. Empty: every roster KO is head-right since Dec 9 (head-left art is mirrored in the file instead). */
