@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { characterClass } from './characters';
 import { data } from './combatTestKit';
 import { hexDistance } from './hexGrid';
+import { kPlacement } from './placement';
 import { kSocket } from './sigils';
 import { LiveSoakSession, makeLiveSoakParams, type LiveSoakRecord } from './liveSoak';
 
@@ -17,7 +18,15 @@ describe('live soak (the game\'s own RunManager and options, director Dec 14)', 
     expect(a.reduce((n, r) => n + r.buffsUsed, 0)).toBeGreaterThan(0);
     expect(a.reduce((n, r) => n + r.shopBuys, 0)).toBeGreaterThan(0);
     expect(a[a.length - 1].owned).toBeGreaterThan(5);   // recruitment between runs
-    expect(floors(a)).toBe('F3 F2 F3 F2 F3 F3 F5 F9');   // pin: re-record when balance or the bot changes on purpose
+    expect(floors(a)).toBe('F3 F1 F1 F2 F3 F3 F5 F7');   // pin: re-record when balance or the bot changes on purpose
+  });
+
+  it('fights with the game\'s percentage Crushing Blow (the --legacy bot keeps the old flat one on purpose)', () => {
+    const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1 }));
+    s.rm.startNewRun(1);
+    const cfg = s.rm.getSim()!.config();
+    expect(cfg.swingAbilities).toContain('CrushingBlow');
+    expect(cfg.percentBlows.get('CrushingBlow')).toBe(kPlacement.crushingBlowHealthShare);
   });
 
   it('keeps a shop sigil\'s price in gold when saving, and spends it when not', () => {

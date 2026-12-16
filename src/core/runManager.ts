@@ -42,14 +42,14 @@ import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearKey, gearNex
 import { bandCap, kDefaultGearUpgrade, kDungeonsOpen } from './gearUpgrade';
 import {
   addSigilRooms, applySigilsToSim, canOpenSocket, classSocketBonus, cleanSigilSave, grantSigil, heroGearLevel, kSigils, kSocket, openSocket, pickSigil, roomsToNextRank, setSocket,
-  copiesOf, mergeSigils, mergeSourceFor, rowOf, setSocketAllowed, sigilById, sigilType, sigilDrops, sigilLabel, sigilRank, sigilText, socketCount, socketKey, socketOf, trackCap,
+  copiesOf, mergeSigils, mergeSourceFor, rowOf, setSocketAllowed, sigilById, sigilType, sigilDrops, sigilLabel, sigilRank, sigilRank10Text, sigilText, socketCount, socketKey, socketOf, trackCap,
 } from './sigils';
 
 const mapsSame = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
-import { kCardPool, cardDef, cardRarityLabel, type CardWho } from './cards';
+import { kCardPool, cardDef, cardRarityLabel, cardRetired, ownerInParty, type CardWho } from './cards';
 import { branchesOf, isPromoted, kPromotionFee, kPromotionLevel, promote, promotedBranch } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
@@ -387,8 +387,8 @@ export class RunManager {
   /** The fourth slot unlocked during this run (the HUD shows it once: consumeSlotUnlock). */
   private slotJustUnlocked = false;
   consumeSlotUnlock(): boolean { const v = this.slotJustUnlocked; this.slotJustUnlocked = false; return v; }
-  /** Nothing of this run is paid into the save (a debug run, or Training until it is finished). */
-  private noPayout(): boolean { return !!this.debugRun || this.tutorial; }
+  /** Nothing of this run is paid into the save (a debug run, the shop test room, or Training until it is finished). */
+  private noPayout(): boolean { return !!this.debugRun || this.shopDebugRun || this.tutorial; }
   private newFlow(): RunFlow {
     const f = new RunFlow();
     f.config().championBoss = true;   // floor 10's boss room holds the Goblin Champion
@@ -490,11 +490,12 @@ export class RunManager {
           const id = m.sockets.get(key) ?? '';
           const row = id === '' ? undefined : rowOf(id);
           const anyOwned = [...m.sigils.keys()].some((c) => rowOf(c)?.slot === slot);
+          const canChange = id !== '' || this.nextSigilFor(key) !== '';   // every sigil of this kind may be on other heroes
           items.push({
             column: 5, id: `Socket:${key}`, label: `${piece}${n > 1 ? ` ${i}` : ''}: ${row ? sigilLabel(m, id) : 'empty socket'}`,
-            detail: `${row ? sigilText(row, sigilRank(m.sigils.get(id) ?? 0)) : anyOwned ? 'Tap to place a sigil.' : `No ${kind} sigil yet: bosses and Elites drop them.`} ` +
+            detail: `${row ? sigilText(row, sigilRank(m.sigils.get(id) ?? 0)) : canChange ? 'Tap to place a sigil.' : anyOwned ? `Every ${kind} sigil you own is on another hero: empty that socket to move one here.` : `No ${kind} sigil yet: bosses and Elites drop them.`} ` +
               `This ${kind} is at ${own} levels (the ${basicClassLabel(characterClass(hero)) || 'class'} has ${classLevel}).`,
-            level: 0, maxLevel: 0, cost: 0, maxed: false, canBuy: anyOwned, action: anyOwned ? 'Change' : '',
+            level: 0, maxLevel: 0, cost: 0, maxed: false, canBuy: canChange, action: canChange ? 'Change' : '',
           });
         }
         if (canOpenSocket(m, hero, slot)) {
@@ -530,7 +531,7 @@ export class RunManager {
         const armed = from !== undefined && this.armedMerge === copy;
         items.push({
           column: 6, id: from === undefined ? `Sigil:${copy}` : `MergeSigil:${copy}`, label: `${sigilLabel(m, copy)}${stack.length > 1 ? ` x${stack.length}` : ''}`,
-          detail: `${x.slot === GearSlot.Weapon ? 'Weapon' : 'Armor'}, rank ${rank}. ${sigilText(x, rank)} ${rank >= kSocket.maxRank ? x.rank10Text : `Rank ${kSocket.maxRank}: ${x.rank10Text}`} ` +
+          detail: `${x.slot === GearSlot.Weapon ? 'Weapon' : 'Armor'}, rank ${rank}. ${sigilText(x, rank)} ${rank >= kSocket.maxRank ? '' : `Rank ${kSocket.maxRank}: `}${sigilRank10Text(x)} ` +
             `Now ${where}${next > 0 ? `; next rank in ${next} rooms` : ''}.` +
             (from === undefined ? '' : armed ? ` TAP AGAIN to merge a spare (rank ${sigilRank(m.sigils.get(from) ?? 0)}) in for good: rank ${after}${lost > 0 ? ` (${lost} rooms past rank ${kSocket.maxRank} are lost)` : ''}.`
               : ` A spare ${x.name} (rank ${sigilRank(m.sigils.get(from) ?? 0)}) can be merged in: rank ${after}.`),
@@ -541,8 +542,16 @@ export class RunManager {
     }
   }
   /** A hero's own piece level from the class level: its sockets cost levels until the class climbs back (Phase 8, per hero). */
-  private readonly heroGear = (name: string, slot: GearSlot, level: number): number =>
-    this.opts.permanentGear ? heroGearLevel(this.meta, name, slot, level) : level;
+  private readonly heroGear = (name: string, slot: GearSlot, level: number): number => {
+    if (!this.opts.permanentGear) return level;
+    const saved = gearTempleLevel(this.meta, name, slot);
+    return heroGearLevel(this.meta, name, slot, saved) + Math.max(0, level - saved);   // levels that live in the run only (a test loadout) come on top of the cap
+  };
+  /** What a class level gives at most: levels past the band cap only make up for sockets. */
+  private gearBonusPct(level: number): number {
+    const top = this.opts.permanentGear && this.opts.companyRoster ? bandCap(kDungeonsOpen) : Infinity;
+    return Math.round(Math.min(top, level) * this.gearConfig().gearBonusPerLevel * 100);
+  }
   /** Sigils found this run, for the soak and the results (cleared when a run starts). */
   sigilsFound: string[] = [];
   private dungeon(): number { return 1; }
@@ -638,7 +647,7 @@ export class RunManager {
         const who = this.gearOwnerLabel(d.className);
         const what = `${who} ${weapon ? 'weapon' : 'armor'}`;
         this.lastGearDropText = d.landed
-          ? `${what} +${d.dungeonLevel} (${weapon ? 'Damage' : 'Health'} +${Math.round(d.dungeonLevel * this.gearConfig().gearBonusPerLevel * 100)}%)`
+          ? `${what} +${d.dungeonLevel} (${weapon ? 'Damage' : 'Health'} +${this.gearBonusPct(d.dungeonLevel)}%)`
           : `The upgrade did not take: ${what} stays at +${d.dungeonLevel}`;
         this.lastGearDropTime = this.clock;
       }
@@ -686,6 +695,9 @@ export class RunManager {
     const debug = testSetup ? this.armedDebug : undefined;
     this.armedDebug = undefined;
     this.debugRun = debug;
+    this.shopDebugRun = testSetup && this.armedShop;
+    this.lastXp = { gained: 0, levelUps: [] };   // a test run pays none, so its results must not show the last run's
+    this.armedMerge = '';
     this.debugArrival = !!debug;
     this.bossMults = debug ? { health: debug.bossHealthMult, damage: debug.bossDamageMult } : { health: 1, damage: 1 };
     this.stats.reset();
@@ -694,7 +706,7 @@ export class RunManager {
     this.flow.setChestMode(this.opts.treasureChest);
     this.flow.setCardMode(this.opts.cards);
     this.ensureMetaLoaded();
-    this.flow.setShopMode(this.opts.shop && (this.debugRun !== undefined || !vowEffects(this.meta).noShop));
+    this.flow.setShopMode(this.opts.shop && (this.debugRun !== undefined || this.shopDebugRun || !vowEffects(this.meta).noShop));
     if (this.floorSize) this.flow.setFloorSize(this.floorSize);
     this.grantStartingPriest();
     if (this.opts.priestFromStart) this.flow.setPriestStart(this.meta.bestFloor < 2);
@@ -712,8 +724,8 @@ export class RunManager {
     const priest = testSetup && this.nextRun.priest;
     const startFloor = testSetup ? this.nextRun.startFloor : 1;
     if (testSetup) this.nextRun = { startFloor: 1, priest: false };
-    if (debug || this.tutorial) this.flow.setPermanentGear(undefined);   // levels found in a debug run or in Training live in the run only, never in the save
-    this.renownOk = startFloor === 1 && !this.armedShop;   // a test start past Floor 1 (or the shop test room) earns no Renown
+    if (this.noPayout()) this.flow.setPermanentGear(undefined);   // levels found in a debug run or in Training live in the run only, never in the save
+    this.renownOk = startFloor === 1 && !this.shopDebugRun;   // a test start past Floor 1 (or the shop test room) earns no Renown
     this.flow.start(seed, priest, startFloor);
     if (debug) applyFloor10Loadout(this.flow, debug);
   }
@@ -1275,11 +1287,9 @@ export class RunManager {
     this.despawnedParty.clear();
     this.resetBuffs(seed);
     if (!this.debugRun && this.opts.cards) for (let i = 0; i < sanctumRank(this.meta, 'Opening'); ++i) this.flow.grantPick(0);   // Sanctum: Opening Blessing
-    this.shopDebugRun = false;
     if (this.armedShop) {
       this.armedShop = false;
       if (this.flow.debugEnterShop()) {
-        this.shopDebugRun = true;
         const sim = new CombatSim(this.data, 1n, this.combatConfig());   // the party stands in the shop with no fight
         this.entryDoor = -1;
         sim.setPartyEntry(-1);
@@ -1332,6 +1342,8 @@ export class RunManager {
     this.ensureMetaLoaded();
     this.playSpeed = Math.max(1, this.meta.defaultSpeed);
     this.debugRun = undefined;   // a saved run is always a normal one
+    this.shopDebugRun = false;
+    this.armedMerge = '';
     this.bossMults = { health: 1, damage: 1 };
     const flow = this.newFlow();
     flow.setGearChoice(this.opts.gearChoice);
@@ -1724,7 +1736,7 @@ export class RunManager {
     if (won && this.tutorial) {
       const room = this.tutorialRoom();
       const g = sim.getGauge();
-      if (room && room.gaugeAfter > 0 && g.value() < g.capacity() * room.gaugeAfter) g.restore(g.capacity() * room.gaugeAfter - g.value());
+      if (room && room.gaugeAfter > 0 && g.value() < g.capacity() * room.gaugeAfter) g.restore(g.capacity() * room.gaugeAfter);   // restore sets the gauge, it does not add
     }
     if (won) sim.cardRoomWon();
     this.flow.setPotions(sim.potions);
@@ -1786,11 +1798,11 @@ export class RunManager {
       this.tutorial = false;
       this.tutorialStage = 0;
       this.tutorialFail = undefined;
-    } else if (!this.debugRun) {
+    } else if (!this.noPayout()) {
       if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
       if (checkSlotUnlock(this.meta)) this.slotJustUnlocked = true;
       this.awardRunXp(r);
-      if (this.opts.companyRoster && this.renownOk && !this.shopDebugRun) this.lastRenown = { ...this.awardRenown(r), slotUnlocked: this.consumeSlotUnlock() };
+      if (this.opts.companyRoster && this.renownOk) this.lastRenown = { ...this.awardRenown(r), slotUnlocked: this.consumeSlotUnlock() };
       this.saveMeta();
       this.runSaveText = undefined;   // an ended run has nothing to continue
       this.notify(RunChange.RunSaved);
@@ -2017,8 +2029,9 @@ export class RunManager {
           const cap = this.opts.companyRoster ? trackCap(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor) : bandCap(kDungeonsOpen);
           s.items.push({
             column: 0, id: `Gear:${cls}:${slot}`, label: `${basicClassLabel(cls) || heroLabel(cls)} ${weapon ? 'weapon' : 'armor'}`,
-            detail: `${weapon ? 'Damage' : 'Health'} +${Math.round(level * cfg.gearBonusPerLevel * 100)}% from ${level}` +
-              (Number.isFinite(cap) ? ` of ${cap} levels${level >= cap ? ' (cap)' : ''}` : ` level${level === 1 ? '' : 's'} gained`),
+            detail: `${weapon ? 'Damage' : 'Health'} +${this.gearBonusPct(level)}%. ` +
+              (Number.isFinite(cap) ? `Level ${level}/${cap}${level >= cap ? ' (cap)' : ''}` : `Level ${level}`) +
+              (this.opts.companyRoster && level > bandCap(kDungeonsOpen) ? `. Levels past ${bandCap(kDungeonsOpen)} make up for sockets` : ''),
             level, maxLevel: Number.isFinite(cap) ? cap : 0, maxed: level >= cap, cost: 0, canBuy: false, gained: true,
           });
           continue;
@@ -2045,9 +2058,9 @@ export class RunManager {
       const rank = sanctumRank(m, u.id), cost = sanctumNextCost(u.id, rank);
       s.items.push({ column: 2, id: `Sanctum:${u.id}`, label: u.name, detail: u.text, level: rank, maxLevel: u.maxRank, cost: Math.max(0, cost), maxed: cost < 0, canBuy: cost >= 0 && m.gold >= cost });
     }
-    const owners = new Set(ownedHeroes(m));
+    const company = ownedHeroes(m);
     for (const d of kCardPool) {
-      if ((d.owner !== '*' && !owners.has(d.owner)) || kEssenceUnlockCost[d.rarity] === 0) continue;
+      if (!ownerInParty(d.owner, company) || cardRetired(d.id) || kEssenceUnlockCost[d.rarity] === 0) continue;
       const open = essenceUnlocked(m, d.id), cost = kEssenceUnlockCost[d.rarity];
       s.items.push({
         column: 3, id: `Essence:${d.id}`, label: d.name, detail: `${cardRarityLabel(d.rarity)} Essence for ${d.owner === '*' ? 'the party' : heroLabel(d.owner)}: appears in offers once unlocked`,
@@ -2132,6 +2145,7 @@ export class RunManager {
   /** Save slots (Nov 19): the store now reads another slot, so read its progress again. Call with no run in progress. */
   reloadMeta(): void {
     this.metaLoaded = false;
+    this.armedMerge = '';
     this.ensureMetaLoaded();
     this.runSaveText = undefined;
     this.notify(RunChange.MetaChanged);
@@ -2268,7 +2282,7 @@ export class RunManager {
     if (this.tutorialFail !== undefined) return { ...base, phase: 'failed', text: this.tutorialFail };
     if (this.placing) return { ...base, phase: 'place', text: room.placeTip };
     const st = this.sim?.getState();
-    if (this.flow.fightPending() && st === FightState.Running) return { ...base, phase: 'fight', text: room.fightTip };
+    if (this.flow.fightPending()) return st === FightState.Running ? { ...base, phase: 'fight', text: room.fightTip } : { ...base, phase: 'place', text: room.placeTip };   // walking in: the fight is still ahead
     return { ...base, phase: 'after', text: room.afterTip };
   }
   /** Why the party lost, in a sentence the player can act on, then the room's own hint. */

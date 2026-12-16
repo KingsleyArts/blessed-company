@@ -604,7 +604,8 @@ export class Unit {
 
 /** What the basic-class Essences track on a unit during one fight (all zero without Essences). */
 /** One socketed sigil on a unit, its values already scaled by rank (sigils.ts). `top`: the rank-10 effect is open. */
-export interface SigilFx { id: string; v: number; v2: number; v3: number; top: boolean }
+/** `t` and `t2`: the rank-10 effect's own values (Rank10Value, Rank10Value2 in data/SigilData.csv). */
+export interface SigilFx { id: string; v: number; v2: number; v3: number; top: boolean; t: number; t2: number }
 export class SigilState {
   openingDone = false;
   stunPending = 0;
@@ -612,8 +613,8 @@ export class SigilState {
   markUsed = false;
   /** On an enemy: extra damage it takes from the party (Hunter's Mark). */
   markedBonus = 0;
-  hitOn: UnitId = kNoUnit;
-  hitCount = 0;
+  /** On an enemy: hits taken from each hero with Severing Edge, so hitting others in between does not lose the count. */
+  hitsFrom = new Map<UnitId, number>();
   /** On an enemy: Severing Edge wounds (damage per second, seconds left, from whom). */
   wounds: { src: UnitId; dps: number; left: number }[] = [];
   windUsed = false;
@@ -1000,7 +1001,7 @@ export class CombatSim {
       const u = this.units[i];
       if (!u.alive) continue;
       if (u.weapon) this.syncWeaponSpirit(u);
-      if (this.cardsOn && u.stunLeft > 0.0) continue;   // stunned: no moving, attacking or casting
+      if (u.stunLeft > 0.0) continue;   // stunned: no moving, attacking or casting
       if (u.boss) this.updatePhase(u);
       this.updateTarget(u);
       // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: threat cannot retarget or walk it away.
@@ -1243,6 +1244,7 @@ export class CombatSim {
         if (heal <= 0.0) continue;
         u.hp += heal;
         this.bus.raise('HealApplied', { source: kNoUnit, target: u.id, effectiveAmount: heal });
+        if (this.state === FightState.Running) this.lifeward(u, heal);   // a heal between fights leaves no shield for the next one
       }
     } else if (kind === 'Shield') {
       if (party.length === 0) return false;
@@ -1698,6 +1700,10 @@ export class CombatSim {
     if (!u.alive) return;
     if (u.shieldLeft > 0.0) u.shieldLeft = Math.max(0.0, u.shieldLeft - dt);
     if (this.terrain.size > 0 && !u.objective && this.terrainUnder(u) === Terrain.Embers) this.cardRaw(kNoUnit, u, kPlacement.emberDamagePerSecond * this.maxHp(u) * dt);   // Embers burn whoever stands on them
+    // Stun, slow and hide come from kits, passives and Sigils as well as Essences, so they count down whether or not the party owns an Essence.
+    if (u.stunLeft > 0.0) u.stunLeft = Math.max(0.0, u.stunLeft - dt);
+    if (u.slowLeft > 0.0) u.slowLeft = Math.max(0.0, u.slowLeft - dt);
+    if (u.hideLeft > 0.0) u.hideLeft = Math.max(0.0, u.hideLeft - dt);
     if (this.cardsOn) this.tickCards(u, dt);
     if (u.mercyLeft > 0.0) {
       u.mercyLeft -= dt;
@@ -1731,6 +1737,7 @@ export class CombatSim {
       ++this.potionsUsed;
       u.hp += heal;
       this.bus.raise('HealApplied', { source: kNoUnit, target: u.id, effectiveAmount: heal });
+      this.lifeward(u, heal);
       this.note(`A potion steadies ${u.name}`);
     }
     if (this.buffFx.regen > 0.0 && !u.enemy && !u.summon && u.alive) u.hp = Math.min(this.maxHp(u), u.hp + this.buffFx.regen * this.maxHp(u) * dt);
@@ -2046,8 +2053,9 @@ export class CombatSim {
     if (!near) return;
     const size = lw.v * healed;
     if (size <= near.mercyShield) return;   // a bigger shield is kept as it is
+    const seconds = lw.v2 * (lw.top ? lw.t : 1.0);
+    near.mercyLeft = near.mercyShield > 0.0 ? Math.max(near.mercyLeft, seconds) : seconds;   // a running shield never gets shorter
     near.mercyShield = size;
-    near.mercyLeft = lw.v2 * (lw.top ? 2.0 : 1.0);
     near.mercyOwner = kNoUnit;
     near.ess.remedyOwner = kNoUnit;
   }
@@ -2060,7 +2068,7 @@ export class CombatSim {
     for (const a of this.units) {
       if (a === tgt || a.enemy || a.summon || !a.alive || a.removed || a.sigils.length === 0) continue;
       const b = this.sig(a, 'BulwarkStone');
-      if (b && this.adjacent(a, tgt)) ally = Math.max(ally, b.v2 * (b.top ? 2.0 : 1.0));
+      if (b && this.adjacent(a, tgt)) ally = Math.max(ally, b.v2 * (b.top ? b.t : 1.0));
     }
     m *= 1.0 - ally;
     return Math.max(0.0, m);
@@ -2081,11 +2089,12 @@ export class CombatSim {
     }
     const se = this.sig(src, 'SeveringEdge');
     if (se && tgt.alive) {
-      if (src.sg.hitOn !== tgt.id) { src.sg.hitOn = tgt.id; src.sg.hitCount = 0; }
-      if (++src.sg.hitCount % Math.max(1, Math.round(se.v2)) === 0) {
+      const hits = (tgt.sg.hitsFrom.get(src.id) ?? 0) + 1;
+      tgt.sg.hitsFrom.set(src.id, hits);
+      if (hits % Math.max(1, Math.round(se.v2)) === 0) {
         const dps = se.v * this.maxHp(tgt);
         const mine = tgt.sg.wounds.filter((w) => w.src === src.id);
-        if (se.top && mine.length < 3) tgt.sg.wounds.push({ src: src.id, dps, left: se.v3 });
+        if (se.top && mine.length < se.t) tgt.sg.wounds.push({ src: src.id, dps, left: se.v3 });
         else if (mine.length > 0) { const w = mine.reduce((a, b) => (a.left <= b.left ? a : b)); w.dps = dps; w.left = se.v3; }
         else tgt.sg.wounds.push({ src: src.id, dps, left: se.v3 });
       }
@@ -2107,7 +2116,7 @@ export class CombatSim {
         const amount = cs.v * this.lastBlow;
         let from: Unit = victim;
         const hit: UnitId[] = [victim.id];
-        for (let j = 0; j < (cs.top ? 2 : 1); ++j) {
+        for (let j = 0; j < (cs.top ? cs.t : 1); ++j) {
           const next = this.othersNear(from, hit, cs.v2 * kHexSpacing * 1.05)[0];
           if (!next) break;
           hit.push(next.id);
@@ -2141,7 +2150,7 @@ export class CombatSim {
       u.sg.windUsed = true;
       u.sg.regenLeft = sw.v2;
       u.sg.regenPerSec = sw.v * this.maxHp(u) / Math.max(0.1, sw.v2);
-      if (sw.top) this.essShield(u, 0.15, 3.0);
+      if (sw.top) this.essShield(u, sw.t, sw.t2);
     }
     if (u.sg.regenLeft > 0.0) { this.rawHeal(u, u, u.sg.regenPerSec * Math.min(dt, u.sg.regenLeft)); u.sg.regenLeft -= dt; }
     const r = this.sig(u, 'Rooted');
@@ -2690,9 +2699,6 @@ export class CombatSim {
     if (near) this.dealDamage(s.id, near.id, 0.5 * this.rk(owner, 'healing_wisp'), DamageTag.Summon | DamageTag.Card);
   }
   private tickCards(u: Unit, dt: number): void {
-    if (u.stunLeft > 0.0) u.stunLeft = Math.max(0.0, u.stunLeft - dt);
-    if (u.slowLeft > 0.0) u.slowLeft = Math.max(0.0, u.slowLeft - dt);
-    if (u.hideLeft > 0.0) u.hideLeft = Math.max(0.0, u.hideLeft - dt);
     if (u.pulledLeft > 0.0) u.pulledLeft = Math.max(0.0, u.pulledLeft - dt);
     if (u.packLeft > 0.0) u.packLeft = Math.max(0.0, u.packLeft - dt);
     if (u.lastStandLeft > 0.0) u.lastStandLeft = Math.max(0.0, u.lastStandLeft - dt);

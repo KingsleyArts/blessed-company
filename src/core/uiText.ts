@@ -122,11 +122,11 @@ export interface ResultLine { label: string; value: string; wide: boolean }
 
 /** The lines of the run-over card (FormatResultLines). */
 export function formatResultLines(cause: string, killer: string, floorReached: number, roomsCleared: number, kills: number, essenceEarned: number,
-  goldEarned: number, bestFloor = -1, xp?: { gained: number; levelUps: readonly string[] }): ResultLine[] {
+  goldEarned: number, bestFloor = -1, xp?: { gained: number; levelUps: readonly string[] }, died = true): ResultLine[] {
   const v: ResultLine[] = [];
   let c = cause === '' ? '-' : cause;
   if (killer !== '' && !c.includes(killer)) c += ` (killed by ${killer})`;
-  v.push({ label: 'Cause of Death', value: '', wide: false });
+  v.push({ label: died ? 'Cause of Death' : 'How It Ended', value: '', wide: false });
   for (const raw of c.split(';')) {
     const part = raw.replace(/^ +/, '');
     if (part !== '') v.push({ label: '', value: titleCase(part), wide: true });

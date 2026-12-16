@@ -18,6 +18,30 @@ const company = (): MetaSave => { const m = makeMeta(); m.companyRoster = true; 
 const trained = (): MetaSave => { const m = company(); completeTraining2(m); return m; };
 const hexCfg = () => { const c = defaultCombatConfig(); c.hexMovement = true; return c; };
 
+describe('slows and stuns without an Essence', () => {
+  const duel = () => {
+    const sim = new CombatSim(data, 3, hexCfg());
+    const h = sim.addPartyUnit('ftr_01'), e = sim.addEnemy('Brute', 1);
+    sim.startFight();
+    Place(sim, h, 0, 0); Place(sim, e, 400, 0);
+    return { sim, foe: sim.mutableUnit(e)! };
+  };
+  it('wear off before the party owns any', () => {
+    const { sim, foe } = duel();
+    foe.slowLeft = 0.5; foe.slowAmt = 0.3; foe.stunLeft = 0.5; foe.hideLeft = 0.5;
+    for (let t = 0; t < 0.6; t += sim.config().dt) sim.step();
+    expect([foe.slowLeft, foe.stunLeft, foe.hideLeft]).toEqual([0, 0, 0]);
+  });
+  it('a stun (Opening Strike rank 10) holds its target still', () => {
+    const { sim, foe } = duel();
+    foe.stunLeft = 0.5;
+    sim.step();   // settles onto its hex
+    const x = foe.x, y = foe.y;
+    for (let t = 0; t < 0.3; t += sim.config().dt) sim.step();
+    expect([foe.x, foe.y]).toEqual([x, y]);
+  });
+});
+
 describe('basic class kits', () => {
   it('gives every class one basic attack, one active, one class passive; every character one personal passive', () => {
     for (const cls of ['BasicFighter', 'BasicHealer', 'BasicCaster', 'BasicArcher', 'BasicRogue']) {
@@ -369,6 +393,41 @@ describe('the Training expedition', () => {
     expect([...first].sort()).toEqual([...kTutorialRooms[0].enemies].sort());
     for (const n of f.getRun().floor.nodes) expect(n.hasReinforcements).toBe(false);
     expect(rm.tutorialView()?.room).toBe(1);
+  });
+
+  it('the doors out of each room show the rewards its own row lists (the tips describe them)', () => {
+    const rm = liveish();
+    rm.startNewRun(77);
+    const nodes = rm.getFlow().getRun().floor.nodes;
+    const seen = new Set<number>();
+    for (const n of nodes) {
+      const doors = nodes.filter((x) => x.parent === n.id);
+      const listed = kTutorialRooms[n.depth - 1]?.doorRewards ?? [];
+      if (listed.length === 0 || doors.length === 0) continue;
+      seen.add(n.depth);
+      for (const [i, d] of doors.entries()) expect(d.reward, `room ${n.depth} door ${i}`).toBe(listed[i % listed.length]);
+    }
+    expect([...seen].sort()).toEqual([2, 3, 4]);
+  });
+
+  it('a room whose row fills the gauge leaves it full, whatever the fight had filled', () => {
+    const rm = liveish();
+    rm.startNewRun(77);
+    const row = kTutorialRooms.findIndex((r) => r.gaugeAfter >= 1);
+    expect(row).toBeGreaterThanOrEqual(0);
+    rm.setAuto(true);
+    let full = false;
+    for (let i = 0; i < 30 * 600 && rm.getFlow().active() && !full; ++i) {
+      const before = rm.getFlow().roomsClearedNow();
+      rm.tick(1 / 30);
+      if (rm.tutorialView()?.phase === 'failed') rm.tutorialRetry();
+      if (before === row && rm.getFlow().roomsClearedNow() === row + 1) {
+        const g = rm.getSim()!.getGauge();
+        expect(g.value()).toBe(g.capacity());
+        full = true;
+      }
+    }
+    expect(full).toBe(true);
   });
 
   it('a lost Training fight waits for a retry with advice, then plays again from full health', () => {

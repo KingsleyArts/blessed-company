@@ -1,3 +1,4 @@
+import { parseRunSave, serializeRunSave } from './runSave';
 import { describe, expect, it } from 'vitest';
 import { kStarterIds } from './characters';
 import { data } from './combatTestKit';
@@ -41,7 +42,7 @@ describe('class gear (director Dec 14)', () => {
     expect(rm.gearBonusPerLevel()).toBeCloseTo(0.05);
     const items = rm.getTempleSnapshot().items.filter((i) => i.id.startsWith('Gear:'));
     expect(items.map((i) => i.label)).toContain('Fighter weapon');
-    expect(items.find((i) => i.label === 'Fighter weapon')!.detail).toBe('Damage +100% from 20 of 20 levels (cap)');
+    expect(items.find((i) => i.label === 'Fighter weapon')!.detail).toBe('Damage +100%. Level 20/20 (cap)');
     rm.skipTraining();
     rm.setParty(rm.autoParty());
     rm.startNewRun(3);
@@ -99,5 +100,35 @@ describe('class gear (director Dec 14)', () => {
     }
     expect(meta.gearLevels.get('BasicFighter.Weapon')).toBe(20);   // both landed; the cap still holds after
     expect(chance(fighter)).toBe(0);
+  });
+
+  it('with hero choice off, a bought piece goes straight to a hero who can gain and lands for sure', () => {
+    for (let seed = 1; seed <= 12; ++seed) {
+      const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), gearChoice: false });
+      rm.skipTraining();
+      rm.setParty([fighter, healer, kStarterIds.find((id) => id.startsWith('cst'))!]);
+      rm.startNewRun(seed);
+      const meta = rm.getMeta();
+      meta.gearLevels.set('BasicFighter.Weapon', 20);   // capped: the piece must pass the Fighter by
+      meta.gearLevels.set('BasicHealer.Weapon', 18);    // found gear would rarely land here
+      expect(rm.getFlow().debugEnterShop()).toBe(true);
+      expect(rm.buyShopItem(rm.getShopStock().findIndex((i) => i.kind === 'weapon'))).toBe(true);
+      expect(rm.getPendingGear().length).toBe(0);
+      expect(meta.gearLevels.get('BasicFighter.Weapon')).toBe(20);
+      expect(meta.gearLevels.get('BasicHealer.Weapon'), `seed ${seed}`).toBe(19);
+    }
+  });
+
+  it('a bought piece waiting on the panel is still sure after a save and reload', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    rm.skipTraining();
+    rm.startNewRun(3);
+    const flow = rm.getFlow();
+    expect(flow.debugEnterShop()).toBe(true);
+    expect(rm.buyShopItem(rm.getShopStock().findIndex((i) => i.kind === 'weapon'))).toBe(true);
+    const back = parseRunSave(serializeRunSave({ flow: flow.checkpoint(), units: [], gauge: 0 }));
+    expect(back?.flow.pendingGear).toEqual([{ slot: GearSlot.Weapon, suggested: flow.getPendingGear()[0].suggested, sure: true }]);
+    expect(flow.restore(back!.flow)).toBe(true);
+    expect(flow.getPendingGear()[0].sure).toBe(true);
   });
 });

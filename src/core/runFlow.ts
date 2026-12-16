@@ -598,7 +598,9 @@ export class RunFlow {
       n.copper = false;
       if (n.isStart) { n.reward = undefined; continue; }
       const sib = siblings.get(n.parent) ?? [n.id];
-      const list = room.doorRewards.length > 0 ? room.doorRewards : ['gold' as const];
+      // The table lists the doors OUT of a room, so a room's reward comes from its parent's row (the tips describe those doors).
+      const from = rooms[Math.min(rooms.length, Math.max(1, f.nodes[n.parent]?.depth ?? 1)) - 1];
+      const list = from.doorRewards.length > 0 ? from.doorRewards : ['gold' as const];
       n.reward = list[Math.max(0, sib.indexOf(n.id)) % list.length];
     }
   }
@@ -733,8 +735,10 @@ export class RunFlow {
       this.buffs.set(it.buff, Math.min(this.cfg.perkMaxStacks, (this.buffs.get(it.buff) ?? 0) + 1));
     } else if (it.kind === 'potion') {
       this.setPotions(this.potions + this.cfg.potionsPerBuy);
-    } else {
-      if (it.kind === 'rankUp') this.grantPick(0, 'rank'); else this.grantPick(0.1);
+    } else if (it.kind === 'rankUp') {
+      this.grantPick(0, 'rank');
+    } else if (it.kind === 'essence') {
+      this.grantPick(0.1);
     }
     return true;
   }

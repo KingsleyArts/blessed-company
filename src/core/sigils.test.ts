@@ -6,7 +6,7 @@ import { upgradeChance } from './gearUpgrade';
 import { makeMeta, metaEquals, parseMeta, serializeMeta } from './metaSave';
 import {
   addSigilRooms, canOpenSocket, classSocketBonus, cleanSigilSave, grantSigil, heroGearLevel, kSigils, kSocket, maxSockets, openSocket, pickSigil, rankFactor,
-  setSocket, sigilById, sigilDrops, sigilFx, sigilRank, sigilText, sigilsOf, socketKey, trackCap, canMergeSigils, mergeSigils, mergeSourceFor, sigilLabel,
+  setSocket, sigilById, sigilDrops, sigilFx, sigilRank, sigilRank10Text, sigilText, sigilsOf, socketKey, trackCap, canMergeSigils, mergeSigils, mergeSourceFor, sigilLabel,
 } from './sigils';
 import { ModSource, StatId } from './statResolver';
 import { GearSlot } from './temple';
@@ -155,12 +155,24 @@ describe('shop sigils (Phase 8, DRAFT chance and price)', () => {
       expect(i).toBeGreaterThanOrEqual(0);
       expect(stock[i].currency).toBe('gold');
       expect(rm.buyShopItem(i)).toBe(true);
+      expect(rm.getFlow().getDeck().pending).toBe(0);   // a Sigil is not an Essence pick
       rm.tick(1 / 60);
       expect(rm.getMeta().sigils.size).toBe(1);
       expect(rm.getShopStock()[i].sold).toBe(true);
       kSocket.shopChance = 0;
       expect(rm.getShopStock().some((x) => x.kind === 'sigil')).toBe(false);
     } finally { kSocket.shopChance = chance; }
+  });
+});
+
+describe('sigil text', () => {
+  it('fills every placeholder of both texts, for every sigil', () => {
+    for (const s of kSigils) {
+      expect(sigilText(s, 1), s.id).not.toMatch(/[{}]/);
+      expect(sigilRank10Text(s), s.id).not.toMatch(/[{}]/);
+    }
+    expect(sigilRank10Text(sigilById('VanguardsCall')!)).toBe('Also +10% attack speed while it holds.');
+    expect(sigilRank10Text(sigilById('OpeningStrike')!)).toBe('It also stuns for 1 s.');
   });
 });
 
@@ -261,6 +273,20 @@ describe('sigil effects in combat', () => {
     expect(s.getUnit(e)!.sg.wounds).toEqual([{ src: w, dps: 30, left: 4 }]);
   });
 
+  it('Severing Edge counts per enemy: hits on others in between do not lose the count (review Dec 16)', () => {
+    const { s, w } = arena();
+    const a = Dummy(s, 'Grunt', 100, 0, 1000), b = Dummy(s, 'Grunt', 100, 100, 1000);
+    s.setSigils(w, [fx('SeveringEdge')]);
+    for (let i = 0; i < 4; ++i) { s.dealDamage(w, a, 1, 0, 1); s.dealDamage(w, b, 1, 0, 1); }
+    expect(s.getUnit(a)!.sg.wounds.length).toBe(1);
+    expect(s.getUnit(b)!.sg.wounds.length).toBe(1);
+    for (let i = 0; i < 20; ++i) s.dealDamage(w, a, 1, 0, 1);
+    expect(s.getUnit(a)!.sg.wounds.length).toBe(1);   // below rank 10 a new wound replaces the old one
+    s.setSigils(w, [fx('SeveringEdge', 10)]);
+    for (let i = 0; i < 20; ++i) s.dealDamage(w, a, 1, 0, 1);
+    expect(s.getUnit(a)!.sg.wounds.length).toBe(sigilById('SeveringEdge')!.top);
+  });
+
   it('Chain Spark: a kill arcs half the killing blow to the nearest enemy within 2 hexes', () => {
     const { s, w } = arena();
     const a = Dummy(s, 'Grunt', 100, 0, 40), b = Dummy(s, 'Grunt', 100 + kHexSpacing, 0), far = Dummy(s, 'Grunt', 100 + 5 * kHexSpacing, 0);
@@ -330,6 +356,30 @@ describe('sigil effects in combat', () => {
     expect(s.getUnit(near)!.mercyLeft).toBeCloseTo(6, 5);
   });
 
+  it('Lifeward answers potions and the Group Heal buff, and never shortens a running shield (review Dec 16)', () => {
+    const { s, w } = arena();
+    const near = s.addPartyUnit('Mage');
+    Place(s, near, kHexSpacing, 0);
+    Freeze(s, near);
+    Dummy(s, 'Grunt', 2000, 0);
+    s.setSigils(w, [fx('Lifeward')]);
+    const u = s.mutableUnit(w)!, n = s.mutableUnit(near)!;
+    u.hp = 0.4 * s.maxHp(u);
+    expect(s.applyInstantBuff('GroupHeal', 0.1)).toBe(true);   // before the fight: the heal lands, no shield is carried in
+    expect(n.mercyShield).toBe(0);
+    s.startFight();
+    u.hp = 0.5 * s.maxHp(u);
+    expect(s.applyInstantBuff('GroupHeal', 0.1)).toBe(true);
+    expect(n.mercyShield).toBeCloseTo(0.25 * 0.1 * s.maxHp(u), 5);
+    n.mercyShield = 1; n.mercyLeft = 18;
+    u.hp = 0.2 * s.maxHp(u);
+    s.potions = 1;
+    StepSeconds(s, 0.05);
+    expect(s.potionsUsed).toBe(1);
+    expect(n.mercyShield).toBeCloseTo(0.25 * s.potionHeal * s.maxHp(u), 3);
+    expect(n.mercyLeft).toBeGreaterThan(17);
+  });
+
   it('Rooted and Second Wind work over time; Last Rally answers an adjacent ally falling', () => {
     const { s, w } = arena();
     const ally = s.addPartyUnit('Mage');
@@ -357,6 +407,66 @@ describe('sigil effects in combat', () => {
 });
 
 describe('in the live game', () => {
+  it('Office cards: gear shows the bonus a hero can have, a socket offers only what it can take, and a rank 10 spare is not merged away (review Dec 16)', async () => {
+    const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
+    const store = new MemoryMetaStore();
+    const m0 = makeMeta();
+    m0.recruits = ['rog_01', 'rog_02'];
+    m0.gearLevels.set('BasicRogue.Weapon', 24);
+    openSocket(m0, 'rog_01', GearSlot.Weapon);
+    openSocket(m0, 'rog_02', GearSlot.Weapon);
+    const only = grantSigil(m0, 'ChainSpark');
+    setSocket(m0, socketKey('rog_01', GearSlot.Weapon, 1), only);
+    const low = grantSigil(m0, 'Rooted'), top = grantSigil(m0, 'Rooted');
+    m0.sigils.set(top, kSocket.roomsPerRank * (kSocket.maxRank - 1));
+    expect(mergeSourceFor(m0, low)).toBeUndefined();
+    store.save(serializeMeta(m0));
+    const rm = new RunManager(data, store, liveRunManagerOptions(1.1));
+    rm.skipTraining();
+    const item = (id: string) => rm.getTempleSnapshot().items.find((i) => i.id === id)!;
+    expect(item('Gear:BasicRogue:0').detail).toBe('Damage +100%. Level 24/24 (cap). Levels past 20 make up for sockets');
+    expect(item(`Socket:${socketKey('rog_01', GearSlot.Weapon, 1)}`).action).toBe('Change');
+    const empty = item(`Socket:${socketKey('rog_02', GearSlot.Weapon, 1)}`);
+    expect(empty.canBuy).toBe(false);
+    expect(empty.detail).toContain('is on another hero');
+    // an armed Merge does not outlive a run
+    grantSigil(rm.getMeta(), 'Rooted');
+    rm.templeBuy(`MergeSigil:${low}`);
+    expect(item(`MergeSigil:${low}`).action).toBe('Confirm');
+    rm.startNewRun(5);
+    rm.abandonRun();
+    expect(item(`MergeSigil:${low}`).action).toBe('Merge');
+  });
+
+  it('the shop test room pays nothing into the save (review Dec 16)', async () => {
+    const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    rm.skipTraining();
+    rm.getMeta().bestFloor = 10;
+    rm.getMeta().vows = ['NoShop'];   // the Vow does not close the test room
+    const before = serializeMeta(rm.getMeta());
+    rm.armShopRoom();
+    rm.startNewRun(5);
+    expect(rm.inShop()).toBe(true);
+    const flow = rm.getFlow();
+    flow.openShop();
+    for (let i = 0; i < 8; ++i) rm.buyShopItem(i);
+    rm.abandonRun();
+    expect(serializeMeta(rm.getMeta())).toBe(before);
+    rm.startNewRun(5);   // the next run is a normal one
+    expect(rm.getFlow().permanentGear()).toBeTruthy();
+  });
+
+  it("the floor 10 test loadout's levels come on top of capped gear (review Dec 16)", async () => {
+    const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    rm.skipTraining();
+    rm.getMeta().gearLevels.set('BasicFighter.Weapon', 20);
+    rm.armFloor10();   // its gear is +8
+    rm.startNewRun(5);
+    expect(rm.gearSlotLevel('ftr_01', GearSlot.Weapon)).toBe(28);
+  });
+
   it('two Rogues share the class level but carry their own sockets, sigils and piece level', async () => {
     const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
     const store = new MemoryMetaStore();

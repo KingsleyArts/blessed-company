@@ -12,12 +12,15 @@ import { GearSlot, gearKey, gearOwner, gearSlotName } from './temple';
 export interface SigilRow {
   id: string; name: string; slot: GearSlot; dungeon: number;
   value: number; value2: number; value3: number; text: string; rank10Text: string;
+  /** The rank-10 effect's own values. */
+  top: number; top2: number;
 }
 
 const num = (v: unknown, fallback = 0): number => { const n = Number(v); return Number.isFinite(n) ? n : fallback; };
 export const kSigils: readonly SigilRow[] = (SigilData as readonly Record<string, unknown>[]).map((r) => ({
   id: String(r.Id), name: String(r.Name), slot: String(r.Slot) === 'Armor' ? GearSlot.Armor : GearSlot.Weapon, dungeon: num(r.Dungeon, 1),
   value: num(r.Value), value2: num(r.Value2), value3: num(r.Value3), text: String(r.Text ?? ''), rank10Text: String(r.Rank10Text ?? ''),
+  top: num(r.Rank10Value), top2: num(r.Rank10Value2),
 }));
 export const sigilById = (id: string): SigilRow | undefined => kSigils.find((s) => s.id === id);
 
@@ -57,11 +60,14 @@ export const rankFactor = (rank: number): number => 1 + kSocket.rankGrowth * (Ma
 export const roomsToNextRank = (rooms: number): number => sigilRank(rooms) >= kSocket.maxRank ? 0 : kSocket.roomsPerRank - (Math.max(0, rooms) % kSocket.roomsPerRank);
 
 /** The player-facing text with the rank's values filled in (a fraction shows as a percent). */
-export function sigilText(s: SigilRow, rank: number): string {
+export const sigilText = (s: SigilRow, rank: number): string => fillText(s.text, s, rank);
+/** The rank-10 effect's text, with the values it has at the top rank. */
+export const sigilRank10Text = (s: SigilRow): string => fillText(s.rank10Text, s, kSocket.maxRank);
+function fillText(text: string, s: SigilRow, rank: number): string {
   const f = rankFactor(rank);
   const show = (v: number): string => { const x = v < 1 ? v * 100 : v; return Number.isInteger(Math.round(x * 10) / 10) ? String(Math.round(x)) : (Math.round(x * 10) / 10).toFixed(1); };
   const scaled2 = s.id === 'BulwarkStone' ? s.value2 * f : s.value2;   // the allies' share grows with rank too
-  return s.text.replace('{v}', show(s.value * f)).replace('{v2}', show(scaled2)).replace('{v3}', show(s.value3));
+  return text.replace('{v}', show(s.value * f)).replace('{v2}', show(scaled2)).replace('{v3}', show(s.value3)).replace('{t}', show(s.top)).replace('{t2}', show(s.top2));
 }
 
 // ---- sockets (per hero, director Dec 14): the gear LEVEL is the class's, shared; each hero has its own pieces, sockets and sigils.
@@ -187,7 +193,7 @@ export function grantSigil(m: MetaSave, type: string): string {
  *  (out of its socket first). Only an unsocketed copy can be merged away, so a hero never loses a sigil by surprise. */
 export function canMergeSigils(m: MetaSave, into: string, from: string): boolean {
   return into !== from && m.sigils.has(into) && m.sigils.has(from) && sigilType(into) === sigilType(from) && socketOf(m, from) === undefined &&
-    sigilRank(m.sigils.get(into) ?? 0) < kSocket.maxRank;
+    sigilRank(m.sigils.get(into) ?? 0) < kSocket.maxRank && sigilRank(m.sigils.get(from) ?? 0) < kSocket.maxRank;   // a finished sigil is worth more on its own
 }
 export function mergeSigils(m: MetaSave, into: string, from: string): boolean {
   if (!canMergeSigils(m, into, from)) return false;
@@ -223,7 +229,7 @@ export function addSigilRooms(m: MetaSave, heroes: readonly string[], rooms: num
 /** The rank-scaled values a sigil puts on a hero. */
 export function sigilFx(row: SigilRow, rank: number): SigilFx {
   const f = rankFactor(rank);
-  return { id: row.id, v: row.value * f, v2: row.id === 'BulwarkStone' ? row.value2 * f : row.value2, v3: row.value3, top: rank >= kSocket.maxRank };
+  return { id: row.id, v: row.value * f, v2: row.id === 'BulwarkStone' ? row.value2 * f : row.value2, v3: row.value3, top: rank >= kSocket.maxRank, t: row.top, t2: row.top2 };
 }
 /** Gives every hero in the sim the sigils in its own sockets. Idempotent. */
 export function applySigilsToSim(sim: CombatSim, m: MetaSave): void {

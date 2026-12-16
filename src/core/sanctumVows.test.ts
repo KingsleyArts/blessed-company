@@ -69,6 +69,25 @@ describe('sanctum', () => {
   });
 });
 
+describe('Epic Essence unlocks in the company', () => {
+  it('lists the Epics of every class the company has a hero of, and buying one unlocks it', () => {
+    const m = makeMeta();
+    m.companyRoster = true;
+    const store = new MemoryMetaStore();
+    store.save(serializeMeta(m));
+    const rm = new RunManager(data, store, makeRunManagerOptions({ companyRoster: true, cards: true }));
+    const listed = (): string[] => rm.getTempleSnapshot().items.filter((i) => i.id.startsWith('Essence:')).map((i) => i.id.slice(8));
+    expect(listed()).toContain('f_unbreakable');
+    expect(listed()).not.toContain('a_deadeye');      // no Archer before Training 1 is over
+    expect(listed()).not.toContain('bloodied_banner');   // the hidden old heroes' Epics stay hidden
+    rm.skipTraining();
+    expect(listed()).toContain('a_deadeye');
+    rm.getMeta().gold = kEssenceUnlockCost.epic;
+    expect(rm.templeBuy('Essence:f_unbreakable')).toBe(true);
+    expect(essenceUnlocked(rm.getMeta(), 'f_unbreakable')).toBe(true);
+  });
+});
+
 describe('vows', () => {
   it('unlock by best floor, count heat, and cap the multiplier', () => {
     const m = makeMeta();
