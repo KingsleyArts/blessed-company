@@ -648,8 +648,8 @@ export class RunFlow {
     const perkText = (b: { id: string; text: string }): string => `${b.text} Lasts the run; you have ${this.buffs.get(b.id) ?? 0}.`;
     const b0 = kShopBuffs[(f - 1) % kShopBuffs.length], b1 = kShopBuffs[f % kShopBuffs.length];   // the two perks on offer rotate with the floor
     const base: Omit<ShopItem, 'sold'>[] = [
-      { kind: 'weapon', name: 'Weapon upgrade', text: "One hero's weapon gets stronger.", price: gear, currency: 'gold' },
-      { kind: 'armor', name: 'Armor upgrade', text: "One hero's armor gets stronger.", price: gear, currency: 'gold' },
+      { kind: 'weapon', name: 'Weapon upgrade', text: 'The weapon of every hero of one class gets stronger.', price: gear, currency: 'gold' },
+      { kind: 'armor', name: 'Armor upgrade', text: 'The armor of every hero of one class gets stronger.', price: gear, currency: 'gold' },
       { kind: 'essence', name: 'Essence', text: 'Choose 1 of 3 ability-changing Essences.', price: ess, currency: 'gems' },
       { kind: 'rankUp', name: 'Rank Up', text: 'Choose 1 of 3 of your Essences to raise a rank.', price: rare, currency: 'gems' },
       { kind: 'buff', name: b0.name, text: perkText(b0), price: perkPrice(b0.id), currency: 'gems', buff: b0.id },

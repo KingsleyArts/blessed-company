@@ -617,6 +617,7 @@ export class Hud {
       const h = 0.68 * B.h;
       const t = this.texts.at(key, text, 0, 0, Math.min(kBaseFontPx * 1.4 * S, 0.74 * h), kTextLight, 0, 0.5);
       const w = t.width + h + 20 * S;
+      if (key === 'tb.faith' && this.snap.runActive && right - w < fx + fw + 4 * S) { t.setVisible(false); return right; }   // a phone has no room for it beside the Floor plate; Faith is spent in the Office, not in a run
       const q = new Rect(right - w, (B.h - h) / 2 - rule * 0.3, w, h);
       plate(g, q, S, kHud.well, { edge: kHud.gold, radius: h / 2, sheen: 0.05 });
       const gx = q.x + h * 0.56, gy = q.y + h / 2;
@@ -1376,11 +1377,12 @@ export class Hud {
     plate(this.g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     this.texts.centered('sh.title', 'Fresh from the forge! What will it be?', new Rect(r.x, r.y + 4 * S, r.w, 28 * S), kBaseFontPx * 1.5 * S, lin(1, 0.92, 0.6));
-    this.texts.at('sh.gold', `Gold ${gold}`, r.right() - 12 * S, r.y + 10 * S, kBaseFontPx * 1.3 * S, lin(1, 0.85, 0.3), 1, 0);
+    const headText = this.texts.at('sh.gold', `Gold ${gold}`, r.right() - 12 * S, r.y + 10 * S, kBaseFontPx * 1.3 * S, lin(1, 0.85, 0.3), 1, 0);
     this.texts.at('sh.gems', `Gems ${gems}`, r.x + 12 * S, r.y + 10 * S, kBaseFontPx * 1.3 * S, lin(0.55, 0.8, 1), 0, 0);
-    const pad = 8 * S, n = Math.ceil(stock.length / 2), bw = (r.w - pad * (n + 1)) / n, bh = (r.h - 36 * S - 50 * S - pad) / 2;   // two rows, so every card has room for its text
+    const head = Math.max(36 * S, 10 * S + headText.height + 2 * S);   // small screens keep a smallest text size, so the cards start below the measured line
+    const pad = 8 * S, n = Math.ceil(stock.length / 2), bw = (r.w - pad * (n + 1)) / n, bh = (r.h - head - 50 * S - pad) / 2;   // two rows, so every card has room for its text
     stock.forEach((it, i) => {
-      const b = new Rect(r.x + pad + (i % n) * (bw + pad), r.y + 36 * S + Math.floor(i / n) * (bh + pad), bw, bh);
+      const b = new Rect(r.x + pad + (i % n) * (bw + pad), r.y + head + Math.floor(i / n) * (bh + pad), bw, bh);
       const afford = (it.currency === 'gold' ? gold : gems) >= it.price && !it.sold;
       const hover = afford && b.contains(this.mouse.x, this.mouse.y);
       const rc = it.kind === 'rankUp' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : it.kind === 'buff' ? lin(0.55, 0.9, 0.55) : it.kind === 'potion' ? lin(1, 0.5, 0.55) : it.kind === 'sigil' ? lin(0.8, 0.55, 1) : lin(0.95, 0.8, 0.4);

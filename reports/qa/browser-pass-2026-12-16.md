@@ -6,7 +6,7 @@ Build: `beta` at `16ebda1`, dev server, fresh save, 1280 x 720. Screenshots in `
 
 **Covered:** title, Office, Training 1 (all 5 rooms), Training 2 (party change and 3 rooms), placement, Essence picks, group buffs, the shop (all 8 slots), bought gear, buying a Sigil, Give up, the results card, Equipment, opening a socket, socketing a Sigil.
 
-**Status, later on Dec 16.** Fixed: B1 to B4, T1 to T6, T8 and L1 to L8. Open: B5 (what "Faith Earned" should mean) and the rest of T7 (one name for the gauge). Seen fixed in the browser at 1280 x 720: B1, B2, T1, T2, L1, L2, L3, L4, L5, L6 and L7. The others are covered by tests or code only (B3, B4, T3 to T6, T8, L8). The phone layout was not checked.
+**Status, later on Dec 16.** Fixed: B1 to B4, T1 to T6, T8 and L1 to L8. Open: B5 (what "Faith Earned" should mean) and the rest of T7 (one name for the gauge). Seen fixed in the browser at 1280 x 720: B1, B2, T1, T2, L1, L2, L3, L4, L5, L6 and L7. The others are covered by tests or code only (B3, B4, T3 to T6, T8, L8). Phone size (812 x 375, landscape; portrait asks the player to turn the phone) was checked for the Office, Training placement, the shop and the Equipment tab: fine after two fixes (the pills covered the Floor plate; the shop labels touched the cards). Open on phones: the text on the three buff cards is too small to read.
 
 ## Bugs (rules)
 
