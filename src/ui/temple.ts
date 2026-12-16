@@ -766,7 +766,7 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
   if (!h.owned) art.classList.add('locked');
 
   const card = el('div', 'hr-box hr-card');
-  card.append(el('h2', '', h.label), el('div', 'hr-role', h.role), el('div', 'hr-xp', h.xp.capped ? `Level ${h.level} (max)` : `Level ${h.level}: ${h.xp.have} / ${h.xp.need} XP`), xpBar(h), el('div', 'hr-cap', 'Base stats with hero level and gear'));
+  card.append(el('h2', '', h.label), el('div', 'hr-role', h.role), el('div', 'hr-xp', h.xp.capped ? (h.promotion.paths.length > 0 && h.promotion.chosen === '' ? `Level ${h.level}: ready for promotion` : `Level ${h.level} (max)`) : `Level ${h.level}: ${h.xp.have} / ${h.xp.need} XP`), xpBar(h), el('div', 'hr-cap', 'Base stats with hero level and gear'));
   for (const s of h.stats) {
     const row = el('div', `hr-stat${s.locked ? ' locked' : ''}`);
     row.append(icon(kStatIcon[s.key] ?? 'blessing'), el('span', '', s.label), el('span', 'v', s.value));
@@ -781,14 +781,14 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
     card.appendChild(row);
   }
   const pr = h.promotion;
-  if (pr.branches.length > 0) {
-    card.appendChild(el('h4', '', 'Class upgrade'));
-    const chosenBranch = pr.branches.find((b) => b.id === pr.chosen);
-    card.appendChild(el('div', 'hr-cap', chosenBranch ? `Promoted: ${chosenBranch.name}. Level cap 20.`
-      : h.level >= pr.atLevel ? `Choose one: ${formatCount(pr.fee)} Faith, level cap rises to 20.`
-        : `Unlocks at level ${pr.atLevel} for ${formatCount(pr.fee)} Faith. Pick one branch.`));
+  if (pr.paths.length > 0) {
+    card.appendChild(el('h4', '', 'Promotion'));
+    const chosenBranch = pr.paths.find((b) => b.id === pr.chosen);
+    card.appendChild(el('div', 'hr-cap', chosenBranch ? `Promoted to ${chosenBranch.name}. Levels go up to 20.`
+      : h.level >= pr.atLevel ? `Choose an advanced class for ${formatCount(pr.fee)} Faith. The choice is for good. This hero earns no more XP until promoted.`
+        : `At level ${pr.atLevel}, for ${formatCount(pr.fee)} Faith, this hero can become an advanced class. The choice is for good.`));
     const box = el('div', 'hr-promo');
-    for (const b of pr.branches) {
+    for (const b of pr.paths) {
       const open = !chosenBranch && pr.canPromote;
       const inner: (string | Node)[] = [el('b', '', b.name), ` ${b.blurb}`];
       const cls = `hr-br${b.id === pr.chosen ? ' chosen' : ''}${!chosenBranch && !pr.canPromote ? ' locked' : ''}`;

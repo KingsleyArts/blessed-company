@@ -1,0 +1,7 @@
+Id,BaseClass,Order,Name,Blurb,Notes
+Warrior,BasicFighter,1,Warrior,Holds the line. Every third swing sweeps every enemy next to the Warrior.,Id is a ClassData row. Keeps Shield Brace (the Warrior has no active of its own). Director Dec 16.
+Barbarian,BasicFighter,2,Barbarian,Fights harder when hurt and charges to the aid of an ally in trouble.,Director Dec 16.
+Priest,BasicHealer,1,Priestess,One great heal for the whole party. Healing an ally past full health becomes a shield.,Director Dec 16.
+Summoner,BasicHealer,2,Summoner,Calls a greater spirit to fight beside the party.,Director Dec 16.
+Mage,BasicCaster,1,Mage,Area damage where it is aimed. Shots at the same target grow stronger.,Director Dec 16.
+Assassin,BasicRogue,1,Assassin,Finishes weak enemies and punishes those busy with another hero.,Director Dec 16.

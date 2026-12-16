@@ -44,13 +44,13 @@ export interface HeroSheet {
   /** Roster recruits (company roster): the Faith it costs to recruit this character (0 when owned or not a recruit) and whether it can be bought now. */
   recruitCost?: number;
   canRecruit?: boolean;
-  /** Class upgrade: the two branches (shown locked from level 1 so the choice is a goal), the chosen one, and what it costs. */
+  /** Promotion: the advanced classes this hero can become (shown locked from level 1 so the choice is a goal), the chosen one, and what it costs. */
   promotion: HeroPromotion;
 }
 
 export interface HeroPromotion {
-  branches: { id: string; name: string; blurb: string }[];
-  /** Id of the chosen branch, '' before promotion. */
+  paths: { id: string; name: string; blurb: string }[];
+  /** Id of the advanced class taken, '' before promotion. */
   chosen: string;
   /** Hero level needed, the Faith fee, and whether it can be bought right now (level reached, not promoted, enough Faith). */
   atLevel: number;
@@ -127,6 +127,7 @@ export function heroSkills(row: ClassDataRow): HeroSkill[] {
   if (row.AbilityId !== '') out.push(skillOf(row.AbilityId, 'ability'));
   for (const x of row.ExtraAbilityIds) if (x !== '') out.push(skillOf(x, 'ability'));
   if (row.PassiveId !== '') out.push(skillOf(row.PassiveId, 'passive'));
+  if (row.AdvancedPassiveId) out.push(skillOf(row.AdvancedPassiveId, 'passive'));   // a promoted hero's advanced class passive
   if (row.PersonalPassiveId) out.push(skillOf(row.PersonalPassiveId, 'passive'));   // a roster character's own passive
   return out;
 }

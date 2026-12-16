@@ -267,6 +267,10 @@ export function ownerInParty(owner: string, party: readonly string[]): boolean {
   return owner === '*' || party.includes(owner) || party.some((p) => characterClass(p) === owner);
 }
 export const cardRanked = (id: string): boolean => !kUnranked.has(id);
+/** "owner|skill" of every basic class active that has Essences: the skills promotion can take away from a hero. */
+const kActiveSkills: ReadonlySet<string> = new Set(kCardPool.filter((d) => d.kind === 'active').map((d) => `${d.owner}|${d.skill}`));
+/** Synergy Essences that also need the partner class's active to work (their text names it): Essence id -> that active. */
+const kPartnerActive: Readonly<Record<string, string>> = { s_mana_tide: 'ManaBurst', s_slowed_prey: 'ManaBurst', s_cutthroat: 'ManaBurst', s_shadow_pin: 'PinningShot' };
 export const cardRankLabel = (rank: number): string => ['I', 'II', 'III'][Math.min(kMaxRank, Math.max(1, rank)) - 1];
 
 /** The description with its rank numbers filled in. Numbers that change with rank are written {Rank I|Rank II|Rank III} in the data: with no rank given they read "a / b / c",
@@ -309,6 +313,9 @@ export class CardDeck {
   offer: string[] = [];
   /** Essences the Sanctum has not unlocked yet: never offered as new picks (set by the run manager; survives reset). */
   locked = new Set<string>();
+  /** Promoted heroes (promotion.ts): hero id -> the active it has now. An Essence for a basic class's active is offered only while a party hero
+   *  of that class still has that active (set by the run manager; survives reset). */
+  heroActives = new Map<string, string>();
 
   reset(): void { this.taken.clear(); this.ranks.clear(); this.pending = 0; this.offer = []; this.offerKind = 'new'; }
   rankOf(id: string): number { return this.ranks.get(id) ?? kMaxRank; }
@@ -336,10 +343,18 @@ export class CardDeck {
   count(): number { return this.all().length; }
   hasId(id: string): boolean { const d = cardDef(id); return !!d && this.has(d.owner, id); }
 
+  /** True when a party hero of basic class `cls` still has the active `skill` (a hero named `cls` itself, an older hero, always does). */
+  private classHasActive(cls: string, skill: string, party: readonly string[]): boolean {
+    return party.includes(cls) || party.some((p) => characterClass(p) === cls && (this.heroActives.get(p) ?? skill) === skill);
+  }
+
   /** Whether a card may be offered now for this party. */
   eligible(d: CardDef, party: readonly string[]): boolean {
     if (!ownerInParty(d.owner, party) || cardRetired(d.id)) return false;
     if (d.needs.some((n) => !ownerInParty(n, party))) return false;
+    if (kActiveSkills.has(`${d.owner}|${d.skill}`) && !this.classHasActive(d.owner, d.skill, party)) return false;   // its active was replaced by promotion
+    const partnerActive = kPartnerActive[d.id];
+    if (partnerActive !== undefined && !d.needs.some((n) => this.classHasActive(n, partnerActive, party))) return false;
     if (this.has(d.owner, d.id) || this.locked.has(d.id)) return false;
     const mine = this.ownedBy(d.owner);
     if (d.vs.some((v) => mine.includes(v))) return false;

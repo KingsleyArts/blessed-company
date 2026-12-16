@@ -41,6 +41,7 @@ function runLive(): void {
     temple: flag('temple'),
     noSigils: flag('nosigils'),
     saveForSigils: !flag('nosave'),
+    promotePath: (Math.max(0, Math.min(2, Number(arg('promote') ?? '1'))) | 0) as 0 | 1 | 2,
     socketFee: Number(arg('socket-fee') ?? '0'),
     sigilMoveFee: Number(arg('move-fee') ?? '0'),
   });

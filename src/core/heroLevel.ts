@@ -1,10 +1,11 @@
 // Hero XP and levels (director Nov 30, replacing the Temple's stat blessings). Every hero that goes on an expedition earns XP, win or lose; levels give
-// small flat growth. Until a hero is promoted (class upgrade, built later) the level stops at kLevelCapBase with XP banked; promotion lifts it to
-// kLevelCapPromoted. DRAFT numbers: tune with the soak (reports/temple-rework.md). Pure rules code.
+// small flat growth. Until a hero is promoted (promotion.ts) the level stops at kLevelCapBase and the hero earns no more XP; promotion lifts the cap to
+// kLevelCapPromoted, and levels 11 to 20 need kPromotedXpScale times the curve (director Dec 16). Pure rules code.
 import type { CombatSim } from './combatSim';
+import { econNum } from './economyData';
 import { shippedEssenceConfig, statAllowedFor } from './essenceConfig';
 import type { MetaSave } from './metaSave';
-import { isPromoted, promotedBranch } from './promotion';
+import { isPromoted } from './promotion';
 import { ModKind, ModSource, StatId } from './statResolver';
 
 export const kLevelCapBase = 10;
@@ -16,8 +17,12 @@ export const kLevelGrowth = { damage: 0.02, health: 0.03, attackSpeed: 0.005 };
 /** An unlocked tier 1 stat (Crit, Range, Heal Power...) grows by this many of its old Essence ranks per level above 1. DRAFT. */
 export const kStatRanksPerLevel = 3;
 
-/** Total XP a hero needs to stand at level `level` (level 1 needs none). */
-export const xpForLevel = (level: number): number => (level <= 1 ? 0 : Math.round(60 * Math.pow(level, 1.35)));
+/** Levels 11 to 20 cost this many times the curve's steps (data/EconomyData.csv PromotedXpScale). */
+export const kPromotedXpScale = econNum('PromotedXpScale', 6);
+const curve = (level: number): number => Math.round(60 * Math.pow(level, 1.35));
+/** Total XP a hero needs to stand at level `level` (level 1 needs none). Past kLevelCapBase each step is kPromotedXpScale times the curve's. */
+export const xpForLevel = (level: number): number => (level <= 1 ? 0 : level <= kLevelCapBase ? curve(level)
+  : Math.round(curve(kLevelCapBase) + kPromotedXpScale * (curve(level) - curve(kLevelCapBase))));
 
 export function levelFromXp(xp: number, cap: number = kLevelCapBase): number {
   let l = 1;
@@ -48,16 +53,20 @@ export function expeditionXp(r: ExpeditionXpInput, newBest: boolean): number {
 
 export interface XpAward { gained: Map<string, number>; levelUps: { className: string; from: number; to: number }[] }
 
-/** Adds `xp` to every participant and `benchedShare` of it to every other owned hero. Returns what each gained and who levelled up. */
+/** The most XP this hero can hold: an unpromoted hero stops at level 10's total (nothing is saved up for after promotion). */
+export const heroXpLimit = (m: MetaSave, className: string): number => (isPromoted(m, className) ? 2000000000 : xpForLevel(kLevelCapBase));
+
+/** Adds `xp` to every participant and `benchedShare` of it to every other owned hero, up to each hero's limit. Returns what each gained and who levelled up. */
 export function awardXp(m: MetaSave, participants: readonly string[], owned: readonly string[], xp: number): XpAward {
   const out: XpAward = { gained: new Map(), levelUps: [] };
   if (xp <= 0) return out;
   for (const c of owned) {
     const part = participants.includes(c);
-    const gain = part ? Math.round(xp) : Math.round(xp * kXp.benchedShare);
+    const had = heroXp(m, c);
+    const gain = Math.min(part ? Math.round(xp) : Math.round(xp * kXp.benchedShare), Math.max(0, heroXpLimit(m, c) - had));
     if (gain <= 0) continue;
     const before = heroLevel(m, c);
-    m.heroXp.set(c, Math.min(2000000000, heroXp(m, c) + gain));
+    m.heroXp.set(c, had + gain);
     out.gained.set(c, gain);
     const after = heroLevel(m, c);
     if (after > before) out.levelUps.push({ className: c, from: before, to: after });
@@ -98,7 +107,6 @@ export function applyLevelsToSim(sim: CombatSim, meta: MetaSave): number {
     if (b.health > 0) u.stats.addModifier(StatId.Health, ModKind.Percent, b.health, ModSource.Level);
     if (b.attackSpeed > 0) u.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, b.attackSpeed, ModSource.Level);
     for (const sb of unlockedStatBonuses(meta.unlockedStats, u.name, heroLevel(meta, u.name))) u.stats.addModifier(sb.stat, ModKind.Flat, sb.value, ModSource.Level);
-    for (const bm of promotedBranch(meta, u.name)?.mods ?? []) u.stats.addModifier(bm.stat, bm.kind, bm.value, ModSource.Level);
     const after = sim.maxHp(u);
     if (after > before) {
       if (u.alive) u.hp += after - before;

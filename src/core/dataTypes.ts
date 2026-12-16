@@ -33,6 +33,9 @@ export interface ClassDataRow {
   /** Roster characters only (characters.ts): the character's own passive (PassiveData), and the basic class whose row this copies. */
   PersonalPassiveId?: string;
   KitClass?: string;
+  /** A promoted roster character only (promotion.ts): the advanced class (a ClassData row) and its passive. PassiveId stays the basic class's. */
+  AdvancedClass?: string;
+  AdvancedPassiveId?: string;
 }
 
 export interface EnemyDataRow {

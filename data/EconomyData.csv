@@ -23,9 +23,10 @@ StatUnlockCost,300,Faith to unlock a stat that then grows with hero level.
 SanctumGaugeCosts,150|300|600|1200|2400,Faith for Deeper Gauge ranks 1-5 (the gauge that pays for group buffs). DRAFT.
 SanctumOpeningCosts,500|1500,Faith for Opening Blessing ranks 1-2 (a free Essence pick at the start of each run per rank). DRAFT.
 EpicEssenceUnlockCost,600,Faith to let an Epic Essence appear in offers (Common and Rare are always open). DRAFT.
-PromotionFee,800,Faith for a hero to take a class branch at level 10. DRAFT (reports/temple-rework.md).
+PromotionFee,400,"Faith for a hero to be promoted to an advanced class at level 10 (director Dec 16; trials in reports/plans/promotion-options.md)."
 EssencePerKill,5,"Essence points per kill (old run currency; moved from runConfig.ts Dec 15, value unchanged)."
 EssencePerRoom,10,"Essence points per room cleared (moved from runConfig.ts Dec 15, value unchanged)."
 PotionBelow,0.35,"PLACEHOLDER (director Dec 8): a potion charge fires when a hero falls below this share of max health."
 PotionHeal,0.4,"PLACEHOLDER (director Dec 8): share of max health a potion charge heals."
 TempleGearBonusPerLevel,0.1,"Old Temple gear mode only: Damage/Health per gear level. Permanent gear (the live game) uses GearProgressionData."
+PromotedXpScale,6,"XP needed for each level from 11 to 20 is the level curve times this (director Dec 16; trials in reports/plans/promotion-options.md)."

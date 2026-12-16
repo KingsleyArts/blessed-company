@@ -150,13 +150,20 @@ export class CombatData {
   enemies: EnemyDataRow[] = [];
   abilities: AbilityDataRow[] = [];
   effects: AbilityEffectRow[] = [];
-  /** A class row by name; a roster character id ("ftr_01") gives a fresh copy of its basic class row named after it, with its personal passive. */
-  findClassRow(n: string): ClassDataRow | undefined {
+  /** A class row by name; a roster character id ("ftr_01") gives a fresh copy of its basic class row named after it, with its personal passive.
+   *  `path` is the advanced class a promoted character took (promotion.ts): the copy then has that class's base stats and passive, and its active
+   *  in place of the basic one (an advanced class with no active keeps the basic one). Basic attack, basic passive, reach and movement stay. */
+  findClassRow(n: string, path = ''): ClassDataRow | undefined {
     const row = findClass(this.classes, n);
     if (row) return row;
     const c = characterById(n);
     const base = c ? findClass(this.classes, c.Class) : undefined;
-    return c && base ? { ...base, Name: n, PersonalPassiveId: c.PersonalPassiveId, KitClass: base.Name } : undefined;
+    if (!c || !base) return undefined;
+    const out: ClassDataRow = { ...base, Name: n, PersonalPassiveId: c.PersonalPassiveId, KitClass: base.Name };
+    const adv = path !== '' ? findClass(this.classes, path) : undefined;
+    if (!adv) return out;
+    return { ...out, BaseStats: { ...adv.BaseStats }, AbilityId: adv.AbilityId !== '' ? adv.AbilityId : base.AbilityId, ExtraAbilityIds: [...adv.ExtraAbilityIds],
+      AdvancedClass: adv.Name, AdvancedPassiveId: adv.PassiveId };
   }
   findEnemy(n: string): EnemyDataRow | undefined { return this.enemies.find((e) => e.Name === n); }
   findAbility(n: string): AbilityDataRow | undefined { return this.abilities.find((a) => a.Name === n); }

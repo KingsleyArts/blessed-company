@@ -198,6 +198,8 @@ export interface CombatConfig {
   momentum?: { perStack: number; max: number };
   /** False: party heroes never cast their active abilities on their own (the player taps them, castActives); RunManager turns it off while Auto is off. True keeps the C++ parity behaviour. */
   autoActives: boolean;
+  /** Promoted roster heroes (promotion.ts): hero id -> the advanced class it took. addPartyUnit builds such a hero from both class rows. */
+  heroPaths: Map<string, string>;
   /** Priest Mercy: healing beyond what an ally is missing becomes a damage-absorbing shield. fraction of the overheal, capped at capFraction of the ally's max HP, lasting seconds. Undefined = off. */
   mercy?: { fraction: number; capFraction: number; seconds: number };
   /** Enemy swing abilities (Brute Crushing Blow): the first use is this many seconds into the fight, plus the stagger for each same-name enemy already on the field. */
@@ -343,6 +345,7 @@ export function defaultCombatConfig(): CombatConfig {
     flankerBonus: 0,
     holdCooldowns: false,
     autoActives: true,
+    heroPaths: new Map(),
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
     abilityRecovery: new Map(),
@@ -374,6 +377,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     passiveSwingEvery: new Map(c.passiveSwingEvery),
     lowHealthPassives: new Map(c.lowHealthPassives),
     mercy: c.mercy ? { ...c.mercy } : undefined,
+    heroPaths: new Map(c.heroPaths),
     abilityRecovery: new Map(c.abilityRecovery),
     abilityOpener: new Map(c.abilityOpener),
     bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
@@ -503,6 +507,8 @@ export class Unit {
   /** The class passive (ClassData PassiveId) and the swings this unit has made, for a passive that procs every Nth swing. */
   passiveId = '';
   swingCount = 0;
+  /** A promoted roster hero: the advanced class it took (its stats, active and passiveId come from that class); '' otherwise. */
+  advancedClass = '';
   /** Roster characters: the basic class (ClassData KitClass) whose tuning this unit uses in CombatConfig maps keyed by unit name; '' = its own name. */
   kit = '';
   /** Roster passives (data/PassiveData.csv): the class passive and the personal passive, with their state for this fight. */
@@ -770,7 +776,7 @@ export class CombatSim {
   }
 
   addPartyUnit(className: string): UnitId {
-    const row = this.data.findClassRow(className);
+    const row = this.data.findClassRow(className, this.cfg.heroPaths.get(className) ?? '');
     if (!row) return kNoUnit;
     const u = new Unit();
     u.id = this.units.length;
@@ -784,7 +790,8 @@ export class CombatSim {
     u.retreat = row.RetreatDistance;
     u.healer = row.RoleTag === 'Healer';
     u.abilityId = row.AbilityId;
-    u.passiveId = row.PassiveId;
+    u.passiveId = row.AdvancedPassiveId ?? row.PassiveId;   // the passive the sim's own rules read: the advanced class's once promoted
+    u.advancedClass = row.AdvancedClass ?? '';
     u.kit = row.KitClass ?? '';
     for (const pid of [row.PassiveId, row.PersonalPassiveId ?? '']) {
       const p = pid !== '' ? passiveById(pid) : undefined;
@@ -3244,7 +3251,7 @@ export class CombatSim {
   // ------------------------------------------------------------------ auto attack
   private tryAuto(u: Unit): void {
     if (u.summon && u.spiritHeals) { this.spiritHeal(u); return; } // a healing spirit pulses a heal instead of attacking
-    if (u.hasWeaponSpirit && !u.spiritHeals) return; // the (damage) Summoner's weapon is its spirit
+    if (u.hasWeaponSpirit && !u.spiritHeals && u.advancedClass === '') return; // the (damage) Summoner's weapon is its spirit; a Healer promoted to Summoner keeps Mend
     const interval = 1.0 / this.speedOf(u);
     const bound = this.autoCastBase(u) > 0.0; // cast-bound casters have no swing timer: the cast time is the limit
     if (!bound && u.attackTimer < interval - 1e-9) return;

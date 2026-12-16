@@ -32,6 +32,9 @@ export interface LiveSoakParams {
   noSigils: boolean;
   /** Keep back a shop sigil's price in gold, so a sigil can be bought when a goblin has one (off: spend it all, cheapest first). */
   saveForSigils: boolean;
+  /** Promotion (with `temple`): 0 = the bot never promotes; 1 or 2 = it promotes each hero as soon as it can, before any other Sanctum
+   *  spending, to that hero's first or second advanced class (the first when there is no second). */
+  promotePath: 0 | 1 | 2;
   /** Trial only (economy decision E1; the game charges nothing): Faith the bot pays to open a socket, and to move a sigil from a benched
    *  hero's socket to the party's. With either set it fills sockets before it visits the Sanctum, and moves sigils (it never does otherwise). */
   socketFee: number;
@@ -41,7 +44,7 @@ export interface LiveSoakParams {
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, ...over,
 });
 
 export interface LiveSoakRecord {
@@ -127,7 +130,7 @@ export class LiveSoakSession {
     this.recruit();
     const fees = this.params.socketFee > 0 || this.params.sigilMoveFee > 0;
     if (fees && !this.params.noSigils) this.equipSigils(true);
-    if (this.params.temple && !this.params.noBuy) this.visitSanctum();
+    if (this.params.temple && !this.params.noBuy) { this.promoteHeroes(); this.visitSanctum(); }
     if (!fees && !this.params.noSigils) this.equipSigils(false);
     rm.setParty(rm.autoParty());
     const party = [...rm.autoParty()];
@@ -216,6 +219,19 @@ export class LiveSoakSession {
       if (!rm.templeBuy('RecruitDraw')) break;
       const offer = rm.getRecruitView().offer;
       if (offer.length === 0 || !rm.templeBuy(`RecruitPick:${offer[0].id}`)) break;
+    }
+  }
+
+  /** Promotes every owned hero that can be promoted now, party heroes first. */
+  private promoteHeroes(): void {
+    const rm = this.rm, want = this.params.promotePath;
+    if (want === 0) return;
+    const party = rm.autoParty();
+    const ready = rm.getHeroes().filter((h) => h.promotion.canPromote).sort((a, b) => Number(party.includes(b.className)) - Number(party.includes(a.className)));
+    for (const h of ready) {
+      const path = h.promotion.paths[Math.min(want, h.promotion.paths.length) - 1];
+      const before = rm.getMeta().gold;
+      if (path && rm.templeBuy(`Promote:${h.className}:${path.id}`)) LiveSoakSession.add(this.econ.templeSpend, 'Promote', before - rm.getMeta().gold);
     }
   }
 

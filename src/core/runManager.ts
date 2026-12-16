@@ -11,6 +11,7 @@ import { hexCenter, hexDistance, kHexSize, nearestFreeHex, partyZone, roomHexes,
 import { Terrain, kPlacement, rollTerrain } from './placement';
 import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
+import type { ClassDataRow } from './dataTypes';
 import { CombatSim, FightState, defaultCombatConfig, kHealBase, type CombatConfig, type Unit } from './combatSim';
 import type { UnitId } from './eventBus';
 import { applyEssenceToSim, kEssenceAppliesToRunningFight } from './essenceApply';
@@ -50,7 +51,7 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
 import { kCardPool, cardDef, cardRarityLabel, cardRetired, ownerInParty, type CardWho } from './cards';
-import { branchesOf, isPromoted, kPromotionFee, kPromotionLevel, promote, promotedBranch } from './promotion';
+import { heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, pathsOf, promote } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
 
@@ -664,6 +665,7 @@ export class RunManager {
     flow.setHeroCanGain((h, s, lv) => !this.opts.permanentGear || !this.opts.companyRoster || lv - socketCount(this.meta, h, s) * kSocket.levelCost < bandCap(kDungeonsOpen));
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
     flow.getDeck().locked = lockedEssences(this.meta);
+    flow.getDeck().heroActives = new Map([...heroPathIds(this.meta).keys()].map((id) => [id, this.heroRow(id)?.AbilityId ?? ''] as [string, string]));
   }
 
   /** Testing builds: the size of floors built from now on (the current floor keeps its layout). */
@@ -766,7 +768,7 @@ export class RunManager {
   }
   /** A hero's attack, ability and passive text with the cards taken so far folded in (the HUD's hero panel). */
   heroSkillsFor(cls: string): HeroSkill[] {
-    const row = this.data.findClassRow(cls);
+    const row = this.heroRow(cls);
     return row ? heroSkillsWithCards(row, this.flow.getDeck().ownedFor(cls), (id) => this.flow.getDeck().rankOf(id), (id) => this.essenceWho(id, cls)) : [];
   }
   /** Whose pronouns an Essence's text uses: the hero given (or the first party hero of its class) and the party hero its synergy needs. */
@@ -784,8 +786,12 @@ export class RunManager {
   private pickWaiting(): boolean { return this.flow.cardsEnabled() && this.flow.active() && this.flow.currentOffer().length > 0; }
 
   // ------------------------------------------------------------------------------------------ the combat manager part
+  /** A hero's class row as it stands now: a promoted roster hero's has its advanced class's stats, active and passive. */
+  private heroRow(id: string): ClassDataRow | undefined { return this.data.findClassRow(id, heroPath(this.meta, id)?.id ?? ''); }
+
   private combatConfig(): CombatConfig {
     const cfg = defaultCombatConfig();
+    cfg.heroPaths = heroPathIds(this.meta);
     cfg.enemyStatMult = Math.fround(this.opts.enemyMult * (this.tutorial ? kProgression.tutorialEnemyMult : 1));
     cfg.miracle.capacity += kGaugePerRank * sanctumRank(this.meta, 'Gauge');   // Sanctum: Deeper Gauge
     if (!this.debugRun) {   // Vows (director Nov 30)
@@ -937,7 +943,7 @@ export class RunManager {
     const hx = (u: { x: number; y: number }): Hex => worldToHex(u.x, u.y);
     const adj = (a: { x: number; y: number }, b: { x: number; y: number }): boolean => hexDistance(hx(a), hx(b)) === 1;
     for (const h of heroes) {
-      for (const id of [this.data.findClassRow(h.name)?.PassiveId ?? '', characterById(h.name)?.PersonalPassiveId ?? '']) {
+      for (const id of [this.heroRow(h.name)?.PassiveId ?? '', characterById(h.name)?.PersonalPassiveId ?? '']) {
         const p = passiveById(id);
         if (!p || p.Trigger !== 'Aura') continue;
         const eff = this.data.effects.find((e) => e.AbilityId === id);
@@ -2161,7 +2167,7 @@ export class RunManager {
     const side = flow.getSidebar();
     const out: HeroSheet[] = [];
     for (const cls of heroPool(this.meta)) {
-      const row = this.data.findClassRow(cls);
+      const row = this.heroRow(cls);
       if (!row) continue;
       const sim = new CombatSim(this.data, 1, this.combatConfig());
       const id = sim.addPartyUnit(cls);
@@ -2181,9 +2187,9 @@ export class RunManager {
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
         promotion: {
-          branches: branchesOf(cls).map((b) => ({ id: b.id, name: b.name, blurb: b.blurb })), chosen: promotedBranch(this.meta, cls)?.id ?? '',
+          paths: pathsOf(cls).map((b) => ({ id: b.id, name: b.name, blurb: b.blurb })), chosen: heroPath(this.meta, cls)?.id ?? '',
           atLevel: kPromotionLevel, fee: kPromotionFee,
-          canPromote: owned && !isPromoted(this.meta, cls) && heroLevel(this.meta, cls) >= kPromotionLevel && this.meta.gold >= kPromotionFee && branchesOf(cls).length > 0,
+          canPromote: owned && !isPromoted(this.meta, cls) && heroLevel(this.meta, cls) >= kPromotionLevel && this.meta.gold >= kPromotionFee && pathsOf(cls).length > 0,
         },
       });
     }
@@ -2214,7 +2220,7 @@ export class RunManager {
     this.ensureMetaLoaded();
     const pool = heroPool(this.meta);
     const owned = pool.filter((h) => rosterOwns(this.meta, h));
-    const role = (h: string): number => rolePriority(this.data.findClassRow(h)?.RoleTag ?? '');
+    const role = (h: string): number => rolePriority(this.heroRow(h)?.RoleTag ?? '');
     const sorted = [...owned].sort((a, b) => role(a) - role(b) || pool.indexOf(a) - pool.indexOf(b));
     // One hero per role first (a tank, a healer, a ranged damage dealer), then whoever is left in the same order: with six heroes owned a
     // second tank or healer comes after the first of every role.

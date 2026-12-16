@@ -1,70 +1,62 @@
-// Class upgrade ("promotion", director Nov 30, option C): at hero level 10 a hero may pay a Faith fee and become one of two branches. It lifts the
-// level cap to 20, gives a flat stat jump and a passive stat tilt. A second hero of the same class may take the other branch. DRAFT numbers
-// (reports/temple-rework.md). Ability patches and Essence-pool bias per branch are the next step. Pure rules code.
-import { ModKind, StatId } from './statResolver';
+// Promotion (director Dec 16, reports/plans/promotion-options.md): at hero level 10 a roster hero may pay a Faith fee and become one of the
+// advanced classes of its basic class, for good. The hero keeps its name, personal passive, basic attack and basic class passive; it gains the
+// advanced class's base stats and passive and swaps its active for the advanced class's (CombatData.findClassRow). Promotion lifts the level
+// cap from 10 to 20. The advanced classes are rows of data/AdvancedClassData.csv; each Id is a ClassData row. Pure rules code.
+import { AdvancedClassData } from '../data/generated';
+import { characterClass } from './characters';
 import { econNum } from './economyData';
+import { xpForLevel } from './heroLevel';
 import type { MetaSave } from './metaSave';
 
 export const kPromotionLevel = 10;
-export const kPromotionFee = econNum('PromotionFee', 800);   // data/EconomyData.csv
+export const kPromotionFee = econNum('PromotionFee', 400);   // data/EconomyData.csv
 
-export interface BranchMod { stat: StatId; kind: ModKind; value: number }
-export interface PromotionBranch { id: string; name: string; blurb: string; mods: BranchMod[] }
+/** One advanced class a basic class can be promoted to. `id` is a ClassData row (its stats, active and passive). */
+export interface AdvancedClass { id: string; baseClass: string; order: number; name: string; blurb: string }
 
-const P = ModKind.Percent, F = ModKind.Flat;
-const branch = (id: string, name: string, blurb: string, mods: BranchMod[]): PromotionBranch => ({ id, name, blurb, mods });
+const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
+export const kAdvancedClasses: readonly AdvancedClass[] = (AdvancedClassData as readonly Record<string, unknown>[]).map((r) => ({
+  id: str(r.Id), baseClass: str(r.BaseClass), order: Number(r.Order) || 0, name: str(r.Name), blurb: str(r.Blurb),
+})).filter((a) => a.id !== '' && a.baseClass !== '').sort((x, y) => x.order - y.order);
 
-/** Per class, exactly two branches. Barbarian and Summoner get theirs when they unlock. */
-export const kBranches: Readonly<Record<string, readonly [PromotionBranch, PromotionBranch]>> = {
-  Warrior: [
-    branch('Bulwark', 'Bulwark', 'Taunt, threat and shields: tougher, holds enemies longer.', [
-      { stat: StatId.Health, kind: P, value: 0.2 }, { stat: StatId.Threat, kind: P, value: 0.25 }, { stat: StatId.DefensePercent, kind: F, value: 5 }]),
-    branch('Vanguard', 'Vanguard', 'Damage and Steel Arc: hits harder and faster.', [
-      { stat: StatId.Damage, kind: P, value: 0.2 }, { stat: StatId.AttackSpeed, kind: P, value: 0.05 }, { stat: StatId.CritChance, kind: F, value: 0.05 }]),
-  ],
-  Mage: [
-    branch('Arcanist', 'Arcanist', 'Arcane Bloom area focus: reaches further, casts sooner.', [
-      { stat: StatId.Damage, kind: P, value: 0.12 }, { stat: StatId.Range, kind: F, value: 40 }, { stat: StatId.CooldownReduction, kind: F, value: 0.05 }]),
-    branch('Stormcaller', 'Stormcaller', 'Single target and bolt chains: bigger hits, more crits.', [
-      { stat: StatId.Damage, kind: P, value: 0.22 }, { stat: StatId.CritChance, kind: F, value: 0.05 }, { stat: StatId.CritFactor, kind: F, value: 0.15 }]),
-  ],
-  Priest: [
-    branch('Cleric', 'Cleric', 'Chorus, wards and Mercy: heals more and keeps allies up.', [
-      { stat: StatId.HealPower, kind: F, value: 0.15 }, { stat: StatId.Health, kind: P, value: 0.1 }, { stat: StatId.HealthRegen, kind: F, value: 0.5 }]),
-    branch('Inquisitor', 'Inquisitor', 'Searing Light offence: trades some healing for damage.', [
-      { stat: StatId.Damage, kind: P, value: 0.25 }, { stat: StatId.CooldownReduction, kind: F, value: 0.05 }, { stat: StatId.HealPower, kind: F, value: 0.05 }]),
-  ],
-  Assassin: [
-    branch('Duelist', 'Duelist', 'Execute and single targets: finishes weakened enemies.', [
-      { stat: StatId.Damage, kind: P, value: 0.2 }, { stat: StatId.CritChance, kind: F, value: 0.08 }, { stat: StatId.CritFactor, kind: F, value: 0.1 }]),
-    branch('Shade', 'Shade', 'Blade Dance and multi-target: faster and harder to hit.', [
-      { stat: StatId.AttackSpeed, kind: P, value: 0.1 }, { stat: StatId.Health, kind: P, value: 0.1 }, { stat: StatId.DefensePercent, kind: F, value: 4 }]),
-  ],
+export const advancedClassById = (id: string): AdvancedClass | undefined => kAdvancedClasses.find((a) => a.id === id);
+/** The advanced classes a hero can choose from: those of a roster character's basic class. Anything else (an older hero, an enemy) has none. */
+export const pathsOf = (heroId: string): readonly AdvancedClass[] => {
+  const base = characterClass(heroId);
+  return base === '' ? [] : kAdvancedClasses.filter((a) => a.baseClass === base);
+};
+/** The advanced class this hero was promoted to; undefined before promotion (or when the saved id is no longer one of its paths). */
+export const heroPath = (m: MetaSave, heroId: string): AdvancedClass | undefined => {
+  const id = m.heroPath.get(heroId);
+  return id === undefined ? undefined : pathsOf(heroId).find((a) => a.id === id);
+};
+export const isPromoted = (m: MetaSave, heroId: string): boolean => heroPath(m, heroId) !== undefined;
+/** Hero id -> advanced class id for every promoted hero, as the combat sim reads it (CombatConfig.heroPaths). */
+export const heroPathIds = (m: MetaSave): Map<string, string> => {
+  const out = new Map<string, string>();
+  for (const heroId of m.heroPath.keys()) { const p = heroPath(m, heroId); if (p) out.set(heroId, p.id); }
+  return out;
 };
 
-export const branchesOf = (className: string): readonly PromotionBranch[] => kBranches[className] ?? [];
-export const promotedBranch = (m: MetaSave, className: string): PromotionBranch | undefined => {
-  const id = m.heroPath.get(className);
-  return id === undefined ? undefined : branchesOf(className).find((b) => b.id === id);
-};
-export const isPromoted = (m: MetaSave, className: string): boolean => promotedBranch(m, className) !== undefined;
+export type PromotionRefusal = '' | 'no such path' | 'already promoted' | 'level too low' | 'not enough Faith';
 
-export type PromotionRefusal = '' | 'no such branch' | 'already promoted' | 'level too low' | 'not enough Faith';
-
-/** Why this hero cannot take `branchId` now ('' when it can). `level` is the hero's current level (XP banked at the cap counts). */
-export function promotionRefusal(m: MetaSave, className: string, branchId: string, level: number, fee: number = kPromotionFee): PromotionRefusal {
-  if (!branchesOf(className).some((b) => b.id === branchId)) return 'no such branch';
-  if (isPromoted(m, className)) return 'already promoted';
+/** Why this hero cannot be promoted to `pathId` now ('' when it can). `level` is the hero's current level. */
+export function promotionRefusal(m: MetaSave, heroId: string, pathId: string, level: number, fee: number = kPromotionFee): PromotionRefusal {
+  if (!pathsOf(heroId).some((a) => a.id === pathId)) return 'no such path';
+  if (isPromoted(m, heroId)) return 'already promoted';
   if (level < kPromotionLevel) return 'level too low';
   if (m.gold < fee) return 'not enough Faith';
   return '';
 }
 
-/** Pays the fee and records the branch. The caller passes the hero's level and saves the meta. */
-export function promote(m: MetaSave, className: string, branchId: string, level: number, fee: number = kPromotionFee): PromotionRefusal {
-  const why = promotionRefusal(m, className, branchId, level, fee);
+/** Pays the fee and records the advanced class. The hero starts its new levels from level 10: XP an older save held past that is dropped
+ *  (director Dec 16: no hero jumps levels on promotion). The caller passes the hero's level and saves the meta. */
+export function promote(m: MetaSave, heroId: string, pathId: string, level: number, fee: number = kPromotionFee): PromotionRefusal {
+  const why = promotionRefusal(m, heroId, pathId, level, fee);
   if (why !== '') return why;
   m.gold -= fee;
-  m.heroPath.set(className, branchId);
+  m.heroPath.set(heroId, pathId);
+  const cap = xpForLevel(kPromotionLevel);
+  if ((m.heroXp.get(heroId) ?? 0) > cap) m.heroXp.set(heroId, cap);
   return '';
 }

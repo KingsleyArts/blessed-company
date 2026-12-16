@@ -3,7 +3,7 @@ import { awardXp, expeditionXp, heroLevel, heroXpProgress, kLevelCapBase, kXp, l
 import { makeMeta } from './metaSave';
 
 describe('hero XP and levels', () => {
-  it('the curve: level 10 needs about 1340 XP and the cap holds the level with XP banked', () => {
+  it('the curve: level 10 needs about 1340 XP and the cap holds the level', () => {
     expect(xpForLevel(1)).toBe(0);
     expect(xpForLevel(10)).toBeGreaterThan(1300);
     expect(xpForLevel(10)).toBeLessThan(1400);

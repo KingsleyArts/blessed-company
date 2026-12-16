@@ -35,6 +35,37 @@ Same trial method as below: 400 Faith, promotions first, +15% Damage and Health,
 - **Win rate is about the same** as with saved XP: 0 to 2 fewer victories in 60, within what three seeds can show.
 - **One thing to show the player:** a hero waiting at level 10 earns nothing, so the hero sheet should say that promotion is what starts XP again.
 
+## Build log
+
+**Phase 1 (Dec 16): the promotion rules, with the six advanced classes that already exist.**
+
+Built:
+- A roster hero at level 10 can be promoted for 400 Faith to an advanced class of its base class, for good, between runs. Paths so far: Fighter to Warrior or Barbarian; Healer to Priestess or Summoner; Caster to Mage; Rogue to Assassin. Archers have no path yet. The list is `data/AdvancedClassData.csv`.
+- A promoted hero keeps its name, personal passive, basic attack and base class passive. It gains the advanced class's base stats and passive, and its active is swapped. The Warrior has no active, so it keeps Shield Brace.
+- A hero waiting at level 10 earns no XP. Levels 11 to 20 cost 6 times the old steps (`PromotedXpScale` in `data/EconomyData.csv`).
+- Essences for a replaced active, and party Essences that work through it, are no longer offered once nobody in the party has that active.
+- The old stat-only branches (Bulwark, Vanguard and so on) are removed.
+- The soak bot promotes heroes (`--promote 0`, `1` or `2` for never, first path, second path).
+
+Soak, 60 runs on seeds 1 / 101 / 201, Sanctum on:
+
+| Bot | Victories | First victory (run) | Promotions (runs) | Level 20 reached (runs) |
+|---|---|---|---|---|
+| Never promotes | 44 / 45 / 45 | 14 / 15 / 15 | none | never |
+| First paths | 46 / 44 / 43 | 11 / 17 / 15 | 11-35 / 9-37 / 12-37 | 26-31 / 26-36 / 28-36 |
+| Second paths (Barbarian, Summoner) | 46 / 45 / 45 | 14 / 14 / 15 | 11-33 / 9-35 / 12-34 | 27-31 / 25-30 / 27-31 |
+
+No run got stuck. Promotion barely changes the win rate: by the time heroes are promoted the bot already wins most runs.
+
+Not in phase 1:
+- Advanced class Essences. A promoted hero is offered none for its new active or passive yet. The older classes' Essences were written for the old kits (several depend on Taunt) and need a pass by the director before they are offered.
+- Passive Essences that name a replaced active (for example Feedback, Spellweave, Shadow Dance) are still offered and do nothing for a promoted hero.
+- The Stormcaller, Sharpshooter, Trapper and Duelist.
+- The rules spec in `reports/handoff/rules-spec/` does not describe promotion yet.
+
+Open for the director:
+- **Summoner.** A Healer promoted to Summoner keeps healing with Mend, and its spirits attack. The original Summoner was the other way round (the Summoner attacked, the spirit healed). This follows "keeps the basic attack".
+
 The options as first written follow, for reference. They still mention the Dragoon, which has since been removed: read the Rogue's second path as a new class.
 
 ## The recommended version in short
