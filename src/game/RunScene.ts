@@ -8,7 +8,8 @@ import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from
 import { Overlay } from '../ui/overlay';
 import { TextPool } from './draw';
 import { Hud } from './hud';
-import { roomTypeName } from '../core/runFlow';
+import { RunOutcome, roomTypeName, runOutcomeName } from '../core/runFlow';
+import { coachArea } from '../ui/hudLayout';
 import type { SlotCard } from '../ui/saves';
 import { classColor, hex } from './draw';
 import { heroLabel } from '../core/heroSheet';
@@ -344,7 +345,7 @@ export class RunScene extends Phaser.Scene {
         { label: '', value: 'From now on, expeditions earn Renown, and Renown earns more permits.', wide: true },
       ] : [{ label: 'Training left unfinished', value: '', wide: false }, { label: '', value: 'Begin it again from the Office whenever you are ready.', wide: true }];
     }
-    const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp);
+    const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp, !r.victory && r.outcome !== runOutcomeName(RunOutcome.Abandoned));
     const rn = r.renown;
     if (rn) {
       lines.push({ label: 'Renown', value: `+${rn.gained}`, wide: false });
@@ -397,7 +398,7 @@ export class RunScene extends Phaser.Scene {
     if (!covered) this.hud.draw();
     this.overlay.setArea(area);
     this.tips.sync(this.tipContext());
-    this.coach.sync(this.rm.isTutorialRun() ? this.rm.tutorialView() : undefined, this.overlay.isOpen() || covered || this.hud.ui.paused, area);
+    this.coach.sync(this.rm.isTutorialRun() ? this.rm.tutorialView() : undefined, this.overlay.isOpen() || covered || this.hud.ui.paused, coachArea(this.hud.layout));
     this.meter.watch(this.rm.getSim());
     // The side tabs (Meter, then Heroes) sit on the room's right edge, or on the open side panel's left edge.
     const sideTabs = !covered && !this.overlay.isOpen() && this.rm.getFlow().active();

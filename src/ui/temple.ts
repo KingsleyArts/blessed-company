@@ -151,6 +151,10 @@ const kCss = `
 .tp-card .lv { font-size: 0.85em; line-height: 1.2; color: #efe5d2; white-space: nowrap; }
 .tp-card .ds { font-size: 0.8em; color: #d6cbbd; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
   overflow: hidden; }
+/* Sockets and sigils say more than three short lines: these cards take the whole width, one per row, and show all of it. */
+.tp-card.long { grid-column: 1 / -1; height: auto; min-height: 4.2em; grid-template-rows: auto minmax(0, 1fr); }
+.tp-card.long .nm { white-space: normal; }
+.tp-card.long .ds { display: block; overflow: visible; }
 .tp-card .cost { display: flex; align-items: center; gap: 0.3em; font-size: 0.95em; color: #ffe7a8; white-space: nowrap; }
 .tp-card .cost svg { width: 1.05em; height: 1.05em; color: #ffd36b; fill: #ffd36b; }
 .tp-card:not(.buy) .cost { color: #a39a90; } .tp-card:not(.buy) .cost svg { color: #8d8478; fill: #8d8478; }
@@ -251,12 +255,12 @@ const kCss = `
   margin-top: clamp(4px, 1.2vh, 12px); padding: clamp(3px, 0.8vh, 10px) clamp(8px, 1.4vw, 22px); font-size: clamp(11px, 2.2vh, 19px);
   background: rgba(30, 15, 46, 0.88); border: 2px solid #c9a55a; border-radius: 4px;
   box-shadow: inset 0 0 0 3px rgba(30, 15, 46, 0.9), inset 0 0 0 4px var(--gold-dim), 0 6px 22px rgba(0, 0, 0, 0.5); }
-.pt-words { min-width: 0; flex: 0 1 auto; }
-.pt-words h3 { margin: 0; font-size: 1.25em; font-style: italic; font-weight: 400; color: #fbf3df; white-space: nowrap; }
+.pt-words { min-width: 8.5em; flex: 0 1 auto; }
+.pt-words h3 { margin: 0; font-size: 1.25em; font-style: italic; font-weight: 400; color: #fbf3df; }
 .pt-words p { margin: 0.1em 0 0; color: #d6cbbd; font-size: 0.85em; }
 /* Fixed sizes, no aspect-ratio with a % height: iOS Safari collapsed those slots and the buttons slid under them (director, Nov 20). */
 .pt-slots { display: flex; gap: clamp(4px, 0.8vw, 14px); align-items: center; flex: none; }
-.pt-slot { --h: clamp(50px, 18vh, 150px); position: relative; flex: none; width: calc(var(--h) * 1.3); height: var(--h); box-sizing: border-box;
+.pt-slot { --h: clamp(50px, 18vh, 150px); position: relative; flex: none; width: min(calc(var(--h) * 1.3), 10.5vw); height: var(--h); box-sizing: border-box;
   margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
 .pt-slot .ring { position: absolute; left: 8%; right: 8%; bottom: 4%; height: 28%; border-radius: 50%; border: 2px solid rgba(190, 120, 255, 0.85);
   background: radial-gradient(ellipse, rgba(170, 90, 255, 0.55), rgba(60, 20, 100, 0.2) 70%); box-shadow: 0 0 10px rgba(170, 90, 255, 0.6); }
@@ -433,7 +437,7 @@ function itemIcon(it: TempleItem): string {
 
 function itemCard(it: TempleItem, buy: (id: string) => void): HTMLButtonElement {
   const unlock = it.maxLevel <= 1;
-  const b = el('button', `tp-card${it.canBuy ? ' buy' : ''}${it.maxed ? ' max' : ''}${unlock ? ' unlock' : ''}${it.gained ? ' gained' : ''}`);
+  const b = el('button', `tp-card${it.canBuy ? ' buy' : ''}${it.maxed ? ' max' : ''}${unlock ? ' unlock' : ''}${it.gained ? ' gained' : ''}${it.column === 5 || it.column === 6 ? ' long' : ''}`);
   b.type = 'button';
   const ic = el('span', 'ic');
   ic.appendChild(icon(itemIcon(it)));
@@ -882,7 +886,7 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
     for (const it of t.items.filter((i) => i.column === 0)) grid.appendChild(itemCard(it, a.buy));
     const sockets = t.items.filter((i) => i.column === 5), sigils = t.items.filter((i) => i.column === 6);
     if (sockets.length > 0) {
-      grid.appendChild(el('p', 'tp-sub', 'Sockets: a piece at its cap can open one; a sigil in it works for every hero of that class'));
+      grid.appendChild(el('p', 'tp-sub', 'Sockets: a piece at its cap can open one; a Sigil in it works for that hero only'));
       for (const it of sockets) grid.appendChild(itemCard(it, a.buy));
     }
     if (sigils.length > 0) {

@@ -103,6 +103,13 @@ export function computeLayout(w: number, h: number, partyCount: number): Layout 
   return { topBar, pause, speed, buffBtns, buffChips, gauge, gaugeCount, essence, roomArea, ascend, roomIndicator, portraitStrip, reservedRight, slots, slotCount };
 }
 
+/** Where the Training tip sits: beside the portraits and above Ascend, so it covers neither; over the portraits when that side is too narrow. */
+export function coachArea(L: Layout): Rect {
+  const gap = 8, left = L.portraitStrip.right() + gap, top = L.roomArea.y;
+  const beside = new Rect(left, top, L.roomArea.right() - left, L.ascend.y - top);
+  return beside.w >= 360 ? beside : new Rect(L.roomArea.x, top, L.roomArea.w, L.portraitStrip.y - top);
+}
+
 export function portraitAt(L: Layout, px: number, py: number): number {
   for (let i = 0; i < L.slotCount; ++i) {
     const s = L.slots[i];

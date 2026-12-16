@@ -15,6 +15,7 @@ import {
   type EssenceLayout, kVisibleEssenceRows, Rect, UiState, computeEssenceLayout, computeLayout, cooldownFraction,
   fillFraction, portraitAt, type Layout,
 } from '../ui/hudLayout';
+import { gearChanceText, gearPanelChance, gearPanelTitle } from '../ui/gearPanel';
 import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight, lin, outline } from './draw';
 import { HudGraphics, type IconName, blueGem, faithStar, goldGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
@@ -598,7 +599,7 @@ export class Hud {
     }
     const tw = 0.37 * B.w - tx;
     this.texts.fit('tb.floor', 'Expedition', new Rect(tx, B.y + 0.03 * B.h, tw, 0.5 * B.h), Math.min(kBaseFontPx * 1.65 * S, 0.46 * B.h), kTextLight);
-    this.texts.fit('tb.room', `${themeById(kThemeId).name} - ${roomText}`, new Rect(tx, B.y + 0.52 * B.h, tw, 0.42 * B.h), Math.min(kBaseFontPx * 1.05 * S, 0.38 * B.h), lin(0.78, 0.72, 0.62));
+    this.texts.fit('tb.room', roomText === '-' ? themeById(kThemeId).name : `${themeById(kThemeId).name} - ${roomText}`, new Rect(tx, B.y + 0.52 * B.h, tw, 0.42 * B.h), Math.min(kBaseFontPx * 1.05 * S, 0.38 * B.h), lin(0.78, 0.72, 0.62));
     // The floor plaque in the middle.
     const fw = 0.17 * B.w, fh = B.h * 0.76, fx = B.w * 0.5 - fw / 2, fy = (B.h - fh) / 2 - rule * 0.3, n = fh * 0.34;
     const hexPts = (i: number): number[][] => [[fx + n + i, fy + i], [fx + fw - n - i, fy + i], [fx + fw - i, fy + fh / 2], [fx + fw - n - i, fy + fh - i], [fx + n + i, fy + fh - i], [fx + i, fy + fh / 2]];
@@ -610,7 +611,7 @@ export class Hud {
     }
     poly(g, hexPts(0), kHud.gold);
     poly(g, hexPts(Math.max(1.5, 2 * S)), kHud.banner);
-    this.texts.centered('tb.plaque', run.active ? `Floor ${run.floorNumber}` : 'Floor -', new Rect(fx + n, fy, fw - 2 * n, fh), kBaseFontPx * 1.6 * S, kTextLight);
+    this.texts.centered('tb.plaque', run.floorNumber > 0 ? `Floor ${run.floorNumber}` : 'Expedition', new Rect(fx + n, fy, fw - 2 * n, fh), kBaseFontPx * 1.6 * S, kTextLight);
     const pill = (key: string, right: number, label: string, value: number, blue: boolean, shown?: string): number => {
       const text = `${label}  ${shown ?? formatCount(value)}`;
       const h = 0.68 * B.h;
@@ -627,6 +628,7 @@ export class Hud {
     if (this.rm.shopEnabled()) edge = pill('tb.gems', edge, 'Gems', this.snap.runActive ? this.snap.gems : 0, true) - 10 * S;
     if (this.rm.shopEnabled() && this.snap.runActive) edge = pill('tb.pot', edge, 'Potions', this.rm.getFlow().getPotions(), false, `${this.rm.getFlow().getPotions()}/${this.rm.getFlow().config().potionMax}`) - 10 * S;
     if (!this.rm.cardsEnabled()) edge = pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false) - 10 * S;
+    if (this.rm.shopEnabled() && this.snap.runActive) edge = pill('tb.gold', edge, 'Gold', run.gold, false) - 10 * S;   // what the shop takes; unspent gold becomes Faith
     pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
   }
 
@@ -1367,24 +1369,25 @@ export class Hud {
     }
     const stock = this.rm.getShopStock();
     const gold = this.rm.getFlow().getRun().gold, gems = this.rm.getFlow().getGems();
-    const w = Math.min(0.97 * L.roomArea.w, 900 * S);
-    const h = Math.min(0.8 * L.roomArea.h, 330 * S);
-    const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 40 * S, w, h);
+    const w = Math.min(0.97 * L.roomArea.w, 960 * S);
+    const top = L.roomIndicator.bottom() + 6 * S;
+    const h = Math.min(L.roomArea.bottom() - top - 6 * S, 500 * S);
+    const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), top, w, h);
     plate(this.g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
     this.texts.centered('sh.title', 'Fresh from the forge! What will it be?', new Rect(r.x, r.y + 4 * S, r.w, 28 * S), kBaseFontPx * 1.5 * S, lin(1, 0.92, 0.6));
     this.texts.at('sh.gold', `Gold ${gold}`, r.right() - 12 * S, r.y + 10 * S, kBaseFontPx * 1.3 * S, lin(1, 0.85, 0.3), 1, 0);
     this.texts.at('sh.gems', `Gems ${gems}`, r.x + 12 * S, r.y + 10 * S, kBaseFontPx * 1.3 * S, lin(0.55, 0.8, 1), 0, 0);
-    const pad = 8 * S, n = stock.length, bw = (r.w - pad * (n + 1)) / n, bh = r.h - 36 * S - 50 * S;
+    const pad = 8 * S, n = Math.ceil(stock.length / 2), bw = (r.w - pad * (n + 1)) / n, bh = (r.h - 36 * S - 50 * S - pad) / 2;   // two rows, so every card has room for its text
     stock.forEach((it, i) => {
-      const b = new Rect(r.x + pad + i * (bw + pad), r.y + 36 * S, bw, bh);
+      const b = new Rect(r.x + pad + (i % n) * (bw + pad), r.y + 36 * S + Math.floor(i / n) * (bh + pad), bw, bh);
       const afford = (it.currency === 'gold' ? gold : gems) >= it.price && !it.sold;
       const hover = afford && b.contains(this.mouse.x, this.mouse.y);
       const rc = it.kind === 'rankUp' ? Hud.kRarityColor.rare : it.kind === 'essence' ? lin(0.7, 0.85, 1) : it.kind === 'buff' ? lin(0.55, 0.9, 0.55) : it.kind === 'potion' ? lin(1, 0.5, 0.55) : it.kind === 'sigil' ? lin(0.8, 0.55, 1) : lin(0.95, 0.8, 0.4);
       plate(this.g, b, S, it.sold ? lin(0.06, 0.06, 0.08) : lin(0.1, 0.09, 0.2), { edge: hover ? kHud.goldLit : it.sold ? lin(0.25, 0.25, 0.3) : rc, radius: 5 * S, sheen: hover ? 0.12 : 0.04 });
       this.texts.fit(`sh.n${i}`, it.name, new Rect(b.x + 8 * S, b.y + 6 * S, b.w - 16 * S, 26 * S), kBaseFontPx * 1.45 * S, it.sold ? lin(0.5, 0.5, 0.55) : kTextLight);
-      this.wrap(`sh.t${i}`, it.text, b.x + 10 * S, b.y + 40 * S, bw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
-      const pr = new Rect(b.x + 10 * S, b.bottom() - 34 * S, b.w - 20 * S, 26 * S);
+      this.wrap(`sh.t${i}`, it.text, b.x + 10 * S, b.y + 36 * S, bw - 20 * S, kBaseFontPx * 1.15 * S, kTextDim);
+      const pr = new Rect(b.x + 10 * S, b.bottom() - 30 * S, b.w - 20 * S, 26 * S);
       this.texts.centered(`sh.p${i}`, it.sold ? 'Sold' : `${it.price} ${it.currency}`, pr, kBaseFontPx * 1.3 * S, it.sold ? lin(0.5, 0.5, 0.55) : afford ? (it.currency === 'gems' ? lin(0.55, 0.8, 1) : lin(1, 0.85, 0.3)) : lin(0.9, 0.35, 0.3), 1, true);
       if (afford) this.hit(b, 3, () => { this.rm.buyShopItem(i); this.sideDirty = true; });
     });
@@ -1516,7 +1519,7 @@ export class Hud {
     const mutual = (e: { from: { x: number; y: number }; to: { x: number; y: number } }, h: { from: { x: number; y: number }; to: { x: number; y: number } }): boolean => near(e.from, h.to) && near(e.to, h.from);
     for (const it of enemyLines) arrow(it, heroLines.some((h) => mutual(it, h)) ? lin(0.75, 0.4, 0.95) : lin(1, 0.35, 0.3));
     for (const it of heroLines) arrow(it, enemyLines.some((e) => mutual(e, it)) ? lin(0.75, 0.4, 0.95) : lin(0.4, 0.7, 1));
-    const w = Math.min(0.9 * L.roomArea.w, 620 * S), h = 44 * S;
+    const w = Math.min(0.9 * L.roomArea.w, 820 * S), h = 58 * S;
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
     plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);
@@ -1525,14 +1528,14 @@ export class Hud {
     const sim = this.sim();
     const underMouse = hover && sim ? sim.getTerrain().get(hexKey(hover)) : undefined;
     const pattern = sim ? spawnPatternHint(sim.getSpawnPattern()) : '';
-    const legend = 'Place heroes on green hexes. Red: enemy targets. Blue: hero targets. Light-blue ring: Shield Wall (faint: Wide Wall)';
+    const legend = 'Place heroes on green hexes. Red arrows: enemy targets. Blue arrows: hero targets.\nLight-blue ring: Shield Wall (faint ring: Wide Wall)';
     const hint = underMouse !== undefined ? terrainHint(underMouse) : pattern;
     if (hint !== '') {   // its own line under the banner, so the legend keeps its size
       const hr = new Rect(r.x, r.bottom() + 4 * S, r.w, 26 * S);
       plate(g, hr, S, kHud.panel, { edge: underMouse !== undefined ? kHud.goldLit : lin(1, 0.45, 0.35), sheen: 0.04 });
       this.texts.centered('pl.h', hint, hr, kBaseFontPx * 1.2 * S, underMouse !== undefined ? kTextLight : lin(1, 0.75, 0.65));
     } else this.hideText('pl.h');
-    this.texts.fit('pl.t', legend, new Rect(r.x + 10 * S, r.y, r.w - bw - 24 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    this.texts.fit('pl.t', legend, new Rect(r.x + 12 * S, r.y, r.w - bw - 28 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });
@@ -1575,13 +1578,8 @@ export class Hud {
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 62 * S, w, h);
     plate(this.g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
     this.hit(r, 2, () => undefined);   // clicks on the banner do not reach the room
-    const more = pending.length > 1 ? `  (${pending.length - 1} more waiting)` : '';
     const perm = this.rm.getFlow().permanentGear();
-    const pct = Math.round(this.rm.gearBonusPerLevel() * 100);
-    const title = item.party
-      ? `Boss reward: every class's ${weapon ? 'weapon' : 'armor'} upgrades (each on its own chance). Tap to claim${more}`
-      : `${item.sure ? 'Bought' : 'Found'} a ${weapon ? 'weapon' : 'armor'} upgrade (${weapon ? 'Damage' : 'Health'} +${pct}%): which class gets it?${more}`;
-    this.texts.centered('gc.title', title,
+    this.texts.centered('gc.title', gearPanelTitle(item, this.rm.gearBonusPerLevel(), pending.length - 1),
       new Rect(r.x, r.y + 4 * S, r.w, 26 * S), kBaseFontPx * 1.3 * S, lin(1, 0.92, 0.6));
     const pad = 8 * S, bw = (r.w - pad * (party.length + 1)) / party.length, bh = r.h - 36 * S - pad;
     party.forEach((u, i) => {
@@ -1593,9 +1591,8 @@ export class Hud {
       if (!this.face(`gc${i}`, u.name, face, !u.alive)) this.texts.centered(`gc.i${i}`, u.name.slice(0, 1), face, fs * 0.6, 0xffffff, 1, true);
       const tx = new Rect(face.right() + 6 * S, b.y, b.right() - face.right() - 10 * S, b.h);
       const level = this.rm.gearSlotLevel(u.name, item.slot);
-      const rolled = this.rm.gearUpgradeChance(u.name, item.slot);
-      const chance = item.sure && rolled > 0 ? 1 : rolled;   // a bought piece lands for sure below the cap (director Dec 15)
-      const pctText = chance <= 0 ? 'at cap' : chance >= 1 ? '100%' : `${Math.max(1, Math.round(chance * 100))}%`;
+      const chance = gearPanelChance(item, this.rm.gearUpgradeChance(u.name, item.slot));
+      const pctText = gearChanceText(chance);
       this.texts.fit(`gc.n${i}`, `${heroLabel(u.name)} (${this.rm.gearOwnerLabel(u.name)})`, new Rect(tx.x, tx.y + 2 * S, tx.w, tx.h * 0.5), kBaseFontPx * 1.25 * S, kTextLight);
       this.texts.fit(`gc.l${i}`, `${weapon ? 'Weapon' : 'Armor'} +${level} → +${level + 1}${perm ? `  ${pctText}` : ''}`,
         new Rect(tx.x, tx.y + tx.h * 0.5, tx.w, tx.h * 0.42), kBaseFontPx * 1.05 * S, !perm || chance >= 1 ? kTextDim : lin(1, 0.78, 0.35));
@@ -1613,7 +1610,9 @@ export class Hud {
     const fade = age > 3 ? 4 - age : 1;
     const w = Math.min(0.8 * L.roomArea.w, 620 * S);
     const h = 42 * S;
-    const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 14 * S, w, h);
+    // Under the Room plate; down by Ascend while a panel (Essence pick, shop, found gear) fills the top of the room.
+    const busy = this.rm.shopOpen() || this.rm.getFlow().currentOffer().length > 0 || this.rm.getPendingGear().length > 0;
+    const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), busy ? L.ascend.y - h - 12 * S : L.roomIndicator.bottom() + 6 * S, w, h);
     plate(this.gTop, r, S, kHud.panel, { edge: kHud.gold, alpha: fade, sheen: 0.05 });
     this.texts.centered('toast', text, r, kBaseFontPx * 1.3 * S, lin(1, 0.92, 0.6), fade);
   }
