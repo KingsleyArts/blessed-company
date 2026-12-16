@@ -28,7 +28,7 @@ Status: for the director. **No shipped value changed.** The trials ran on scratc
 | Now, spends freely | 39 / 44 / 39 | 439 / 2,395 / 1,345 | 60 / 54 / 56 | 26 / 23 / 28 |
 | Now + 5%, spends freely | 41 / 45 / 41 | 978 / 570 / 393 | 58 / 60 / 60 | 24 / 21 / 25 |
 
-\* The last Deeper Gauge rank (2,400) was still unbought, so this Faith was being saved, not piling up. The same is true of four of the six "spends freely" runs (one of them has the last two ranks left).
+\* The last Deeper Gauge rank (2,400) was still unbought, so this Faith was being saved, not piling up. The same is true of five of the six "spends freely" runs (one of them also lacks the second Opening Blessing).
 
 Everything that takes Faith now costs 15,050 in all (9,050 before). Eight socket fees add 2,400. A late run pays about 400, so once everything is bought the pile starts growing again, about run 54 without fees and about run 60 with them.
 
