@@ -404,7 +404,8 @@ Row ids (10). Weapon: `SeveringEdge`, `ChainSpark`, `HuntersMark`, `OpeningStrik
 | `Value` | number | Main number. **It grows with rank** (x (1 + `SigilRankGrowth` x (rank - 1))). |
 | `Value2` | number | Second number; fixed unless the note says it grows (only `BulwarkStone`). |
 | `Value3` | number | Third number; fixed. |
-| `Text` | text | Description with `{v}`, `{v2}`, `{v3}` placeholders. A value below 1 is shown as a percent. |
+| `Rank10Value`, `Rank10Value2` | number | The rank-10 effect's own numbers; fixed. |
+| `Text` | text | Description with `{v}`, `{v2}`, `{v3}`, `{t}`, `{t2}` placeholders (the last two are the rank-10 columns). A value below 1 is shown as a percent. |
 | `Rank10Text` | text | The second effect that opens at max rank. |
 | `Notes` | text | Not read. Says what each value is. |
 
@@ -421,7 +422,17 @@ Row ids (10). Weapon: `SeveringEdge`, `ChainSpark`, `HuntersMark`, `OpeningStrik
 | LastRally | 0.15 | 6 | 0.1 | damage and attack speed / seconds / heal share at rank 10 |
 | Lifeward | 0.25 | 3 | 0 | share of the heal turned into a shield / shield seconds |
 
-Some rank 10 effects have numbers only in `Rank10Text` and in code, not in a column: Severing Edge "stack up to 3", Chain Spark "jump twice", Second Wind "shields 15% of max health for 3 s", Bulwark Stone and Lifeward "doubles" (x2.0 in `src/core/combatSim.ts:2050` and `:2063`).
+Rank 10 columns (added Dec 16; the numbers were in code before; 0 on the other rows):
+
+| Id | Rank10Value | Rank10Value2 |
+|---|---|---|
+| SeveringEdge | 3: most wounds at once | 0 |
+| ChainSpark | 2: arcs per kill | 0 |
+| BulwarkStone | 2: multiplier on the allies' share | 0 |
+| SecondWind | 0.15: shield share of max health | 3: shield seconds |
+| Lifeward | 2: multiplier on the shield seconds | 0 |
+
+Chain Spark, Bulwark Stone and Lifeward say "twice" or "doubles" in words, so change the text with the value.
 
 ### 3.13 `BuffData.csv`: group buffs (blessings)
 
@@ -588,7 +599,7 @@ Purpose: the fixed rooms of Training 1 (the fixed party) and Training 2 (after t
 | `Room` | whole number | Order. Room 1 is the start room; the last room holds the crystal. |
 | `Title` | text | Room title. |
 | `Enemies` | list | Enemy type names in the room (`Grunt`, `Brute`, `Archer`, `Shaman`). |
-| `DoorRewards` | list | Rewards shown on the doors into this room: `gold`, `essence`, `gear`. Empty = gold. Other words are dropped. |
+| `DoorRewards` | list | Rewards shown on the doors out of this room, in door order: `gold`, `essence`, `gear`. Empty = gold. Other words are dropped. |
 | `PlaceTip` | text | Tip shown during placement. Empty = none. |
 | `FightTip` | text | Tip shown during the fight. |
 | `AfterTip` | text | Tip shown after the room is won. |

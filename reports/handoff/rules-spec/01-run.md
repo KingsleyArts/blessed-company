@@ -926,7 +926,7 @@ Things that look unintended or disagree with their notes. Each needs a director 
 4. **Shop spending and the Vow multiplier.** Gains are multiplied into Faith; shop spending is taken at face value. If a gain and a purchase fall in the same report, the multiplier applies to the net. In practice each is reported alone.
 5. **The shop checks run gold, not Faith.** A player with a large Faith total cannot spend it at the goblin. This looks intended but is not written down anywhere.
 6. **Combat randomness is not replayable across a resume** (section 14.4, stream 13). Per-room fight seeds exist but only the first one seeds combat.
-7. **Training gauge top-up bug.** After a Training room with `GaugeAfter > 0` the code calls `restore(capacity x GaugeAfter - value)`, which sets the gauge to the difference, not to the target (in code: `runManager.ts:1727`). With a gauge at 30 and a target of 100 the gauge becomes 70. The intent is clearly "fill to the target".
+7. **Training gauge top-up: fixed Dec 16.** After a Training room with `GaugeAfter > 0` the gauge is set to `capacity x GaugeAfter`.
 8. **Run save reader can throw.** `groupBuffs.rng` is only checked to be a string before it is converted to a number; a non-numeric string raises an error instead of rejecting the save (in code: `runSave.ts:143`).
 9. **Forced Elite is not guaranteed.** The helper stops at the first depth where a group had a candidate, even if the Elite check then failed for every one. Some routes get no forced Elite. The code comment says "one pre-marked Elite door on every route".
 10. **Some routes get no Shop** when a rolled Treasure room sits in the door group at the shop depth (4.4).

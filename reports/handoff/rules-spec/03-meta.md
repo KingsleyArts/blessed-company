@@ -311,7 +311,7 @@ The number of ranks is the length of the cost list. The gauge and buffs are in `
 
 - Common and Rare Essences can always be offered. An Epic Essence is never offered as a new pick until it has been unlocked.
 - Each unlock costs 600 Faith (`EconomyData.csv EpicEssenceUnlockCost`, **DRAFT**), once, for good.
-- **OPEN (bug)**: the Sanctum is meant to list the Epic Essences of heroes the company owns plus the party-wide ones. In the live game it lists only the party-wide Epic (Overtime). The list compares an Essence's owner, which is a class id such as BasicFighter, with owned hero ids such as ftr_01, so no class Epic ever matches. The 10 class Epics (Fighter 3, Healer 2, Caster 2, Archer 1, Rogue 2) therefore stay locked for ever and never appear. The intended rule for the port is almost certainly: list an Epic when the company owns a hero of that class.
+- The Sanctum lists an Epic Essence when the company owns a hero of its class, plus the party-wide ones (fixed Dec 16; before, no class Epic was ever listed). There are 10 class Epics: Fighter 3, Healer 2, Caster 2, Archer 1, Rogue 2.
 
 ---
 
@@ -445,9 +445,9 @@ Which type: from the current dungeon's set, one the company owns no copy of if t
 
 ### 10.6 Merging
 
-- A spare copy can be merged into another copy of the same type. The spare must be unsocketed, and the target must be below rank 10.
+- A spare copy can be merged into another copy of the same type. The spare must be unsocketed, and both must be below rank 10 (a finished Sigil is worth more on its own).
 - Result: `target rooms = target rooms + spare rooms + 40`. So a merge is worth one rank plus whatever the spare had earned. The spare is destroyed.
-- The Merge button takes the unsocketed copy with the least progress. It needs two taps: the first shows the resulting rank and warns about any rooms wasted past rank 10.
+- The Merge button takes the unsocketed copy with the least progress. It needs two taps: the first shows the resulting rank and warns about any rooms wasted past rank 10. Any other Office action, starting or resuming a run, or changing save slot cancels the first tap.
 
 ### 10.7 The Sigils
 
@@ -466,7 +466,7 @@ Which type: from the current dungeon's set, one the company owns no copy of if t
 | Last Rally | Armor | When an adjacent ally falls, gains damage and attack speed for 6 s | +15% | 6 s | Also heals 10% of max health |
 | Lifeward | Armor | Heals this hero receives also shield the nearest ally for a share of the heal, for 3 s | 25% | 3 s | The shield lasts twice as long |
 
-Bulwark Stone is the only Sigil whose second value also scales with rank (in code: `sigils.ts:63`, `:226`). Second Wind's rank-10 shield numbers (15%, 3 s) exist only in its text, not in a data column.
+Bulwark Stone is the only Sigil whose second value also scales with rank (in code: `sigils.ts:63`, `:226`). The rank-10 numbers are in `Rank10Value` and `Rank10Value2`.
 
 ---
 
@@ -578,7 +578,7 @@ For the port: a fresh Unreal save needs none of these migrations. Only the field
 
 | # | Item | Status |
 |---|---|---|
-| 1 | Class Epic Essences cannot be unlocked in the live game (7.4) | OPEN, bug |
+| 1 | Class Epic Essences could not be unlocked in the live game (7.4) | fixed Dec 16 |
 | 2 | Promotion and branches for the basic classes; level cap 20 (11) | OPEN, on hold |
 | 3 | Faith with a Vow active: gains and shop spending are netted before the multiplier (7.1) | OPEN |
 | 4 | Recruit unlock floors and offer weights: rules exist, data is all 0 and 1 (2.1) | OPEN |
@@ -589,4 +589,4 @@ For the port: a fresh Unreal save needs none of these migrations. Only the field
 | 9 | Fourth slot floor (3) | DRAFT |
 | 10 | `GearData.csv`; gold amounts in `EconomyData.csv` | PLACEHOLDER |
 | 11 | Second socket per piece from dungeon 3; dungeons 2+ and their Sigil sets | not built (only dungeon 1 exists) |
-| 12 | Gauge naming: "Miracle Gauge" (Sanctum), "blessing gauge" (Training), "Buffs" (tip) | OPEN, pick one player-facing word |
+| 12 | Gauge naming: "Miracle Gauge" in the Sanctum and (since Dec 16) in Training, though it pays for buffs | OPEN, pick one player-facing word |

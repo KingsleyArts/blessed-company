@@ -46,10 +46,10 @@ Phases 1 to 6 and Phase 9 steps 1 to 3 are all marked "BUILT, awaiting director 
 - Sigil shop slot, socket and sigil screens end to end (unit tested only).
 
 ### Gaps in automated tests
-- `src/game/hud.ts` and `RunScene.ts` have no tests. Only `combatText`, `heroMotion`, `params` and three `src/ui` files do.
-- Shop gear with gear choice off (`applyGear(..., true)`); a run save round-trip of `sure`.
+- `src/game/hud.ts` and `RunScene.ts` have no tests (since Dec 16 the gear panel text and the HUD layout are under test in `src/ui/`). Only `combatText`, `heroMotion`, `params` and three `src/ui` files do.
+- ~~Shop gear with gear choice off (`applyGear(..., true)`); a run save round-trip of `sure`.~~ Added Dec 16.
 - Two Archer rules kept as `it.skip` (keeps lower band edge, spawns behind melee).
-- The soak bot does not use the live percentage Crushing Blow (Phase 9 review leftover).
+- ~~The soak bot does not use the live percentage Crushing Blow.~~ Checked Dec 16: the live bot does (now under test). Only the `--legacy` bot keeps the flat one, for its old pins.
 
 ### Playtest questions the bots cannot answer
 - Is the opening fair at `mult` 1.1 with placement? Does Training teach placement?
@@ -62,6 +62,8 @@ Phases 1 to 6 and Phase 9 steps 1 to 3 are all marked "BUILT, awaiting director 
 - Values still in code instead of CSV: hex tunables, Essence per kill/room, potion trigger and heal, gear bonus per level, some `CombatConfig` defaults.
 
 ## 3. Fable work list before the weekly reset (Dec 17, 01:00 UTC)
+
+**Status Dec 16: all seven are done.** 1: `reports/handoff/rules-spec/`. 2: `reports/qa/browser-pass-2026-12-16.md`, bugs fixed. 3: commit `16ebda1`. 4: tests for all four gaps. 5: `reports/balance/economy-trials-2026-12-16.md`. 6: `reports/gdd-update-draft-dec16.md`. 7: `reports/code-review/p8-sigils-sockets.md`, findings fixed.
 
 Usage at 18:00 on Dec 15: weekly all models 24%, Fable 0%, 5-hour 18%. Each item below is a separate session, needs no director answer first, and ends in a commit or a report.
 
