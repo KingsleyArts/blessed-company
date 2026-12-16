@@ -13,7 +13,7 @@ import { characterClass } from './characters';
 import type { CombatData } from './combatData';
 import { FightState } from './combatSim';
 import { GearSlot } from './temple';
-import { copiesOf, kSigils, rowOf, socketOf } from './sigils';
+import { copiesOf, kSigils, rowOf, setSocketAllowed, socketOf } from './sigils';
 import { hexCenter, hexDistance, hexKey, hexNeighbours, type Hex } from './hexGrid';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions, type RunResultsView } from './runManager';
 
@@ -32,12 +32,16 @@ export interface LiveSoakParams {
   noSigils: boolean;
   /** Keep back a shop sigil's price in gold, so a sigil can be bought when a goblin has one (off: spend it all, cheapest first). */
   saveForSigils: boolean;
+  /** Trial only (economy decision E1; the game charges nothing): Faith the bot pays to open a socket, and to move a sigil from a benched
+   *  hero's socket to the party's. With either set it fills sockets before it visits the Sanctum, and moves sigils (it never does otherwise). */
+  socketFee: number;
+  sigilMoveFee: number;
   /** Safety cap per run, in 1/30 s ticks of game time. */
   maxTicksPerRun: number;
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, maxTicksPerRun: 30 * 60 * 60, ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, ...over,
 });
 
 export interface LiveSoakRecord {
@@ -121,8 +125,10 @@ export class LiveSoakSession {
     const econ = this.econ = LiveSoakSession.emptyEcon(rm.getMeta().gold);
     const permits0 = rm.getMeta().permitsEarned;
     this.recruit();
+    const fees = this.params.socketFee > 0 || this.params.sigilMoveFee > 0;
+    if (fees && !this.params.noSigils) this.equipSigils(true);
     if (this.params.temple && !this.params.noBuy) this.visitSanctum();
-    if (!this.params.noSigils) this.equipSigils();
+    if (!fees && !this.params.noSigils) this.equipSigils(false);
     rm.setParty(rm.autoParty());
     const party = [...rm.autoParty()];
     rm.startNewRun(seed);
@@ -170,17 +176,32 @@ export class LiveSoakSession {
 
   /** Between runs: the party's heroes open every socket their gear allows, then empty sockets in the party take the highest-rank
    *  free sigil of the right kind (sockets are each hero's own, director Dec 14). */
-  private equipSigils(): void {
+  private equipSigils(fees: boolean): void {
     const rm = this.rm;
+    const pay = (kind: string, fee: number): boolean => {   // the trial fees
+      const m = rm.getMeta();
+      if (m.gold < fee) return false;
+      m.gold -= fee;
+      LiveSoakSession.add(this.econ.templeSpend, kind, fee);
+      return true;
+    };
     const party = new Set(rm.autoParty());
-    for (const it of rm.getTempleSnapshot().items) if (it.id.startsWith('OpenSocket:') && it.canBuy && party.has(it.id.split(':')[1])) rm.templeBuy(it.id);
+    for (const it of rm.getTempleSnapshot().items) {
+      if (!it.id.startsWith('OpenSocket:') || !it.canBuy || !party.has(it.id.split(':')[1])) continue;
+      if (fees && !pay('OpenSocket', this.params.socketFee)) break;
+      rm.templeBuy(it.id);
+    }
     const m = rm.getMeta();
     for (const [key, id] of [...m.sockets].filter(([k]) => party.has(k.split('.')[0])).sort(([a], [b]) => (a < b ? -1 : 1))) {
       if (id !== '') continue;
       const slot = key.split('.').slice(-2, -1)[0] === 'Armor' ? GearSlot.Armor : GearSlot.Weapon;
       const free = [...m.sigils.keys()].filter((c) => rowOf(c)?.slot === slot && socketOf(m, c) === undefined)
         .sort((a, b) => (m.sigils.get(b) ?? 0) - (m.sigils.get(a) ?? 0) || (a < b ? -1 : 1));
-      if (free.length > 0) rm.setSigilSocket(key, free[0]);
+      if (free.length > 0) { rm.setSigilSocket(key, free[0]); continue; }
+      if (!fees) continue;
+      const benched = [...m.sockets].filter(([k, v]) => v !== '' && !party.has(k.split('.')[0]) && rowOf(v)?.slot === slot && setSocketAllowed(m, key, v))
+        .sort(([, a], [, b]) => (m.sigils.get(b) ?? 0) - (m.sigils.get(a) ?? 0) || (a < b ? -1 : 1))[0];
+      if (benched && pay('MoveSigil', this.params.sigilMoveFee)) rm.setSigilSocket(key, benched[1]);
     }
     // Spare copies left over once every party socket is filled are merged into the best socketed copy of their type.
     for (const x of kSigils) {

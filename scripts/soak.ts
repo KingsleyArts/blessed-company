@@ -5,6 +5,7 @@
 // Options: --runs N (default 40), --mult X (enemy Health/Damage multiplier, default 1.1 live, 1.3 legacy), --seed N (first seed, default 1),
 //          --nobuy (live: no buffs, shop or Sanctum; legacy: no sidebar buys), --temple (live: Sanctum buys; legacy: BotVisitTemple),
 //          --cast-times 0|1 (default 1, the shipped Unreal default), --fullheal (debug: full party after every win),
+//          --nosave (live: spend gold instead of saving for shop sigils), --socket-fee N, --move-fee N (live, trial only: Faith the bot pays),
 //          --quiet (summary only), --json <file> (write every run record).
 import { writeFileSync } from 'node:fs';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../src/data/generated';
@@ -40,10 +41,13 @@ function runLive(): void {
     temple: flag('temple'),
     noSigils: flag('nosigils'),
     saveForSigils: !flag('nosave'),
+    socketFee: Number(arg('socket-fee') ?? '0'),
+    sigilMoveFee: Number(arg('move-fee') ?? '0'),
   });
   const quiet = flag('quiet');
   const mode = [`mult ${params.enemyMult}`, `cast times ${params.castTimes ? 'on' : 'off'}`, params.noBuy ? 'nobuy' : 'buffs and shop',
-    params.temple ? 'sanctum' : 'no sanctum', params.noSigils ? 'no sigils' : 'sigils', params.saveForSigils ? 'saves for shop sigils' : 'no saving'].join(', ');
+    params.temple ? 'sanctum' : 'no sanctum', params.noSigils ? 'no sigils' : 'sigils', params.saveForSigils ? 'saves for shop sigils' : 'no saving',
+    ...(params.socketFee > 0 || params.sigilMoveFee > 0 ? [`trial fees: socket ${params.socketFee}, move ${params.sigilMoveFee}`] : [])].join(', ');
   console.log(`soak (live game): ${params.maxRuns} runs from seed ${params.seed} (${mode}), fresh company after Training`);
   const t0 = Date.now();
   const session = new LiveSoakSession(combatData, params);
