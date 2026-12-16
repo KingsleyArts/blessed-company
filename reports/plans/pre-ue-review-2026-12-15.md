@@ -5,6 +5,8 @@ Status: for the director. Built from `reports/plans/revamp-phases.md`, the gear 
 ## 1. Decisions only the director can make
 
 ### Design (blocks a port: the UE build would have to guess)
+Options for D1 to D3 (Dec 16): `reports/plans/promotion-options.md`.
+
 | # | Decision | Where it is open |
 |---|---|---|
 | D1 | Phase 7: how basic classes promote into the advanced heroes, and how the old class branches (level 10, 800 Faith) fit it | revamp-phases Phase 7; GDD draft "Still OPEN" |
