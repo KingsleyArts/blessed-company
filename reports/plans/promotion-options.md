@@ -2,7 +2,40 @@
 
 Nothing here is built and no value has changed. It answers D1 to D3 in `reports/plans/pre-ue-review-2026-12-15.md` and K5 in the rules spec.
 
-**How to answer:** "all recommended", or the question number and letter where you differ (for example "3B, 6C"). Questions 1 to 5 are rules the UE build needs. Questions 6 to 8 can change later without rework.
+## Director answers (Dec 16)
+
+| # | Decision |
+|---|---|
+| 1 | At level 10 on a base class, a hero can be promoted to one of two advanced classes. The unused stat branches in the code (Bulwark, Vanguard and so on) are replaced by this |
+| 2 | Promotion is permanent and happens between runs. Essences last one run, so the two only meet in which Essences a promoted hero is offered in later runs |
+| 3 | **OPEN**: the list of advanced classes. Two per base class is decided (answer 1), so ten in all |
+| 4 | The player chooses, per hero, for good |
+| 5 | Gear is shared with the base class; sockets and Sigils stay on the hero |
+| 6 | 400 Faith per hero (was a draft of 800) |
+| 7 | No XP is saved while a hero waits at level 10, and levels 11 to 20 cost about six times more. Tested below |
+| 8 | Keep the current art. The director is sourcing or making character art; not part of this work |
+
+From question 2, still to confirm with the first class design: a promoted hero is offered the base class's Essences, except those for the replaced active, plus the advanced class's own.
+
+### Test of answer 7
+
+Same trial method as below: 400 Faith, promotions first, +15% Damage and Health, seeds 1 / 101 / 201.
+
+| Setup | Promoted on runs | Reach level 20 on runs | Victories of 60 |
+|---|---|---|---|
+| XP saved, today's curve | 10-15 / 9-15 / 11-16 | 12-15 / 11-15 / 13-16 | 45 / 46 / 45 |
+| Not saved, today's curve | 10-15 / 9-15 / 11-16 | 13-17 / 13-17 / 15-18 | 45 / 45 / 44 |
+| XP saved, 6x | 10-15 / 9-14 / 11-16 | 25-26 / 25-26 / 27 | 45 / 45 / 42 |
+| Not saved, 4x | 10-15 / 9-15 / 11-16 | 22-25 / 21-25 / 23-26 | 44 / 45 / 43 |
+| **Not saved, 6x** | 10-15 / 9-15 / 11-16 | 26-30 / 26-30 / 28-31 | 44 / 45 / 43 |
+| Not saved, 8x | 10-15 / 9-15 / 11-16 | 31-35 / 31-35 / 33-36 | 44 / 45 / 41 |
+
+- **The jump is gone.** Every hero starts at level 10 after promotion and takes 15 to 17 runs to reach level 20.
+- **Both halves are needed.** Without saved XP but on today's curve, level 20 still comes 2 to 4 runs after promotion.
+- **Win rate is about the same** as with saved XP: 0 to 2 fewer victories in 60, within what three seeds can show.
+- **One thing to show the player:** a hero waiting at level 10 earns nothing, so the hero sheet should say that promotion is what starts XP again.
+
+The options as first written follow, for reference.
 
 ## The recommended version in short
 
