@@ -87,13 +87,13 @@ function heroesTab(h: DebugMenuHandles): HTMLElement {
 
 const kTabs: { id: string; label: string; build: (h: DebugMenuHandles) => HTMLElement; when?: (h: DebugMenuHandles) => boolean }[] = [
   { id: 'rooms', label: 'Rooms', build: roomsTab },
-  { id: 'heroes', label: 'Heroes', build: heroesTab, when: (h) => h.floorSize.promotionReady !== undefined },
 ];
 
 export function buildDebugMenu(h: DebugMenuHandles): HTMLElement {
   const box = node('div', 'display:flex;flex-direction:column;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(232,200,119,.45);font-size:.9em');
   box.dataset.debug = 'menu';
   box.appendChild(node('div', 'font-style:italic;color:#e8c877', 'Debug menu'));
+  if (h.floorSize.promotionReady) box.appendChild(heroesTab(h));   // always in view, not behind a tab (director Dec 16: the button was missed)
   const strip = node('div', 'display:flex;gap:6px');
   const body = node('div', '');
   const tabButtons = new Map<string, HTMLButtonElement>();
