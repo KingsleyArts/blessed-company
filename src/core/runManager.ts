@@ -665,6 +665,7 @@ export class RunManager {
     flow.setHeroCanGain((h, s, lv) => !this.opts.permanentGear || !this.opts.companyRoster || lv - socketCount(this.meta, h, s) * kSocket.levelCost < bandCap(kDungeonsOpen));
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
     flow.getDeck().locked = lockedEssences(this.meta);
+    flow.getDeck().heroClasses = new Map(heroPathIds(this.meta));
     flow.getDeck().heroActives = new Map([...heroPathIds(this.meta).keys()].map((id) => [id, this.heroRow(id)?.AbilityId ?? ''] as [string, string]));
     flow.getDeck().heroAttacks = new Map([...heroPathIds(this.meta).keys()].filter((id) => this.heroRow(id)?.AutoKit).map((id) => [id, this.heroRow(id)?.AutoActionId ?? ''] as [string, string]));
   }
@@ -790,7 +791,10 @@ export class RunManager {
     return { self: hero ?? (d.owner === '*' ? undefined : this.essenceFaceOf(d.owner)), partner: need === undefined ? undefined : this.essenceFaceOf(need) };
   }
   /** Whose face an Essence offer shows: a class Essence shows the first party hero of that class. */
-  essenceFaceOf(owner: string): string { return this.flow.getRun().party.find((p) => characterClass(p) === owner) ?? owner; }
+  essenceFaceOf(owner: string): string {
+    const party = this.flow.getRun().party;
+    return party.find((p) => characterClass(p) === owner) ?? this.flow.getDeck().promotedTo(owner, party)[0] ?? owner;
+  }
   /** Ids of the cards a hero uses, its class's included ('*' for the party's own). */
   cardsOf(owner: string): readonly string[] { return owner === '*' ? this.flow.getDeck().ownedBy(owner) : this.flow.getDeck().ownedFor(owner); }
   /** A card pick is on screen (the HUD shows it over the room whenever an offer exists in a live run). */
@@ -2079,7 +2083,8 @@ export class RunManager {
     }
     const company = ownedHeroes(m);
     for (const d of kCardPool) {
-      if (!ownerInParty(d.owner, company) || cardRetired(d.id) || kEssenceUnlockCost[d.rarity] === 0) continue;
+      const promoted = company.some((h) => heroPath(m, h)?.id === d.owner) && (d.kind === 'active' || d.kind === 'passive');   // an advanced class's Essences show once a hero is promoted to it
+      if (!(ownerInParty(d.owner, company) || promoted) || cardRetired(d.id) || kEssenceUnlockCost[d.rarity] === 0) continue;
       const open = essenceUnlocked(m, d.id), cost = kEssenceUnlockCost[d.rarity];
       s.items.push({
         column: 3, id: `Essence:${d.id}`, label: d.name, detail: `${cardRarityLabel(d.rarity)} Essence for ${d.owner === '*' ? 'the party' : heroLabel(d.owner)}: appears in offers once unlocked`,

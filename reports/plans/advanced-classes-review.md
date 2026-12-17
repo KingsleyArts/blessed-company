@@ -132,6 +132,51 @@ The live soak bot played 60 runs on each of three seeds (1 / 101 / 201) with the
 
 No run got stuck. As in phase 1, promotion barely moves the bot's win rate over whole runs: by the time heroes reach level 10 the bot already wins most runs, and its losses are early ones. The soak shows the classes are safe to play through, not how strong they are; the trial above is the measure of strength.
 
+## Advanced class Essences (built Dec 16, after the classes)
+
+A hero promoted to an advanced class is now offered that class's Essences during a run, on top of the basic class's.
+
+**Who is offered what**
+- A class's Essences are offered only when a party hero is promoted to it. Two heroes promoted to the same class share them, as characters of one basic class already do.
+- Offered: the Essences for the class's active and for its passive. One Epic per class, as for every hero.
+- Not offered: the older heroes' basic attack Essences (a promoted hero keeps the basic class's attack, which has its own), and the older synergy Essences. The Summoner is the exception: it took Spirit Bolt, so it is offered the two Spirit Bolt Essences.
+- Epic Essences are unlocked in the Sanctum as before. An advanced class's Epic appears in that list once a company hero is promoted to the class.
+
+**The older six classes** already had Essences from the earlier game mode; promoted heroes now get them. Counts: Warrior 3 (it has no active), Priestess 6, Mage 6, Assassin 6, Barbarian 6, Summoner 8. Their text and numbers are unchanged except that five texts lost "he" or "her", because a promoted hero can be either.
+
+**The four new classes** have the six Essences each from the accepted draft in [new-advanced-classes.md](new-advanced-classes.md), 24 in all. Changes from the draft:
+
+| Essence | Draft | Built | Why |
+|---|---|---|---|
+| Steady Breath (Sharpshooter) | aims 0.25 / 0.4 / 0.5 s faster | 0.2 / 0.3 / 0.4 s | The balance pass cut the aim from 1.5 s to 1 s |
+| Storm Front (Stormcaller) | "casts faster" | Arc Lightning comes back 15 / 22.5 / 30% faster | Arc Lightning has no cast time to shorten |
+| Unbroken (Duelist) | heals "while fighting the challenged enemy" | heals on each Parry while Challenge's effects last | A rule the game can state exactly |
+| Silencing Shot (Sharpshooter) | stops the cast and abilities | the cast stops and the main ability does not come ready for the time; half as long on a boss | As drafted, with the boss rule other holds use |
+
+The texts that say "instead of" now quote the tuned base numbers (Clean Current 75%, Deep Shock 10%, Farther Still 8%, No Way Out 25%, Disarm 25%, Quick Wrist 4 s).
+
+**Checked.** A new audit tool, `scripts/essenceAudit.ts`, runs the same fights with and without each Essence on a promoted hero. All 61 Essences a promoted hero can be offered changed at least one fight. Each of the 24 new ones also has a unit test of its rule.
+
+**Code review.** An independent review found one major fault, fixed before the commit: Silencing Shot stopped only an enemy's main ability, so a silenced Brute could still start Crushing Blow. Smaller fixes from it: Live Wire now needs the enemy to have been Shocked before the blow that killed it; Second Arrow counts only the Aimed Shot's own kill; Unbroken heals after the parried hit lands, so it is not wasted at full health. Full suite after the fixes: 1,180 passed, 2 skipped; lint clean.
+
+**Points for you**
+- **One Epic per hero.** The rule is kept per class, so a promoted hero can hold one Epic of the basic class and one of the advanced class. Say if it should be one in all.
+- **Silencing Shot on a boss.** It can cancel the Champion's call for reinforcements at that health mark, as a stun already can.
+- **Bait (Trapper) is weak.** Traps now go off at once under an enemy beside the hero, so a trap is seldom lying there for enemies to walk to. Bait only changed about one fight in thirty in the audit. I suggest replacing it if the Trapper stays.
+- **Essence strength is not balanced yet.** The numbers are the draft's. The trial tool measures classes without Essences.
+- **"Shadowstep" is the name of two things:** the Rogue's basic active and an older Assassin Essence that changes Execute.
+- **Offers get more crowded.** A fully promoted party of four draws from about 24 more Essences, so a given Essence shows up less often.
+
+**Whole runs with the Essences** (the same nine soaks as above, 60 runs on seeds 1 / 101 / 201; the bot takes the first Essence offered):
+
+| Bot | Victories of 60 | Before the Essences |
+|---|---|---|
+| Never promotes | 44 / 45 / 45 | 44 / 45 / 45 |
+| First paths | 47 / 46 / 46 | 46 / 46 / 45 |
+| Second paths | 46 / 45 / 44 | 46 / 46 / 46 |
+
+No run got stuck. The bot that never promotes plays exactly as before, which shows unpromoted parties are untouched. The promoted bots move by one or two runs either way, which is within the noise of 60 runs.
+
 ## Checks
 
 - Full test suite: 1,127 passed, 2 skipped (before the last small fixes; the fast suite, 1,110 tests, passes after them). Lint and typecheck clean.
@@ -142,7 +187,7 @@ No run got stuck. As in phase 1, promotion barely moves the bot's win rate over 
 
 ## Not built yet
 
-- **Advanced class Essences.** None of the ten classes offers Essences for its new active or passive. The six draft Essences per new class are in [new-advanced-classes.md](new-advanced-classes.md); the older classes' Essences were written for their old kits and need your pass.
+- **Synergy Essences for advanced classes.** None exist. The older heroes' synergy Essences (Pull and Bloom and the like) name the older heroes and are not offered to promoted heroes.
 - **Passives and Essences that name a replaced active.** Lingering Remedy fires on whatever active the hero has. Momentum makes Challenge or Execute ready on a kill. A few Essences that name Mana Burst, Pinning Shot or Shadowstep are still offered to a promoted hero and do nothing for it.
 - **Art.** Lightning, traps and the parry are drawn as plain shapes. The new actives have no icon or effect strip of their own.
 - **Rules spec for the port.** `reports/handoff/rules-spec/` does not describe promotion or the advanced classes yet.

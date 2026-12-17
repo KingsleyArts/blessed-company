@@ -4,6 +4,7 @@
 // home once the set is final; kept in code while the set is still moving).
 import { Rng } from './rng';
 import { characterClass, pronounOf, type PronounForm } from './characters';
+import { AdvancedClassData } from '../data/generated';
 
 export type CardKind = 'active' | 'passive' | 'basic' | 'synergy' | 'party';
 export type CardRarity = 'common' | 'rare' | 'epic';
@@ -81,11 +82,28 @@ export const ESS = {
   tightStep: 0.04, tightMax: 2, skirmish: 0.06, eliteHunters: 0.20, firstStrike: 0.20, firstStrikeSeconds: 3, rally: 0.20, wardingStart: 0.08,
 } as const;
 
+/** The advanced-class Essences' numbers (DRAFT, director Dec 16: built as drafted in reports/plans/new-advanced-classes.md, tuned to the
+ *  balance pass). Lists are the value at Rank I, II, III; single numbers are the full (Rank III) value, scaled 50% / 75% / 100% by rank. */
+export const ADVE = {
+  // Stormcaller
+  longArcJumps: [1, 1, 2], longArcHexes: 1, cleanCurrent: [0.80, 0.85, 0.90], thunderclap: 1, deepShock: [0.125, 0.14, 0.15],
+  liveWireHexes: 2, liveWire: 0.6, stormFrontCount: 3, stormFront: 0.30,
+  // Sharpshooter
+  steadyBreath: 0.4, heartseeker: [0.10, 0.20, 0.30], secondArrow: [3, 4, 5], silencing: 2, fartherStill: [0.10, 0.11, 0.12], highGround: 0.6,
+  // Trapper
+  ironJaws: 1, barbed: 0.20, barbedSeconds: 4, trapLineMax: [3, 3, 4], trapLineCdr: [1, 1.5, 1.5], baitHexes: 2, bait: 2, noWayOut: [0.30, 0.35, 0.40], springLoaded: [2, 3, 4],
+  // Duelist
+  calledOut: 2, disarm: [0.30, 0.35, 0.40], toTheLastAbove: 0.6, toTheLast: 0.5, quickWrist: [3.5, 3.25, 3], counter: 0.8, unbroken: 0.06,
+} as const;
+
+/** Ids of the advanced classes (data/AdvancedClassData.csv): an Essence owned by one belongs to the roster heroes promoted to it. */
+export const kAdvancedOwners: ReadonlySet<string> = new Set((AdvancedClassData as readonly Record<string, unknown>[]).map((r) => String(r.Id)));
+
 export const kCardPool: readonly CardDef[] = [
   // ---- Warrior
   c('steel_storm', 'Steel Storm', 'Warrior', 'passive', 'rare', 'Cleave', 'Steel Arc (the Warrior\'s sweep that hits every enemy close by) covers a circle {25%|37.5%|50%} wider. At Rank III it also triggers every 2nd swing instead of every 3rd.'),
   c('bulwark_stance', 'Bulwark Stance', 'Warrior', 'passive', 'common', 'Cleave', 'While above 70% health the Warrior takes {5%|7.5%|10%} less damage and draws {10%|15%|20%} more enemy attention.'),
-  c('bloodied_banner', 'Bloodied Banner', 'Warrior', 'passive', 'epic', 'Cleave', 'Once per fight, when the Warrior would fall he stays up at 1 health for {2.5 s|3.75 s|5 s}.'),
+  c('bloodied_banner', 'Bloodied Banner', 'Warrior', 'passive', 'epic', 'Cleave', 'Once per fight, a Warrior who would fall stays up at 1 health for {2.5 s|3.75 s|5 s}.'),
   c('shield_bash', 'Shield Bash', 'Warrior', 'basic', 'common', 'MeleeStrike', 'Every 4th strike stuns the target for {0.5 s|0.75 s|1 s}.'),
   c('sundering_blows', 'Sundering Blows', 'Warrior', 'basic', 'rare', 'MeleeStrike', 'Each strike makes the target take {2.5%|3.75%|5%} more damage from everyone, stacking up to 5 times, for 6 s.'),
   // ---- Priestess
@@ -102,13 +120,13 @@ export const kCardPool: readonly CardDef[] = [
   c('twin_bloom', 'Twin Bloom', 'Mage', 'active', 'rare', 'ArcaneBloom', 'Arcane Bloom strikes the same spot again 1.5 s later for {50%|75%|100%} of its damage.', ['lingering_bloom']),
   c('wide_bloom', 'Wide Bloom', 'Mage', 'active', 'common', 'ArcaneBloom', 'Arcane Bloom covers an area {15%|22.5%|30%} wider, but its cooldown is {0.5 s|0.75 s|1 s} longer.'),
   c('overcharged_momentum', 'Overcharged Momentum', 'Mage', 'passive', 'rare', 'ArcaneMomentum', 'Arcane Momentum can build up to {6|7|8} stacks (normally 5) and no longer resets when the target changes, only when Arcane Bloom is cast.'),
-  c('mana_surge', 'Mana Surge', 'Mage', 'passive', 'common', 'ArcaneMomentum', 'After Arcane Bloom, her next 3 shots come {20%|30%|40%} faster.'),
+  c('mana_surge', 'Mana Surge', 'Mage', 'passive', 'common', 'ArcaneMomentum', 'After Arcane Bloom, the Mage\'s next 3 shots come {20%|30%|40%} faster.'),
   c('glass_cannon', 'Glass Cannon', 'Mage', 'passive', 'epic', 'ArcaneMomentum', 'The Mage deals {20%|30%|40%} more damage but draws {1.75|2.1|2.5} times the enemy attention.'),
   c('piercing_bolt', 'Piercing Bolt', 'Mage', 'basic', 'common', 'RangedBolt', 'Arcane Shot also hits a second enemy behind the target for {30%|45%|60%} damage.', ['chain_lightning']),
   c('chain_lightning', 'Chain Lightning', 'Mage', 'basic', 'rare', 'RangedBolt', 'Every 4th Arcane Shot bounces to {1|2|3} more enemies for {25%|37.5%|50%} damage.', ['piercing_bolt']),
   // ---- Assassin
   c('coup_de_grace', 'Coup de Grace', 'Assassin', 'active', 'rare', 'Execute', 'Execute deals {1.5|1.75|2} times damage to an enemy under 30% health, and comes back at once if it kills.', ['blade_dance']),
-  c('shadowstep', 'Shadowstep', 'Assassin', 'active', 'common', 'Execute', 'Execute teleports the Assassin behind the target and generates no threat. It also cuts the threat she already has on every enemy by {10%|20%|30%}.'),
+  c('shadowstep', 'Shadowstep', 'Assassin', 'active', 'common', 'Execute', 'Execute teleports the Assassin behind the target and generates no threat. It also cuts the threat the Assassin already has on every enemy by {10%|20%|30%}.'),
   c('blade_dance', 'Blade Dance', 'Assassin', 'active', 'rare', 'Execute', 'Execute becomes three quick hits on the three weakest enemies, each dealing {60%|90%|120%} of the Assassin\'s damage (a normal Execute deals 300%).', ['coup_de_grace']),
   c('backstab', 'Backstab', 'Assassin', 'passive', 'common', 'Flanker', 'Flanker\'s bonus damage rises from +30% to +{45%|52.5%|60%}.'),
   c('opportunist', 'Opportunist', 'Assassin', 'passive', 'rare', 'Flanker', 'Flanker also applies to enemies that are stunned, slowed or casting, at {50%|75%|100%} of its normal bonus.'),
@@ -119,7 +137,7 @@ export const kCardPool: readonly CardDef[] = [
   c('chain_rush', 'Chain Rush', 'Barbarian', 'active', 'rare', 'Bloodrush', 'A Bloodrush kill cuts Bloodrush\'s remaining cooldown by {50%|75%|100%}, down to a minimum of 2 s.', ['rampage']),
   c('rampage', 'Rampage', 'Barbarian', 'active', 'rare', 'Bloodrush', 'Bloodrush lands as three quick hits on its target, each for {40%|60%|80%} of the usual hit.', ['chain_rush']),
   c('dragged_under', 'Dragged Under', 'Barbarian', 'active', 'common', 'Bloodrush', 'The enemy Bloodrush hits is held in place for {0.75 s|1.1 s|1.5 s}.'),
-  c('blood_price', 'Blood Price', 'Barbarian', 'passive', 'rare', 'PrimalFury', 'Primal Fury starts below {62%|69%|75%} health instead of 50%, but the Barbarian loses 1% of his health every second while it is on.', ['undying_fury']),
+  c('blood_price', 'Blood Price', 'Barbarian', 'passive', 'rare', 'PrimalFury', 'Primal Fury starts below {62%|69%|75%} health instead of 50%, but the Barbarian loses 1% of health every second while it is on.', ['undying_fury']),
   c('undying_fury', 'Undying Fury', 'Barbarian', 'passive', 'epic', 'PrimalFury', 'Below 25% health, Primal Fury is {1.5|1.75|2} times as strong. At Rank III the Barbarian also survives one fatal blow per floor at 1 health.', ['blood_price']),
   c('thick_skin', 'Thick Skin', 'Barbarian', 'passive', 'common', 'PrimalFury', 'Primal Fury also gives {10%|15%|20%} less damage taken.'),
   c('cleaving_swings', 'Cleaving Swings', 'Barbarian', 'basic', 'common', 'MeleeSwing', 'Swings also hit the enemy beside the target for {25%|37.5%|50%} damage.'),
@@ -132,7 +150,7 @@ export const kCardPool: readonly CardDef[] = [
   c('healing_wisp', 'Healing Wisp', 'Summoner', 'passive', 'rare', 'StandingSpirit', 'The standing spirit\'s pulses also hurt the closest enemy for {12.5%|19%|25%} of the heal.'),
   c('legion', 'Legion', 'Summoner', 'passive', 'epic', 'StandingSpirit', 'A second standing spirit follows the party. (One rank: it does not rank up.)'),
   c('piercing_spirit_bolt', 'Piercing Spirit Bolt', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Spirit Bolt also hits a second enemy for {30%|45%|60%} damage.'),
-  c('soul_siphon', 'Soul Siphon', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Enemies the Summoner or her spirits kill restore {2.5%|3.75%|5%} of her health.'),
+  c('soul_siphon', 'Soul Siphon', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Each enemy the Summoner or the spirits kill restores {2.5%|3.75%|5%} of the Summoner\'s health.'),
   // ---- Synergy
   c('pull_and_bloom', 'Pull and Bloom', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Enemies the Warrior has taunted take {12.5%|19%|25%} more damage from Arcane Bloom.', [], ['Warrior']),
   c('frozen_fury', 'Frozen Fury', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Arcane Bloom slows enemies the Warrior has taunted by {15%|22.5%|30%} for 3 s.', [], ['Warrior']),
@@ -248,6 +266,34 @@ export const kCardPool: readonly CardDef[] = [
   c('first_strike', 'First Strike', '*', 'party', 'common', '', 'For the first 3 s of each fight, heroes deal {10%|15%|20%} more damage.'),
   c('rally', 'Rally', '*', 'party', 'rare', '', 'The first time a hero falls in a fight, the others attack {10%|15%|20%} faster for the rest of it.'),
   c('warding_start', 'Warding Start', '*', 'party', 'rare', '', 'Every hero starts each fight with a shield worth {4%|6%|8%} of max health.'),
+  // ---- Stormcaller (advanced class, Dec 16)
+  c('st_long_arc', 'Long Arc', 'Stormcaller', 'active', 'common', 'ArcLightning', 'Arc Lightning jumps {1|1|2} more times and each jump reaches 1 hex farther.'),
+  c('st_clean_current', 'Clean Current', 'Stormcaller', 'active', 'rare', 'ArcLightning', 'Each jump deals {80%|85%|90%} of the hit before it instead of 75%.'),
+  c('st_thunderclap', 'Thunderclap', 'Stormcaller', 'active', 'rare', 'ArcLightning', 'The last enemy Arc Lightning hits is held in place for {0.5 s|0.75 s|1 s}.'),
+  c('st_deep_shock', 'Deep Shock', 'Stormcaller', 'passive', 'common', 'Shock', 'Shocked enemies take {12.5%|14%|15%} more damage instead of 10%.'),
+  c('st_live_wire', 'Live Wire', 'Stormcaller', 'passive', 'rare', 'Shock', 'When a Shocked enemy dies, the nearest enemy within 2 hexes is Shocked and takes {30%|45%|60%} damage.'),
+  c('st_storm_front', 'Storm Front', 'Stormcaller', 'passive', 'epic', 'Shock', 'While 3 or more enemies are Shocked, Arc Lightning comes back {15%|22.5%|30%} faster.'),
+  // ---- Sharpshooter
+  c('sh_steady_breath', 'Steady Breath', 'Sharpshooter', 'active', 'common', 'AimedShot', 'Aimed Shot takes {0.2 s|0.3 s|0.4 s} less time to aim.'),
+  c('sh_heartseeker', 'Heartseeker', 'Sharpshooter', 'active', 'rare', 'AimedShot', 'Aimed Shot is always a critical hit with {10%|20%|30%} extra crit damage.'),
+  c('sh_second_arrow', 'Second Arrow', 'Sharpshooter', 'active', 'rare', 'AimedShot', 'If Aimed Shot kills, it comes back {3 s|4 s|5 s} sooner.'),
+  c('sh_silencing_shot', 'Silencing Shot', 'Sharpshooter', 'active', 'epic', 'AimedShot', 'Aimed Shot stops the target\'s cast and its abilities for {1 s|1.5 s|2 s}.'),
+  c('sh_farther_still', 'Farther Still', 'Sharpshooter', 'passive', 'common', 'LongSight', 'Long Sight gives {10%|11%|12%} per hex instead of 8%.'),
+  c('sh_high_ground', 'High Ground', 'Sharpshooter', 'passive', 'rare', 'LongSight', 'The first Arrow Shot at each new target deals {30%|45%|60%} more.'),
+  // ---- Trapper (provisional class)
+  c('tr_iron_jaws', 'Iron Jaws', 'Trapper', 'active', 'common', 'SnareTrap', 'Snare Trap holds for {0.5 s|0.75 s|1 s} longer.'),
+  c('tr_barbed', 'Barbed', 'Trapper', 'active', 'common', 'SnareTrap', 'A trapped enemy bleeds for {10%|15%|20%} damage each second for 4 s.'),
+  c('tr_trap_line', 'Trap Line', 'Trapper', 'active', 'rare', 'SnareTrap', 'Up to {3|3|4} traps lie at once and Snare Trap comes back {1 s|1.5 s|1.5 s} sooner.'),
+  c('tr_bait', 'Bait', 'Trapper', 'active', 'rare', 'SnareTrap', 'Enemies within 2 hexes of a trap walk toward it for {1 s|1.5 s|2 s} after it is set.'),
+  c('tr_no_way_out', 'No Way Out', 'Trapper', 'passive', 'rare', 'Cornered', 'Cornered gives {30%|35%|40%} instead of 25%.'),
+  c('tr_spring_loaded', 'Spring-Loaded', 'Trapper', 'passive', 'epic', 'Cornered', 'When a trap is sprung, the Trapper\'s next {2|3|4} Arrow Shots are critical hits.'),
+  // ---- Duelist
+  c('du_called_out', 'Called Out', 'Duelist', 'active', 'common', 'Challenge', 'Challenge\'s effects last {1 s|1.5 s|2 s} longer.'),
+  c('du_disarm', 'Disarm', 'Duelist', 'active', 'rare', 'Challenge', 'The challenged enemy deals {30%|35%|40%} less damage instead of 25%.'),
+  c('du_to_the_last', 'To the Last', 'Duelist', 'active', 'rare', 'Challenge', 'Challenge deals {25%|37.5%|50%} more to an enemy above 60% health.'),
+  c('du_quick_wrist', 'Quick Wrist', 'Duelist', 'passive', 'common', 'Parry', 'Parry is ready every {3.5 s|3.25 s|3 s} instead of every 4 s.'),
+  c('du_counter', 'Counter', 'Duelist', 'passive', 'rare', 'Parry', 'When Parry cuts a hit, the attacker takes {40%|60%|80%} damage at once.'),
+  c('du_unbroken', 'Unbroken', 'Duelist', 'passive', 'epic', 'Parry', 'While Challenge\'s effects last, each Parry heals the Duelist for {3%|4.5%|6%} of max health.'),
 ];
 
 const byId = new Map<string, CardDef>(kCardPool.map((d) => [d.id, d]));
@@ -322,6 +368,8 @@ export class CardDeck {
   heroActives = new Map<string, string>();
   /** Hero id -> the basic attack that hero has now, for heroes whose advanced class brought its own (the Summoner). */
   heroAttacks = new Map<string, string>();
+  /** Promoted heroes: hero id -> its advanced class. The class's Essences are offered to, and used by, the heroes promoted to it. */
+  heroClasses = new Map<string, string>();
 
   reset(): void { this.taken.clear(); this.ranks.clear(); this.pending = 0; this.offer = []; this.offerKind = 'new'; }
   rankOf(id: string): number { return this.ranks.get(id) ?? kMaxRank; }
@@ -330,7 +378,7 @@ export class CardDeck {
   /** Owned essences that can still rank up for this party (the owner is in the party, or it is a party essence). */
   rankCandidates(party: readonly string[]): string[] {
     const out: string[] = [];
-    for (const [owner, ids] of this.taken) if (ownerInParty(owner, party)) for (const id of ids) if (cardRanked(id) && !cardRetired(id) && this.rankOf(id) < kMaxRank) out.push(id);
+    for (const [owner, ids] of this.taken) if (this.ownerPresent(owner, party)) for (const id of ids) if (cardRanked(id) && !cardRetired(id) && this.rankOf(id) < kMaxRank) out.push(id);
     return out;
   }
   /** Rolls a rank-up offer of up to `n` distinct owned essences (equal weights). */
@@ -343,7 +391,24 @@ export class CardDeck {
   has(owner: string, id: string): boolean { return (this.taken.get(owner) ?? []).includes(id); }
   ownedBy(owner: string): readonly string[] { return this.taken.get(owner) ?? []; }
   /** Everything a hero uses: its own Essences plus its basic class's (a class Essence is shared by every character of that class). */
-  ownedFor(hero: string): readonly string[] { const cls = characterClass(hero); return cls === '' || cls === hero ? this.ownedBy(hero) : [...this.ownedBy(hero), ...this.ownedBy(cls)]; }
+  ownedFor(hero: string): readonly string[] {
+    const cls = characterClass(hero);
+    if (cls === '' || cls === hero) return this.ownedBy(hero);
+    const adv = this.heroClasses.get(hero);
+    return [...this.ownedBy(hero), ...this.ownedBy(cls), ...(adv ? this.ownedBy(adv) : [])];
+  }
+  /** The party heroes promoted to the advanced class `cls`. */
+  promotedTo(cls: string, party: readonly string[]): string[] { return party.filter((p) => this.heroClasses.get(p) === cls); }
+  /** ownerInParty, plus an advanced class a party hero was promoted to. */
+  ownerPresent(owner: string, party: readonly string[]): boolean { return ownerInParty(owner, party) || this.promotedTo(owner, party).length > 0; }
+  /** An advanced class's Essence for the roster heroes promoted to it: the class's active and passive Essences, and its basic attack
+   *  Essences only for a hero who took that attack (the Summoner). The older classes' synergy Essences name the older heroes and stay out. */
+  private advancedOffer(d: CardDef, party: readonly string[]): boolean {
+    const holders = this.promotedTo(d.owner, party);
+    if (holders.length === 0) return false;
+    if (d.kind === 'basic') return holders.some((p) => this.heroAttacks.get(p) === d.skill);
+    return d.kind === 'active' || d.kind === 'passive';
+  }
   ranksFor(hero: string): Map<string, number> { return new Map(this.ownedFor(hero).map((id) => [id, this.rankOf(id)] as [string, number])); }
   all(): string[] { const out: string[] = []; for (const v of this.taken.values()) out.push(...v); return out; }
   count(): number { return this.all().length; }
@@ -363,7 +428,12 @@ export class CardDeck {
 
   /** Whether a card may be offered now for this party. */
   eligible(d: CardDef, party: readonly string[]): boolean {
-    if (!ownerInParty(d.owner, party) || cardRetired(d.id)) return false;
+    if (cardRetired(d.id)) return false;
+    if (kAdvancedOwners.has(d.owner) && !party.includes(d.owner)) {   // a roster party: the Essence belongs to the heroes promoted to that class
+      if (!this.advancedOffer(d, party)) return false;
+      return this.freeToTake(d);
+    }
+    if (!ownerInParty(d.owner, party)) return false;
     if (d.needs.some((n) => !ownerInParty(n, party))) return false;
     if (kActiveSkills.has(`${d.owner}|${d.skill}`) && !this.classHasActive(d.owner, d.skill, party)) return false;   // its active was replaced by promotion
     if (kBasicSkills.has(`${d.owner}|${d.skill}`) && !this.classHasAttack(d.owner, d.skill, party)) return false;   // its basic attack was replaced (the Summoner)
@@ -371,6 +441,10 @@ export class CardDeck {
     if (ownerAttack !== undefined && !this.classHasAttack(d.owner, ownerAttack, party)) return false;
     const partnerActive = kPartnerActive[d.id];
     if (partnerActive !== undefined && !d.needs.some((n) => this.classHasSkill(n, partnerActive, party))) return false;
+    return this.freeToTake(d);
+  }
+  /** Not owned, not locked, no rival owned, and one Epic per hero. */
+  private freeToTake(d: CardDef): boolean {
     if (this.has(d.owner, d.id) || this.locked.has(d.id)) return false;
     const mine = this.ownedBy(d.owner);
     if (d.vs.some((v) => mine.includes(v))) return false;
