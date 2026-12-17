@@ -21,9 +21,7 @@ describe('combat: data readers', () => {
     CHECK(Enemy('Brute').Taunts);
     CHECK(Enemy('Shaman').PreferredDistMax < 0);
     const taunt = data.findAbility('Taunt');
-    CHECK(taunt && taunt.EffectIds.join('|') === 'Taunt_3|Taunt_1|Taunt_2');   // director Nov 20: threat to highest +1, then the forced attack
-    const e = data.findEffect('Taunt_1');
-    CHECK(e && e.Type === 'AddThreat' && e.TargetSelector === 'AllEnemies');
+    CHECK(taunt && taunt.EffectIds.join('|') === 'Taunt_3|Taunt_2');   // the forced attack, then the damage reduction
   });
 });
 
@@ -139,31 +137,7 @@ describe('combat: heal pipeline', () => {
   });
 });
 
-describe('combat: threat', () => {
-  it('ThreatIsDamageTimesThreatStatTimesClassMultiplier', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const b = s.addPartyUnit('Barbarian');
-    const g = s.addEnemy('Grunt', 1);
-    const dw = s.dealDamage(w, g, 1.0, DamageTag.Auto);
-    const db = s.dealDamage(b, g, 1.0, DamageTag.Auto);
-    NEAR(s.threatOn(g, w), dw * Cls('Warrior').BaseThreat * Cls('Warrior').ThreatMultiplier, 1e-9);
-    NEAR(s.threatOn(g, b), db * Cls('Barbarian').BaseThreat * Cls('Barbarian').ThreatMultiplier, 1e-9);
-    CHECK(Cls('Barbarian').ThreatMultiplier === Cls('Mage').ThreatMultiplier);   // director Dec 8: every class even, targeting is by distance
-  });
-  it('HealingAddsQuarterOfEffectiveHealToEveryEnemy', () => {
-    const s = new CombatSim(data, 1);
-    const p = s.addPartyUnit('Priest');
-    const w = s.addPartyUnit('Warrior');
-    const g1 = s.addEnemy('Grunt', 1);
-    const g2 = s.addEnemy('Grunt', 1);
-    s.mutableUnit(w)!.hp = s.maxHp(s.getUnit(w)!) - 6;
-    const eff = s.applyHeal(p, w, kHealBase);
-    NEAR(eff, 6, 1e-9);
-    NEAR(s.threatOn(g1, p), eff * s.config().healThreatFactor, 1e-9);
-    NEAR(s.threatOn(g2, p), eff * s.config().healThreatFactor, 1e-9);
-    NEAR(s.config().healThreatFactor, 0.25, 1e-12);
-  });
+describe('combat: targeting', () => {
   it('EnemyAttacksTheNearestPartyUnitAndATankPullsNoHarder', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
@@ -186,20 +160,6 @@ describe('combat: threat', () => {
     s.step();
     CHECK(s.getUnit(g)!.target === w, 'clearly nearer than the Mage by more than the retarget margin');
   });
-  it('TankTargetsEnemyItHasLowestThreatOn', () => {
-    const s = new CombatSim(data, 1);
-    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
-    const w = s.addPartyUnit('Warrior');
-    const g1 = s.addEnemy('Grunt', 1);
-    const g2 = s.addEnemy('Grunt', 1);
-    s.dealDamage(w, g1, 1.0, DamageTag.Auto);
-    s.startFight();
-    s.step();
-    CHECK(s.getUnit(w)!.target === g2);
-    s.dealDamage(w, g2, 5.0, DamageTag.Auto);
-    s.step();
-    CHECK(s.getUnit(w)!.target === g1);
-  });
   it('PartyDefaultTargetIsClosestEnemy', () => {
     const s = new CombatSim(data, 1);
     const m = s.addPartyUnit('Mage');
@@ -211,26 +171,6 @@ describe('combat: threat', () => {
     s.startFight();
     s.step();
     CHECK(s.getUnit(m)!.target === near);
-  });
-  it('SummonThreatIsHalfShareToOwner', () => {
-    const s = new CombatSim(data, 1);
-    const su = s.addPartyUnit('Summoner');
-    const g = s.addEnemy('Grunt', 1);
-    Place(s, su, 0, 0);
-    Place(s, g, 100, 0);
-    s.startFight();
-    let weapon = kNoUnit;
-    for (const u of s.getUnits()) if (u.summon && u.weapon) weapon = u.id;
-    CHECK(weapon !== kNoUnit);
-    const full = s.dealDamage(weapon, g, 1.0, DamageTag.Summon);
-    NEAR(s.threatOn(g, su), full * Cls('Summoner').BaseThreat * Cls('Summoner').ThreatMultiplier, 1e-9);
-    const before = s.threatOn(g, su);
-    CHECK(s.forceCastAbility(su));
-    let spirit = kNoUnit;
-    for (const u of s.getUnits()) if (u.summon && u.greater) spirit = u.id;
-    CHECK(spirit !== kNoUnit);
-    const d = s.dealDamage(spirit, g, 1.0, DamageTag.Summon);
-    NEAR(s.threatOn(g, su) - before, d * Cls('Summoner').BaseThreat * Cls('Summoner').ThreatMultiplier * s.config().summonThreatShare, 1e-9);
   });
 });
 
@@ -520,30 +460,14 @@ describe('combat: lifecycle', () => {
     CHECK(r.enemiesKilled === 3);
     CHECK(r.logText.includes('Reinforcement wave'));
   });
-  it('ReinforcementsJoinTheSameThreatTables', () => {
-    const s = new CombatSim(data, 1);
-    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
-    const w = s.addPartyUnit('Warrior');
-    const g = s.addEnemy('Grunt', 1);
-    s.scheduleWave(1, ['Grunt'], 1);
-    s.startFight();
-    StepTicks(s, 31);
-    let late = kNoUnit;
-    for (const u of s.getUnits()) if (u.enemy && u.id !== g) late = u.id;
-    CHECK(late !== kNoUnit);
-    s.dealDamage(w, g, 1.0, DamageTag.Auto);
-    s.step();
-    CHECK(s.getUnit(w)!.target === late);
-  });
 });
 
 describe('combat: review fixes (G2 round 2)', () => {
   it('EffectDraftValuesLiveInDataNotCpp', () => {
-    for (const n of ['Taunt_1', 'Taunt_2', 'GroupHeal_1', 'Execute_1', 'Rage_1', 'Rage_2', 'SummonSpirit_1', 'Fireball_1']) {
+    for (const n of ['Taunt_2', 'GroupHeal_1', 'Execute_1', 'Rage_1', 'Rage_2', 'SummonSpirit_1', 'Fireball_1']) {
       const e = data.findEffect(n);
       CHECK(e && e.Value >= 0, n);
     }
-    NEAR(EffectValue('Taunt_1'), 5, 1e-9);   // highest threat +5 (playtest tuning Nov 30; was +1)
     NEAR(EffectValue('Taunt_2'), 0.3, 1e-6);
     NEAR(EffectDuration('Taunt_2'), 4, 1e-9);
     NEAR(EffectValue('Rage_1'), 0.3, 1e-6);   // director Nov 21: +30% attack speed
@@ -580,7 +504,7 @@ describe('combat: review fixes (G2 round 2)', () => {
     CHECK(u.damageTaken > 0 && u.damageDone > 0 && u.kills === 1);
     s.prepareNextFight();
     CHECK(u.damageTaken === 0 && u.damageDone === 0 && u.kills === 0);
-    CHECK(u.healDone === 0 && u.threatGenerated === 0 && u.damageFrom.length === 0);
+    CHECK(u.healDone === 0 && u.damageFrom.length === 0);
     const a = s.addEnemy('Archer', 1);
     s.startFight();
     s.mutableUnit(w)!.hp = 0.5;
@@ -646,24 +570,6 @@ describe('combat: review fixes (G2 round 2)', () => {
     NEAR(s.getUnit(p)!.x, x0, 1e-6);
     NEAR(s.getUnit(p)!.y, y0, 1e-6);
   });
-  it('LifestealHealsDoNotRaiseHealingThreat', () => {
-    const s = new CombatSim(data, 1);
-    const b = s.addPartyUnit('Barbarian');
-    const g = s.addEnemy('Grunt', 1);
-    s.mutableUnit(b)!.hp = 10;
-    s.mutableUnit(b)!.lifesteal = 0.5;
-    s.mutableUnit(b)!.rageLifestealLeft = 5;
-    let heals = 0;
-    s.getBus().subscribe('HealApplied', () => { ++heals; });
-    const dealt = s.dealDamage(b, g, 1.0, DamageTag.Auto);
-    CHECK(heals === 1);
-    CHECK(s.getUnit(b)!.hp > 10);
-    NEAR(s.threatOn(g, b), dealt * s.getUnit(b)!.stats.get(StatId.Threat) * s.getUnit(b)!.threatMult, 1e-9);
-    const before = s.threatOn(g, b);
-    const eff = s.applyHeal(b, b, 1.0);
-    CHECK(eff > 0);
-    NEAR(s.threatOn(g, b) - before, eff * s.config().healThreatFactor, 1e-9);
-  });
   it('UnknownEnemyInAWaveIsWarnedAndWavesKeepTheirOwnFloor', () => {
     const s = new CombatSim(data, 1);
     s.addPartyUnit('Warrior');
@@ -678,7 +584,7 @@ describe('combat: review fixes (G2 round 2)', () => {
     CHECK(late !== undefined);
     if (late) NEAR(s.maxHp(late), Enemy('Grunt').BaseStats.HP * Math.pow(s.config().floorScaling, 4), 1e-6);
   });
-  it('BoxedInWarriorAttacksAnyEnemyInReachAndTheFightEnds', () => {
+  it('BoxedInWarriorStillFightsAndTheFightEnds', () => {
     const orders = [['Brute', 'Brute', 'Shaman', 'Shaman'], ['Shaman', 'Shaman', 'Brute', 'Brute'], ['Brute', 'Shaman', 'Brute', 'Shaman']];
     for (const enemies of orders) {
       for (const seed of [1, 2, 3]) {
@@ -692,23 +598,20 @@ describe('combat: review fixes (G2 round 2)', () => {
         CHECK(s.getUnit(w)!.damageDone > 0);
       }
     }
+  });
+  it('FrontlineHeroWithItsTargetOutOfReachHitsAnEnemyInReach', () => {
     const s = new CombatSim(data, 1);
-    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
     const w = s.addPartyUnit('Warrior');
     const far = s.addEnemy('Grunt', 1);
     const near = s.addEnemy('Grunt', 1);
-    Freeze(s, w);
-    Freeze(s, far);
-    Freeze(s, near);
-    Place(s, w, 0, 0);
-    Place(s, near, 100, 0);
-    Place(s, far, 1000, 0);
+    Freeze(s, w); Freeze(s, far); Freeze(s, near);
+    Place(s, w, 0, 0); Place(s, near, 100, 0); Place(s, far, 1000, 0);
+    s.mutableUnit(far)!.stats.setBase(StatId.Health, 100000); s.mutableUnit(far)!.hp = 100000;
+    s.mutableUnit(w)!.targetTypes = ['Strongest'];   // its preference is the far one
     s.startFight();
-    s.dealDamage(w, near, 1.0, DamageTag.Auto);
     StepTicks(s, 60);
     CHECK(s.getUnit(w)!.target === far);
     CHECK(s.getUnit(near)!.hp < s.maxHp(s.getUnit(near)!) - 1e-9 || !s.getUnit(near)!.alive);
-    CHECK(s.threatOn(near, w) > 0);
   });
 });
 

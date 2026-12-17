@@ -1,7 +1,7 @@
 // Roguelite cards (branch roguelite-cards): the pool, the deck rules, every card in a real fight, the behaviours that are easy to get wrong,
 // and the run flow that earns and saves picks.
 import { describe, expect, it } from 'vitest';
-import { CARD_NUM, CardDeck, cardDef, cardText, fillPronouns, kCardPool } from './cards';
+import { CARD_NUM, CardDeck, cardDef, cardRanked, cardText, fillPronouns, kCardPool } from './cards';
 import { CombatSim, defaultCombatConfig, FightState, type CombatConfig } from './combatSim';
 import { Dummy, data, StepSeconds } from './combatTestKit';
 import { StatId } from './statResolver';
@@ -200,12 +200,12 @@ describe('what the cards do', () => {
     };
     expect(run(['lingering_bloom'])).toBe(1);
   });
-  it('Coup de Grace doubles Execute on a nearly dead enemy and brings Execute back when it kills', () => {
+  it('Coup de Grace doubles Execute on an enemy under half health and brings Execute back when it kills', () => {
     const { sim, ids } = makeSim(['Assassin'], []);
     const t = Dummy(sim, 'Grunt', 40, 0, 100);
     const a = sim.mutableUnit(ids.Assassin)!;
     a.x = 0; a.y = 0; a.moveSpeed = 0;
-    sim.mutableUnit(t)!.hp = 20;
+    sim.mutableUnit(t)!.hp = 45;   // under the 50% line (Dec 17: was 30%)
     sim.setCards(ids.Assassin, ['coup_de_grace']);
     a.abilityTimer = 0;
     sim.forceCastAbility(ids.Assassin, 'Execute');
@@ -340,19 +340,17 @@ describe('essence text and Shadowstep', () => {
     expect(cardText('shield_bash', 1, 2)).toContain('0.5 s → 0.75 s');
     for (const d of kCardPool) expect(cardText(d.id), d.id).not.toMatch(/[{}]/);
   });
-  it('Shadowstep: Execute makes no threat and cuts existing threat by 10% / 20% / 30% by rank', () => {
-    for (const rank of [1, 2, 3]) {
-      const { sim, ids } = makeSim(['Assassin'], []);
-      const t = Dummy(sim, 'Grunt', 40, 0, 100000);
-      const a = sim.mutableUnit(ids.Assassin)!;
-      a.x = 0; a.y = 0; a.moveSpeed = 0;
-      sim.setCards(ids.Assassin, ['shadowstep'], new Map([['shadowstep', rank]]));
-      const e = sim.mutableUnit(t)!;
-      e.threat[ids.Assassin] = 100;
-      a.abilityTimer = 0;
-      sim.forceCastAbility(ids.Assassin, 'Execute');
-      expect(e.threat[ids.Assassin]).toBeCloseTo(100 * (1 - 0.1 * rank), 6);   // the strike itself added none
-    }
+  it('Unseen Strike: Execute puts the Assassin behind its target; one rank', () => {
+    const { sim, ids } = makeSim(['Assassin'], []);
+    const t = Dummy(sim, 'Grunt', 40, 0, 100000);
+    const a = sim.mutableUnit(ids.Assassin)!;
+    a.x = 0; a.y = 0; a.moveSpeed = 0;
+    sim.setCards(ids.Assassin, ['shadowstep']);
+    a.abilityTimer = 0;
+    sim.forceCastAbility(ids.Assassin, 'Execute');
+    expect(a.x).toBeGreaterThan(sim.getUnit(t)!.x);   // it started on the other side
+    expect(cardRanked('shadowstep')).toBe(false);
+    expect(cardDef('shadowstep')!.name).toBe('Unseen Strike');
   });
 });
 
@@ -376,5 +374,118 @@ describe('Essence pronouns follow the hidden Gender tag', () => {
   it('capitals, every form', () => {
     expect(fillPronouns('{He} saw {him}; {his} and {hers}, {himself}.', { self: 'ftr_02' })).toBe('She saw her; her and hers, herself.');
     expect(fillPronouns('{He} saw {him}; {his} and {hers}, {himself}.', { self: 'ftr_01' })).toBe('He saw him; his and his, himself.');
+  });
+});
+
+describe('older Essences with new rules (Dec 17)', () => {
+  const hex = (): CombatConfig => { const c = runConfig(); c.hexMovement = true; return c; };
+  it('Ghost: enemies leave the hidden Assassin and return to it when the hide ends', () => {
+    const sim = new CombatSim(data, 7, hex());
+    const a = sim.addPartyUnit('Assassin'), m = sim.addPartyUnit('Mage');
+    sim.startFight();
+    const e = Dummy(sim, 'Grunt', 300, 0), weak = Dummy(sim, 'Grunt', 600, 0, 1);
+    for (const id of [a, m]) { const u = sim.mutableUnit(id)!; u.moveSpeed = 0; u.stats.setBase(StatId.Damage, 0); u.abilityTimer = -1e9; }
+    sim.setCards(a, ['ghost'], new Map([['ghost', 3]]));
+    sim.mutableUnit(e)!.target = a;
+    sim.step();
+    expect(sim.getUnit(e)!.target).toBe(a);
+    sim.mutableUnit(a)!.stats.setBase(StatId.Damage, 1000);
+    sim.dealDamage(a, weak, 1, 0);
+    sim.mutableUnit(a)!.stats.setBase(StatId.Damage, 0);
+    expect(sim.getUnit(weak)!.alive).toBe(false);
+    expect(sim.getUnit(a)!.hideLeft).toBeCloseTo(CARD_NUM.ghostSeconds, 6);
+    StepSeconds(sim, 1);
+    expect(sim.getUnit(e)!.target).toBe(m);   // hidden: the enemy turned to the Mage
+    StepSeconds(sim, 1.2);
+    expect(sim.getUnit(a)!.hideLeft).toBe(0);
+    expect(sim.getUnit(e)!.target).toBe(a);   // and came back
+  });
+  it('Glass Cannon: the Mage takes 30% more damage at every rank', () => {
+    const taken = (card: boolean, rank: number): number => {
+      const { sim, ids } = makeSim(['Mage'], []);
+      const g = Dummy(sim, 'Grunt', 100, 0);
+      sim.mutableUnit(g)!.stats.setBase(StatId.Damage, 10);
+      if (card) sim.setCards(ids.Mage, ['glass_cannon'], new Map([['glass_cannon', rank]]));
+      else sim.setCards(ids.Mage, []);
+      const before = sim.getUnit(ids.Mage)!.hp;
+      sim.dealDamage(g, ids.Mage, 1, 0);
+      return before - sim.getUnit(ids.Mage)!.hp;
+    };
+    const base = taken(false, 1);
+    expect(base).toBeGreaterThan(0);
+    for (const rank of [1, 2, 3]) expect(taken(true, rank) / base).toBeCloseTo(1 + CARD_NUM.glassTaken, 6);
+    expect(cardText('glass_cannon', 2)).toBe('The Mage deals 30% more damage but takes 30% more damage.');
+  });
+  it('Twin Greaters: the second spirit cannot be targeted and heals for its share of strength', () => {
+    for (const rank of [1, 3]) {
+      const { sim, ids } = makeSim(['Summoner', 'Warrior'], []);
+      Dummy(sim, 'Grunt', 2000, 0);
+      const w = sim.mutableUnit(ids.Warrior)!;
+      w.stats.setBase(StatId.Health, 1e6); w.hp = 1000; w.moveSpeed = 0; w.stats.setBase(StatId.Damage, 0);
+      sim.setCards(ids.Summoner, ['twin_greaters'], new Map([['twin_greaters', rank]]));
+      const heals: number[] = [];
+      sim.getBus().subscribe('HealApplied', (ev) => { if (ev.source === ids.Summoner) heals.push(ev.effectiveAmount); });
+      expect(sim.forceCastAbility(ids.Summoner, 'GreaterSpirit')).toBe(true);
+      const greaters = sim.getUnits().filter((u) => u.summon && u.greater && u.alive);
+      expect(greaters.length).toBe(2);
+      const share = CARD_NUM.twinPower * [0.5, 0.75, 1][rank - 1];
+      expect(greaters.map((u) => u.noTarget)).toEqual([false, true]);
+      expect(greaters[1].spiritPower).toBeCloseTo(share, 6);
+      StepSeconds(sim, 6);
+      const full = Math.max(...heals);   // the first Greater Spirit; the standard spirit heals a third of that
+      expect(heals.some((h) => Math.abs(h / full - share) < 1e-3), `rank ${rank}`).toBe(true);
+    }
+  });
+  it('Chain Rush: the enemy a Bloodrush hit dying within 3 s, by anyone, cuts the cooldown; later it does not', () => {
+    for (const late of [false, true]) {
+      const { sim, ids } = makeSim(['Barbarian', 'Mage'], []);
+      const g = Dummy(sim, 'Grunt', 100, 0, 5000);
+      const b = sim.mutableUnit(ids.Barbarian)!;
+      b.x = 0; b.y = 0;
+      sim.mutableUnit(ids.Mage)!.moveSpeed = 0;
+      sim.setCards(ids.Barbarian, ['chain_rush'], new Map([['chain_rush', 3]]));
+      b.abilityTimer = 0;
+      expect(sim.forceCastAbility(ids.Barbarian, 'Bloodrush')).toBe(true);
+      for (let i = 0; i < 200 && sim.getUnit(g)!.rushMarkBy !== ids.Barbarian; ++i) sim.step();
+      expect(sim.getUnit(g)!.rushMarkBy).toBe(ids.Barbarian);
+      expect(sim.getUnit(g)!.alive).toBe(true);
+      b.stats.setBase(StatId.Damage, 0); b.abilityTimer = 0;
+      if (late) { sim.mutableUnit(ids.Mage)!.stats.setBase(StatId.Damage, 0); StepSeconds(sim, CARD_NUM.chainRushWindow + 0.2); b.abilityTimer = 0; }
+      sim.mutableUnit(ids.Mage)!.stats.setBase(StatId.Damage, 1e6);
+      sim.dealDamage(ids.Mage, g, 1, 0);
+      expect(sim.getUnit(g)!.alive).toBe(false);
+      const cd = data.findAbility('Bloodrush')!.Cooldown;
+      if (late) expect(b.abilityTimer).toBe(0);
+      else expect(b.abilityTimer).toBeCloseTo(cd - CARD_NUM.chainRushLeft, 6);   // Rank III: all of it, down to the 2 s floor
+    }
+  });
+  it('Spirit Burst: Greater Spirit bursts when it is called', () => {
+    const { sim, ids } = makeSim(['Summoner'], []);
+    const su = sim.mutableUnit(ids.Summoner)!;
+    const g = Dummy(sim, 'Grunt', su.x + 150, su.y + 120, 100000);
+    sim.setCards(ids.Summoner, ['spirit_burst'], new Map([['spirit_burst', 3]]));
+    expect(sim.forceCastAbility(ids.Summoner, 'GreaterSpirit')).toBe(true);
+    expect(sim.getUnit(g)!.hp).toBeLessThan(100000);
+    const plain = makeSim(['Summoner'], []);
+    const g2 = Dummy(plain.sim, 'Grunt', plain.sim.getUnit(plain.ids.Summoner)!.x + 150, plain.sim.getUnit(plain.ids.Summoner)!.y + 120, 100000);
+    plain.sim.setCards(plain.ids.Summoner, []);
+    plain.sim.forceCastAbility(plain.ids.Summoner, 'GreaterSpirit');
+    expect(plain.sim.getUnit(g2)!.hp).toBe(100000);   // without the Essence the call hurts nobody
+  });
+  it('Soul Siphon: a kill heals the most hurt hero, not the Summoner', () => {
+    const { sim, ids } = makeSim(['Summoner', 'Mage'], []);
+    const weak = Dummy(sim, 'Grunt', 600, 0, 1);
+    const m = sim.mutableUnit(ids.Mage)!, su = sim.mutableUnit(ids.Summoner)!;
+    m.hp = sim.maxHp(m) * 0.5; su.hp = sim.maxHp(su) * 0.9;
+    sim.setCards(ids.Summoner, ['soul_siphon'], new Map([['soul_siphon', 3]]));
+    su.stats.setBase(StatId.Damage, 1000);
+    sim.dealDamage(ids.Summoner, weak, 1, 0);
+    expect(sim.getUnit(weak)!.alive).toBe(false);
+    expect(m.hp).toBeCloseTo(sim.maxHp(m) * (0.5 + CARD_NUM.siphonFraction), 6);
+    expect(su.hp).toBeCloseTo(sim.maxHp(su) * 0.9, 6);
+  });
+  it('no Essence text mentions threat or enemy attention', () => {
+    for (const d of kCardPool) for (const rank of [1, 2, 3]) expect(cardText(d.id, rank), d.id).not.toMatch(/threat|attention|aggro/i);
+    expect(cardText('bulwark_stance', 3)).toBe('While above 70% health the Warrior takes 10% less damage.');
   });
 });

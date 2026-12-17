@@ -51,8 +51,6 @@ describe('units: Assassin data and base stats', () => {
     NEAR(u.stats.get(StatId.Damage), c.BaseStats.Damage, 1e-9);
     NEAR(u.stats.get(StatId.AttackSpeed), c.BaseStats.AttackPerSec, 1e-9);
     NEAR(u.stats.get(StatId.DefensePercent), c.BaseStats.DefensePct, 1e-9);
-    NEAR(u.stats.get(StatId.Threat), c.BaseThreat, 1e-9);
-    NEAR(u.threatMult, c.ThreatMultiplier, 1e-9);
     NEAR(u.stats.get(StatId.Range), c.AttackRange, 1e-9);
     NEAR(u.moveSpeed, c.MoveSpeed, 1e-9);
     NEAR(u.stats.get(StatId.CritChance), 0, 1e-12);
@@ -75,7 +73,7 @@ describe('units: Assassin data and base stats', () => {
     const c = Cls('Assassin');
     for (const st of ['Damage', 'AttackSpeed', 'Health', 'DefensePct', 'HealthRegen', 'CooldownReduction', 'CritChance', 'CritFactor',
       'Lifesteal', 'RapidFireChance', 'RapidFireDuration']) CHECK(c.AllowedStats.includes(st), st);
-    for (const st of ['Threat', 'Range', 'HealPower', 'Fortitude', 'Thorns', 'DeathDefy', 'RendArmorChance']) CHECK(!c.AllowedStats.includes(st), st);
+    for (const st of ['Range', 'HealPower', 'Fortitude', 'Thorns', 'DeathDefy', 'RendArmorChance']) CHECK(!c.AllowedStats.includes(st), st);
     CHECK(c.AllowedTriggerModes.length === 4);
     CHECK(c.AllowedTargetTypes.length === 5);
   });
@@ -136,14 +134,6 @@ describe('units: Assassin auto attack', () => {
     Place(s, e, 120, 0);
     StepSeconds(s, 1.5);
     CHECK(hits >= 1);
-  });
-  it('AutoAttackBuildsThreatAtPlainRate', () => {
-    const d = new Duel('Grunt');
-    StepSeconds(d.sim, 3);
-    const e = d.E();
-    const dmg = e.damageFrom.length > d.a ? e.damageFrom[d.a] : 0;
-    CHECK(dmg > 0);
-    NEAR(d.sim.threatOn(d.e, d.a), dmg, 1e-9);
   });
 });
 
@@ -228,11 +218,6 @@ describe('units: Assassin Execute', () => {
     d.sim.getBus().subscribe('DamageDealt', (ev) => { if (ev.source === d.a) dealt = ev.amount; });
     d.sim.forceCastAbility(d.a);
     NEAR(dealt, 5, 1e-9);
-  });
-  it('ExecuteAddsThreatForTheAbilityDamage', () => {
-    const d = new Duel('Grunt');
-    CHECK(d.sim.forceCastAbility(d.a));
-    NEAR(d.sim.threatOn(d.e, d.a), executeScale() * Cls('Assassin').BaseStats.Damage, 1e-9);
   });
   it('ExecuteCastsOnCooldownEveryEightSeconds', () => {
     const d = new Duel('Grunt');
@@ -371,13 +356,6 @@ describe('units: Assassin crit and lifesteal', () => {
     d.sim.forceCastAbility(d.a);
     NEAR(d.A().hp, 10 + executeScale() * Cls('Assassin').BaseStats.Damage * 0.5, 1e-9);
   });
-  it('LifestealHealingAddsNoHealingThreat', () => {
-    const d = new Duel('Grunt');
-    d.A().hp = 40;
-    d.A().lifesteal = 0.5;
-    const dealt = d.sim.dealDamage(d.a, d.e, 1.0, DamageTag.Auto);
-    NEAR(d.sim.threatOn(d.e, d.a), dealt, 1e-9);
-  });
   it('NoLifestealByDefault', () => {
     const d = new Duel('Grunt');
     d.A().hp = 40;
@@ -460,16 +438,6 @@ describe('units: Assassin movement and targeting', () => {
     s.startFight();
     s.step();
     CHECK(s.getUnit(a)!.targetTypes.length === 1 && s.getUnit(a)!.targetTypes[0] === 'Closest');
-    CHECK(s.getUnit(a)!.target === nearer);
-  });
-  it('AssassinIgnoresThreatWhenChoosingATarget', () => {
-    const { s, a } = frozenAssassin();
-    const far = Dummy(s, 'Grunt', 140, 0);
-    const nearer = Dummy(s, 'Grunt', 0, 100);
-    s.startFight();
-    s.mutableUnit(far)!.threat = [0, 0, 0, 0];
-    s.mutableUnit(far)!.threat[a] = 9999;
-    s.step();
     CHECK(s.getUnit(a)!.target === nearer);
   });
   it('WeakestPriorityPicksLowestHpEnemy', () => {

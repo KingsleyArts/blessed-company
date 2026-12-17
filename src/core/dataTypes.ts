@@ -6,7 +6,7 @@ export type ClassRole = 'Tank' | 'Healer' | 'MeleeDPS' | 'RangedDPS' | 'Support'
 export type EnemyRole = 'Melee' | 'Tank' | 'Ranged' | 'Healer';
 export type TriggerMode = 'OnCooldown' | 'SaveForBossOrElite' | 'PackIsLarge' | 'AllyIsLow';
 export type TargetType = 'Closest' | 'Weakest' | 'Strongest' | 'HealerFirst' | 'ArcherFirst';
-export type EffectType = 'Damage' | 'Heal' | 'AddThreat' | 'ApplyModifier' | 'SpawnSummon' | 'Rush' | 'ThreatBurst' | 'Shield' | 'ReduceCooldown' | 'Slow' | 'Leap' | 'Chain' | 'Trap';
+export type EffectType = 'Damage' | 'Heal' | 'ApplyModifier' | 'SpawnSummon' | 'Rush' | 'Shield' | 'ReduceCooldown' | 'Slow' | 'Leap' | 'Chain' | 'Trap';
 
 export interface StatBlock { HP: number; Damage: number; AttackPerSec: number; DefensePct: number }
 
@@ -14,13 +14,11 @@ export interface ClassDataRow {
   Name: string;
   RoleTag: ClassRole;
   BaseStats: StatBlock;
-  BaseThreat: number;
   AutoActionId: string;
   AbilityId: string;
   AllowedStats: string[];
   AllowedTargetTypes: TargetType[];
   AllowedTriggerModes: TriggerMode[];
-  ThreatMultiplier: number;
   MoveSpeed: number;
   AttackRange: number;
   PreferredDistMin: number;
@@ -92,8 +90,6 @@ export interface AbilityDataRow {
   Cooldown: number;
   EffectIds: string[];
   AllowedTriggerModes: TriggerMode[];
-  /** Multiplies the damage-based threat of this ability's Damage effects (Bloodrush 3). Absent column = 1. */
-  ThreatMultiplier: number;
 }
 
 export interface GearDataRow {
@@ -120,13 +116,11 @@ export const classDataFromRecord = (r: Rec): ClassDataRow => ({
   Name: str(r, 'Name'),
   RoleTag: str(r, 'RoleTag') as ClassRole,
   BaseStats: { HP: flt(r, 'BaseHP', 0), Damage: flt(r, 'BaseDamage', 0), AttackPerSec: flt(r, 'BaseAttackPerSec', 0), DefensePct: flt(r, 'BaseDefensePct', 0) },
-  BaseThreat: flt(r, 'BaseThreat', 1),
   AutoActionId: str(r, 'AutoActionId'),
   AbilityId: str(r, 'AbilityId'),
   AllowedStats: list(r, 'AllowedStats'),
   AllowedTargetTypes: list<TargetType>(r, 'AllowedTargetTypes'),
   AllowedTriggerModes: list<TriggerMode>(r, 'AllowedTriggerModes'),
-  ThreatMultiplier: flt(r, 'ThreatMultiplier', 1),
   MoveSpeed: flt(r, 'MoveSpeed', 0),
   AttackRange: flt(r, 'AttackRange', 0),
   PreferredDistMin: flt(r, 'PreferredDistMin', 0),
@@ -184,7 +178,6 @@ export const abilityDataFromRecord = (r: Rec): AbilityDataRow => ({
   Cooldown: flt(r, 'Cooldown', 0),
   EffectIds: list(r, 'EffectIds'),
   AllowedTriggerModes: list<TriggerMode>(r, 'AllowedTriggerModes'),
-  ThreatMultiplier: flt(r, 'ThreatMultiplier', 1),
 });
 
 export const gearDataFromRecord = (r: Rec): GearDataRow => ({

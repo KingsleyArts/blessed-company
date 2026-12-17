@@ -62,8 +62,6 @@ export const legacyHeroData: CombatData = (() => {
   barb.RoleTag = 'MeleeDPS';
   barb.BaseStats.HP = Math.fround(160);
   barb.BaseStats.DefensePct = 10;
-  barb.BaseThreat = 1.0;
-  barb.ThreatMultiplier = Math.fround(1.2); // as the CSV reader stores it
   barb.ExtraAbilityIds = [];
   barb.AbilityId = 'Rage';   // Bloodrush became the active and Rage the passive Primal Fury on Nov 23
   barb.PassiveId = '';
@@ -85,13 +83,9 @@ export const legacyHeroData: CombatData = (() => {
   return d;
 })();
 
-/** The data with the Unreal-era Taunt (forced attack only; Taunt_1 unused at +100), as the C++ build and its soak numbers had it. The
- *  director's Nov 20 Taunt (threat to highest +1, then the forced attack) is a data change; the tests that reproduce exact Unreal
- *  numbers or distributions use this so they keep checking the engine against the C++ build. */
+/** The older six-hero data as the tests that pin exact soak numbers or distributions use it (its own copy, so a test may change it). */
 export const unrealTauntData: CombatData = (() => {
   const d = cloneData(legacyHeroData);
-  d.findAbility('Taunt')!.EffectIds = ['Taunt_3', 'Taunt_2'];
-  d.findEffect('Taunt_1')!.Value = 100;
   return d;
 })();
 

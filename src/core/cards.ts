@@ -32,15 +32,15 @@ const c = (id: string, name: string, owner: string, kind: CardKind, rarity: Card
 /** Every number a card uses (DRAFT). */
 export const CARD_NUM = {
   rallyingCryReduction: 0.10, gravityTauntSeconds: 3, gravityPullStop: 170, reprisalRadius: 300,
-  steelStormEvery: 2, steelStormRadius: 1.5, bulwarkAbove: 0.7, bulwarkReduction: 0.10, bulwarkThreat: 1.2,
+  steelStormEvery: 2, steelStormRadius: 1.5, bulwarkAbove: 0.7, bulwarkReduction: 0.10,
   lastStandSeconds: 5, shieldBashEvery: 4, shieldBashSeconds: 1, sunderStep: 0.05, sunderMax: 5, sunderSeconds: 6,
   echoDelay: 2, echoFraction: 0.5, wardShield: 0.12, wardSeconds: 10, litanySeconds: 3, martyrFraction: 1,
   graceFraction: 1.5, graceCap: 0.25, lastRitesHp: 0.3, chainFraction: 0.5, gentleReduction: 0.10, gentleSeconds: 3,
   lingerSeconds: 4, lingerFraction: 0.3, twinDelay: 1.5, wideRadius: 1.3, wideCooldown: 1, overStacks: 8,
-  surgeShots: 3, surgeSpeed: 0.4, glassDamage: 0.4, glassThreat: 2.5, pierceFraction: 0.6, pierceReach: 260, chainBounceEvery: 4, chainBounceTargets: 3, chainBounceFraction: 0.5,
-  coupThreshold: 0.3, coupMult: 2, shadowThreatCut: 0.10, danceHits: 3, /** Blade Dance: each hit's share of damage at Rank I, II, III. */ danceScale: [1.1, 1.15, 1.2], backstabBonus: 0.6, ghostSeconds: 2,
+  surgeShots: 3, surgeSpeed: 0.4, glassDamage: 0.4, glassTaken: 0.3, pierceFraction: 0.6, pierceReach: 260, chainBounceEvery: 4, chainBounceTargets: 3, chainBounceFraction: 0.5,
+  coupThreshold: 0.5, coupMult: 2, danceHits: 3, /** Blade Dance: each hit's share of damage at Rank I, II, III. */ danceScale: [1.1, 1.15, 1.2], backstabBonus: 0.6, ghostSeconds: 2,
   quickChance: 0.15, poisonFraction: 0.15, poisonSeconds: 4, poisonMax: 3,
-  chainRushLeft: 2, rampageHits: 3, /** Rampage: each hit's share of the usual Bloodrush hit at Rank I, II, III. */ rampageScale: [0.4, 0.5, 0.6], draggedSeconds: 1.5, priceBelow: 0.75, priceDrain: 0.005, undyingBelow: 0.25, thickReduction: 0.2,
+  chainRushLeft: 2, chainRushWindow: 3, rampageHits: 3, /** Rampage: each hit's share of the usual Bloodrush hit at Rank I, II, III. */ rampageScale: [0.4, 0.5, 0.6], draggedSeconds: 1.5, priceBelow: 0.75, priceDrain: 0.005, undyingBelow: 0.25, thickReduction: 0.2,
   cleaveFraction: 0.5, gripStep: 0.04, gripMax: 5,
   twinPower: 0.6, burstFraction: 1.5, burstRadius: 300, bondShare: 0.3, wispFraction: 0.25, siphonFraction: 0.05,
   pullBloomBonus: 0.25, slowFraction: 0.3, slowSeconds: 3, wallShield: 0.3, steelSpeed: 0.2, steelSeconds: 5, mendingFraction: 0.03, mendingSeconds: 3,
@@ -102,7 +102,7 @@ export const kAdvancedOwners: ReadonlySet<string> = new Set((AdvancedClassData a
 export const kCardPool: readonly CardDef[] = [
   // ---- Warrior
   c('steel_storm', 'Steel Storm', 'Warrior', 'passive', 'rare', 'Cleave', 'Steel Arc (the Warrior\'s sweep that hits every enemy close by) covers a circle {25%|37.5%|50%} wider. At Rank III it also triggers every 2nd swing instead of every 3rd.'),
-  c('bulwark_stance', 'Bulwark Stance', 'Warrior', 'passive', 'common', 'Cleave', 'While above 70% health the Warrior takes {5%|7.5%|10%} less damage and draws {10%|15%|20%} more enemy attention.'),
+  c('bulwark_stance', 'Bulwark Stance', 'Warrior', 'passive', 'common', 'Cleave', 'While above 70% health the Warrior takes {5%|7.5%|10%} less damage.'),
   c('bloodied_banner', 'Bloodied Banner', 'Warrior', 'passive', 'epic', 'Cleave', 'Once per fight, a Warrior who would fall stays up at 1 health for {2.5 s|3.75 s|5 s}.'),
   c('shield_bash', 'Shield Bash', 'Warrior', 'basic', 'common', 'MeleeStrike', 'Every 4th strike stuns the target for {0.5 s|0.75 s|1 s}.'),
   c('sundering_blows', 'Sundering Blows', 'Warrior', 'basic', 'rare', 'MeleeStrike', 'Each strike makes the target take {2.5%|3.75%|5%} more damage from everyone, stacking up to 5 times, for 6 s.'),
@@ -121,20 +121,20 @@ export const kCardPool: readonly CardDef[] = [
   c('wide_bloom', 'Wide Bloom', 'Mage', 'active', 'common', 'ArcaneBloom', 'Arcane Bloom covers an area {15%|22.5%|30%} wider, but its cooldown is {0.5 s|0.75 s|1 s} longer.'),
   c('overcharged_momentum', 'Overcharged Momentum', 'Mage', 'passive', 'rare', 'ArcaneMomentum', 'Arcane Momentum can build up to {6|7|8} stacks (normally 5) and no longer resets when the target changes.'),
   c('mana_surge', 'Mana Surge', 'Mage', 'passive', 'common', 'ArcaneMomentum', 'After Arcane Bloom, the Mage\'s next 3 shots come {20%|30%|40%} faster.'),
-  c('glass_cannon', 'Glass Cannon', 'Mage', 'passive', 'epic', 'ArcaneMomentum', 'The Mage deals {20%|30%|40%} more damage but draws {1.75|2.1|2.5} times the enemy attention.'),
+  c('glass_cannon', 'Glass Cannon', 'Mage', 'passive', 'epic', 'ArcaneMomentum', 'The Mage deals {20%|30%|40%} more damage but takes 30% more damage.'),
   c('piercing_bolt', 'Piercing Bolt', 'Mage', 'basic', 'common', 'RangedBolt', 'Arcane Shot also hits a second enemy behind the target for {30%|45%|60%} damage.', ['chain_lightning']),
   c('chain_lightning', 'Chain Lightning', 'Mage', 'basic', 'rare', 'RangedBolt', 'Every 4th Arcane Shot bounces to {1|2|3} more enemies for {25%|37.5%|50%} damage.', ['piercing_bolt']),
   // ---- Assassin
-  c('coup_de_grace', 'Coup de Grace', 'Assassin', 'active', 'rare', 'Execute', 'Execute deals {1.5|1.75|2} times damage to an enemy under 30% health, and comes back at once if it kills.', ['blade_dance']),
-  c('shadowstep', 'Shadowstep', 'Assassin', 'active', 'common', 'Execute', 'Execute teleports the Assassin behind the target and generates no threat. It also cuts the threat the Assassin already has on every enemy by {10%|20%|30%}.'),
+  c('coup_de_grace', 'Coup de Grace', 'Assassin', 'active', 'rare', 'Execute', 'Execute deals {1.5|1.75|2} times damage to an enemy under 50% health, and comes back at once if it kills.', ['blade_dance']),
+  c('shadowstep', 'Unseen Strike', 'Assassin', 'active', 'common', 'Execute', 'Execute teleports the Assassin behind the target.'),
   c('blade_dance', 'Blade Dance', 'Assassin', 'active', 'rare', 'Execute', 'Execute becomes three quick hits on the three weakest enemies, each dealing {110%|115%|120%} of the Assassin\'s damage (a normal Execute deals 300%).', ['coup_de_grace']),
   c('backstab', 'Backstab', 'Assassin', 'passive', 'common', 'Flanker', 'Flanker\'s bonus damage rises from +30% to +{45%|52.5%|60%}.'),
   c('opportunist', 'Opportunist', 'Assassin', 'passive', 'rare', 'Flanker', 'Flanker also applies to enemies that are stunned, slowed or casting, at {50%|75%|100%} of its normal bonus.'),
-  c('ghost', 'Ghost', 'Assassin', 'passive', 'epic', 'Flanker', 'After a kill the Assassin cannot be targeted for {1 s|1.5 s|2 s}.'),
+  c('ghost', 'Ghost', 'Assassin', 'passive', 'epic', 'Flanker', 'After a kill the Assassin cannot be targeted for {1 s|1.5 s|2 s}. Enemies that were attacking the Assassin return to it afterwards.'),
   c('quick_hands', 'Quick Hands', 'Assassin', 'basic', 'common', 'FastMelee', 'Each hit has a {7.5%|11%|15%} chance to give a free extra attack.'),
   c('poisoned_edges', 'Poisoned Edges', 'Assassin', 'basic', 'common', 'FastMelee', 'Hits poison the target for {7.5%|11%|15%} of the hit per second for 4 s, stacking up to 3 times.'),
   // ---- Barbarian
-  c('chain_rush', 'Chain Rush', 'Barbarian', 'active', 'rare', 'Bloodrush', 'A Bloodrush kill cuts Bloodrush\'s remaining cooldown by {50%|75%|100%}, down to a minimum of 2 s.', ['rampage']),
+  c('chain_rush', 'Chain Rush', 'Barbarian', 'active', 'rare', 'Bloodrush', 'When the enemy Bloodrush hit dies within 3 s, by anyone\'s hand, Bloodrush\'s remaining cooldown is cut by {50%|75%|100%}, down to a minimum of 2 s.', ['rampage']),
   c('rampage', 'Rampage', 'Barbarian', 'active', 'rare', 'Bloodrush', 'Bloodrush lands as three quick hits on its target, each for {40%|50%|60%} of the usual hit.', ['chain_rush']),
   c('dragged_under', 'Dragged Under', 'Barbarian', 'active', 'common', 'Bloodrush', 'The enemy Bloodrush hits is held in place for {0.75 s|1.1 s|1.5 s}.'),
   c('blood_price', 'Blood Price', 'Barbarian', 'passive', 'rare', 'PrimalFury', 'Primal Fury starts below {62%|69%|75%} health instead of 50%, but the Barbarian loses 0.5% of health every second while it is on.', ['undying_fury']),
@@ -143,14 +143,14 @@ export const kCardPool: readonly CardDef[] = [
   c('cleaving_swings', 'Cleaving Swings', 'Barbarian', 'basic', 'common', 'MeleeSwing', 'Swings also hit the enemy beside the target for {25%|37.5%|50%} damage.'),
   c('frenzied_grip', 'Frenzied Grip', 'Barbarian', 'basic', 'common', 'MeleeSwing', 'Each swing at the same target adds {2%|3%|4%} attack speed, up to 5 times.'),
   // ---- Summoner
-  c('twin_greaters', 'Twin Greaters', 'Summoner', 'active', 'rare', 'GreaterSpirit', 'Greater Spirit calls a second spirit that follows with {30%|45%|60%} of its strength.'),
+  c('twin_greaters', 'Twin Greaters', 'Summoner', 'active', 'rare', 'GreaterSpirit', 'Greater Spirit calls a second spirit that follows with {30%|45%|60%} of its strength. Enemies cannot target the second spirit.'),
   c('eternal_guardian', 'Eternal Guardian', 'Summoner', 'active', 'rare', 'GreaterSpirit', 'Greater Spirit stays until it is destroyed, and its cooldown only runs once it is gone. (One rank: it does not rank up.)'),
-  c('spirit_burst', 'Spirit Burst', 'Summoner', 'active', 'common', 'GreaterSpirit', 'Greater Spirit explodes when it fades, hurting every enemy close by for {75%|112%|150%} damage.'),
+  c('spirit_burst', 'Spirit Burst', 'Summoner', 'active', 'common', 'GreaterSpirit', 'Greater Spirit bursts when it is called and again when it fades, hurting every enemy close by for {75%|112%|150%} damage.'),
   c('bonded_spirit', 'Bonded Spirit', 'Summoner', 'passive', 'common', 'StandingSpirit', 'The standing spirit takes on {15%|22.5%|30%} of the Summoner\'s attack speed.'),
   c('healing_wisp', 'Healing Wisp', 'Summoner', 'passive', 'rare', 'StandingSpirit', 'The standing spirit\'s pulses also hurt the closest enemy for {12.5%|19%|25%} of the heal.'),
   c('legion', 'Legion', 'Summoner', 'passive', 'epic', 'StandingSpirit', 'A second standing spirit follows the party. (One rank: it does not rank up.)'),
   c('piercing_spirit_bolt', 'Piercing Spirit Bolt', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Spirit Bolt also hits a second enemy for {30%|45%|60%} damage.'),
-  c('soul_siphon', 'Soul Siphon', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Each enemy the Summoner or the spirits kill restores {2.5%|3.75%|5%} of the Summoner\'s health.'),
+  c('soul_siphon', 'Soul Siphon', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Each enemy the Summoner or the spirits kill heals the most hurt hero for {2.5%|3.75%|5%} of that hero\'s health.'),
   // ---- Synergy
   c('pull_and_bloom', 'Pull and Bloom', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Enemies the Warrior has taunted take {12.5%|19%|25%} more damage from Arcane Bloom.', [], ['Warrior']),
   c('frozen_fury', 'Frozen Fury', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Arcane Bloom slows enemies the Warrior has taunted by {15%|22.5%|30%} for 3 s.', [], ['Warrior']),
@@ -304,7 +304,7 @@ export const cardKindLabel = (k: CardKind): string => (k === 'active' ? 'Ability
 export const kMaxRank = 3;
 export const cardRankFactor = (rank: number): number => [0.5, 0.75, 1][Math.min(kMaxRank, Math.max(1, Math.round(rank))) - 1];
 /** Essences that are pure behaviours with no number worth splitting: one rank, never offered in a rank-up window. */
-const kUnranked = new Set(['gravity_well', 'eternal_guardian', 'legion', 'c_quick_charge']);
+const kUnranked = new Set(['gravity_well', 'eternal_guardian', 'legion', 'c_quick_charge', 'shadowstep']);
 /** Essences kept only so old saves still read: never offered (director: the Miracle Gauge is gone, so these do nothing). */
 const kRetired = new Set(['fortunes_edge', 'gauge_surge']);
 export const cardRetired = (id: string): boolean => kRetired.has(id);

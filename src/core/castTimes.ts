@@ -20,7 +20,7 @@ export function installShippedCastTimes(cfg: CombatConfig): void {
   // Arcane Shot and Searing Light's bolt fly to the target (DRAFT speed, world units per second); Searing Light's heal lands instantly.
   cfg.projectileUnits = ['Mage', 'Priest', 'Summoner'];
   cfg.projectileSpeed = 1400.0;
-  // Abilities, by ability name. Taunt, Rage and GroupHeal stay instant: Taunt and Rage are buffs (the tank must hold aggro on time),
+  // Abilities, by ability name. Taunt, Rage and GroupHeal stay instant: Taunt and Rage are buffs (the tank must draw the enemies on time),
   // and GroupHeal fires in the gap between a caster's auto casts (an ability never starts during another cast).
   cfg.abilityCastTimes = new Map([
     ['Fireball', 1.2], ['Execute', 0.4], ['GreaterSpirit', 2.0],   // Cleave has none: it takes a swing (CombatConfig swingAbilities)

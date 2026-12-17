@@ -1,5 +1,5 @@
 // CombatSim.h port: the engine-agnostic combat core. Fixed-step loop (1/30 s), damage and heal pipelines raising events through
-// the EventBus, threat tables and targeting, role movement with separation, data-driven ability effects, enrage, fight lifecycle,
+// the EventBus, targeting, role movement with separation, data-driven ability effects, enrage, fight lifecycle,
 // casts and windups, the Miracle Gauge and miracles, and a combat log. Deterministic for a given (data, seed, party, enemies, waves).
 // Ported line by line from the Unreal reference; operation order is kept so seeded fights match the C++ build (spec-tests/combat).
 import { applyClassBase } from './classData';
@@ -85,8 +85,6 @@ export interface CombatConfig {
   separation: number;
   goalInterval: number;
   goalHysteresis: number;
-  healThreatFactor: number;
-  summonThreatShare: number;
   smiteThreshold: number;
   allyLowThreshold: number;
   restHealPct: number;
@@ -128,12 +126,10 @@ export interface CombatConfig {
   autoHealSpeedMult: Map<string, number>;
   eliteWindupFactor: number;
   tankMeleeFirstRange: number;
-  /** Enemy targeting (director Dec 7, closer to an auto-battler): an enemy picks the hero with the best pull, which is nearness divided by the hero's role weight: Threat stat x class ThreatMultiplier (a tank pulls about half again as hard), and a ranged enemy pulls toward heroes who are not frontline by this factor. Damage threat no longer decides. */
+  /** Enemy targeting (director Dec 7, closer to an auto-battler): an enemy picks the hero with the best pull, which is a type weight over the distance: a ranged enemy pulls toward heroes who are not frontline by this factor, and a flanker (the Cutthroat) is pulled less by frontline heroes. */
   rangedBacklinePull: number;
   /** An enemy keeps its current target while that hero's pull is within this factor of the best (stops flip-flopping). */
   retargetMargin: number;
-  /** Director Dec 8: a frontline hero picks the enemy it has the lowest threat on (the old tank rule). Off: tanks target the closest enemy like everyone else; threat stays tracked. */
-  threatTargeting: boolean;
   /** Director Dec 8: units stand on hexes and walk hex to hex (a step takes the hex spacing over their MoveSpeed). Ranges are whole hexes, a ranged unit stands its ground instead of kiting, and units never overlap. Off for the old free movement. */
   hexMovement: boolean;
   /** Hex mode: reach in hexes by unit name (class or enemy); a name not listed uses kDefaultHexRange, else 1. */
@@ -184,7 +180,7 @@ export interface CombatConfig {
   swingAbilities: string[];
   /** Swing abilities a Taunt can pull off their locked target: ability -> the share of the cast (0..1) during which a taunting hero takes the blow over (director Nov 29). Absent/0 = the lock holds. */
   swingRedirect: Map<string, number>;
-  /** Bodyguard (director Nov 29): a swing in this map that locks onto a hero who is not a frontline tank is taken by a tank standing within this many world units of that hero (highest threat on the caster first, then the closest), during the same window as swingRedirect. Absent/0 = off. */
+  /** Bodyguard (director Nov 29): a swing in this map that locks onto a hero who is not a frontline tank is taken by a tank standing within this many world units of that hero (the closest to that hero), during the same window as swingRedirect. Absent/0 = off. */
   swingBodyguard: Map<string, number>;
   /** The Assassin's Execute plays as a timed sequence (strikes land on their impact frames, see executeSeq.ts) instead of one instant hit. Off = instant (tests, soaks). */
   executeSequence: boolean;
@@ -269,8 +265,6 @@ export function defaultCombatConfig(): CombatConfig {
     separation: 100.0,
     goalInterval: 0.25,
     goalHysteresis: 50.0,
-    healThreatFactor: 0.25,
-    summonThreatShare: 0.5,
     smiteThreshold: 0.85,
     allyLowThreshold: 0.4,
     restHealPct: 0.3,
@@ -303,7 +297,6 @@ export function defaultCombatConfig(): CombatConfig {
     tankMeleeFirstRange: 300.0,
     rangedBacklinePull: 1.0,
     retargetMargin: 1.15,
-    threatTargeting: false,
     hexMovement: false,
     hexRange: new Map(),
     abilityHexRadius: new Map(),
@@ -463,7 +456,6 @@ export class Unit {
   prefMin = 0;
   prefMax = 0;
   retreat = 0;
-  threatMult = 1.0;
   alive = true;
   removed = false;
 
@@ -545,9 +537,6 @@ export class Unit {
   shieldLeft = 0;
   rageLifesteal = 0;
   rageLifestealLeft = 0;
-  /** Rage's damage-based threat multiplier while rageThreatLeft runs (Rage_3); 1 otherwise. */
-  rageThreatMult = 1;
-  rageThreatLeft = 0;
   /** Bloodrush in progress: the enemy being rushed, seconds left before it gives up, its damage scale and the ability that started it. */
   rushTarget: UnitId = kNoUnit;
   rushLeft = 0;
@@ -558,13 +547,11 @@ export class Unit {
   fortitude = 0;
   lifeLeft = 0;
 
-  threat: number[] = [];
   damageFrom: number[] = [];
 
   damageDone = 0;
   healDone = 0;
   damageTaken = 0;
-  threatGenerated = 0;
   kills = 0;
 
   /** Roguelite cards this hero has taken (ids) and the statuses cards use (all zero without cards). */
@@ -577,6 +564,15 @@ export class Unit {
   stunLeft = 0;
   slowLeft = 0;
   hideLeft = 0;
+  /** Ghost: the hidden hero this enemy was attacking; it goes back to that hero when the hide ends. */
+  ghostFrom: UnitId = kNoUnit;
+  /** Chain Rush: the hero whose Bloodrush hit this enemy, and until when its death still counts. */
+  rushMarkBy: UnitId = kNoUnit;
+  rushMarkUntil = 0;
+  /** A spirit's share of a full spirit's strength (Twin Greaters' second spirit); scales its health, damage and healing. */
+  spiritPower = 1;
+  /** Twin Greaters' second spirit: enemies never target it. */
+  noTarget = false;
   pulledLeft = 0;
   packLeft = 0;
   sunderStacks = 0;
@@ -698,7 +694,6 @@ const lround = (v: number): number => (v < 0 ? -Math.round(-v) : Math.round(v));
 /** C++ int division truncates toward zero. */
 const idiv = (a: number, b: number): number => Math.trunc(a / b);
 
-interface PendingLifesteal { source: UnitId; target: UnitId }
 
 export class CombatSim {
   private readonly data: CombatData;
@@ -713,14 +708,11 @@ export class CombatSim {
   private waves: WaveSpec[] = [];
   private warnedEffects: string[] = [];
   private projectiles: Projectile[] = [];
-  /** The ability threat multiplier of the damage being dealt right now (AbilityData ThreatMultiplier); 1 outside an ability hit. */
-  private threatNow = 1.0;
   /** The AbilityData id of the ability whose damage is being dealt right now ('' outside one); carried on DamageDealt for the run report. */
   private damageAbility = '';
   /** True while a Damage row marked IgnoreDefense lands (Aimed Shot): the target's Defense does not reduce it. */
   private ignoreDefense = false;
   private nextProjectileId = 1;
-  private pendingLifesteal: PendingLifesteal[] = [];
   /** The point the player aimed a ground ability at (castGround); undefined on Auto. lastGround: the point the latest AreaAtPoint effect struck, for the AbilityCast event. */
   private groundPoint: { x: number; y: number } | undefined;
   /** Roguelite cards: party-wide card ids, whether any card is in play (the fast path), ground fields, delayed effects, and the Fury value multiplier. */
@@ -809,7 +801,6 @@ export class CombatSim {
     u.name = className;
     applyClassBase(u.stats, row);
     u.stats.setBase(StatId.Range, row.AttackRange);
-    u.threatMult = row.ThreatMultiplier;
     u.moveSpeed = row.MoveSpeed;
     u.prefMin = row.PreferredDistMin;
     u.prefMax = row.PreferredDistMax;
@@ -1019,7 +1010,7 @@ export class CombatSim {
       if (u.stunLeft > 0.0) continue;   // stunned: no moving, attacking or casting
       if (u.boss) this.updatePhase(u);
       this.updateTarget(u);
-      // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: threat cannot retarget or walk it away.
+      // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: nothing can retarget or walk it away.
       this.redirectSwing(u);
       const fixated = this.fixatedOn(u);
       if (fixated) u.target = fixated.id;
@@ -1080,6 +1071,8 @@ export class CombatSim {
     u.mercyShield = u.mercyLeft = 0.0;
     u.swingCount = 0;
     u.furyLeft = 0.0;
+    u.ghostFrom = u.rushMarkBy = kNoUnit;
+    u.rushMarkUntil = 0;
     u.stunLeft = u.slowLeft = u.hideLeft = u.pulledLeft = u.packLeft = u.sunderStacks = u.sunderLeft = u.slowAmt = u.sunderStep = 0;
     u.poisonStacks = u.poisonDps = u.poisonLeft = u.lastStandLeft = u.storedDamage = u.cardSwings = u.gripStacks = u.surgeShots = u.furyForce = 0;
     u.lastStandUsed = u.reprisalOn = false;
@@ -1094,8 +1087,6 @@ export class CombatSim {
     for (let i = 0; i < u.passives.length; ++i) u.passives[i] = newPassiveState(u.passives[i].row);
     u.momentumStacks = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
-    u.rageThreatMult = 1.0;
-    u.rageThreatLeft = 0.0;
     u.rushTarget = kNoUnit;
     u.rushLeft = 0.0;
     u.buffRefs = [];
@@ -1106,8 +1097,7 @@ export class CombatSim {
     this.initAbilityTimers(u);
     u.stats.removeBySource(ModSource.Buff);
     u.damageFrom = [];
-    u.threat = [];
-    u.damageDone = u.healDone = u.damageTaken = u.threatGenerated = 0.0;
+    u.damageDone = u.healDone = u.damageTaken = 0.0;
     u.kills = 0;
   }
   /** Between-fight revive of one fallen party unit at maxHpFraction of its (reset) max HP. False if it is not a fallen party unit. */
@@ -1118,7 +1108,6 @@ export class CombatSim {
     u.goalTimer = 0.0;
     for (const o of this.units) {
       if (o.target === id) o.target = kNoUnit;
-      if (id < o.threat.length) o.threat[id] = 0.0;
     }
     u.alive = true;
     u.hp = Math.min(this.maxHp(u), maxHpFraction * this.maxHp(u));
@@ -1170,7 +1159,6 @@ export class CombatSim {
       s.owner = o;
       this.carriedSpirits.push(s);
     }
-    this.pendingLifesteal = [];
     this.waves = [];
     this.enemySpawnCount = 0;
     this.spawnPattern = SpawnPattern.Scattered;
@@ -1229,11 +1217,6 @@ export class CombatSim {
     return id >= 0 && id < this.units.length ? this.units[id] : undefined;
   }
   maxHp(u: Unit): number { return u.stats.get(StatId.Health); }
-  threatOn(enemy: UnitId, partyUnit: UnitId): number {
-    const e = this.getUnit(enemy);
-    if (!e || partyUnit < 0 || partyUnit >= e.threat.length) return 0.0;
-    return e.threat[partyUnit];
-  }
   getBus(): EventBus { return this.bus; }
 
   // ---- Miracle Gauge and miracles ----
@@ -1291,13 +1274,13 @@ export class CombatSim {
     return `${u.name}#${u.id}`;
   }
 
-  /** Post-fight summary: damage, healing, threat per unit. */
+  /** Post-fight summary: damage and healing per unit. */
   summaryText(): string {
     let out = '';
     for (const u of this.units) {
       if (u.removed) continue;
       out += `${padL(this.label(u), 12)} ${u.alive ? 'alive' : 'dead '} dmg ${fmtF(u.damageDone, 1)}  heal ${fmtF(u.healDone, 1)}  ` +
-        `taken ${fmtF(u.damageTaken, 1)}  threat ${fmtF(u.threatGenerated, 1)}  kills ${u.kills}  hp ${fmtF(u.hp, 1)}/${fmtF(this.maxHp(u), 1)}\n`;
+        `taken ${fmtF(u.damageTaken, 1)}  kills ${u.kills}  hp ${fmtF(u.hp, 1)}/${fmtF(this.maxHp(u), 1)}\n`;
     }
     return out;
   }
@@ -1533,39 +1516,6 @@ export class CombatSim {
       this.log.add(e);
     });
 
-    // Threat: damage x Threat stat x class multiplier to the damaged enemy's table; summons credit their owner (greater 0.5x).
-    // Healing adds healThreatFactor of the effective heal to every living enemy's table for the healer.
-    bus.subscribe('DamageDealt', (ev) => {
-      const src = this.getUnit(ev.source);
-      const tgt = this.getUnit(ev.target);
-      if (!src || !tgt || src.enemy || !tgt.enemy) return;
-      let credited: Unit | undefined = src;
-      let share = 1.0;
-      if (src.summon) {
-        credited = this.getUnit(src.owner);
-        share = src.weapon ? 1.0 : this.cfg.summonThreatShare;
-        if (!credited) return;
-      }
-      // Damage-based threat: Threat stat x class ThreatMultiplier x Rage's multiplier (while active) x the ability's own (Bloodrush), each once.
-      const rage = credited.rageThreatLeft > 0.0 ? credited.rageThreatMult : 1.0;
-      const add = ev.amount * credited.stats.get(StatId.Threat) * credited.threatMult * share * rage * this.threatNow * (this.cardsOn ? this.cardThreat(credited) : 1.0);
-      this.addThreat(tgt, credited.id, add);
-      credited.threatGenerated += add;
-    });
-    bus.subscribe('HealApplied', (ev) => {
-      const src = this.getUnit(ev.source);
-      if (!src || src.enemy) return;
-      // Lifesteal heals do NOT raise healing threat; they are queued, so they are matched here in order.
-      const front = this.pendingLifesteal[0];
-      if (front && front.source === ev.source && front.target === ev.target) {
-        this.pendingLifesteal.shift();
-        return;
-      }
-      const add = ev.effectiveAmount * this.cfg.healThreatFactor;
-      for (const en of this.units) if (en.enemy && en.alive) this.addThreat(en, src.id, add);
-      src.threatGenerated += add * this.countAliveEnemies();
-    });
-
     // Summary counters and lifesteal.
     bus.subscribe('DamageDealt', (ev) => {
       const src = this.getUnit(ev.source);
@@ -1580,8 +1530,7 @@ export class CombatSim {
       }
       const steal = src ? src.lifesteal + src.rageLifesteal + (!src.enemy && !src.summon ? this.buffFx.lifesteal : 0.0) : 0.0;
       if (src && src.alive && steal > 0.0) {
-        this.pendingLifesteal.push({ source: src.id, target: src.id });
-        if (this.applyHeal(src.id, src.id, ev.amount * steal) <= 0.0) this.pendingLifesteal.pop();
+        this.applyHeal(src.id, src.id, ev.amount * steal);
       }
     });
     bus.subscribe('HealApplied', (ev) => {
@@ -1590,15 +1539,6 @@ export class CombatSim {
     });
   }
 
-  private addThreat(enemyUnit: Unit, partyId: UnitId, amount: number): void {
-    if (partyId < 0) return;
-    while (enemyUnit.threat.length <= partyId) enemyUnit.threat.push(0.0);
-    enemyUnit.threat[partyId] += amount;
-  }
-  private threatValue(enemyUnit: Unit, partyId: UnitId): number {
-    if (partyId < 0 || partyId >= enemyUnit.threat.length) return 0.0;
-    return enemyUnit.threat[partyId];
-  }
   private countAliveEnemies(): number {
     let n = 0;
     for (const u of this.units) if (u.enemy && u.alive) ++n;
@@ -1627,6 +1567,7 @@ export class CombatSim {
   }
 
   private kill(victim: Unit, killer: UnitId): void {
+    if (!victim.enemy) for (const e of this.units) if (e.ghostFrom === victim.id) e.ghostFrom = kNoUnit;   // Ghost: nobody to return to
     if (victim.summon) { this.retireSummon(victim, 'is destroyed'); return; }
     victim.alive = false;
     victim.hp = 0.0;
@@ -1744,7 +1685,10 @@ export class CombatSim {
     // Stun, slow and hide come from kits, passives and Sigils as well as Essences, so they count down whether or not the party owns an Essence.
     if (u.stunLeft > 0.0) u.stunLeft = Math.max(0.0, u.stunLeft - dt);
     if (u.slowLeft > 0.0) u.slowLeft = Math.max(0.0, u.slowLeft - dt);
-    if (u.hideLeft > 0.0) u.hideLeft = Math.max(0.0, u.hideLeft - dt);
+    if (u.hideLeft > 0.0) {
+      u.hideLeft = Math.max(0.0, u.hideLeft - dt);
+      if (u.hideLeft <= 0.0) this.ghostReturn(u);
+    }
     if (u.shockLeft > 0.0) { u.shockLeft = Math.max(0.0, u.shockLeft - dt); if (u.shockLeft <= 0.0) { u.shockAmt = 0.0; u.shockSrc = kNoUnit; } }
     if (u.parryLeft > 0.0) u.parryLeft = Math.max(0.0, u.parryLeft - dt);
     if (this.cardsOn) this.tickCards(u, dt);
@@ -1759,10 +1703,6 @@ export class CombatSim {
     if (u.dmgReductionLeft > 0.0) {
       u.dmgReductionLeft -= dt;
       if (u.dmgReductionLeft <= 0.0) u.dmgReduction = 0.0;
-    }
-    if (u.rageThreatLeft > 0.0) {
-      u.rageThreatLeft -= dt;
-      if (u.rageThreatLeft <= 0.0) { u.rageThreatLeft = 0.0; u.rageThreatMult = 1.0; }
     }
     if (u.rageLifestealLeft > 0.0) {
       u.rageLifestealLeft -= dt;
@@ -1936,6 +1876,7 @@ export class CombatSim {
     return this.essOut(src, tgt, dmg, tags);
   }
   private cardIn(tgt: Unit, dmg: number): number {
+    if (tgt.cards.has('glass_cannon')) dmg *= 1.0 + N.glassTaken;
     if (tgt.cards.has('bulwark_stance') && tgt.hp / this.maxHp(tgt) > N.bulwarkAbove) dmg *= 1.0 - N.bulwarkReduction * this.rk(tgt, 'bulwark_stance');
     if (!tgt.enemy && tgt.name === 'Warrior') {   // Spirit Link: a Greater Spirit takes a share of the Warrior's damage
       const link = this.units.find((o) => !o.enemy && !o.summon && o.cards.has('spirit_link'));
@@ -1967,12 +1908,6 @@ export class CombatSim {
       if (h) { h.ess.graceUsed = true; tgt.ess.graceHeal = ESS.graceHeal * this.rk(h, 'h_saving_grace') * this.maxHp(tgt); tgt.ess.graceFrom = h.id; return true; }
     }
     return false;
-  }
-  private cardThreat(u: Unit): number {
-    let m = 1.0;
-    if (u.cards.has('glass_cannon')) m *= 1.0 + (N.glassThreat - 1.0) * this.rk(u, 'glass_cannon');
-    if (u.cards.has('bulwark_stance') && u.hp / this.maxHp(u) > N.bulwarkAbove) m *= 1.0 + (N.bulwarkThreat - 1.0) * this.rk(u, 'bulwark_stance');
-    return m;
   }
   private cardSpeed(u: Unit): number {
     let m = 1.0;
@@ -2022,10 +1957,16 @@ export class CombatSim {
     const o = k && k.summon ? this.getUnit(k.owner) : k;
     this.essOnKill(victim, o);
     this.advOnKill(victim, o);
+    if (victim.enemy && victim.rushMarkBy !== kNoUnit && this.time <= victim.rushMarkUntil + 1e-9) {   // Chain Rush: the enemy a Bloodrush hit died soon after, by anyone's hand
+      const b = this.getUnit(victim.rushMarkBy);
+      if (b && b.alive && b.cards.has('chain_rush')) { const cd = this.cooldownOf(b.abilityId, b), left = Math.max(N.chainRushLeft, Math.max(0.0, cd - b.abilityTimer) * (1.0 - this.rk(b, 'chain_rush'))); b.abilityTimer = Math.max(b.abilityTimer, cd - left); }
+    }
     if (victim.enemy && o && !o.enemy && o.cards.size > 0) {
-      if (o.cards.has('soul_siphon')) o.hp = Math.min(this.maxHp(o), o.hp + N.siphonFraction * this.rk(o, 'soul_siphon') * this.maxHp(o));
-      if (o.cards.has('ghost')) o.hideLeft = N.ghostSeconds * this.rk(o, 'ghost');
-      if (o.cards.has('chain_rush') && this.damageAbility === 'Bloodrush') { const cd = this.cooldownOf(o.abilityId, o), left = Math.max(N.chainRushLeft, Math.max(0.0, cd - o.abilityTimer) * (1.0 - this.rk(o, 'chain_rush'))); o.abilityTimer = Math.max(o.abilityTimer, cd - left); }
+      if (o.cards.has('soul_siphon') && o.alive) { const hurt = this.lowestHpAlly(o, true); if (hurt) hurt.hp = Math.min(this.maxHp(hurt), hurt.hp + N.siphonFraction * this.rk(o, 'soul_siphon') * this.maxHp(hurt)); }   // the most hurt hero; a plain amount, no Heal Power
+      if (o.cards.has('ghost')) {
+        for (const e of this.units) if (e.enemy && e.alive && e.target === o.id) e.ghostFrom = o.id;   // they come back when the hide ends
+        o.hideLeft = Math.max(o.hideLeft, N.ghostSeconds * this.rk(o, 'ghost'));
+      }
       if (o.cards.has('coup_de_grace') && this.damageAbility === 'Execute') o.abilityTimer = this.cooldownOf(o.abilityId, o);
     }
     if (!victim.enemy && !victim.summon) {   // Last Rites: the first hero to fall each floor is raised again
@@ -2745,11 +2686,9 @@ export class CombatSim {
         const t = validTarget(i);
         if (t === kNoUnit) return cancel();
         seq.plan[i] = t;
-        this.threatNow = this.cardsOn && u.cards.has('shadowstep') ? 0.0 : this.data.findAbility('Execute')?.ThreatMultiplier ?? 1.0;   // Shadowstep: Execute makes no threat
         this.damageAbility = 'Execute';
         const mult = combo ? this.advList(u, 'blade_dance', N.danceScale) : value;
         this.dealDamage(u.id, t, mult * st.damage, DamageTag.Ability);
-        this.threatNow = 1.0;
         this.damageAbility = '';
         fx('impact', i, t);
       });
@@ -2764,8 +2703,6 @@ export class CombatSim {
         u.x = t.x + ((t.x - u.x) / d) * 70.0;
         u.y = t.y + ((t.y - u.y) / d) * 70.0;
         this.clampToArena(u);
-        const keep = 1.0 - Math.min(1.0, N.shadowThreatCut * this.rankOf(u, 'shadowstep'));   // 10% / 20% / 30% by rank
-        for (const e of this.units) if (e.enemy && u.id < e.threat.length) e.threat[u.id] *= keep;
       }
     }
     if (onlyStep) return;
@@ -2781,6 +2718,14 @@ export class CombatSim {
     if (!o || !o.cards.has('martyrs_mercy')) return;
     const near = this.closestOf(u, this.units.filter((f) => f.enemy && f.alive && !f.removed));
     if (near) this.cardRaw(o.id, near, u.mercyShield * N.martyrFraction * this.rk(o, 'martyrs_mercy'));
+  }
+  /** Ghost: the hide is over, so every enemy that was attacking this hero when it hid goes back to it (a Taunt still wins on the next tick). */
+  private ghostReturn(u: Unit): void {
+    for (const e of this.units) {
+      if (e.ghostFrom !== u.id) continue;
+      e.ghostFrom = kNoUnit;
+      if (e.alive && !e.removed && u.alive) e.target = u.id;
+    }
   }
   private cardSpiritBurst(s: Unit): void {
     const o = this.getUnit(s.owner);
@@ -2816,7 +2761,7 @@ export class CombatSim {
       this.cardRaw(e.venomSrc, u, e.venomDps * dt);
       if (e.venomLeft <= 0.0) { e.venomLeft = 0.0; e.venomStacks = 0; e.venomDps = 0.0; }
     }
-    if (u.reprisalOn && u.tauntEnemiesLeft <= 0.0) {   // Iron Reprisal: the aggro ended, so the stored damage goes back out
+    if (u.reprisalOn && u.tauntEnemiesLeft <= 0.0) {   // Iron Reprisal: the Taunt ended, so the stored damage goes back out
       u.reprisalOn = false;
       const stored = u.storedDamage;
       u.storedDamage = 0.0;
@@ -2879,7 +2824,7 @@ export class CombatSim {
     if (!u.enemy) return this.units.filter((o) => o.enemy && o.alive);
     let out = this.units.filter((o) => !o.enemy && !o.summon && o.alive);
     if (this.cardsOn) { const seen = out.filter((o) => o.hideLeft <= 0.0); if (seen.length) out = seen; }   // a hero a card has hidden is not targeted
-    return out.length ? out : this.units.filter((o) => !o.enemy && o.summon && o.alive);
+    return out.length ? out : this.units.filter((o) => !o.enemy && o.summon && o.alive && !o.noTarget);
   }
   private allies(u: Unit): Unit[] {
     return this.units.filter((o) => o.alive && !o.summon && o.enemy === u.enemy);
@@ -2929,7 +2874,7 @@ export class CombatSim {
       if (range <= 0 || !cur || cur.behavior === Behavior.Frontline) return;
       for (const f of foes) {
         if (!f.alive || f.removed || f.summon || f.behavior !== Behavior.Frontline || dist(f, cur) > range) continue;
-        if (!to || this.threatValue(u, f.id) > this.threatValue(u, to.id) + 1e-9 || (Math.abs(this.threatValue(u, f.id) - this.threatValue(u, to.id)) <= 1e-9 && dist(f, cur) < dist(to, cur))) to = f;
+        if (!to || dist(f, cur) < dist(to, cur)) to = f;
       }
       why = 'bodyguard';
     }
@@ -2938,22 +2883,20 @@ export class CombatSim {
     u.swingRedirected = true;
     this.note(`${this.label(u)}: ${u.castAbility} taken by ${this.label(to)} (${why})`);
   }
-  /** How hard a hero pulls an enemy's attention: the Threat stat x the class multiplier (x Rage, x cards), and a ranged enemy favours heroes who are not frontline. */
+  /** A hero's weight as a target before distance: a ranged enemy favours heroes who are not frontline, and a flanker is pulled less by frontline heroes. */
   private targetPull(enemy: Unit, f: Unit): number {
-    let w = Math.max(0.1, f.stats.get(StatId.Threat) * f.threatMult);
-    if (f.rageThreatLeft > 0.0) w *= f.rageThreatMult;
-    if (this.cardsOn) w *= this.cardThreat(f);
+    let w = 1.0;
     if (this.rangeOf(enemy) > this.cfg.tankMeleeFirstRange && f.behavior !== Behavior.Frontline) w *= this.cfg.rangedBacklinePull;
     if (enemy.flanker && f.behavior === Behavior.Frontline) w *= kPlacement.flankerFrontlinePull;   // a Cutthroat walks past the tank
     return w;
   }
-  /** The hero an enemy would pick: the best pull (nearest, once the role weights are even), ties to the higher threat, then the lower id. No randomness, so the placement pause can show it. */
+  /** The hero an enemy would pick: the best pull (nearest, once the role weights are even), ties to the lower id. No randomness, so the placement pause can show it. */
   private bestPull(u: Unit, foes: Unit[]): Unit {
     const pull = (f: Unit): number => this.targetPull(u, f) / Math.max(1.0, dist(u, f));
     let best = foes[0], bp = pull(best);
     for (const f of foes) {
       const p = pull(f);
-      if (p > bp * (1.0 + 1e-9) || (p >= bp * (1.0 - 1e-9) && (this.threatValue(u, f.id) > this.threatValue(u, best.id) + 1e-9 || (Math.abs(this.threatValue(u, f.id) - this.threatValue(u, best.id)) <= 1e-9 && f.id < best.id)))) { best = f; bp = p; }
+      if (p > bp * (1.0 + 1e-9) || (p >= bp * (1.0 - 1e-9) && f.id < best.id)) { best = f; bp = p; }
     }
     return best;
   }
@@ -2995,7 +2938,7 @@ export class CombatSim {
       // Warrior Taunt: while a party unit's taunt is active, every enemy must target it (closest of several).
       const taunters = foes.filter((f) => f.tauntEnemiesLeft > 0.0);
       if (taunters.length) { u.target = this.closestOf(u, taunters)!.id; return; }
-      // Position and unit type decide; the tank threat multiplier only bends it. Pull = role weight / distance; keep the current target while it is close to best.
+      // Position and unit type decide. Pull = type weight / distance; keep the current target while it is close to best.
       const pull = (f: Unit): number => this.targetPull(u, f) / Math.max(1.0, dist(u, f));
       let best = -1.0;
       for (const f of foes) best = Math.max(best, pull(f));
@@ -3023,34 +2966,6 @@ export class CombatSim {
       const cur = foes.find((f) => f.id === u.target);
       if (cur) return;
     }
-    if (u.behavior === Behavior.Frontline && this.cfg.threatTargeting) {
-      // Tank rule: the enemy this unit has the LOWEST threat on; ties go to the closest. Melee foes first (tankMeleeFirstRange).
-      let best: Unit | undefined;
-      let bestT = 0.0;
-      const meleeFoes: Unit[] = [];
-      if (this.cfg.tankMeleeFirstRange > 0.0) {
-        for (const f of foes) if (this.rangeOf(f) <= this.cfg.tankMeleeFirstRange) meleeFoes.push(f);
-      }
-      // When every melee foe is already on this unit, a ranged foe shooting someone else is chased (closest first).
-      let poolFoes = meleeFoes.length === 0 ? foes : meleeFoes;
-      if (meleeFoes.length) {
-        let meleeOnOthers = false;
-        for (const f of meleeFoes) if (f.target !== u.id) { meleeOnOthers = true; break; }
-        if (!meleeOnOthers) {
-          const harassers = foes.filter((f) => this.rangeOf(f) > this.cfg.tankMeleeFirstRange && f.target !== u.id);
-          if (harassers.length) poolFoes = harassers;
-        }
-      }
-      for (const f of poolFoes) {
-        const t = this.threatValue(f, u.id);
-        if (!best || t < bestT - 1e-9 || (Math.abs(t - bestT) <= 1e-9 && dist(u, f) < dist(u, best) - 1e-9)) {
-          best = f;
-          bestT = t;
-        }
-      }
-      u.target = best!.id;
-      return;
-    }
     // Party priority list: first type with a valid enemy; remaining ties go to the closest.
     for (const tt of u.targetTypes) {
       let pool: Unit[] = [];
@@ -3077,9 +2992,9 @@ export class CombatSim {
   }
 
   // ------------------------------------------------------------------ movement
-  private static away(from: Unit, threat: Unit): { dx: number; dy: number } {
-    let vx = from.x - threat.x;
-    let vy = from.y - threat.y;
+  private static away(from: Unit, danger: Unit): { dx: number; dy: number } {
+    let vx = from.x - danger.x;
+    let vy = from.y - danger.y;
     let len = hypot(vx, vy);
     if (len < 1.0) { // exactly stacked: push along a fixed axis by side so it stays deterministic
       vx = from.enemy ? 1.0 : -1.0;
@@ -3429,7 +3344,7 @@ export class CombatSim {
     }
     let tgt = this.getUnit(u.target);
     if (!this.cfg.hexMovement && u.behavior === Behavior.Frontline && !u.tauntForced && (!tgt || !tgt.alive || dist(u, tgt) > range)) {
-      // The lowest-threat target is out of reach: attack any enemy in melee reach (u.target stays the preference). Hex mode: a unit only ever hits its own target.
+      // The target is out of reach: attack any enemy in melee reach (u.target stays the preference). Hex mode: a unit only ever hits its own target.
       const reach = this.foes(u).filter((f) => dist(u, f) <= range);
       if (reach.length) tgt = this.closestOf(u, reach);
     }
@@ -3450,7 +3365,7 @@ export class CombatSim {
     this.launchAuto(u, tgt.id, u.castScale, tags);
   }
 
-  /** A healing spirit's pulse: heals the most hurt ally for its owner (credit, Heal Power and threat go to the Summoner). Nobody hurt: the
+  /** A healing spirit's pulse: heals the most hurt ally for its owner (credit and Heal Power go to the Summoner). Nobody hurt: the
    *  pulse stays ready. */
   private spiritHeal(u: Unit): void {
     const owner = this.getUnit(u.owner);
@@ -3462,12 +3377,12 @@ export class CombatSim {
     if (dist(owner, hurt) > this.rangeOf(owner)) return;
     u.attackTimer -= interval;
     const scale = (u.greater ? this.cfg.greaterSpiritHealScale * this.abilityPower('GreaterSpirit') : this.cfg.spiritHealScale * this.abilityPower('SpiritHeal'));
-    this.applyHeal(owner.id, hurt.id, kHealBase * scale + Math.max(0.0, owner.stats.get(StatId.SpiritDamage)));
+    this.applyHeal(owner.id, hurt.id, (kHealBase * scale + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * u.spiritPower);
     if (this.cardsOn && owner.cards.has('healing_wisp')) this.cardWisp(u, owner);
   }
 
   /** A healing spirit with everyone at or above the Summoner's smite threshold (85%) strikes her target instead (else the closest enemy in her
-   *  Range), once per pulse, for the spirit's own Damage. Credit and threat go to the Summoner like the heal. */
+   *  Range), once per pulse, for the spirit's own Damage. Credit goes to the Summoner like the heal. */
   private spiritSmite(u: Unit, owner: Unit, interval: number): void {
     const range = this.rangeOf(owner);
     let tgt = this.getUnit(owner.target);
@@ -3517,12 +3432,10 @@ export class CombatSim {
     const reach = this.rangeOf(u);
     const d = dist(u, t);
     if (d <= reach) {
-      const ab = this.data.findAbility(u.rushAbility);
-      this.threatNow = ab?.ThreatMultiplier ?? 1.0;
       this.damageAbility = u.rushAbility;
+      if (this.cardsOn && u.cards.has('chain_rush')) { t.rushMarkBy = u.id; t.rushMarkUntil = this.time + N.chainRushWindow; }
       if (this.cardsOn && u.cards.has('rampage')) { for (let h = 0; h < N.rampageHits && t.alive; ++h) this.dealDamage(u.id, t.id, u.rushValue * this.advList(u, 'rampage', N.rampageScale), DamageTag.Ability); }
       else this.dealDamage(u.id, t.id, u.rushValue, DamageTag.Ability);
-      this.threatNow = 1.0;
       this.damageAbility = '';
       if (this.cardsOn) {
         if (u.cards.has('dragged_under') && t.alive) this.cardStun(t, N.draggedSeconds * this.rk(u, 'dragged_under'));
@@ -4007,7 +3920,6 @@ export class CombatSim {
       case 'Damage': return StatId.Damage;
       case 'AttackSpeed': return StatId.AttackSpeed;
       case 'Health': return StatId.Health;
-      case 'Threat': return StatId.Threat;
       case 'DefensePct':
       case 'DefensePercent': return StatId.DefensePercent;
       case 'CritChance': return StatId.CritChance;
@@ -4290,7 +4202,7 @@ export class CombatSim {
     let slowValue = r.value;
     const powerMult = this.abilityPower(eff.AbilityId);
     // Power scales damage, heals and buff strength; a Taunt's "value" is only a flag.
-    let value = eff.Type === 'ApplyModifier' && (eff.Stat === 'Taunt' || eff.Stat === 'ThreatMult') ? r.value : r.value * powerMult;
+    let value = eff.Type === 'ApplyModifier' && eff.Stat === 'Taunt' ? r.value : r.value * powerMult;
     if (this.effValueMult !== 1.0 && eff.Type === 'ApplyModifier') value *= this.effValueMult;
     if (u.activePower !== 1.0 && eff.AbilityId === u.abilityId && (eff.Type === 'Damage' || eff.Type === 'Heal' || eff.Type === 'Rush' || eff.Type === 'Chain' || eff.Type === 'Trap')) value *= u.activePower;   // a promoted hero's own tuning of the active
     if (this.effDamageMult !== 1.0 && (eff.Type === 'Damage' || eff.Type === 'Chain')) value *= this.effDamageMult;
@@ -4305,8 +4217,7 @@ export class CombatSim {
     const ids = this.effectTargets(u, eff).map((t) => t.id);
     switch (eff.Type) {
       case 'Damage': {
-        const outerThreat = this.threatNow, outerAbility = this.damageAbility;   // a passive's hit inside another ability's loop (Riposte during a Cleave) restores them
-        this.threatNow = this.cardsOn && eff.AbilityId === 'Execute' && u.cards.has('shadowstep') ? 0.0 : this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
+        const outerAbility = this.damageAbility;   // a passive's hit inside another ability's loop (Riposte during a Cleave) restores them
         this.damageAbility = eff.AbilityId;
         const outerIgnore = this.ignoreDefense;
         this.ignoreDefense = eff.Stat === 'IgnoreDefense';
@@ -4328,15 +4239,13 @@ export class CombatSim {
           const s = ADVE.silencing * this.rk(u, 'sh_silencing_shot');
           for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) { t.castKind = CastKind.None; t.ess.silenceLeft = Math.max(t.ess.silenceLeft, t.boss ? s * 0.5 : s); } }
         }
-        this.threatNow = this.inPassive ? outerThreat : 1.0;
         this.damageAbility = this.inPassive ? outerAbility : '';
         break;
       }
       case 'Chain': {   // Arc Lightning: the first enemy, then jump after jump to the nearest enemy not yet hit, each for a share of the hit before
         let cur = ids.length ? this.getUnit(ids[0]) : undefined;
         if (!cur) break;
-        const outerThreat = this.threatNow, outerAbility = this.damageAbility;
-        this.threatNow = this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
+        const outerAbility = this.damageAbility;
         this.damageAbility = eff.AbilityId;
         const longArc = this.cardsOn && u.cards.has('st_long_arc');
         const jumps = Math.round(ADV.arcJumps) + (longArc ? this.advList(u, 'st_long_arc', ADVE.longArcJumps) : 0);
@@ -4362,7 +4271,6 @@ export class CombatSim {
         }
         if (last && last.alive && this.cardsOn && u.cards.has('st_thunderclap')) this.cardStun(last, ADVE.thunderclap * this.rk(u, 'st_thunderclap'));   // Thunderclap
         this.bus.raise('ChainFx', { caster: u.id, points });
-        this.threatNow = this.inPassive ? outerThreat : 1.0;
         this.damageAbility = this.inPassive ? outerAbility : '';
         break;
       }
@@ -4379,32 +4287,10 @@ export class CombatSim {
         this.bus.raise('AttackStarted', { attacker: u.id, target: ids[0] });
         break;
       }
-      case 'ThreatBurst':
-        // Rage's opening roar: threat only (no damage, no lifesteal) of Value x the caster's Damage x Threat stat on every enemy in the area.
-        for (const id of ids) {
-          const en = this.getUnit(id);
-          if (!en || !en.enemy) continue;
-          const add = value * u.stats.get(StatId.Damage) * u.stats.get(StatId.Threat);
-          this.addThreat(en, u.id, add);
-          u.threatGenerated += add;
-        }
-        break;
       case 'Heal':
         for (const id of ids) {
           if (essOn && eff.AbilityId === 'SoothingWave') this.essWaveHeal(u, id, value * kHealBase);
           else this.applyHeal(u.id, id, value * kHealBase);
-        }
-        break;
-      case 'AddThreat':
-        // Taunt rule: raise the caster's threat on each enemy to its current highest plus the flat bonus.
-        for (const id of ids) {
-          const en = this.getUnit(id);
-          if (!en || !en.enemy) continue;
-          let top = 0.0;
-          for (const t of en.threat) top = Math.max(top, t);
-          const mine = this.threatValue(en, u.id);
-          this.addThreat(en, u.id, top - mine + value);
-          u.threatGenerated += top - mine + value;
         }
         break;
       case 'ApplyModifier':
@@ -4417,9 +4303,6 @@ export class CombatSim {
             if (t.dmgReductionLeft > 0.0 && t.dmgReduction > value + 1e-9) continue;
             t.dmgReductionLeft = t.dmgReductionLeft > 0.0 && Math.abs(t.dmgReduction - value) < 1e-9 ? Math.max(t.dmgReductionLeft, duration) : duration;
             t.dmgReduction = value;
-          } else if (eff.Stat === 'ThreatMult') {
-            t.rageThreatMult = value;
-            t.rageThreatLeft = duration;
           } else if (eff.Stat === 'Lifesteal') {
             t.rageLifesteal = value;
             t.rageLifestealLeft = duration;
@@ -4499,7 +4382,7 @@ export class CombatSim {
         break;
       case 'SpawnSummon':
         this.spawnSpirit(u, duration, eff.Stat === 'Greater');
-        if (eff.Stat === 'Greater' && u.cards.has('twin_greaters')) this.spawnSpirit(u, duration, true, N.twinPower * this.rk(u, 'twin_greaters'), false);
+        if (eff.Stat === 'Greater' && u.cards.has('twin_greaters')) this.spawnSpirit(u, duration, true, N.twinPower * this.rk(u, 'twin_greaters'), false, true);
         break;
     }
   }
@@ -4576,7 +4459,7 @@ export class CombatSim {
   }
 
   /** Standard (capped at one: it is the weapon spirit) or greater spirit; a recast replaces the same kind. */
-  private spawnSpirit(owner: Unit, dataDuration: number, greater: boolean, power = 1.0, replace = true): void {
+  private spawnSpirit(owner: Unit, dataDuration: number, greater: boolean, power = 1.0, replace = true, noTarget = false): void {
     if (!greater) {
       for (const o of this.units) {
         if (o.summon && o.alive && o.owner === owner.id && !o.greater) { this.note('Standard spirit already present: cast ignored'); return; }
@@ -4594,6 +4477,8 @@ export class CombatSim {
     s.owner = owner.id;
     s.behavior = Behavior.Melee;
     s.spiritHeals = owner.spiritHeals;
+    s.spiritPower = power;
+    s.noTarget = noTarget;
     s.stats.setBase(StatId.Health, (greater ? cfg.greaterSpiritHp : cfg.spiritHp) * power);
     s.stats.setBase(StatId.Damage, ((greater ? cfg.greaterSpiritDamage : cfg.spiritDamage) + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * (greater && !owner.spiritHeals ? this.abilityPower('GreaterSpirit') : 1.0) * power);
     s.stats.setBase(StatId.AttackSpeed, greater ? cfg.greaterSpiritAttackPerSec : cfg.spiritAttackPerSec);
@@ -4608,6 +4493,7 @@ export class CombatSim {
     this.units.push(s);
     s.hp = this.maxHp(s);
     this.logSpawn(s);
+    if (greater && this.cardsOn) this.cardSpiritBurst(s);   // Spirit Burst: on arrival as well as when it fades
   }
 
   // ------------------------------------------------------------------ Summoner weapon spirit

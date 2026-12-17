@@ -171,7 +171,6 @@ describe('combat: Warrior Steel Arc (passive, the Cleave rows)', () => {
     CHECK(c && c.EffectIds.length);
     const e = data.findEffect('Cleave_1');
     CHECK(e && e.Type === 'Damage' && e.TargetSelector === 'AreaAroundSelf' && e.Value > 0 && e.Duration > 0);
-    CHECK(Cls('Warrior').AllowedStats.includes('Threat'));
   });
   it('SteelArcHitsEveryEnemyInAreaAroundWarriorAndNoneOutside', () => {
     const s = new CombatSim(data, 1, arcConfig(1));
@@ -195,7 +194,6 @@ describe('combat: Warrior Steel Arc (passive, the Cleave rows)', () => {
     CHECK(dmg > 0);
     NEAR(s.maxHp(s.getUnit(g2)!) - s.getUnit(g2)!.hp, dmg, 1e-9);   // only the arc reaches the second Grunt
     NEAR(s.maxHp(s.getUnit(g3)!) - s.getUnit(g3)!.hp, 0, 1e-9);
-    CHECK(s.threatOn(g2, w) > s.threatOn(g3, w));   // the arc builds threat on what it hits (the opening Taunt gave every Grunt the same 1)
   });
   it('SteelArcProcsOnEveryNthSwingAndNeverOnItsOwn', () => {
     const run = (every: number): { arcs: number; strikes: number } => {

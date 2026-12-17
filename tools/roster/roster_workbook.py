@@ -80,11 +80,11 @@ def efx_cols(n): return [f'Effect{n}{k}' for k in EFX]
 
 SHEETS = {
     'Roster': ['Id', 'Name', 'Gender', 'Class', 'Starter', 'PersonalPassive', 'Age', 'Personality', 'DesignSheet', 'Notes'],
-    'Basic Classes': ['Class', 'DisplayName', 'RoleTag', 'BaseHP', 'BaseDamage', 'BaseAttackPerSec', 'BaseDefensePct', 'BaseThreat', 'ThreatMultiplier',
+    'Basic Classes': ['Class', 'DisplayName', 'RoleTag', 'BaseHP', 'BaseDamage', 'BaseAttackPerSec', 'BaseDefensePct',
                       'MoveSpeed', 'AttackRange', 'PreferredDistMin', 'PreferredDistMax', 'RetreatDistance', 'SmiteThreshold', 'HexReach',
                       'AutoCastTime', 'AutoWindup', 'Projectile', 'BasicAttack', 'ActiveAbility', 'ClassPassive', 'AllowedStats', 'AllowedTargetTypes', 'Notes'],
     'Basic Attacks': ['Id', 'Class', 'Name', 'Text'] + efx_cols(1) + ['Notes'],
-    'Active Abilities': ['Id', 'Class', 'Name', 'Text', 'Cooldown', 'ThreatMultiplier', 'AllowedTriggerModes'] + efx_cols(1) + efx_cols(2) + ['Notes'],
+    'Active Abilities': ['Id', 'Class', 'Name', 'Text', 'Cooldown', 'AllowedTriggerModes'] + efx_cols(1) + efx_cols(2) + ['Notes'],
     'Class Passives': ['Id', 'Owner', 'Name', 'Text', 'Trigger', 'TriggerValue', 'InternalCooldown'] + efx_cols(1) + efx_cols(2) + ['Notes'],
     'Personal Passives': ['Id', 'Owner', 'Name', 'Text', 'Trigger', 'TriggerValue', 'InternalCooldown'] + efx_cols(1) + efx_cols(2) + ['Notes'],
     'Recruitment': ['Id', 'Name', 'Class', 'Starter', 'DefaultParty', 'Order', 'UnlockFloor', 'Weight', 'Notes'],
@@ -92,7 +92,7 @@ SHEETS = {
     'Tutorial': ['Stage', 'Room', 'Title', 'Enemies', 'DoorRewards', 'PlaceTip', 'FightTip', 'AfterTip', 'FailHint', 'GaugeAfter', 'Notes'],
     'Asset Registry': ['Id', 'Name', 'Kind', 'Path', 'Status', 'Source'],
 }
-NUMERIC = {'BaseHP', 'BaseDamage', 'BaseAttackPerSec', 'BaseDefensePct', 'BaseThreat', 'ThreatMultiplier', 'MoveSpeed', 'AttackRange',
+NUMERIC = {'BaseHP', 'BaseDamage', 'BaseAttackPerSec', 'BaseDefensePct', 'MoveSpeed', 'AttackRange',
            'PreferredDistMin', 'PreferredDistMax', 'RetreatDistance', 'SmiteThreshold', 'HexReach', 'AutoCastTime', 'AutoWindup', 'Cooldown',
            'TriggerValue', 'InternalCooldown', 'Order', 'UnlockFloor', 'Weight', 'Room', 'GaugeAfter'} | {f'Effect{n}{k}' for n in (1, 2) for k in ('Value', 'Duration')}
 WIDTH = {'Text': 60, 'Notes': 48, 'Personality': 44, 'AllowedStats': 40, 'AllowedTargetTypes': 30, 'AllowedTriggerModes': 34, 'DesignSheet': 34,
@@ -119,7 +119,7 @@ def build(force):
                         DesignSheet=c['approvedSheet'], Notes='') for c in man['characters']],
         'Basic Classes': [dict(c) for c in S.CLASSES],
         'Basic Attacks': [dict(Id=a['Id'], Class=a['Class'], Name=a['Name'], Text=a['Text'], **eff(a['Effect'], 1), Notes=a['Notes']) for a in S.ATTACKS],
-        'Active Abilities': [dict(**{k: a[k] for k in ('Id', 'Class', 'Name', 'Text', 'Cooldown', 'ThreatMultiplier', 'AllowedTriggerModes')},
+        'Active Abilities': [dict(**{k: a[k] for k in ('Id', 'Class', 'Name', 'Text', 'Cooldown', 'AllowedTriggerModes')},
                                   **eff(a['Effects'][0], 1), **eff(a['Effects'][1] if len(a['Effects']) > 1 else None, 2), Notes=a['Notes']) for a in S.ACTIVES],
     }
     for sheet, src in (('Class Passives', S.CLASS_PASSIVES), ('Personal Passives', S.PERSONAL_PASSIVES)):
@@ -320,7 +320,7 @@ def validate(b):
         for r in rows:
             for k in NUMERIC & set(r):
                 v = r[k]
-                if v == '' and (k.startswith('Effect') or k in ('SmiteThreshold', 'TriggerValue', 'InternalCooldown', 'ThreatMultiplier')): continue
+                if v == '' and (k.startswith('Effect') or k in ('SmiteThreshold', 'TriggerValue', 'InternalCooldown')): continue
                 if not isinstance(v, (int, float)) or isinstance(v, bool): e(sheet, r, f'{k} must be a number (got {v!r})')
     classes = {c['Class']: c for c in b['Basic Classes']}
     for c in b['Basic Classes']:
@@ -473,9 +473,9 @@ def outputs(b):
     head, lines = read_csv('ClassData.csv')
     owned_classes |= {l.split(',')[0] for l in lines if l.split(',')[0].startswith('Basic')}
     cls_rows = [dict(Name=c['Class'], RoleTag=c['RoleTag'], BaseHP=num(c['BaseHP']), BaseDamage=num(c['BaseDamage']), BaseAttackPerSec=num(c['BaseAttackPerSec']),
-                     BaseDefensePct=num(c['BaseDefensePct']), BaseThreat=num(c['BaseThreat']), AutoActionId=c['BasicAttack'], AbilityId=c['ActiveAbility'],
+                     BaseDefensePct=num(c['BaseDefensePct']), AutoActionId=c['BasicAttack'], AbilityId=c['ActiveAbility'],
                      AllowedStats=c['AllowedStats'], AllowedTargetTypes=c['AllowedTargetTypes'], AllowedTriggerModes='OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow',
-                     ThreatMultiplier=num(c['ThreatMultiplier'] or 1), MoveSpeed=num(c['MoveSpeed']), AttackRange=num(c['AttackRange']),
+                     MoveSpeed=num(c['MoveSpeed']), AttackRange=num(c['AttackRange']),
                      PreferredDistMin=num(c['PreferredDistMin']), PreferredDistMax=num(c['PreferredDistMax']), RetreatDistance=num(c['RetreatDistance']),
                      SmiteThreshold=num(c['SmiteThreshold'] if c['SmiteThreshold'] != '' else -1), ExtraAbilityIds='', PassiveId=c['ClassPassive']) for c in classes]
     kit_ids = {a['Id'] for a in b['Basic Attacks']} | {a['Id'] for a in b['Active Abilities']} | {p['Id'] for p in b['Class Passives']} | {p['Id'] for p in b['Personal Passives']}
@@ -484,7 +484,7 @@ def outputs(b):
     prev_skill = {r['Id'] for r in csv.DictReader(open(os.path.join(DATA, 'SkillText.csv'), encoding='utf-8'))} if os.path.exists(os.path.join(DATA, 'SkillText.csv')) else set()
     owned_fx = kit_ids | prev_pass | prev_skill
     ab_rows = [dict(Name=a['Id'], Cooldown=num(a['Cooldown']), EffectIds='|'.join(f'{a["Id"]}_{n}' for n in (1, 2) if a[f'Effect{n}Type'] != ''),
-                    AllowedTriggerModes=a['AllowedTriggerModes'], ThreatMultiplier=num(a['ThreatMultiplier'] or 1), Notes=(a['Notes'] or 'roster workbook')) for a in b['Active Abilities']]
+                    AllowedTriggerModes=a['AllowedTriggerModes'], Notes=(a['Notes'] or 'roster workbook')) for a in b['Active Abilities']]
     fx_rows = []
     for a in b['Basic Attacks']: fx_rows += effects_of(a['Id'], a, (1,))
     for a in b['Active Abilities']: fx_rows += effects_of(a['Id'], a, (1, 2))

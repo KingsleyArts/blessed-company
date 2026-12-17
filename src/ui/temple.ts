@@ -427,7 +427,6 @@ function itemIcon(it: TempleItem): string {
   if (l.includes('armor') || l.includes('defense')) return 'shield';
   if (l.includes('health') || l.includes('heal')) return 'heart';
   if (l.includes('attack speed') || l.includes('speed')) return 'speed';
-  if (l.includes('threat')) return 'flame';
   if (l.includes('damage') || l.includes('crit')) return 'burst';
   if (l.includes('essence')) return 'crystal';
   if (l.includes('faith')) return 'faith';

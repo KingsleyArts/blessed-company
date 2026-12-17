@@ -74,7 +74,7 @@ export class EssenceSidebar {
   }
   /** Restores exportRanks() output: the characters and their ranks replace the current ones. */
   importRanks(list: readonly { className: string; ranks: readonly (readonly [string, number])[] }[]): void {
-    this.chars = list.map((c) => ({ className: c.className, ranks: new Map(c.ranks.map(([k, v]) => [k, v] as [string, number])) }));
+    this.chars = list.map((c) => ({ className: c.className, ranks: new Map(c.ranks.filter(([k]) => this.cfg.find(k) !== undefined).map(([k, v]) => [k, v] as [string, number])) }));   // a stat that no longer exists (an old save) is dropped
   }
   addCharacter(className: string): number {
     this.chars.push({ className, ranks: new Map() });

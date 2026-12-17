@@ -248,7 +248,7 @@ Left alone, because a number will not fix them and they need the director's deci
 - **Ghost (Assassin, Epic).** Very strong, and its rank does nothing: enemies drop the Assassin the moment it hides and do not come back, so 1 s and 2 s play the same.
 - **Glass Cannon (Mage, Epic).** The party wins more because enemies chase the Mage; the "draws more attention" drawback works as a benefit.
 - **Twin Greaters (Summoner).** Strong at every rank: the second spirit is worth as much as an extra body at 30% strength as at 60%.
-- **Shadowstep (Assassin).** Its rank changes little; the threat cut hardly matters in these fights.
+- **Shadowstep (Assassin).** Its rank changed little. Since rebuilt as Unseen Strike, one rank (see below).
 - **Blood Price.** Still loses a few more fights than it wins even with the smaller drain.
 - **Chain Rush, Coup de Grace.** They need a kill from the active, which is rare. **Spirit Burst, Soul Siphon.** Their trigger seldom matters (the spirit fades after the fight; the Summoner is seldom hurt).
 - Eternal Guardian and Legion have one rank by design; they are not faults.
@@ -284,3 +284,18 @@ Left alone, because a number will not fix them and they need the director's deci
 3. **Older classes tuned only when promoted.** The Warrior, Barbarian, Priestess, Mage and Assassin numbers above apply to promoted roster heroes; the older six-hero mode is untouched. If that mode is no longer needed, the two sets of numbers can become one.
 4. **Size of the promotion step.** Promotion now adds 12 to 28 points of fights won in the trial. Say if it should be a smaller or larger step overall.
 5. **Duelist and the Fighter.** The draft asked whether a second sturdy melee hero makes a party without a Fighter work. Not tested yet.
+
+## Threat removed; eight older Essences rebuilt (Dec 17, third pass)
+
+Director: the threat mechanic is dropped completely; remove every reference.
+
+- **Removed from the rules:** the threat table each enemy kept, the Threat stat and its upgrade, the class and ability threat multipliers, healing threat, the Add Threat and Threat Burst effects, the tank "lowest threat" target rule and its switch, and the threat tie-breaks. An enemy now breaks a tie by the lower unit id; the Crushing Blow bodyguard is the frontline hero closest to the marked hero.
+- **Removed from the data:** `ClassData` BaseThreat and ThreatMultiplier, `AbilityData` ThreatMultiplier, the `StatDef` Threat row, effect rows Taunt_1, Rage_3, Rage_4 and Cleave_2. The roster tool and `art/roster/roster.xlsx` lost the same columns.
+- **Removed from the texts:** Essence and skill texts no longer mention threat or enemy attention. The testing menu lost its two threat rows.
+- **Left alone:** Taunt as a forced target (the Brute's taunt on the party is live; the Warrior Taunt data is unused). Not threat, so not removed without a decision.
+- **Not edited:** `docs/` and `.claude/agents/` (the director's) still describe threat, as do old review and assignment records.
+- **Old saves:** a save holding bought Threat ranks loads; the ranks are dropped.
+
+The eight Essences and their measurements are in `essence-options.md`.
+
+Checks: lint and typecheck clean; full suite 1,161 passed, 2 skipped; soaks of 60 runs at seeds 1 / 101 / 201 with no stuck runs: never promote 46 / 46 / 45, first classes 45 / 46 / 44, second classes 46 / 46 / 48 victories. Code review: no blocking findings; the three major ones (skill texts that still said "draws attention", Soul Siphon healing more than its text with Heal Power, a lost test) are fixed.

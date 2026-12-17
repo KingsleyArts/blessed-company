@@ -52,7 +52,7 @@ describe('essence', () => {
   it('costs_match_stat_def_csv', () => {
     const cfg = Coarse();
     const before = cfg.clone();
-    CHECK(applyStatDefCsv(cfg, StatDefCsv) === 4);
+    CHECK(applyStatDefCsv(cfg, StatDefCsv) === 3);
     for (let i = 0; i < cfg.stats.length; ++i) {
       CHECK(cfg.stats[i].baseCost === before.stats[i].baseCost);
       NEAR(cfg.stats[i].growth, before.stats[i].growth, 1e-9);
@@ -92,7 +92,7 @@ describe('essence', () => {
     const s = new EssenceSidebar(defaultEssenceConfig());
     s.reset(['Warrior', 'Mage', 'Priest']);
     const e = W(1500);
-    const stats = ['Damage', 'AttackSpeed', 'Health', 'Threat'];
+    const stats = ['Damage', 'AttackSpeed', 'Health'];
     let any = true;
     while (any) {
       any = false;
@@ -104,7 +104,7 @@ describe('essence', () => {
     all.reset(['Warrior', 'Mage', 'Priest']);
     let bought = 0;
     for (let ch = 0; ch < 3; ++ch) for (const st of stats) bought += all.buy(ch, st, kBuyMax, rich).bought;
-    CHECK(bought === 1000 && all.totalRanks() === 1000);
+    CHECK(bought === 900 && all.totalRanks() === 900);
     CHECK(all.buy(0, 'Health', 1, rich).refusal === BuyRefusal.MaxRank);
     CHECK(all.nextCost(0, 'Health') === 0);
     const one = new EssenceSidebar(defaultEssenceConfig());
@@ -127,7 +127,7 @@ describe('essence', () => {
 
   it('fine_ranks_scale_the_stat_def_csv_numbers', () => {
     const cfg = defaultEssenceConfig();
-    CHECK(applyStatDefCsv(cfg, StatDefCsv) === 4);
+    CHECK(applyStatDefCsv(cfg, StatDefCsv) === 3);
     for (const d of cfg.stats) CHECK(d.baseCost === 2 && Math.abs(d.growth - 0.015) < 1e-12 && d.maxRank === 100);
     const csv = 'Name,Tier,AllowedClasses,EssenceBaseCost,EssenceCostGrowth,GoldUnlockCost,MaxRank,BonusPerRank,Cap\n' +
       'Health,0,All,30,0.20,0,8,5,-1\n';
@@ -189,8 +189,6 @@ describe('essence', () => {
     CHECK(s.buy(5, 'Health', 1, e).refusal === BuyRefusal.NoCharacter);
     CHECK(s.buy(0, 'Nonsense', 1, e).refusal === BuyRefusal.UnknownStat);
     CHECK(s.buy(0, 'Health', 0, e).refusal === BuyRefusal.BadAmount);
-    CHECK(s.buy(1, 'Threat', 1, e).refusal === BuyRefusal.NotAllowedForClass);
-    CHECK(s.buy(0, 'Threat', 1, e).bought === 1);
   });
 
   it('tier_lock_and_class_allow_list', () => {
@@ -206,18 +204,14 @@ describe('essence', () => {
     CHECK(s.buy(1, 'AttackSpeed', 1, e).refusal === BuyRefusal.NotAllowedForClass);
     CHECK(s.buy(1, 'Damage', 1, e).bought === 1);
     s.setClassAllowedStats(classAllowedStats(g_data));
-    CHECK(s.availability(0, 'Threat') === BuyRefusal.None);
-    CHECK(s.availability(1, 'Threat') === BuyRefusal.NotAllowedForClass);
     for (const st of ['Damage', 'AttackSpeed', 'Health']) CHECK(s.availability(1, st) === BuyRefusal.None, st);
     const s2 = MakeSidebar();
     const rows = s2.rows(1, 1000);
     let sawLocked = false;
-    let sawThreat = false;
     for (const row of rows) {
       if (row.stat === 'DefensePct') sawLocked = !row.unlocked && !row.canBuy;
-      if (row.stat === 'Threat') sawThreat = true;
     }
-    CHECK(sawLocked && !sawThreat && rows.length === 4);
+    CHECK(sawLocked && rows.length === 4);
   });
 
   it('rows_describe_rank_cost_and_bonus', () => {
@@ -383,7 +377,7 @@ describe('essence', () => {
       }
       if (r.stat === 'Damage') CHECK(r.unit === '');
     }
-    CHECK(defaultEssenceConfig().stats.length === 4 && cfg.stats.length === 13);
+    CHECK(defaultEssenceConfig().stats.length === 3 && cfg.stats.length === 12);
   });
 
   const Play = (seed: number, spend: boolean, priest: boolean): RunSimResult => {

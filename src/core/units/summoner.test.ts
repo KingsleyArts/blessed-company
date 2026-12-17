@@ -1,5 +1,5 @@
 // Port of tests/units/summoner/tests.cpp: the Summoner with the Nov 12 weapon spirit (the standard spirit is its weapon and
-// fires the bolt; Summon Greater Spirit is the only ability). Positioning, spirit lifecycle, threat and determinism.
+// fires the bolt; Summon Greater Spirit is the only ability). Positioning, spirit lifecycle and determinism.
 import { describe, it } from 'vitest';
 import { Behavior, CombatSim, FightState, runFightHeadless, type Unit } from '../combatSim';
 import { CombatData } from '../combatData';
@@ -73,13 +73,11 @@ describe('units: Summoner base stats and data', () => {
     NEAR(u.stats.get(StatId.Damage), row.BaseStats.Damage, 1e-9);
     NEAR(u.stats.get(StatId.AttackSpeed), row.BaseStats.AttackPerSec, 1e-9);
     NEAR(u.stats.get(StatId.DefensePercent), row.BaseStats.DefensePct, 1e-9);
-    NEAR(u.stats.get(StatId.Threat), row.BaseThreat, 1e-9);
     NEAR(u.stats.get(StatId.Range), row.AttackRange, 1e-9);
     NEAR(u.moveSpeed, row.MoveSpeed, 1e-9);
     NEAR(u.prefMin, row.PreferredDistMin, 1e-9);
     NEAR(u.prefMax, row.PreferredDistMax, 1e-9);
     NEAR(u.retreat, row.RetreatDistance, 1e-9);
-    NEAR(u.threatMult, row.ThreatMultiplier, 1e-9);
     CHECK(u.abilityId === 'GreaterSpirit' && u.extraAbilities.length === 0);
     CHECK(u.hasWeaponSpirit);
     CHECK(u.behavior === Behavior.Caster);
@@ -232,34 +230,6 @@ describe('units: Summoner weapon spirit', () => {
     CHECK(offsetOk);
     CHECK(moving === 0);
     CHECK(Math.abs(U(s, su).x + 1100) > 100);
-  });
-  it('SpiritThreatIsFullForWeaponSpiritAndHalfForGreater', () => {
-    const d = new Duel();
-    M(d.sim, d.su).stats.addModifier(StatId.Threat, ModKind.Flat, 1.0, ModSource.GoldUpgrade);
-    d.sim.step();
-    const sp = WeaponOf(d.sim, d.su);
-    const mult = 2.0 * Cls('Summoner').ThreatMultiplier;
-    const before = U(d.sim, d.su).threatGenerated;
-    const dmg = d.sim.dealDamage(sp, d.dummy, 1.0, bolt);
-    NEAR(d.sim.threatOn(d.dummy, d.su), dmg * mult, 1e-9);
-    NEAR(U(d.sim, d.su).threatGenerated - before, dmg * mult, 1e-9);
-    NEAR(d.sim.threatOn(d.dummy, sp), 0, 1e-12);
-    d.sim.forceCastAbility(d.su);
-    const gr = GreaterOf(d.sim, d.su);
-    CHECK(gr !== kNoUnit);
-    const t0 = d.sim.threatOn(d.dummy, d.su);
-    const gd = d.sim.dealDamage(gr, d.dummy, 1.0, bolt);
-    NEAR(d.sim.threatOn(d.dummy, d.su) - t0, gd * mult * d.sim.config().summonThreatShare, 1e-9);
-    NEAR(d.sim.config().summonThreatShare, 0.5, 1e-12);
-  });
-  it('SpiritThreatInRealFightGrowsOwnerTableOnly', () => {
-    const d = new Duel();
-    StepSeconds(d.sim, 8);
-    const sp = WeaponOf(d.sim, d.su);
-    const spirit = U(d.sim, sp);
-    CHECK(spirit.damageDone > 0);
-    NEAR(d.sim.threatOn(d.dummy, sp), 0, 1e-12);
-    NEAR(d.sim.threatOn(d.dummy, d.su), spirit.damageDone * Cls('Summoner').BaseThreat * Cls('Summoner').ThreatMultiplier, 1e-6);
   });
   it('EnemiesNeverTargetTheSpiritWhilePartyLives', () => {
     const s = new CombatSim(td, 1);

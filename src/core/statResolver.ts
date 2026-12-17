@@ -6,7 +6,6 @@ export enum StatId {
   Damage = 0,
   AttackSpeed,
   Health,
-  Threat,
   // Tier 1
   DefensePercent,
   CritChance,

@@ -199,11 +199,11 @@ describe('Essence and level stats for the roster', () => {
   it('lets each character take the class stats its basic class allows', () => {
     const def = (n: string): readonly string[] => shippedEssenceConfig().stats.find((d) => d.name === n)!.classes;
     expect(statAllowedFor(def('HealPower'), 'hlr_01')).toBe(true);
-    expect(statAllowedFor(def('Threat'), 'ftr_01')).toBe(true);
+    expect(statAllowedFor(def('CritChance'), 'ftr_01')).toBe(true);
     expect(statAllowedFor(def('CritChance'), 'rog_02')).toBe(true);
     expect(statAllowedFor(def('Range'), 'arc_04')).toBe(true);
     expect(statAllowedFor(def('HealPower'), 'ftr_01')).toBe(false);
     expect(statAllowedFor(def('CritChance'), 'hlr_02')).toBe(false);
-    expect(statAllowedFor(def('Threat'), 'Warrior')).toBe(true);
+    expect(statAllowedFor(def('CritChance'), 'Warrior')).toBe(true);
   });
 });

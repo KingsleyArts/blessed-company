@@ -255,39 +255,3 @@ describe('combat: cast times and windups', () => {
     NEAR(s.config().castTimeScale, 2, 1e-12);
   });
 });
-
-describe('combat: tank target rules', () => {
-  it('WarriorHandlesMeleeFoesBeforeChasingArchers', () => {
-    const s = new CombatSim(data, 26);
-    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const a = s.addEnemy('Archer', 1);
-    const g = s.addEnemy('Grunt', 1);
-    Place(s, w, 0, 0); Place(s, m, -300, 0); Place(s, a, 200, 0); Place(s, g, 1200, 0);
-    Freeze(s, w); Freeze(s, m); Freeze(s, a); Freeze(s, g);
-    s.startFight();
-    s.step();
-    CHECK(s.getUnit(w)!.target === g);
-    s.dealDamage(m, g, 1e6, DamageTag.Auto);
-    s.step();
-    CHECK(s.getUnit(w)!.target === a);
-  });
-  it('WarriorGoesForAnArcherShootingAnAllyOnceMeleeFoesAreOnHim', () => {
-    const s = new CombatSim(data, 27);
-    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const a = s.addEnemy('Archer', 1);
-    const g = s.addEnemy('Grunt', 1);
-    Place(s, w, 0, 0); Place(s, m, -300, 0); Place(s, a, -700, 0); Place(s, g, 500, 0);
-    s.dealDamage(w, g, 1.0, DamageTag.Auto);
-    s.dealDamage(m, a, 5.0, DamageTag.Auto);
-    s.startFight();
-    s.step();
-    s.step();
-    CHECK(s.getUnit(g)!.target === w);
-    CHECK(s.getUnit(a)!.target === m);
-    CHECK(s.getUnit(w)!.target === a);
-  });
-});

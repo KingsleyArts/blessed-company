@@ -1,10 +1,9 @@
-// Port of tests/units/barbarian/tests.cpp: data row, auto attack, threat multiplier, Rage, positioning, targeting,
+// Port of tests/units/barbarian/tests.cpp: data row, auto attack, Rage, positioning, targeting,
 // healer / no-healer, whole fights against a stub opponent and real enemies.
 import { describe, it } from 'vitest';
 import { StatDefCsv } from '../../data/generated';
 import { Behavior, CombatSim, FightState, runFightHeadless } from '../combatSim';
 import { CombatData, parseCsvTable, splitList } from '../combatData';
-import { threatWeight } from '../classData';
 import type { TargetType } from '../dataTypes';
 import { DamageTag, kNoUnit, type UnitId } from '../eventBus';
 import { ModKind, ModSource, StatId } from '../statResolver';
@@ -79,7 +78,6 @@ describe('units: Barbarian data', () => {
     NEAR(u.stats.get(StatId.Damage), c.BaseStats.Damage, 1e-9);
     NEAR(u.stats.get(StatId.AttackSpeed), c.BaseStats.AttackPerSec, 1e-9);
     NEAR(u.stats.get(StatId.DefensePercent), c.BaseStats.DefensePct, 1e-9);
-    NEAR(u.stats.get(StatId.Threat), c.BaseThreat, 1e-9);
     NEAR(u.stats.get(StatId.CooldownReduction), 0, 1e-12);
     NEAR(u.stats.get(StatId.CritChance), 0, 1e-12);
     NEAR(u.stats.get(StatId.Range), c.AttackRange, 1e-9);
@@ -99,8 +97,8 @@ describe('units: Barbarian data', () => {
     const c = Cls('Barbarian');
     const has = (s: string) => c.AllowedStats.includes(s);
     for (const s of ['Damage', 'AttackSpeed', 'Health', 'DefensePct', 'HealthRegen', 'CooldownReduction', 'CritChance', 'CritFactor',
-      'Fortitude', 'DeathDefy', 'Lifesteal', 'Threat']) CHECK(has(s), s); // Threat is a tank stat since Nov 21
-    for (const s of ['ThreatMultiplier', 'Range', 'Thorns', 'RendArmorChance', 'HealPower']) CHECK(!has(s), s);
+      'Fortitude', 'DeathDefy', 'Lifesteal']) CHECK(has(s), s);
+    for (const s of ['Range', 'Thorns', 'RendArmorChance', 'HealPower']) CHECK(!has(s), s);
     let listed = 0;
     for (const row of statDef.rows) {
       const name = sd(row, 'Name');
@@ -161,104 +159,8 @@ describe('units: Barbarian auto attack', () => {
   });
 });
 
-describe('units: Barbarian threat', () => {
-  it('ThreatMultiplierIsOnePointTwoInDataAndOnTheUnit', () => {
-    NEAR(Cls('Barbarian').ThreatMultiplier, 1.2, 1e-6);   // the pinned Unreal-era row
-    for (const n of ['Priest', 'Assassin', 'Summoner', 'Mage']) NEAR(Cls(n).ThreatMultiplier, 1.0, 1e-6, n);
-    CHECK(Cls('Barbarian').ThreatMultiplier > Cls('Assassin').ThreatMultiplier);
-    const s = new CombatSim(data, 1);
-    NEAR(s.getUnit(s.addPartyUnit('Barbarian'))!.threatMult, 1.2, 1e-6);
-  });
-  it('ThreatPerHitIsDamageTimesThreatStatTimesMultiplier', () => {
-    const f = new Bag();
-    const dealt = f.s.dealDamage(f.b, f.d, 1.0, DamageTag.Auto);
-    NEAR(f.s.threatOn(f.d, f.b), dealt * 1.0 * 1.2, 1e-5);
-    NEAR(f.s.threatOn(f.d, f.b), dealt * threatWeight(f.s.getUnit(f.b)!.stats, Cls('Barbarian')), 1e-9);
-    NEAR(f.s.getUnit(f.b)!.threatGenerated, dealt * 1.2, 1e-5);
-  });
-  it('ThreatMultiplierIsNotAStatAndHasNoUpgrade', () => {
-    const s = new CombatSim(data, 1);
-    const b = s.addPartyUnit('Barbarian');
-    const u = s.mutableUnit(b)!;
-    NEAR(u.stats.get(StatId.Threat), 1.0, 1e-9);
-    NEAR(Cls('Barbarian').BaseThreat, 1.0, 1e-6);
-    for (const row of statDef.rows) {
-      const name = sd(row, 'Name');
-      CHECK(name !== 'ThreatMultiplier');
-      if (name === 'Threat') {
-        const cls = splitList(sd(row, 'AllowedClasses'));
-        CHECK(cls.length === 2 && cls[0] === 'Warrior' && cls[1] === 'Barbarian'); // the tanks (director, Nov 21)
-      }
-    }
-    for (const a of Cls('Barbarian').AllowedStats) CHECK(a !== 'ThreatMultiplier'); // Threat itself is a tank stat since Nov 21
-    const ids: Record<string, StatId> = {
-      Damage: StatId.Damage, AttackSpeed: StatId.AttackSpeed, Health: StatId.Health, DefensePct: StatId.DefensePercent,
-      HealthRegen: StatId.HealthRegen, CooldownReduction: StatId.CooldownReduction, CritChance: StatId.CritChance, CritFactor: StatId.CritFactor,
-    };
-    for (const a of Cls('Barbarian').AllowedStats) {
-      const id = ids[a];
-      if (id === undefined) continue;
-      u.stats.addModifier(id, ModKind.Percent, 0.5, ModSource.Essence);
-      u.stats.addModifier(id, ModKind.Flat, 1.0, ModSource.GoldUpgrade);
-    }
-    NEAR(u.threatMult, 1.2, 1e-6);
-    NEAR(u.threatMult, Cls('Barbarian').ThreatMultiplier, 0);
-    NEAR(u.stats.get(StatId.Threat), 1.0, 1e-9);
-  });
-  it('ThreatMultiplierIsATunableDataValueNotHardCoded', () => {
-    const d = copyData(data);
-    for (const r of d.classes) if (r.Name === 'Barbarian') r.ThreatMultiplier = 2.0;
-    const s = new CombatSim(d, 1);
-    const b = s.addPartyUnit('Barbarian');
-    const g = s.addEnemy('Grunt', 1);
-    const dealt = s.dealDamage(b, g, 1.0, DamageTag.Auto);
-    NEAR(s.getUnit(b)!.threatMult, 2.0, 1e-9);
-    NEAR(s.threatOn(g, b), dealt * 2.0, 1e-9);
-  });
-  it('BarbarianDrawsMoreThreatThanEqualDamageDealersButLessThanTheWarrior', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const b = s.addPartyUnit('Barbarian');
-    const m = s.addPartyUnit('Mage');
-    const g = s.addEnemy('Grunt', 1);
-    s.mutableUnit(b)!.threatMult = 1.2; s.mutableUnit(w)!.threatMult = 1.65;   // the threat model with the old multipliers (the data is even now)
-    const bd = Cls('Barbarian').BaseStats.Damage;
-    s.dealDamage(w, g, bd / Cls('Warrior').BaseStats.Damage, DamageTag.Auto);
-    s.dealDamage(b, g, 1.0, DamageTag.Auto);
-    s.dealDamage(m, g, bd / Cls('Mage').BaseStats.Damage, DamageTag.Auto);
-    NEAR(s.threatOn(g, b) / s.threatOn(g, m), 1.2, 1e-6);
-    CHECK(s.threatOn(g, w) > s.threatOn(g, b));
-    CHECK(s.threatOn(g, b) > s.threatOn(g, m));
-  });
-  it('EnemyPicksBarbarianOverMageButWarriorOverBarbarianAtEqualDamage', () => {
-    {
-      const s = new CombatSim(data, 1);
-      const b = s.addPartyUnit('Barbarian');
-      const m = s.addPartyUnit('Mage');
-      const g = s.addEnemy('Grunt', 1);
-      s.mutableUnit(b)!.threatMult = 1.2;   // the old multiplier: threat can still bend the pull, the data is even now
-      Freeze(s, b); Freeze(s, m); Freeze(s, g);
-      s.dealDamage(m, g, Cls('Barbarian').BaseStats.Damage / Cls('Mage').BaseStats.Damage, DamageTag.Auto);
-      s.dealDamage(b, g, 1.0, DamageTag.Auto);
-      s.startFight();
-      s.step();
-      CHECK(s.getUnit(g)!.target === b);
-    }
-    {
-      const s = new CombatSim(data, 1);
-      const w = s.addPartyUnit('Warrior');
-      const b = s.addPartyUnit('Barbarian');
-      const g = s.addEnemy('Grunt', 1);
-      s.mutableUnit(b)!.threatMult = 1.2; s.mutableUnit(w)!.threatMult = 1.65;
-      Freeze(s, w); Freeze(s, b); Freeze(s, g);
-      s.dealDamage(b, g, 1.0, DamageTag.Auto);
-      s.dealDamage(w, g, Cls('Barbarian').BaseStats.Damage / Cls('Warrior').BaseStats.Damage, DamageTag.Auto);
-      s.startFight();
-      s.step();
-      CHECK(s.getUnit(g)!.target === w);
-    }
-  });
-  it('BarbarianDoesNotSeekThreatItKeepsItsClosestTargetEvenWithHighestThreatThere', () => {
+describe('units: Barbarian targeting', () => {
+  it('BarbarianKeepsItsClosestTarget', () => {
     const s = new CombatSim(stub, 1);
     const b = s.addPartyUnit('Barbarian');
     const nearE = s.addEnemy('StubDummy', 1);
@@ -269,17 +171,6 @@ describe('units: Barbarian threat', () => {
     s.dealDamage(b, nearE, 5.0, DamageTag.Auto);
     StepN(s, Ticks(s, 3));
     CHECK(s.getUnit(b)!.target === nearE);
-    CHECK(s.threatOn(farE, b) === 0);
-  });
-  it('BarbarianRageLifestealDoesNotAddHealingThreat', () => {
-    const f = new Bag();
-    f.s.startFight();
-    f.s.mutableUnit(f.b)!.hp = 50;
-    CHECK(f.s.forceCastAbility(f.b));
-    const before = f.s.threatOn(f.d, f.b);
-    const dealt = f.s.dealDamage(f.b, f.d, 1.0, DamageTag.Auto);
-    CHECK(f.s.getUnit(f.b)!.hp > 50);
-    NEAR(f.s.threatOn(f.d, f.b) - before, dealt * 1.2, 1e-5);
   });
 });
 
@@ -669,14 +560,14 @@ describe('units: Barbarian fights', () => {
   const runStubFight = (seed: number) => {
     const s = new CombatSim(stub, seed);
     const b = s.addPartyUnit('Barbarian');
-    const foe = s.addEnemy('StubFoe', 1);
+    s.addEnemy('StubFoe', 1);
     let casts = 0;
     s.getBus().subscribe('AbilityCast', (e) => { if (e.caster === b && e.abilityId === 'Rage') ++casts; });
     s.startFight();
     s.runToEnd();
     return {
       state: s.getState(), log: s.getLog().toText(), summary: s.summaryText(), ticks: s.tickCount(),
-      barbHp: s.getUnit(b)!.hp, barbThreat: s.threatOn(foe, b), rageCasts: casts,
+      barbHp: s.getUnit(b)!.hp, rageCasts: casts,
     };
   };
   it('StubOpponentFightBarbarianWinsUsesRageAndLogsIdenticallyTwice', () => {
@@ -691,7 +582,6 @@ describe('units: Barbarian fights', () => {
     CHECK(a.log.includes('heals'));
     CHECK(a.log.includes('EnemyKilled: StubFoe#1'));
     CHECK(a.log.includes('FightEnded: WIN'));
-    CHECK(a.barbThreat > 0);
     CHECK(a.log !== '');
     CHECK(a.log === b.log);
     CHECK(a.summary === b.summary);
@@ -727,7 +617,6 @@ describe('units: Barbarian fights', () => {
     s.prepareNextFight();
     CHECK(s.getUnit(b)!.name === 'Barbarian');
     NEAR(s.getUnit(b)!.hp, hp, 1e-12);
-    NEAR(s.getUnit(b)!.threatMult, 1.2, 1e-6);
     CHECK(s.getUnit(b)!.rageLifesteal === 0 && s.getUnit(b)!.abilityTimer === 0);
   });
 });

@@ -1,4 +1,4 @@
-// Measurement: how often a Brute's Crushing Blow lands on a non-tank hero and kills it, by floor, with different Health / Threat upgrades.
+// Measurement: how often a Brute's Crushing Blow lands on a non-tank hero and kills it, by floor, with different Health upgrades.
 //   npx tsx scripts/brute-blow.ts   (Warrior+Assassin+Mage+Priest vs 2 Brutes + 2 Grunts, shipped cast times, 60 seeds)
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../src/data/generated';
 import { loadCombatData } from '../src/core/combatData';
@@ -8,14 +8,12 @@ import { ModKind, ModSource, StatId } from '../src/core/statResolver';
 
 const data = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv)!;
 const kSeeds = process.env.DBG ? 1 : 60;
-interface Variant { name: string; healthRanks: number; threatRanks: number }
+interface Variant { name: string; healthRanks: number }
 const variants: Variant[] = [
-  { name: 'no upgrades', healthRanks: 0, threatRanks: 0 },
-  { name: 'Health +5 ranks', healthRanks: 5, threatRanks: 0 },
-  { name: 'Health +10 ranks', healthRanks: 10, threatRanks: 0 },
-  { name: 'Health +20 ranks', healthRanks: 20, threatRanks: 0 },
-  { name: 'tank Threat +10 ranks', healthRanks: 0, threatRanks: 10 },
-  { name: 'tank Threat +20 ranks', healthRanks: 0, threatRanks: 20 },
+  { name: 'no upgrades', healthRanks: 0 },
+  { name: 'Health +5 ranks', healthRanks: 5 },
+  { name: 'Health +10 ranks', healthRanks: 10 },
+  { name: 'Health +20 ranks', healthRanks: 20 },
 ];
 const floors = process.env.DBG ? [3] : [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -37,7 +35,6 @@ for (const v of variants) {
         const u = sim.mutableUnit(id)!;
         if (v.healthRanks) u.stats.addModifier(StatId.Health, ModKind.Percent, 0.15 * v.healthRanks, ModSource.GoldUpgrade);
         u.hp = sim.maxHp(u);
-        if (v.threatRanks && u.name === 'Warrior') u.stats.addModifier(StatId.Threat, ModKind.Percent, 0.15 * v.threatRanks, ModSource.GoldUpgrade);
       }
       let killed = false;
       const pending = new Map<number, number>();

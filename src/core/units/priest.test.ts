@@ -51,8 +51,6 @@ describe('units: Priest data', () => {
     NEAR(c.BaseStats.Damage, 4.45, 1e-6);   // playtest tuning Nov 30: 5.34 per Searing Light hit at the 1.5 s cast
     NEAR(c.BaseStats.AttackPerSec, 0.8, 1e-6);
     NEAR(c.BaseStats.DefensePct, 0, 1e-9);
-    NEAR(c.BaseThreat, 1, 1e-9);
-    NEAR(c.ThreatMultiplier, 1, 1e-9);
     NEAR(c.MoveSpeed, 280, 1e-9);
     NEAR(c.AttackRange, 700, 1e-9);
     NEAR(c.PreferredDistMin, 600, 1e-9);
@@ -69,7 +67,6 @@ describe('units: Priest data', () => {
     NEAR(u.stats.get(StatId.Damage), c.BaseStats.Damage, 1e-9);
     NEAR(u.stats.get(StatId.AttackSpeed), c.BaseStats.AttackPerSec, 1e-9);
     NEAR(u.stats.get(StatId.Range), c.AttackRange, 1e-9);
-    NEAR(u.stats.get(StatId.Threat), c.BaseThreat, 1e-9);
     NEAR(u.stats.get(StatId.HealPower), 0, 1e-9);
     CHECK(u.healer && u.behavior === Behavior.Backline && !u.enemy);
     NEAR(u.moveSpeed, c.MoveSpeed, 1e-9);
@@ -187,21 +184,6 @@ describe('units: Priest heal-or-smite', () => {
     const r = countHealsAndSmites(s, sc.p, 45);
     CHECK(r.heals === 0 && r.smites === 1);
   });
-  it('HealRaisesHealingThreatOnEveryEnemy', () => {
-    const s = new CombatSim(data, 1);
-    const sc = makeScene(s);
-    const g2 = s.addEnemy('Grunt', 1);
-    Freeze(s, g2);
-    Place(s, g2, 800, 600);
-    U(s, sc.w).hp = 1;
-    s.startFight();
-    let healed = 0;
-    s.getBus().subscribe('HealApplied', (e) => { if (e.source === sc.p) healed += e.effectiveAmount; });
-    StepN(s, 45);
-    CHECK(healed > 0);
-    NEAR(s.threatOn(sc.g, sc.p), healed * s.config().healThreatFactor, 1e-9);
-    NEAR(s.threatOn(g2, sc.p), healed * s.config().healThreatFactor, 1e-9);
-  });
 });
 
 describe('units: Priest smite', () => {
@@ -241,17 +223,6 @@ describe('units: Priest smite', () => {
     s.startFight();
     StepN(s, 45);
     NEAR(amount, (Cls('Priest').BaseStats.Damage + 3) * (1 - Enemy('Brute').BaseStats.DefensePct / 100), 1e-9);
-  });
-  it('SmiteThreatIsDamageTimesThreatStatTimesMultiplier', () => {
-    const s = new CombatSim(data, 1);
-    const sc = makeScene(s);
-    let dealt = 0;
-    s.getBus().subscribe('DamageDealt', (e) => { if (e.source === sc.p) dealt += e.amount; });
-    s.startFight();
-    StepN(s, 90);
-    CHECK(dealt > 0);
-    NEAR(s.threatOn(sc.g, sc.p), dealt * Cls('Priest').BaseThreat * Cls('Priest').ThreatMultiplier, 1e-9);
-    CHECK(Cls('Priest').BaseStats.Damage * 1.0 < Cls('Warrior').BaseStats.Damage * Cls('Warrior').BaseThreat);
   });
   it('SmiteNeverFiresWhileAnAllyIsHurtAndHealNeverFiresWhenEveryoneIsHigh', () => {
     let smites = 0, heals = 0, violations = 0;
@@ -408,18 +379,6 @@ describe('units: Priest Group Heal', () => {
     StepN(s, 330);
     CHECK(casts.length === 1);
     if (casts.length) NEAR(casts[0], GroupHealCd() / 2, 0.15);
-  });
-  it('GroupHealRaisesHealingThreatPerHeal', () => {
-    const s = new CombatSim(data, 1);
-    const sc = makeScene(s);
-    U(s, sc.w).hp = 1;
-    U(s, sc.p).hp = 1;
-    s.startFight();
-    let healed = 0;
-    s.getBus().subscribe('HealApplied', (e) => { healed += e.effectiveAmount; });
-    s.forceCastAbility(sc.p);
-    CHECK(healed > 0);
-    NEAR(s.threatOn(sc.g, sc.p), healed * s.config().healThreatFactor, 1e-9);
   });
   it('GroupHealIsSpentEvenWhenNobodyIsHurt', () => {
     const s = new CombatSim(data, 1);
@@ -592,7 +551,7 @@ describe('units: Priest revive, rest and joining', () => {
     StepN(s, 60);
     CHECK(healed === lowest);
   });
-  it('PriestAddedMidFightJoinsTheThreatTablesAndStartsHealing', () => {
+  it('PriestAddedMidFightStartsHealing', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
@@ -612,7 +571,6 @@ describe('units: Priest revive, rest and joining', () => {
     s.getBus().subscribe('HealApplied', (e) => { if (healed === kNoUnit && e.source === p) healed = e.target; });
     StepN(s, 60);
     CHECK(healed === w);
-    CHECK(s.threatOn(g, p) > 0);
     CHECK(s.getState() === FightState.Running);
   });
 });

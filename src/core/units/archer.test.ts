@@ -281,10 +281,10 @@ describe('units: Archer targeting', () => {
     CHECK(s.getUnit(a)!.target === m, 'the nearest back-liner, not the far tank');
     s.dealDamage(w, a, 20.0, DamageTag.Auto);
     StepN(s, 1);
-    CHECK(s.getUnit(a)!.target === m, 'damage threat no longer decides');
+    CHECK(s.getUnit(a)!.target === m, 'damage dealt does not decide');
     Place(s, w, -150, 0);
     StepN(s, 1);
-    CHECK(s.getUnit(a)!.target === w, 'a tank standing close enough pulls harder');
+    CHECK(s.getUnit(a)!.target === w, 'a tank standing close enough is picked');
     let onTarget = 0, offTarget = 0;
     s.getBus().subscribe('DamageDealt', (e) => { if (e.source === a) { if (e.target === w) ++onTarget; else ++offTarget; } });
     StepN(s, Ticks(s, 6));
@@ -304,11 +304,10 @@ describe('units: Archer targeting', () => {
     s.mutableUnit(w)!.hp -= 50;
     const healed = s.applyHeal(p, w, 8.0);
     CHECK(healed > 0);
-    NEAR(s.threatOn(a, p), healed * s.config().healThreatFactor, 1e-9);   // the table still fills (the Bodyguard and tank rules read it)
     StepN(s, 1);
     CHECK(s.getUnit(a)!.target === w, 'the nearer tank keeps the Archer');
   });
-  it('NoThreatMeansDeterministicTieBreakAmongLivingParty', () => {
+  it('DeterministicTieBreakAmongLivingParty', () => {
     for (const seed of [1, 9, 123]) {
       const picks: UnitId[] = [kNoUnit, kNoUnit];
       for (let run = 0; run < 2; ++run) {
@@ -442,27 +441,6 @@ describe('units: party ArcherFirst targeting', () => {
     s.mutableUnit(m)!.targetTypes = ['HealerFirst'];
     StepN(s, 1);
     CHECK(s.getUnit(m)!.target === sh);
-  });
-  it('WarriorIgnoresTargetListIncludingArcherFirst', () => {
-    const s = new CombatSim(data, 1);
-    s.mutableConfig().threatTargeting = true;   // the retained tank rule (director Dec 8: off in the shipped game)
-    const w = s.addPartyUnit('Warrior');
-    const g = s.addEnemy('Grunt', 1);
-    const a = s.addEnemy('Archer', 1);
-    Freeze(s, w); Freeze(s, g); Freeze(s, a);
-    Place(s, w, -800, 0);
-    Place(s, g, -400, 0);
-    Place(s, a, 600, 0);
-    s.mutableUnit(w)!.targetTypes = ['ArcherFirst'];
-    s.startFight();
-    StepN(s, 1);
-    CHECK(s.getUnit(w)!.target === g);
-    s.dealDamage(w, g, 1.0, DamageTag.Auto);
-    StepN(s, 1);
-    CHECK(s.getUnit(w)!.target === g);
-    s.dealDamage(w, g, 1e6, DamageTag.Auto);
-    StepN(s, 1);
-    CHECK(s.getUnit(w)!.target === a);
   });
   it('ArcherFirstIsAllowedForEveryClassExceptWarrior', () => {
     for (const n of ['Priest', 'Assassin', 'Barbarian', 'Summoner', 'Mage']) {

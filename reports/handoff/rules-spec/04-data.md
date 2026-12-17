@@ -143,13 +143,11 @@ Row ids (11): `Warrior`, `Priest`, `Assassin`, `Barbarian`, `Summoner`, `Mage` (
 | `BaseDamage` | number | Base damage per hit. |
 | `BaseAttackPerSec` | number | Base attacks per second. |
 | `BaseDefensePct` | number | Base defense, in percent of damage removed. |
-| `BaseThreat` | number | Starting value of the Threat stat (all rows 1). |
 | `AutoActionId` | text id | The basic attack's id. Used to find a `Heal` effect row with the same `AbilityId` (the healer's heal scale: `HealOrSmite`, `HealerMend`), to detect the Summoner's `SpiritBolt`, and as the `SkillText` id for display. |
 | `AbilityId` | text id | The active ability (an `AbilityData` row). Empty for the Warrior. |
 | `AllowedStats` | list | Stats this class may gain from Essence stat ranks and hero levels (names from `StatDef`). |
-| `AllowedTargetTypes` | list of enum | Target rules the player may choose: `Closest`, `Weakest`, `Strongest`, `HealerFirst`, `ArcherFirst`. Empty for the tanks (they follow threat). A unit starts on `Closest`. |
+| `AllowedTargetTypes` | list of enum | Target rules the player may choose: `Closest`, `Weakest`, `Strongest`, `HealerFirst`, `ArcherFirst`. Empty for the tanks. A unit starts on `Closest`. |
 | `AllowedTriggerModes` | list of enum | Ability trigger modes the player may choose: `OnCooldown`, `SaveForBossOrElite`, `PackIsLarge`, `AllyIsLow`. Same list on every row. |
-| `ThreatMultiplier` | number | Hidden factor on threat from damage (threat = damage x Threat stat x this). All rows 1. |
 | `MoveSpeed` | number | World units per second. |
 | `AttackRange` | number | Reach in world units. In the live game (hex movement on) reach is in whole hexes from `BasicClassData.HexReach` / `PlacementData.HexReach*` instead. |
 | `PreferredDistMin`, `PreferredDistMax` | number | The distance band a ranged unit tries to keep from its target (world units; free-movement mode). |
@@ -254,7 +252,6 @@ Row ids (21): `Taunt`, `GroupHeal`, `Execute`, `Rage` (unused), `PrimalFury` (pa
 | `Cooldown` | seconds | Time between casts. 0 for rows that are never cast on a cooldown (`PrimalFury`, `ShamanHeal`). |
 | `EffectIds` | list | `AbilityEffectData` row names, applied in this order. |
 | `AllowedTriggerModes` | list of enum | Trigger modes the ability accepts. Hero abilities list all four; enemy abilities only `OnCooldown`. The notes call this list a placeholder. |
-| `ThreatMultiplier` | number | Multiplies the damage-based threat of this ability's Damage effects. 1 everywhere except `Bloodrush` (3). A missing column means 1. |
 | `Notes` | text | Not read. |
 
 Cooldowns today: Taunt 8, GroupHeal 18, Execute 10, Rage 16, ArcaneBloom 9, SummonSpirit 15, Fireball 9, Cleave 3, GreaterSpirit 30, Bloodrush 8, BruteTaunt 12, CrushingBlow 12, CrushingStrike 14, SweepingCleave 11, ShieldBrace 12, SoothingWave 12, ManaBurst 10, PinningShot 9, Backstab 8.
@@ -282,7 +279,7 @@ Row ids (61):
 | `TargetSelector` | text | See below. Free text to the reader; the sim knows the listed names. |
 | `Stat` | text | For `ApplyModifier`: the stat changed. For `SpawnSummon`: `Greater` for the greater spirit. Otherwise empty. |
 | `Value` | number | Strength; meaning depends on the type. `-1` = TBD. |
-| `Duration` | number | **Overloaded.** Seconds for timed effects; the area **radius in world units** for area selectors and `ThreatBurst`; a **health share** for `AllAlliesIfOneLow` (0.7 = wait until an ally is below 70%); a **reach in hexes** for `LeapTarget`. |
+| `Duration` | number | **Overloaded.** Seconds for timed effects; the area **radius in world units** for area selectors; a **health share** for `AllAlliesIfOneLow` (0.7 = wait until an ally is below 70%); a **reach in hexes** for `LeapTarget`. |
 | `Notes` | text | Not read. |
 
 Effect types:
@@ -291,11 +288,9 @@ Effect types:
 |---|---|
 | `Damage` | x the caster's Damage to each target. |
 | `Heal` | x the base heal (8, in code) to each target. |
-| `AddThreat` | Raise the caster on each target's threat table to that enemy's current highest threat plus `Value`. |
-| `ApplyModifier` | `Stat` + `Value` as a fraction (0.2 = +20%, negative lowers) for `Duration` seconds. A new cast replaces the same source's buff on that stat. `DamageTakenReduction` and `Lifesteal` are flat fractions. `Taunt` forces targets to attack the caster (`Value` unused). `ThreatMult` multiplies damage threat by `Value`. |
+| `ApplyModifier` | `Stat` + `Value` as a fraction (0.2 = +20%, negative lowers) for `Duration` seconds. A new cast replaces the same source's buff on that stat. `DamageTakenReduction` and `Lifesteal` are flat fractions. `Taunt` forces targets to attack the caster (`Value` unused). |
 | `SpawnSummon` | Summon a spirit for `Duration` seconds. |
 | `Rush` | Charge the rush target and hit for x Damage. |
-| `ThreatBurst` | Each enemy in the radius gains `Value` x Damage x Threat stat as threat; no damage. |
 | `Shield` | A shield worth `Value` x the target's max health for `Duration` seconds. Does not stack with a bigger one. |
 | `ReduceCooldown` | The active ability comes `Value` seconds closer (99 = ready now). |
 | `Slow` | Targets move and attack `Value` slower for `Duration` seconds (half on a boss; the stronger slow is kept). |
@@ -303,7 +298,7 @@ Effect types:
 
 Target selectors in use: `Self`, `SelfIfEnemyInRange`, `SelfIfNoEnemyAdjacent`, `SelfIfNoAllyAdjacent`, `AllAllies`, `AllAlliesIfOneLow`, `AdjacentAllies`, `AllEnemies`, `CurrentTarget`, `AttackTarget`, `TriggerUnit`, `WeakestEnemy`, `AreaAroundSelf`, `AreaAroundTarget`, `AreaAtPoint`, `RushTarget`, `LeapTarget`. The workbook also allows `LowestAlly` and `ClosestEnemy` (no row uses them). In the live game (hex movement) an area is one hex ring around the centre regardless of the radius number, except where `PlacementData.AbilityHexRadius*` says otherwise.
 
-Stats used in the `Stat` column: `Taunt`, `DamageTakenReduction`, `AttackSpeed`, `Lifesteal`, `ThreatMult`, `Damage`, `Greater`.
+Stats used in the `Stat` column: `Taunt`, `DamageTakenReduction`, `AttackSpeed`, `Lifesteal`, `Damage`, `Greater`.
 
 ### 3.8 `EnemyData.csv`: enemy types
 
@@ -571,7 +566,7 @@ All 17 keys are read.
 
 Purpose: the stat list with tiers, allowed classes and Essence rank costs. **Only tests read it** (`applyStatDefCsv` in `src/core/essenceConfig.ts:138`, called from `essence.test.ts`). The shipped game builds its stat list in code (`shippedEssenceConfig`, section 4.5) with different numbers, and takes allowed stats per class from `ClassData.AllowedStats`. A port should treat the code as the truth for numbers and this table as the list of stat names and intended tiers.
 
-Row ids (31). Tier 0: `Damage`, `AttackSpeed`, `Health`, `Threat`. Tier 1: `DefensePct`, `CritChance`, `CritFactor`, `HealthRegen`, `CooldownReduction`, `Range`, `HealPower`, `SpiritDamage`, `SpiritDuration`, `EssencePerKill`, `EssencePerRoom`, `GoldPerKill`, `GoldPerRoom`. Tier 2 (stretch): `Fortitude`, `Lifesteal`, `MultiShotChance`, `MultiShotTargets`, `RapidFireChance`, `RapidFireDuration`, `RendArmorChance`, `RendArmorFactor`, `Thorns`, `DamagePerMeter`, `HealingEcho`. Tier 3 (stretch): `BounceShotChance`, `BounceShotTargets`, `DeathDefy`.
+Row ids (30). Tier 0: `Damage`, `AttackSpeed`, `Health`. Tier 1: `DefensePct`, `CritChance`, `CritFactor`, `HealthRegen`, `CooldownReduction`, `Range`, `HealPower`, `SpiritDamage`, `SpiritDuration`, `EssencePerKill`, `EssencePerRoom`, `GoldPerKill`, `GoldPerRoom`. Tier 2 (stretch): `Fortitude`, `Lifesteal`, `MultiShotChance`, `MultiShotTargets`, `RapidFireChance`, `RapidFireDuration`, `RendArmorChance`, `RendArmorFactor`, `Thorns`, `DamagePerMeter`, `HealingEcho`. Tier 3 (stretch): `BounceShotChance`, `BounceShotTargets`, `DeathDefy`.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -704,8 +699,6 @@ Constants:
 | `arenaW`, `arenaH` | 266-267 | 2400, 1400 |
 | `separation` | 268 | 100 |
 | `goalInterval`, `goalHysteresis` | 269-270 | 0.25 s, 50 |
-| `healThreatFactor` | 271 | 0.25 |
-| `summonThreatShare` | 272 | 0.5 |
 | `smiteThreshold` | 273 | 0.85 |
 | `allyLowThreshold` | 274 | 0.4 |
 | `restHealPct` | 275 | 0.3 |
@@ -793,7 +786,7 @@ Vows (`vows.ts:8-14`, `:35`): Hasted Foes heat 1 from floor 2 (enemies attack x1
 | Unlocked stat ranks per level | `heroLevel.ts:17` | 3 |
 | XP curve | `heroLevel.ts:20` | total XP for level L = round(60 x L^1.35) |
 | Promotion level | `promotion.ts:8` | 10 |
-| Promotion branches | `promotion.ts:18` onward | two branches per older hero class, each three stat mods (for example Warrior Bulwark: Health +20%, Threat +25%, Defense +5) |
+| Promotion branches | `promotion.ts:18` onward | two branches per older hero class, each three stat mods (for example Warrior Bulwark: Health +20%, Defense +5) |
 | Party size, old mode | `roster.ts:10` | 4 |
 | Locked heroes | `roster.ts:24` | Barbarian, Summoner |
 
@@ -806,15 +799,13 @@ Vows (`vows.ts:8-14`, `:35`): Hasted Foes heat 1 from floor 2 (enemies attack x1
 | 1 | `GearData.csv` is read by nothing. All 12 rows are stubs. |
 | 2 | `StatDef.csv` is read only by tests. The live stat ladder is in `essenceConfig.ts` and its numbers differ from the sheet (for example Damage base cost 3 in code against 20 in the sheet). `GoldUnlockCost` (100) is not used; `EconomyData.StatUnlockCost` (300) is. |
 | 3 | `shopEssencePrice` 70 (`runConfig.ts:59`) is dead. |
-| 4 | Effect row `Cleave_2` (AddThreat 30) is not in `Cleave`'s `EffectIds` (`Cleave_1` only), so it appears never to be applied. |
-| 5 | `Taunt_1` has `Value` 5 while its own note says "Value 1". The sheet value (5) is what runs. |
 | 6 | Unused rows kept on purpose: abilities `Rage`, `SummonSpirit`, `Fireball` and their effects. No class points at them. |
 | 7 | `HealOrSmite_1` and `HealerMend_1` have no `AbilityData` row. That is by design: they are found through `ClassData.AutoActionId` and give the healer's heal scale. |
 | 8 | Passive and Essence text carries hand-written numbers that are not linked to the effect rows. Example: `ShieldWall` text says 15% (matches `ShieldWall_1` Value 0.15), while its `TriggerValue` 0.25 is the aura check interval, not the strength. |
 | 9 | Stale notes: `CrushingBlow` says "1.5 s cast", code has 1.8 s. `SweepingCleave` says "1.4 s windup", code gives 1.0 x 1.5 (boss factor) = 1.5 s. `ShamanHeal_1` says enemy stats scale by 1.08 per floor; the live figure is `FloorGrowth` 1.17. `Fireball_1` and the Execute note mention world-unit reach that hex mode replaces. |
 | 10 | `AbilityEffectData.Duration` means four different things (seconds, radius, health share, hex reach) depending on the selector. A port should split it into separate fields. |
 | 11 | In the live game (hex movement) `ClassData`/`EnemyData` `AttackRange`, `PreferredDistMin/Max`, `RetreatDistance` and the world-unit area radii are mostly replaced by whole-hex reach (`BasicClassData.HexReach`, `PlacementData.HexReach*`, `AbilityHexRadius*`, `AbilityHexReach*`). They still matter in the free-movement mode used by tests. |
-| 12 | Columns that are the same on every row today, so carry no information yet: `ClassData.BaseThreat` (1), `ClassData.ThreatMultiplier` (1), `ClassData.AllowedTriggerModes`, `ClassData.ExtraAbilityIds` (empty), `EnemyData.IsElite` (false), `CharacterData.UnlockFloor` (0), `CharacterData.Weight` (1), `SigilData.Dungeon` (1). All are read by code. |
+| 12 | Columns that are the same on every row today, so carry no information yet: `ClassData.AllowedTriggerModes`, `ClassData.ExtraAbilityIds` (empty), `EnemyData.IsElite` (false), `CharacterData.UnlockFloor` (0), `CharacterData.Weight` (1), `SigilData.Dungeon` (1). All are read by code. |
 | 13 | `EnemyData.AutoActionId` values starting `PLACEHOLDER_` are labels; only `ShamanHeal` changes behaviour. |
 | 14 | `PassiveData` trigger `OnceBelowHealth` is supported but no row uses it. Selectors `LowestAlly` and `ClosestEnemy` are allowed by the workbook but unused. |
 | 15 | `TerrainRoomChance` is 0, so terrain (six more keys) is switched off. Two code fallbacks are stale (section 1.3). |

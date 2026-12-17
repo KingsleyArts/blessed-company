@@ -168,7 +168,7 @@ describe('units: Brute movement and attacks', () => {
     NEAR(dealt, Cls('Mage').BaseStats.Damage * (1 - Enemy('Brute').BaseStats.DefensePct / 100), 1e-9);
     NEAR(s.getUnit(b)!.hp, Enemy('Brute').BaseStats.HP - dealt, 1e-9);
   });
-  it('BruteAttacksTheNearestPartyUnitAndATankPullsHarder', () => {
+  it('BruteAttacksTheNearestPartyUnit', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
@@ -181,20 +181,10 @@ describe('units: Brute movement and attacks', () => {
     CHECK(s.getUnit(b)!.target === m, 'the nearer Mage');
     s.dealDamage(m, b, 1.0, DamageTag.Auto);
     s.step();
-    CHECK(s.getUnit(b)!.target === m, 'damage threat no longer decides');
+    CHECK(s.getUnit(b)!.target === m, 'damage dealt does not decide');
     Place(s, w, -100, 0);
     s.step();
-    CHECK(s.getUnit(b)!.target === w, 'a tank in range pulls harder');
-  });
-  it('BruteTauntFlagDoesNotChangeThreatTables', () => {
-    const s = new CombatSim(data, 1);
-    const w = s.addPartyUnit('Warrior');
-    const m = s.addPartyUnit('Mage');
-    const b = s.addEnemy('Brute', 1);
-    const g = s.addEnemy('Grunt', 1);
-    s.startFight();
-    StepTicks(s, 5);
-    for (const [e, p] of [[b, w], [b, m], [g, w], [g, m]]) NEAR(s.threatOn(e, p), 0, 1e-12);
+    CHECK(s.getUnit(b)!.target === w, 'the Warrior is the nearer one now');
   });
   it('EnrageRaisesTheBrutesDamageTenPercentPerStep', () => {
     const s = new CombatSim(data, 1);

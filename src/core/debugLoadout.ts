@@ -21,9 +21,9 @@ export interface Floor10Loadout {
   bossDamageMult: number;
 }
 
-/** About 1700 Essence of Damage and Health per hero, a little Attack Speed and Threat; gear around +4 per slot (about 2.5 drops a floor over nine floors, shared by three heroes). */
+/** About 1700 Essence of Damage and Health per hero, a little Attack Speed; gear around +4 per slot (about 2.5 drops a floor over nine floors, shared by three heroes). */
 export const defaultFloor10Loadout = (): Floor10Loadout => ({
-  essenceRanks: { Damage: 500, Health: 500, AttackSpeed: 30, Threat: 50 },
+  essenceRanks: { Damage: 500, Health: 500, AttackSpeed: 30 },
   weaponLevels: { "*": 8 },
   armorLevels: { "*": 8 },
   essenceLeft: 0,

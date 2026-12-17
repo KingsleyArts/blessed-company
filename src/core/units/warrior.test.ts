@@ -3,18 +3,16 @@ import { describe, it } from 'vitest';
 import { CombatSim, FightState, defaultCombatConfig, runFightHeadless } from '../combatSim';
 import { installShippedCastTimes } from '../castTimes';
 import { DamageTag } from '../eventBus';
-import { CHECK, Cls, EffectDuration, EffectValue, Freeze, NEAR, Place, StepSeconds, cloneData, data } from '../combatTestKit';
+import { CHECK, EffectDuration, Freeze, NEAR, Place, StepSeconds, cloneData, data } from '../combatTestKit';
 
-const Warrior = () => Cls('Warrior');
 function dataWithCleave() {
   const d = cloneData();
   for (const r of d.classes) if (r.Name === 'Warrior') r.ExtraAbilityIds = ['Cleave'];
-  d.findAbility('Cleave')!.EffectIds = ['Cleave_1', 'Cleave_2'];   // the flat threat row is kept and proven; the shipped Cleave is damage only (Nov 22)
   return d;
 }
 
 describe('units: Warrior', () => {
-  it('CleaveHitsOnlyEnemiesInsideTheRadiusAndAddsThreatOnEach', () => {
+  it('CleaveHitsOnlyEnemiesInsideTheRadius', () => {
     const s = new CombatSim(dataWithCleave(), 1);
     const w = s.addPartyUnit('Warrior');
     const a = s.addEnemy('Grunt', 1);
@@ -30,10 +28,6 @@ describe('units: Warrior', () => {
     CHECK(s.getUnit(a)!.hp < s.maxHp(s.getUnit(a)!));
     CHECK(s.getUnit(b)!.hp < s.maxHp(s.getUnit(b)!));
     NEAR(s.getUnit(far)!.hp, s.maxHp(s.getUnit(far)!), 1e-9);
-    CHECK(s.threatOn(a, w) > 0 && s.threatOn(b, w) > 0);
-    NEAR(s.threatOn(far, w), 0, 1e-9);
-    const dmg = s.maxHp(s.getUnit(a)!) - s.getUnit(a)!.hp;
-    NEAR(s.threatOn(a, w), dmg * Warrior().BaseThreat * Warrior().ThreatMultiplier + EffectValue('Cleave_2'), 1e-9);
   });
   it('WarriorHoldsThePackAgainstAMageOverManySeeds', () => {
     let onMage = 0, onWarrior = 0, len = 0, wins = 0;

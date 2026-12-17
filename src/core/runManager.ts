@@ -70,7 +70,7 @@ export const kTuneAbilityOwners: [string, string][] = [['SpiritHeal', 'Summoner'
 export const kTuneEnemyAbilities: [string, string][] = [['BruteTaunt', 'Brute'], ['CrushingBlow', 'Brute'], ['CrushingStrike', 'Champion'], ['SweepingCleave', 'Champion']];
 /** See RunManager.tuneBases. */
 export interface TuneBases {
-  heroes: Record<string, { rawDamage: number; damage: number; swing: number; cast: number; heal: number; health: number; defensePct: number; threat: number; threatMult: number }>;
+  heroes: Record<string, { rawDamage: number; damage: number; swing: number; cast: number; heal: number; health: number; defensePct: number }>;
   /** Enemy name -> its swing seconds (1 / BaseAttackPerSec). */
   enemies: Record<string, { swing: number }>;
   /** opener: seconds into a fight of an enemy swing ability's first use; recovery: seconds it cannot swing again after it lands (0 = none). */
@@ -856,7 +856,7 @@ export class RunManager {
 
   /** The shipped numbers behind the testing menu's absolute rows, from a scratch sim at each class's base stats (no gear, essence or blessings,
    *  before enemy defense): per hero its auto damage, swing or cast seconds and heal amount; per ability its cooldown, cast seconds and strength
-   *  (damage per target, heal per ally, Rage's attack-speed bonus, Taunt's threat bonus, a spirit's heal). */
+   *  (damage per target, heal per ally, Rage's attack-speed bonus, a spirit's heal). */
   tuneBases(): TuneBases {
     const cfg = this.combatConfig();
     const sim = new CombatSim(this.data, 1, cfg);
@@ -868,7 +868,7 @@ export class RunManager {
       const cast = cfg.castTimeScale > 0 ? cfg.autoCastTimes.get(cls) ?? 0 : 0;   // > 0: cast-bound, no swing timer
       const power = cast > 0 ? cast * as : 1;   // a longer cast hits (and heals) harder, so DPS stays what ClassData says
       heroes[cls] = { rawDamage: damage, damage: damage * power, swing: cast > 0 ? cast : 1 / as, cast, heal: kHealBase * u.autoHealScale * u.healFloorMult * power,
-        health: u.stats.get(StatId.Health), defensePct: u.stats.get(StatId.DefensePercent), threat: u.stats.get(StatId.Threat), threatMult: u.threatMult };
+        health: u.stats.get(StatId.Health), defensePct: u.stats.get(StatId.DefensePercent) };
     }
     const abilities: TuneBases['abilities'] = {};
     for (const [id, owner] of kTuneAbilityOwners) {
@@ -877,12 +877,10 @@ export class RunManager {
       const dmg = fx.find((e) => e.Type === 'Damage' || e.Type === 'Rush');
       const heal = fx.find((e) => e.Type === 'Heal');
       const rage = fx.find((e) => e.Stat === 'AttackSpeed');
-      const taunt = fx.find((e) => e.Type === 'AddThreat');
       let power = 0;
       if (dmg) power = dmg.Value * ownerDamage;
       else if (heal) power = heal.Value * kHealBase;
       else if (rage) power = rage.Value;
-      else if (taunt) power = taunt.Value;
       else if (id === 'SpiritHeal') power = cfg.spiritHealScale * kHealBase;
       else if (id === 'GreaterSpirit') power = cfg.greaterSpiritHealScale * kHealBase;
       abilities[id] = { cooldown: this.data.findAbility(id)?.Cooldown ?? 0, cast: cfg.abilityCastTimes.get(id) ?? 0, power, opener: 0, recovery: 0 };

@@ -134,8 +134,6 @@ const kTune: TuneDef[] = [
   // The Warrior tab (director Dec 7): his base stats. Damage, swing time, size and Steel Arc rows are moved here below.
   { id: 'warHp', name: 'Health', step: 10, min: 1, max: 5000, tab: 4, abs: { base: () => heroBase('Warrior')?.health ?? 1, dec: 0 } },
   { id: 'warDef', name: 'Defense (%)', step: 1, min: 0, max: 90, tab: 4, abs: { base: () => heroBase('Warrior')?.defensePct ?? 0, dec: 0 } },
-  { id: 'warThreat', name: 'Threat stat', step: 0.1, min: 0.1, max: 10, tab: 4, abs: { base: () => heroBase('Warrior')?.threat ?? 1, dec: 2 } },
-  { id: 'warThreatMult', name: 'Threat multiplier (enemy targeting pull)', step: 0.05, min: 0.1, max: 5, tab: 4, abs: { base: () => heroBase('Warrior')?.threatMult ?? 1, dec: 2 } },
   { id: 'executeReach', name: 'Execute reach (hexes)', step: 1, min: 1, max: 6, tab: 0, unit: 'Assassin' },
   // Enemy growth per floor, health and damage apart (director Nov 22): each floor multiplies by this (shipped: data/EnemyScalingData.csv FloorGrowth for both, 1.17 since Dec 14).
   { id: 'floorHealth', name: 'Enemy health growth per floor (x each floor)', step: 0.01, min: 1, max: 1.6, tab: 1, unit: kAllEnemies },
@@ -183,8 +181,6 @@ const tuneOrder = (d: TuneDef): number => {
   const [kind, key] = d.id.split(':');
   if (d.id === 'warHp') return 5.1;
   if (d.id === 'warDef') return 5.2;
-  if (d.id === 'warThreat') return 5.3;
-  if (d.id === 'warThreatMult') return 5.4;
   if (kind === 'atkDmg') return 0;
   if (kind === 'blowPct') return 10 + (kTuneAbilities.length + kTuneEnemyAbilities.findIndex((a) => a[0] === key)) * 5 + 0.5;
   if (kind === 'hexRadius') {
@@ -1661,8 +1657,6 @@ export class Hud {
       const hp1 = sim.maxHp(u);
       if (hp1 !== hp0 && hp0 > 0) u.hp = Math.min(hp1, u.hp * (hp1 / hp0));   // a change of Health scales what he has left
       setStat(StatId.DefensePercent, this.tuneValue[tuneRow('warDef')]);
-      setStat(StatId.Threat, this.tuneValue[tuneRow('warThreat')]);
-      u.threatMult = this.tuneValue[tuneRow('warThreatMult')];
     }
     c.abilityHexReach.set('Execute', this.tuneValue[tuneRow('executeReach')]);
     kTune.forEach((d, i) => {

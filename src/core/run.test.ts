@@ -404,7 +404,6 @@ describe('run', () => {
     for (const u of f.sim.getUnits()) if (u.enemy) enemyId = u.id;
     const e = f.sim.mutableUnit(enemyId)!;
     e.target = f.m;
-    e.threat = [5, 5, 5, 5];
     const warriorHp = f.Hp(f.w);
 
     CHECK(exitRoomRevive(f.sim) === 2);
@@ -415,10 +414,9 @@ describe('run', () => {
     CHECK(r.dmgReduction === 0.0 && r.dmgReductionLeft === 0.0 && r.rageLifesteal === 0.0 && r.rageLifestealLeft === 0.0);
     CHECK(!r.retreating && !r.tauntForced && r.buffRefs.length === 0);
     CHECK(r.stats.modifierCountForSource(ModSource.Buff) === 0);
-    CHECK(r.damageFrom.length === 0 && r.threat.length === 0 && r.damageTaken === 0.0 && r.kills === 0);
+    CHECK(r.damageFrom.length === 0 && r.damageTaken === 0.0 && r.kills === 0);
     CHECK(Math.abs(r.abilityTimer - 3.0) > 1e-9);
     CHECK(f.sim.getUnit(enemyId)!.target === kNoUnit);
-    CHECK(f.sim.getUnit(enemyId)!.threat[f.m] === 0.0);
     CHECK(f.AtExitHp(f.m) && f.AtExitHp(f.p));
     CHECK(Math.abs(r.hp - kExitReviveHpFraction * r.stats.get(StatId.Health)) < 1e-9);
     CHECK(r.hp > kReviveHp);
@@ -1167,8 +1165,8 @@ describe('run', () => {
     const sb = new EssenceSidebar(shippedEssenceConfig());
     sb.reset(['Warrior', 'Priest']);
     CHECK(sb.config().find('Damage')!.maxRank === 5000 && sb.config().find('Health')!.maxRank === 5000 && sb.config().find('AttackSpeed')!.maxRank === 100);
-    CHECK(sb.config().find('Damage')!.showValue && !sb.config().find('Threat')!.showValue);
-    sb.setTempleLevels(new Map([['Damage', 10], ['Threat', 2]]));
+    CHECK(sb.config().find('Damage')!.showValue);
+    sb.setTempleLevels(new Map([['Damage', 10]]));
     CHECK(sb.rank(0, 'Damage') === 10 && sb.rank(1, 'Damage') === 10 && sb.rank(0, 'Health') === 0);
     CHECK(sb.nextCost(0, 'Damage') === EssenceSidebar.rankCost(sb.config().find('Damage')!, 10));
     const sr = new StatResolver();
@@ -1183,9 +1181,9 @@ describe('run', () => {
     const rows = sb.rows(0, essence.value);
     CHECK(rows[0].stat === 'Damage' && rows[0].rank === 20 && Math.abs(rows[0].currentBonus - 0.08) < 1e-9);
     const pr = new StatResolver();
-    pr.setBase(StatId.Threat, 1.0);
+    pr.setBase(StatId.Health, 100.0);
     sb.applyTo(1, pr);
-    CHECK(Math.abs(pr.get(StatId.Threat) - 1.0) < 1e-9);
+    CHECK(Math.abs(pr.get(StatId.Health) - 100.0) < 1e-9);
     sb.setTempleLevels(new Map([['Damage', 4999]]));
     CHECK(sb.rank(0, 'Damage') === 4999 + 0 || sb.rank(0, 'Damage') <= 5000);
   });

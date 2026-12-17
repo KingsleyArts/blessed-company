@@ -1,6 +1,6 @@
 # Options for eight older Essences
 
-Dec 17. For the director's decision. Nothing here is built.
+Dec 17. The director chose the recommended option for all eight; they are built (see "Built" at the end). The same day the threat mechanic was removed from the game entirely, so the options below that mention threat or enemy attention are history.
 
 These eight Essences measured oddly in the trial fights (`scripts/essenceTrial.ts`: 240 fights with and without the Essence, floor 2, level 10 party). A new number will not fix them; each needs a rule change or a decision to leave it. The recommended option is first in each list.
 
@@ -91,3 +91,26 @@ Measured: no effect. The Summoner stands at the back and is seldom hurt.
 ## Not in this list
 
 Still open from the new classes' Essences (see `advanced-classes-review.md`): Second Arrow and Bait need a new rule, Long Arc gains little from ranks, and Silencing Shot needs a look in play.
+
+## Built (Dec 17)
+
+Measured as before: 240 fights with and without the Essence, floor 2, level 10 party. Health lost is in points of party health; a minus is better.
+
+| Essence | What was built | Rank I | Rank III |
+|---|---|---|---|
+| Ghost | Enemies that were attacking the Assassin return to it when the hide ends | fights 6.1% shorter, 5.0 more points of wins | 8.8% shorter, 5.8 more points |
+| Glass Cannon | Drawback is now 30% more damage taken; no pull on enemies | fights 1.8% longer, 3.5 more health lost | 1.7% shorter, 1.3 more health lost |
+| Twin Greaters | Enemies cannot target the second spirit, and its healing now follows its share of strength | 2.9 less health lost | 5.3 less health lost |
+| Unseen Strike (was Shadowstep) | One rank; Execute teleports behind the target, nothing else | fights 1.9% longer | same (one rank) |
+| Chain Rush | Counts when the enemy Bloodrush hit dies within 3 s, by anyone | fights 1.0% shorter | 1.5% shorter |
+| Coup de Grace | Line raised from 30% to 50% health | fights 1.4% shorter | 1.9% shorter |
+| Spirit Burst | Bursts when the spirit is called and when it fades | fights 0.8% shorter | 1.6% shorter |
+| Soul Siphon | A kill heals the most hurt hero | 0.2 less health lost | 0.5 less health lost |
+
+What the numbers say:
+
+- **Ghost and Twin Greaters** now grow with rank, which was the aim. Ghost is weaker than before and still the Assassin's best Essence.
+- **Twin Greaters had a second fault.** Enemies already ignored spirits while a hero lived, so "cannot be targeted" alone changed little. The real cause of the flat ranks was that the second spirit healed at full strength at every rank. Its healing now follows its 30 / 45 / 60%.
+- **Glass Cannon is now weak for an Epic.** At Rank I it costs more than it gives. The 30% drawback probably wants to be lower, or to shrink with rank.
+- **Chain Rush, Coup de Grace, Spirit Burst and Soul Siphon** work as written now but are still small (under 2%). Spirit Burst's arrival burst often hits nothing because the spirit appears beside the Summoner at the back.
+- **Bulwark Stance** lost its "draws more enemy attention" half with the threat removal; it is now only the damage reduction.

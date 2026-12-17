@@ -1,5 +1,5 @@
 // ClassData.h port: native reader for ClassData.csv (numeric columns only, header driven, malformed rows skipped) plus
-// the class-base and threat-weight glue. In the game the generated table (src/data/generated) is the loader; this reader
+// the class-base glue. In the game the generated table (src/data/generated) is the loader; this reader
 // mirrors the C++ test helper so the ported tests exercise the same behaviour.
 import type { ClassDataRow } from './dataTypes';
 import { StatId, type StatResolver } from './statResolver';
@@ -8,9 +8,9 @@ const f32 = Math.fround;
 
 export function defaultClassRow(): ClassDataRow {
   return {
-    Name: '', RoleTag: 'Tank', BaseStats: { HP: 0, Damage: 0, AttackPerSec: 0, DefensePct: 0 }, BaseThreat: 1,
+    Name: '', RoleTag: 'Tank', BaseStats: { HP: 0, Damage: 0, AttackPerSec: 0, DefensePct: 0 },
     AutoActionId: '', AbilityId: '', AllowedStats: [], AllowedTargetTypes: [], AllowedTriggerModes: [],
-    ThreatMultiplier: 1, MoveSpeed: 0, AttackRange: 0, PreferredDistMin: 0, PreferredDistMax: 0, RetreatDistance: 0,
+    MoveSpeed: 0, AttackRange: 0, PreferredDistMin: 0, PreferredDistMax: 0, RetreatDistance: 0,
     SmiteThreshold: -1, ExtraAbilityIds: [], PassiveId: '',
   };
 }
@@ -51,8 +51,6 @@ export function parseClassDataCsv(text: string): ClassDataRow[] {
     c.BaseStats.Damage = get('BaseDamage', c.BaseStats.Damage);
     c.BaseStats.AttackPerSec = get('BaseAttackPerSec', c.BaseStats.AttackPerSec);
     c.BaseStats.DefensePct = get('BaseDefensePct', c.BaseStats.DefensePct);
-    c.BaseThreat = get('BaseThreat', c.BaseThreat);
-    c.ThreatMultiplier = get('ThreatMultiplier', c.ThreatMultiplier);
     c.MoveSpeed = get('MoveSpeed', c.MoveSpeed);
     c.AttackRange = get('AttackRange', c.AttackRange);
     c.PreferredDistMin = get('PreferredDistMin', c.PreferredDistMin);
@@ -67,17 +65,11 @@ export function findClass(rows: readonly ClassDataRow[], name: string): ClassDat
   return rows.find((c) => c.Name === name);
 }
 
-/** Writes the class base block into a resolver. The Threat STAT starts at BaseThreat; ThreatMultiplier is not a stat. */
+/** Writes the class base block into a resolver. */
 export function applyClassBase(r: StatResolver, c: ClassDataRow): void {
   r.setBase(StatId.Health, c.BaseStats.HP);
   r.setBase(StatId.Damage, c.BaseStats.Damage);
   r.setBase(StatId.AttackSpeed, c.BaseStats.AttackPerSec);
   r.setBase(StatId.DefensePercent, c.BaseStats.DefensePct);
-  r.setBase(StatId.Threat, c.BaseThreat);
   r.setBase(StatId.CooldownReduction, 0);
-}
-
-/** Factor applied to damage dealt to get threat added to an enemy's table: Threat stat times the hidden multiplier. */
-export function threatWeight(r: StatResolver, c: ClassDataRow): number {
-  return r.get(StatId.Threat) * c.ThreatMultiplier;
 }

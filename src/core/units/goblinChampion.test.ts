@@ -61,7 +61,7 @@ describe('Goblin Champion data', () => {
 });
 
 describe('Goblin Champion abilities', () => {
-  it('auto attacks the highest-threat hero from the start', () => {
+  it('uses only basic attacks before the first special', () => {
     const { s, hits } = setup();
     StepSeconds(s, 3);
     CHECK(hits.length > 0 && hits.every((h) => h.ability === ''), 'only basic attacks before the first special');
@@ -93,7 +93,7 @@ describe('Goblin Champion abilities', () => {
     NEAR(s.getUnit(w)!.hp, hp0, 1e-9);
     CHECK(hits.every((h) => h.ability !== 'CrushingStrike' || h.amount === 0));
   });
-  it('fixates its target through a threat swap and finishes the cast', () => {
+  it('fixates its target through damage from another hero and finishes the cast', () => {
     const { s, w, m, b, hits } = setup((c) => { c.enemyOpenerSeconds = 0; c.enemyOpenerStagger = 0; });
     stepUntil(s, () => s.getUnit(b)!.castAbility === 'CrushingStrike' && s.getUnit(b)!.castKind === CastKind.Ability);
     s.dealDamage(m, b, 3.0, DamageTag.Auto);
@@ -202,11 +202,11 @@ describe('Goblin Champion phases', () => {
     hurtTo(s, b, 0.69); s.step();
     NEAR(cd(), before * 0.7, 1e-9);
   });
-  it('phase 2 Crushing Strike marks the hero in reach with the least max health, not the threat target', () => {
+  it('phase 2 Crushing Strike marks the hero in reach with the least max health, not its current target', () => {
     const { s, w, m, b } = setup((c) => { c.enemyOpenerSeconds = 0; c.enemyOpenerStagger = 0; });
-    Place(s, m, 150, 120);   // the Mage in the Champion's reach too (its threat is lower than the Warrior's)
+    Place(s, m, 150, 120);   // the Mage in the Champion's reach too
     s.mutableUnit(b)!.extraAbilities.sort((a) => (a.id === 'CrushingStrike' ? -1 : 1));
-    s.dealDamage(w, b, 2.0, DamageTag.Auto);   // the Warrior is the threat target
+    s.dealDamage(w, b, 2.0, DamageTag.Auto);
     hurtTo(s, b, 0.69);
     stepUntil(s, () => s.getUnit(b)!.castAbility === 'CrushingStrike' && s.getUnit(b)!.castKind === CastKind.Ability);
     CHECK(s.getUnit(b)!.castTarget === m, `marked ${s.getUnit(b)!.castTarget}`);

@@ -225,26 +225,7 @@ describe('units: Shaman healing rule', () => {
   });
 });
 
-describe('units: Shaman threat and priority', () => {
-  it('ShamanHealsGenerateNoThreatAnywhere', () => {
-    const s = new CombatSim(data, 1);
-    const pr = s.addPartyUnit('Priest');
-    const w = s.addPartyUnit('Warrior');
-    const sh = s.addEnemy('Shaman', 1);
-    const br = s.addEnemy('Brute', 1);
-    for (const id of [pr, w, sh, br]) Freeze(s, id);
-    Place(s, pr, -900, 0); Place(s, w, -800, 300); Place(s, sh, 900, 0); Place(s, br, 800, -300);
-    SetFrac(s, br, 0.5);
-    s.mutableUnit(w)!.hp = 0.5 * s.maxHp(U(s, w));
-    s.startFight();
-    StepSeconds(s, 4);
-    CHECK(U(s, sh).healDone > 0);
-    NEAR(U(s, sh).threatGenerated, 0, 1e-12);
-    for (const u of s.getUnits()) for (let i = 0; i < u.threat.length; ++i) if (i === sh) NEAR(u.threat[i], 0, 1e-12);
-    CHECK(U(s, pr).healDone > 0);
-    NEAR(s.threatOn(br, pr), U(s, pr).healDone * s.config().healThreatFactor, 1e-9);
-    NEAR(s.threatOn(sh, pr), U(s, pr).healDone * s.config().healThreatFactor, 1e-9);
-  });
+describe('units: Shaman priority', () => {
   it('ShamanIsAPriorityTargetOnlyThroughHealerFirstTargeting', () => {
     for (const mode of [0, 1]) {
       const s = new CombatSim(data, 1);
@@ -502,19 +483,6 @@ describe('units: Shaman formerly pending, now implemented', () => {
     }
     CHECK(healed[0] > 0);
     NEAR(healed[1] / healed[0], Math.pow(defaultCombatConfig().floorScaling, 5), 1e-9);
-  });
-  it('ShamanHealRaisesNoThreat', () => {
-    const s = new CombatSim(data, 1);
-    const m = s.addPartyUnit('Mage');
-    const sh = s.addEnemy('Shaman', 1);
-    const br = s.addEnemy('Brute', 1);
-    for (const id of [m, sh, br]) Freeze(s, id);
-    Place(s, m, -800, 0); Place(s, sh, 700, 0); Place(s, br, 900, 0);
-    SetFrac(s, br, 0.5);
-    s.startFight();
-    StepSeconds(s, 3);
-    CHECK(U(s, sh).healDone > 0);
-    NEAR(U(s, sh).threatGenerated, 0, 1e-12);
   });
   it('a lone Shaman attacks instead of healing itself (lastHealerAttacks)', () => {
     const run = (flag: boolean, withGrunt: boolean): { hits: number; heals: number } => {

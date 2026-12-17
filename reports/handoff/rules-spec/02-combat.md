@@ -84,7 +84,6 @@ Stats used in live combat:
 | Damage | damage of one basic hit at scale 1 | BaseDamage | BaseDamage | none |
 | AttackSpeed | attacks per second | BaseAttackPerSec | BaseAttackPerSec | min 0.05 (`combatSim.ts:1415`) |
 | DefensePercent | defense points, 0 to 100 | BaseDefensePct | BaseDefensePct | capped at 90 when used (`combatSim.ts:276`) |
-| Threat | weight for enemy targeting | BaseThreat (1 for all) | 0 | none |
 | CritChance | 0 to 1 | 0 | 0 | 0 to 1 (`combatSim.ts:1416`) |
 | CritFactor | crit damage multiplier | 1.5 | 1.5 | none; base in code: `combatSim.ts:282` |
 | HealthRegen | health per second | 0 | 0 | none |
@@ -260,13 +259,13 @@ Each unit has one target. A hero's possible targets are the living enemies. An e
 For each hero compute the **pull**:
 
 ```
-weight = max(0.1, hero Threat stat x hero ThreatMultiplier)      (ClassData.csv; both are 1 for every basic class)
+weight = 1
 if the enemy is a flanker (EnemyData.csv TargetRule = Backline) and the hero is a Fighter:
     weight x= FlankerFrontlinePull                                 (PlacementData.csv, 0.25, DRAFT)
 pull = weight / max(1, distance to the hero)
 ```
 
-The enemy picks the highest pull. Ties: the hero it has the most accumulated threat on (5.4), then the lower id.
+The enemy picks the highest pull. Ties: the lower id.
 
 With equal weights this is simply **the nearest hero**; a Cutthroat treats a Fighter as four times farther away than he is.
 
@@ -286,10 +285,6 @@ Every live hero uses the "Closest" rule. The other target priorities and the abi
 ### 5.3 Boxed out: giving a target up (`combatSim.ts:3154-3163`)
 
 When a unit can find no hex to attack from and no free neighbouring hex closer to its target, it counts 0.25 s of "stuck" per movement decision. At 1.0 s (in code: `combatSim.ts:41`) it drops the target and will not pick that unit again for 3.0 s (3 x the same constant), unless it is the only possible target. Any successful step resets the stuck count.
-
-### 5.4 Threat (kept, but only a tie-break)
-
-Each enemy keeps a threat number per hero: damage dealt to it x the hero's Threat stat x ThreatMultiplier x the ability's ThreatMultiplier (`AbilityData.csv`, 1 for all live abilities); and every non-lifesteal heal adds 0.25 x the amount healed to every living enemy's number for the healer (in code: `combatSim.ts:271`). In the live game threat is used only to break exact ties in 5.1. A port may keep it for that purpose only.
 
 ---
 
@@ -394,7 +389,7 @@ Let `dmg` start as below; every later step multiplies or subtracts.
 | 13 | Clamp | `applied = min(dmg, target health)`. If `applied <= 0`: stop, nothing else happens (no events, no on-hit effects). |
 | 14 | Saving Grace | If the blow would kill a hero and a Healer's Saving Grace is unused: the blow leaves the hero at 1 health (14.4). |
 | 15 | Apply | `health -= applied`. Then the Saving Grace heal lands. |
-| 16 | Events | "Damage dealt" then "damage taken" are announced. Listeners, in order: roster passives (every-Nth-attack, on-hit-taken; section 9), threat, damage totals, **lifesteal** (10.3). |
+| 16 | Events | "Damage dealt" then "damage taken" are announced. Listeners, in order: roster passives (every-Nth-attack, on-hit-taken; section 9), damage totals, **lifesteal** (10.3). |
 | 17 | Death | If health <= 0 (tolerance 1e-9): the target dies (7.4). |
 | 18 | On-hit effects | Essence on-hit effects (14.4), then Sigil on-hit effects (section 15). Skipped for hits tagged Card. |
 
@@ -599,7 +594,7 @@ amount    = base x (1 + max(0, healer HealPower))
 effective = min(amount, target max health - target health)
 ```
 
-If `effective <= 0` nothing happens. Otherwise health rises by `effective` and "heal applied" is announced. Listeners, in order: roster passives (on-heal-given), healing threat (5.4), healing totals. Then the Lifeward Sigil (section 15).
+If `effective <= 0` nothing happens. Otherwise health rises by `effective` and "heal applied" is announced. Listeners, in order: roster passives (on-heal-given), healing totals. Then the Lifeward Sigil (section 15).
 
 The heal unit is **8** (in code: `combatSim.ts:34`, DRAFT, no CSV home): a Heal row heals `Value x 8`.
 
@@ -617,7 +612,7 @@ Each unit has **one shield**: an amount and a timer (code name `mercyShield`).
 
 ### 10.3 Lifesteal
 
-After a unit deals damage (section 7 step 16): `steal = its lifesteal slot (Brawler's Blood) + groupBuff.lifesteal (heroes)`. If `steal > 0` and it is alive, it heals itself `damage x steal` through the heal formula of 10.1 (so Heal Power and the shop heal buff apply). Lifesteal heals add no threat.
+After a unit deals damage (section 7 step 16): `steal = its lifesteal slot (Brawler's Blood) + groupBuff.lifesteal (heroes)`. If `steal > 0` and it is alive, it heals itself `damage x steal` through the heal formula of 10.1 (so Heal Power and the shop heal buff apply).
 
 ### 10.4 The potion belt (`combatSim.ts:1728-1735`)
 
@@ -963,7 +958,7 @@ Checked at the end of every tick, in this order (`combatSim.ts:1624-1635`):
 
 On end: projectiles, fields and delayed effects are removed; all hero shields and wards are removed; "fight ended" is announced.
 
-Before the next fight (`combatSim.ts:1048-1169`): enemies are removed. For each hero: health carries over; fallen heroes stay fallen (revives are in `01-run.md`); target, casts, timed buffs, reductions, slows, stuns, passive state, Essence state, Sigil state and threat are cleared; ability cooldown timers are kept for living heroes; positions go back to the rally slots (4.1). The Second Wind party Essence applies when the room was won.
+Before the next fight (`combatSim.ts:1048-1169`): enemies are removed. For each hero: health carries over; fallen heroes stay fallen (revives are in `01-run.md`); target, casts, timed buffs, reductions, slows, stuns, passive state, Essence state and Sigil state are cleared; ability cooldown timers are kept for living heroes; positions go back to the rally slots (4.1). The Second Wind party Essence applies when the room was won.
 
 ---
 
@@ -992,7 +987,6 @@ Before the next fight (`combatSim.ts:1048-1169`): enemies are removed. For each 
 
 | Switch or feature | State in the live game |
 |---|---|
-| `threatTargeting` (tank picks its lowest-threat enemy) | off |
 | Hero Taunt; `swingRedirect` (a Taunt pulls a Crushing Blow) | set, but no live hero has Taunt, so it never happens |
 | `swingBodyguard` | off |
 | Free movement: separation push, kiting, preferred distance bands, `abilityReachMult`, radius columns in world units | replaced by hexes |
