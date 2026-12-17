@@ -411,3 +411,33 @@ describe('Duelist Essences', () => {
     expect(heals).toBe(0);
   });
 });
+
+describe('older class Essences retuned Dec 17', () => {
+  it('Rampage: three hits, each 40 / 50 / 60% of the usual Bloodrush hit', () => {
+    for (const [rank, share] of [[1, 0.4], [2, 0.5], [3, 0.6]] as const) {
+      const cfg = hexCfg([['ftr_01', 'Barbarian']]);
+      const sim = new CombatSim(data, 5, cfg);
+      const f = sim.addPartyUnit('ftr_01'), g = sim.addEnemy('Brute', 1);
+      at(sim, f, 0, 0); at(sim, g, 1, 0);
+      sim.mutableUnit(g)!.hp = 1e6;
+      give(sim, f, 'rampage', rank);
+      sim.startFight();
+      const hits = hitsOf(sim);
+      expect(sim.forceCastAbility(f)).toBe(true);
+      for (let i = 0; i < 30 * 3; ++i) sim.step();
+      const rush = hits.filter((h) => h.ability === 'Bloodrush');
+      expect(rush.length).toBe(3);
+      const u = sim.getUnit(f)!, def = 1 - sim.getUnit(g)!.stats.get(StatId.DefensePercent) / 100;
+      for (const h of rush) if (!h.crit) expect(h.a).toBeCloseTo(EffectValue('Bloodrush_1') * share * u.stats.get(StatId.Damage) * def, 2);
+    }
+  });
+  it('the texts carry the new numbers', () => {
+    expect(cardText('blade_dance', 1)).toContain('110%');
+    expect(cardText('rampage', 3)).toContain('60%');
+    expect(cardText('overcharged_momentum', 3)).not.toContain('Arcane Bloom is cast');
+    expect(cardText('martyrs_mercy', 3)).toContain('100%');
+    expect(cardText('radiant_ward', 1)).toContain('6%');
+    expect(cardText('lingering_bloom', 3)).toContain('30%');
+    expect(cardText('blood_price', 1)).toContain('0.5%');
+  });
+});

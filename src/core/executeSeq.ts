@@ -44,7 +44,7 @@ export const kExecuteBase: ExecuteSeqConfig = {
   reassign: true,
 };
 
-/** Blade Dance: three hits spread over the weakest enemies. Each strike's damage is the card's `danceScale` times its rank, unchanged by this table. */
+/** Blade Dance: three hits spread over the weakest enemies. Each strike's damage is the card's `danceScale` at its rank, unchanged by this table. */
 export const kExecuteCombo: ExecuteSeqConfig = {
   duration: 1.2,
   strikes: [{ start: 0.15, impact: 0.35, damage: 1 }, { start: 0.4, impact: 0.6, damage: 1 }, { start: 0.65, impact: 0.85, damage: 1 }],

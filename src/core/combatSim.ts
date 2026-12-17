@@ -2059,7 +2059,6 @@ export class CombatSim {
     } else if (id === 'ArcaneBloom') {
       const eff = this.sortedEffects('ArcaneBloom')[0];
       const p = this.lastGround;
-      if (c.has('overcharged_momentum')) { u.momentumStacks = 0; u.momentumTarget = kNoUnit; }
       if (c.has('mana_surge')) u.surgeShots = N.surgeShots;
       if (!p || !eff) return;
       const r = this.scaledRadius('ArcaneBloom', eff, c.has('wide_bloom') ? 1.0 + (N.wideRadius - 1.0) * this.rk(u, 'wide_bloom') : 1.0);
@@ -2748,7 +2747,7 @@ export class CombatSim {
         seq.plan[i] = t;
         this.threatNow = this.cardsOn && u.cards.has('shadowstep') ? 0.0 : this.data.findAbility('Execute')?.ThreatMultiplier ?? 1.0;   // Shadowstep: Execute makes no threat
         this.damageAbility = 'Execute';
-        const mult = combo ? N.danceScale * this.rk(u, 'blade_dance') : value;
+        const mult = combo ? this.advList(u, 'blade_dance', N.danceScale) : value;
         this.dealDamage(u.id, t, mult * st.damage, DamageTag.Ability);
         this.threatNow = 1.0;
         this.damageAbility = '';
@@ -2772,7 +2771,7 @@ export class CombatSim {
     if (onlyStep) return;
     if (u.cards.has('blade_dance')) {
       const weakest = this.foes(u).sort((a, b) => a.hp - b.hp || a.id - b.id).slice(0, N.danceHits);
-      for (const f of weakest) this.dealDamage(u.id, f.id, N.danceScale * this.rk(u, 'blade_dance'), DamageTag.Ability);
+      for (const f of weakest) this.dealDamage(u.id, f.id, this.advList(u, 'blade_dance', N.danceScale), DamageTag.Ability);
       return;
     }
     for (const id of ids) this.dealDamage(u.id, id, value, DamageTag.Ability);
@@ -3521,7 +3520,7 @@ export class CombatSim {
       const ab = this.data.findAbility(u.rushAbility);
       this.threatNow = ab?.ThreatMultiplier ?? 1.0;
       this.damageAbility = u.rushAbility;
-      if (this.cardsOn && u.cards.has('rampage')) { for (let h = 0; h < N.rampageHits && t.alive; ++h) this.dealDamage(u.id, t.id, N.rampageScale * this.rk(u, 'rampage'), DamageTag.Ability); }
+      if (this.cardsOn && u.cards.has('rampage')) { for (let h = 0; h < N.rampageHits && t.alive; ++h) this.dealDamage(u.id, t.id, u.rushValue * this.advList(u, 'rampage', N.rampageScale), DamageTag.Ability); }
       else this.dealDamage(u.id, t.id, u.rushValue, DamageTag.Ability);
       this.threatNow = 1.0;
       this.damageAbility = '';

@@ -229,12 +229,37 @@ Left as it is: a run saved before this change that already holds one of the six 
 - Almost no effect: Overcharged Momentum (Mage), Radiant Ward (Priestess), Chain Rush (Barbarian), Spirit Burst and Soul Siphon (Summoner), Coup de Grace (Assassin).
 - Very strong: Ghost (Assassin, -13.8% fight length), Martyr's Mercy (Priestess), Lingering Bloom (Mage), Glass Cannon (Mage, +12 points of fights won).
 
+### Older Essences fixed (Dec 17, second pass)
+
+These Essences are shared with the older six-hero mode, so the changes apply there too.
+
+| Essence | What was wrong | Now | Fight length at Rank I / III, before and after |
+|---|---|---|---|
+| Rampage (Barbarian) | A fault: its three hits ignored Bloodrush's own strength, so at Rank I it dealt less than no Essence | Each hit is 40 / 50 / 60% of the usual Bloodrush hit (120 / 150 / 180% in all) | +2.4% / -2.1% to -1.1% / -4.6% |
+| Blade Dance (Assassin) | Three hits of 60 / 90 / 120% damage: less than a normal Execute (300%) at Ranks I and II | 110 / 115 / 120% | +7.3% / -2.5% to -1.9% / -2.5% |
+| Overcharged Momentum (Mage) | It reset the stacks on every Arcane Bloom cast, which cost more than it gave | No reset on Bloom; still 6 / 7 / 8 stacks. Stacks still clear between rooms | +0.1% / +0.1% to -1.9% / -2.1% |
+| Blood Price (Barbarian) | The health drain lost fights at every rank | Drain 0.5% a second instead of 1% | fights won -5.4 / -3.8 points to -3.3 / -1.7 |
+| Radiant Ward (Priestess) | No effect at Rank I | Shield 6 / 9 / 12% instead of 4 / 6 / 8% | health lost 0.0 / -0.7 to -0.1 / -1.3 points |
+| Martyr's Mercy (Priestess) | Far too strong for a Rare | 50 / 75 / 100% instead of 100 / 150 / 200% | -6.3% / -10.9% to -3.0% / -6.3% |
+| Lingering Bloom (Mage) | The strongest Rare | 15 / 22.5 / 30% a second instead of 20 / 30 / 40% | -8.9% / -12.9% to -7.3% / -11.2% |
+
+Left alone, because a number will not fix them and they need the director's decision:
+
+- **Ghost (Assassin, Epic).** Very strong, and its rank does nothing: enemies drop the Assassin the moment it hides and do not come back, so 1 s and 2 s play the same.
+- **Glass Cannon (Mage, Epic).** The party wins more because enemies chase the Mage; the "draws more attention" drawback works as a benefit.
+- **Twin Greaters (Summoner).** Strong at every rank: the second spirit is worth as much as an extra body at 30% strength as at 60%.
+- **Shadowstep (Assassin).** Its rank changes little; the threat cut hardly matters in these fights.
+- **Blood Price.** Still loses a few more fights than it wins even with the smaller drain.
+- **Chain Rush, Coup de Grace.** They need a kill from the active, which is rare. **Spirit Burst, Soul Siphon.** Their trigger seldom matters (the spirit fades after the fight; the Summoner is seldom hurt).
+- Eternal Guardian and Legion have one rank by design; they are not faults.
+
 ### Checks for this pass
 
 - Seen in the running game: Essence offers for a promoted party (Summoner Essences offered, one picked), and the Sanctum list showing the Epics for Barbarian, Summoner and Sharpshooter. A Sharpshooter Essence offer was not seen on screen.
 - Lint clean. Full test suite: 1,181 passed, 2 skipped.
 - Six soaks of 60 runs (both class paths, three seeds): first paths 46 / 46 / 46 wins, second paths 46 / 47 / 45, no stuck run.
 - Code review: nothing blocking or major. Two small points fixed (Silencing Shot's text, a Rank III test for Clean Current).
+- After the second pass: lint clean; the full suite passed (1,181) before two small review fixes and the fast suite after them (1,166 passed, 2 skipped); nine soaks of 60 runs: never promote 44 / 45 / 45, first paths 47 / 46 / 46, second paths 46 / 47 / 45, no stuck run; code review found nothing blocking or major.
 - The numbers in `reports/plans/new-advanced-classes.md` are the draft's; this page has the current ones.
 
 ## Checks
