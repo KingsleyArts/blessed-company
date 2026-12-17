@@ -5,7 +5,7 @@ import { installShippedCastTimes } from './castTimes';
 import { characterClass, kStarterIds, skillTextById } from './characters';
 import { CardDeck, cardDef } from './cards';
 import { CombatSim, FightState, defaultCombatConfig, kHexSpacing, type CombatConfig } from './combatSim';
-import { data, Freeze, Place } from './combatTestKit';
+import { data, EffectDuration, EffectValue, Freeze, Place } from './combatTestKit';
 import { DamageTag, type UnitId } from './eventBus';
 import { hexCenter } from './hexGrid';
 import { makeMeta } from './metaSave';
@@ -109,6 +109,28 @@ describe('Summoner (the original: the hero attacks, the spirits heal)', () => {
   });
 });
 
+describe('promoted tuning of the older classes', () => {
+  it('a Priestess promoted from a Healer heals more with Healing Chorus, more often; the older Priest hero is unchanged', () => {
+    const chorus = (hero: string, path: string): { heal: number; cooldown: number } => {
+      const sim = new CombatSim(data, 2, hexCfg(path === '' ? [] : [[hero, path]]));
+      const h = sim.addPartyUnit(hero), f = sim.addPartyUnit('ftr_01');
+      sim.addEnemy('Grunt', 1);
+      sim.startFight();
+      sim.step();
+      const t = sim.mutableUnit(f)!;
+      t.hp = 1;
+      let heal = 0;
+      sim.getBus().subscribe('HealApplied', (e) => { if (e.source === h && e.target === f) heal += e.effectiveAmount; });
+      expect(sim.forceCastAbility(h, 'GroupHeal')).toBe(true);
+      return { heal, cooldown: sim.primaryAbilityCooldown(h).total };
+    };
+    const old = chorus('Priest', ''), promoted = chorus('hlr_01', 'Priest');
+    expect(old.cooldown).toBe(data.findAbility('GroupHeal')!.Cooldown);
+    expect(promoted.cooldown).toBe(14);
+    expect(promoted.heal).toBeCloseTo(old.heal * 1.88, 3);
+  });
+});
+
 describe('Stormcaller', () => {
   const setup = () => {
     const sim = new CombatSim(data, 5, hexCfg([['cst_01', 'Stormcaller']]));
@@ -136,7 +158,7 @@ describe('Stormcaller', () => {
     const arc = hits.filter((h) => h.s === c && h.ability === 'ArcLightning');
     expect(arc.map((h) => h.t)).toEqual(foes.slice(0, 4));
     const def = 1 - sim.getUnit(foes[0])!.stats.get(StatId.DefensePercent) / 100, dmg = u.stats.get(StatId.Damage);
-    arc.forEach((h, i) => expect(h.a).toBeCloseTo(dmg * 1.8 * ADV.arcFalloff ** i * def, 4));
+    arc.forEach((h, i) => expect(h.a).toBeCloseTo(dmg * EffectValue('ArcLightning_1') * ADV.arcFalloff ** i * def, 4));
     expect(chain.length).toBe(5);   // the caster and four enemies
     expect(sim.getUnit(foes[4])!.shockLeft).toBe(0);   // out of jump reach
   });
@@ -216,7 +238,7 @@ describe('Sharpshooter', () => {
       sim.dealDamage(a, t, 1, DamageTag.Ability);   // remove it for the next shot
     }
     expect(order).toEqual([shaman, archer, brute]);
-    // Defense: a Brute behind 50% Defense takes the full 320%.
+    // Defense: a Brute behind 50% Defense takes the whole shot.
     const sim2 = new CombatSim(data, 2, hexCfg([['arc_01', 'Sharpshooter']]));
     const a2 = sim2.addPartyUnit('arc_01'), b2 = sim2.addEnemy('Brute', 3);
     at(sim2, a2, 0, 0); at(sim2, b2, 3, 0);
@@ -226,11 +248,11 @@ describe('Sharpshooter', () => {
     sim2.step();
     const hits2 = hitsOf(sim2);
     expect(sim2.forceCastAbility(a2)).toBe(true);
-    expect(hits2[0].a).toBeCloseTo(3.2 * sim2.getUnit(a2)!.stats.get(StatId.Damage), 4);
+    expect(hits2[0].a).toBeCloseTo(EffectValue('AimedShot_1') * sim2.getUnit(a2)!.stats.get(StatId.Damage), 4);
     expect(sim2.dealDamage(a2, b2, 1, DamageTag.Ability)).toBeCloseTo(0.5 * sim2.getUnit(a2)!.stats.get(StatId.Damage), 4);   // other hits still meet it
   });
 
-  it('with cast times on, Aimed Shot takes 1.5 s to aim', () => {
+  it('with cast times on, Aimed Shot takes its aim time', () => {
     const cfg = hexCfg([['arc_01', 'Sharpshooter']]);
     installShippedCastTimes(cfg);
     cfg.autoActives = true;
@@ -253,7 +275,7 @@ describe('Sharpshooter', () => {
 });
 
 describe('Duelist', () => {
-  it('Challenge steps to the enemy with the most health within 3 hexes and strikes it for 200%; it deals 25% less and the Duelist takes 30% less', () => {
+  it('Challenge steps to the enemy with the most health within 3 hexes and strikes it; it deals 25% less and the Duelist takes 30% less', () => {
     const sim = new CombatSim(data, 2, hexCfg([['rog_01', 'Duelist']]));
     const r = sim.addPartyUnit('rog_01');
     const grunt = sim.addEnemy('Grunt', 1), brute = sim.addEnemy('Brute', 1), far = sim.addEnemy('Brute', 9);
@@ -271,7 +293,7 @@ describe('Duelist', () => {
     expect(d.target).toBe(brute);
     const hit = hits.find((h) => h.ability === 'Challenge')!;
     expect(hit.t).toBe(brute);
-    expect(hit.a).toBeCloseTo(2 * d.stats.get(StatId.Damage) * (1 - b.stats.get(StatId.DefensePercent) / 100), 4);
+    expect(hit.a).toBeCloseTo(EffectValue('Challenge_2') * d.stats.get(StatId.Damage) * (1 - b.stats.get(StatId.DefensePercent) / 100), 4);
     expect(b.stats.get(StatId.Damage)).toBeCloseTo(bruteDamage * 0.75, 4);
     expect(d.dmgReduction).toBeCloseTo(0.3, 6);
     for (let i = 0; i < 30 * 4 + 2; ++i) { sim.step(); sim.mutableUnit(brute)!.hp = sim.maxHp(b); d.hp = sim.maxHp(d); }
@@ -279,7 +301,7 @@ describe('Duelist', () => {
     expect(d.dmgReductionLeft).toBeLessThanOrEqual(0);
   });
 
-  it('Parry cuts one hit by 60% every 4 s, and the next hit of the Duelist deals 60% more', () => {
+  it('Parry cuts one hit every 4 s, and the next hit of the Duelist deals more', () => {
     const sim = new CombatSim(data, 2, hexCfg([['rog_01', 'Duelist']]));
     const r = sim.addPartyUnit('rog_01'), g = sim.addEnemy('Brute', 5);
     at(sim, r, 0, 0); at(sim, g, 1, 0);
@@ -348,7 +370,7 @@ describe('Trapper (provisional)', () => {
     expect(fx).toEqual(['set', 'set', 'gone', 'set']);
   });
 
-  it('the first enemy to step on it takes 150% damage and is held for 2 s; enemies next to it are slowed', () => {
+  it('the first enemy to step on it takes damage and is held; enemies next to it are slowed', () => {
     const { sim, a, g, g2 } = setup();
     expect(sim.forceCastAbility(a)).toBe(true);
     const t = sim.getTraps()[0], hits = hitsOf(sim);
@@ -359,11 +381,22 @@ describe('Trapper (provisional)', () => {
     expect(sim.getTraps().length).toBe(0);
     const hit = hits.find((x) => x.ability === 'SnareTrap')!;
     expect(hit.t).toBe(g);
-    expect(hit.a).toBeCloseTo(1.5 * sim.getUnit(a)!.stats.get(StatId.Damage) * (1 + ADV.corneredBonus) * (1 - e.stats.get(StatId.DefensePercent) / 100), 3);   // held, so Cornered counts
-    expect(e.stunLeft).toBeGreaterThan(1.9);
+    expect(hit.a).toBeCloseTo(EffectValue('SnareTrap_1') * sim.getUnit(a)!.stats.get(StatId.Damage) * (1 + ADV.corneredBonus) * (1 - e.stats.get(StatId.DefensePercent) / 100), 3);   // held, so Cornered counts
+    expect(e.stunLeft).toBeCloseTo(EffectDuration('SnareTrap_1'), 1);
     expect(n.slowLeft).toBeCloseTo(ADV.trapSlowSeconds, 1);
     expect(n.slowAmt).toBeCloseTo(ADV.trapSlow, 6);
     expect(e.slowLeft).toBe(0);
+  });
+
+  it('with an enemy already next to that hero, the trap goes off under it at once', () => {
+    const { sim, a, h, g } = setup();
+    const healer = sim.getUnit(h)!;
+    Place(sim, g, healer.x + kHexSpacing, healer.y);
+    const hits = hitsOf(sim);
+    expect(sim.forceCastAbility(a)).toBe(true);
+    expect(sim.getTraps().length).toBe(0);
+    expect(hits.some((x) => x.ability === 'SnareTrap' && x.t === g)).toBe(true);
+    expect(sim.getUnit(g)!.stunLeft).toBeGreaterThan(0);
   });
 
   it('Cornered: 25% more damage to slowed or held enemies; traps are gone when the fight ends', () => {

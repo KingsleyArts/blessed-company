@@ -76,8 +76,11 @@ describe('promotion', () => {
   it('a promoted hero has the advanced stats, active and passive, and keeps the basic attack, basic passive and personal passive', () => {
     const base = data.findClassRow('ftr_01')!, war = data.findClassRow('ftr_01', 'Warrior')!, barb = data.findClassRow('ftr_01', 'Barbarian')!;
     expect([base.BaseStats.HP, base.AbilityId, base.PassiveId, base.AdvancedPassiveId]).toEqual([250, 'ShieldBrace', 'ShieldWall', undefined]);
-    expect([war.BaseStats.HP, war.BaseStats.DefensePct, war.AbilityId, war.PassiveId, war.AdvancedPassiveId]).toEqual([300, 40, 'ShieldBrace', 'ShieldWall', 'Cleave']);   // the Warrior has no active: Shield Brace stays
-    expect([barb.BaseStats.HP, barb.AbilityId, barb.AdvancedPassiveId, barb.AutoActionId, barb.KitClass]).toEqual([270, 'Bloodrush', 'PrimalFury', 'FighterSlash', 'BasicFighter']);
+    expect([war.BaseStats.HP, war.BaseStats.DefensePct, war.AbilityId, war.PassiveId, war.AdvancedPassiveId]).toEqual([290, 35, 'ShieldBrace', 'ShieldWall', 'Cleave']);   // the Warrior has no active: Shield Brace stays
+    expect([barb.BaseStats.HP, barb.AbilityId, barb.AdvancedPassiveId, barb.AutoActionId, barb.KitClass]).toEqual([285, 'Bloodrush', 'PrimalFury', 'FighterSlash', 'BasicFighter']);
+    expect(data.findClassRow('Warrior')!.BaseStats.HP).toBe(300);   // the older six-hero mode keeps its own rows
+    const priest = data.findClassRow('hlr_01', 'Priest')!;
+    expect([priest.ActivePower, priest.ActiveCooldown]).toEqual([1.88, 14]);   // a promoted hero's own tuning of the active (data/AdvancedClassData.csv)
     expect(data.findClassRow('ftr_01', 'Nope')).toEqual(base);
     expect(data.findClassRow('BasicFighter')!.BaseStats.HP).toBe(250);   // the shared rows are not changed
 
@@ -87,7 +90,7 @@ describe('promotion', () => {
       cfg.heroPaths.set(hero, path);
       const sim = new CombatSim(data, 1, cfg);
       const u = sim.getUnit(sim.addPartyUnit(hero))!, plain = new CombatSim(data, 1, defaultCombatConfig()), p = plain.getUnit(plain.addPartyUnit(hero))!;
-      const adv = data.findClassRow(path)!;
+      const adv = data.findClassRow(hero, path)!;
       expect([u.name, u.advancedClass, u.abilityId, u.passiveId], `${hero} ${path}`).toEqual([hero, path, ability, passive]);
       expect(u.kit).toBe(p.kit);
       expect(u.passives.map((x) => x.row.Id)).toEqual(p.passives.map((x) => x.row.Id));   // basic class passive + personal passive

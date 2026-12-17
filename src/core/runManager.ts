@@ -800,6 +800,8 @@ export class RunManager {
   /** A hero's class row as it stands now: a promoted roster hero's has its advanced class's stats, active and passive. */
   private heroRow(id: string): ClassDataRow | undefined { return this.data.findClassRow(id, heroPath(this.meta, id)?.id ?? ''); }
 
+  /** The fight configuration the game builds for the current save (scripts/classTrial.ts). */
+  liveCombatConfig(): CombatConfig { return this.combatConfig(); }
   private combatConfig(): CombatConfig {
     const cfg = defaultCombatConfig();
     cfg.heroPaths = heroPathIds(this.meta);

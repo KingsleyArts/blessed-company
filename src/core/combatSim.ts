@@ -515,6 +515,9 @@ export class Unit {
   advancedClass = '';
   /** The class whose basic attack tuning this hero uses when its advanced class brought its own attack (the Summoner); '' otherwise. */
   autoKit = '';
+  /** A promoted hero's tuning of its advanced active (data/AdvancedClassData.csv): damage or healing multiplier, and cooldown in seconds (0 = AbilityData's). */
+  activePower = 1;
+  activeCooldown = 0;
   /** Stormcaller's Shock: seconds this enemy still takes more damage from every hero. */
   shockLeft = 0;
   /** Duelist's Parry: seconds until the next parry, and whether the next hit is the stronger one a parry earned. */
@@ -806,6 +809,8 @@ export class CombatSim {
     u.passiveId = row.AdvancedPassiveId ?? row.PassiveId;   // the passive the sim's own rules read: the advanced class's once promoted
     u.advancedClass = row.AdvancedClass ?? '';
     u.autoKit = row.AutoKit ?? '';
+    u.activePower = row.ActivePower ?? 1;
+    u.activeCooldown = row.ActiveCooldown ?? 0;
     u.kit = row.KitClass ?? '';
     for (const pid of [row.PassiveId, row.PersonalPassiveId ?? '']) {
       const p = pid !== '' ? passiveById(pid) : undefined;
@@ -1121,6 +1126,7 @@ export class CombatSim {
   /** Clears the last fight's enemies and summons; party HP carries over; party ids are renumbered 0..n-1; the log restarts. */
   prepareNextFight(): void {
     this.projectiles = [];
+    this.traps = [];   // party ids are renumbered below: no trap may carry an old owner id into the next room
     const kept: Unit[] = [];
     const won = this.state === FightState.Won && this.cfg.greaterSpiritPersists;
     const spirits: Unit[] = [];   // greater spirits that outlive a won fight: their duration (and the Summoner's recast cooldown) just wait for the next one
@@ -1420,7 +1426,7 @@ export class CombatSim {
   private initAbilityTimers(u: Unit): void {
     const readyAtStart = (id: string): boolean => this.cfg.readyAtStartAbilities.includes(id);
     const cooldownOf = (id: string): number => this.cooldownOf(id);
-    if (u.abilityId !== '' && readyAtStart(u.abilityId)) u.abilityTimer = cooldownOf(u.abilityId);
+    if (u.abilityId !== '' && readyAtStart(u.abilityId)) u.abilityTimer = this.cooldownOf(u.abilityId, u);
     for (const x of u.extraAbilities) if (readyAtStart(x.id)) x.timer = cooldownOf(x.id);
   }
 
@@ -3442,7 +3448,7 @@ export class CombatSim {
     const name = u.rushAbility;
     u.rushLeft = 0.0;
     u.rushTarget = kNoUnit;
-    if (refund) this.setTimer(u, name === u.abilityId ? -1 : u.extraAbilities.findIndex((x) => x.id === name), this.cooldownOf(name));
+    if (refund) this.setTimer(u, name === u.abilityId ? -1 : u.extraAbilities.findIndex((x) => x.id === name), this.cooldownOf(name, u));
   }
 
   /** A healing spirit sits midway between its Summoner and the ally it will heal next (the most hurt one); with nobody hurt (or the Summoner
@@ -3474,7 +3480,7 @@ export class CombatSim {
   private abilityPower(name: string): number { return this.cfg.abilityPowerMult.get(name) ?? 1.0; }
   /** Boss phase 2's cooldown speed-up per ability (separate from the testing menu's abilityCooldownMult, which the HUD rewrites every frame). */
   private phaseCooldown = new Map<string, number>();
-  private cooldownOf(name: string, u?: Unit): number { return (this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0) * (this.phaseCooldown.get(name) ?? 1.0) + (u && this.cardsOn && name === 'ArcaneBloom' && u.cards.has('wide_bloom') ? N.wideCooldown * this.rk(u, 'wide_bloom') : 0.0); }
+  private cooldownOf(name: string, u?: Unit): number { return (u && u.activeCooldown > 0.0 && name === u.abilityId ? u.activeCooldown : this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0) * (this.phaseCooldown.get(name) ?? 1.0) + (u && this.cardsOn && name === 'ArcaneBloom' && u.cards.has('wide_bloom') ? N.wideCooldown * this.rk(u, 'wide_bloom') : 0.0); }
 
   /** The unit's base auto cast time when it is cast-bound right now (listed in autoCastTimes and the time scale is on), else 0. */
   private autoCastBase(u: Unit): number {
@@ -3960,7 +3966,7 @@ export class CombatSim {
     const ab = this.groundAbilityOf(id);
     if (!u || !u.alive || !ab || this.state !== FightState.Running) return false;
     const slot = ab === u.abilityId ? -1 : u.extraAbilities.findIndex((x) => x.id === ab);
-    return this.getTimer(u, slot) >= this.cooldownOf(ab) - 1e-9;
+    return this.getTimer(u, slot) >= this.cooldownOf(ab, u) - 1e-9;
   }
   /** The player aims a hero's ground ability at (x, y): it strikes at once, interrupting the hero's basic swing. False when it is on cooldown or no enemy is within the radius. */
   castGround(id: UnitId, x: number, y: number): boolean {
@@ -4063,8 +4069,8 @@ export class CombatSim {
     const effects = this.sortedEffects(u.castAbility);
     if (effects.length === 0 || !ab) return;
     this.forcingCast = false;
-    if (u.castAbility === 'GreaterSpirit' && u.spiritHeals && !this.someoneNeedsHealing(u)) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility)); return; } // everyone healed meanwhile: fizzles, refunded
-    if (this.effectTargets(u, effects[0]).length === 0) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility)); return; }
+    if (u.castAbility === 'GreaterSpirit' && u.spiritHeals && !this.someoneNeedsHealing(u)) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility, u)); return; } // everyone healed meanwhile: fizzles, refunded
+    if (this.effectTargets(u, effects[0]).length === 0) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility, u)); return; }
     this.raiseAbilityCast(u, ab.Name, effects[0]);
     for (const eff of effects) this.applyEffect(u, eff);
     if (this.cardsOn) this.essAfterCast(u, ab.Name);
@@ -4188,7 +4194,8 @@ export class CombatSim {
     // Power scales damage, heals and buff strength; a Taunt's "value" is only a flag.
     let value = eff.Type === 'ApplyModifier' && (eff.Stat === 'Taunt' || eff.Stat === 'ThreatMult') ? r.value : r.value * powerMult;
     if (this.effValueMult !== 1.0 && eff.Type === 'ApplyModifier') value *= this.effValueMult;
-    if (this.effDamageMult !== 1.0 && eff.Type === 'Damage') value *= this.effDamageMult;
+    if (u.activePower !== 1.0 && eff.AbilityId === u.abilityId && (eff.Type === 'Damage' || eff.Type === 'Heal' || eff.Type === 'Rush' || eff.Type === 'Chain' || eff.Type === 'Trap')) value *= u.activePower;   // a promoted hero's own tuning of the active
+    if (this.effDamageMult !== 1.0 && (eff.Type === 'Damage' || eff.Type === 'Chain')) value *= this.effDamageMult;
     const essOn = this.cardsOn && !u.enemy && !u.summon && u.cards.size > 0;
     if (essOn) {
       const e2 = this.essEffect(u, eff, eff.Type === 'Slow' ? r.value : value, duration);
@@ -4203,6 +4210,7 @@ export class CombatSim {
         const outerThreat = this.threatNow, outerAbility = this.damageAbility;   // a passive's hit inside another ability's loop (Riposte during a Cleave) restores them
         this.threatNow = this.cardsOn && eff.AbilityId === 'Execute' && u.cards.has('shadowstep') ? 0.0 : this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
         this.damageAbility = eff.AbilityId;
+        const outerIgnore = this.ignoreDefense;
         this.ignoreDefense = eff.Stat === 'IgnoreDefense';
         if (this.cfg.executeSequence && eff.AbilityId === 'Execute') this.startExecute(u, eff, value);
         else if (this.cardsOn && eff.AbilityId === 'Execute' && u.cards.size > 0) this.cardExecute(u, ids, value);
@@ -4217,7 +4225,7 @@ export class CombatSim {
             this.dealDamage(u.id, id, value, DamageTag.Ability, t ? pct! * this.maxHp(t) : undefined);
           }
         }
-        this.ignoreDefense = false;
+        this.ignoreDefense = outerIgnore;
         this.threatNow = this.inPassive ? outerThreat : 1.0;
         this.damageAbility = this.inPassive ? outerAbility : '';
         break;
@@ -4225,6 +4233,7 @@ export class CombatSim {
       case 'Chain': {   // Arc Lightning: the first enemy, then jump after jump to the nearest enemy not yet hit, each for a share of the hit before
         let cur = ids.length ? this.getUnit(ids[0]) : undefined;
         if (!cur) break;
+        const outerThreat = this.threatNow, outerAbility = this.damageAbility;
         this.threatNow = this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
         this.damageAbility = eff.AbilityId;
         const reach = Math.max(1, Math.round(ADV.arcJumpHexes)) * kHexSpacing * 1.001, hit = new Set<UnitId>();
@@ -4245,8 +4254,8 @@ export class CombatSim {
           cur = next;
         }
         this.bus.raise('ChainFx', { caster: u.id, points });
-        this.threatNow = 1.0;
-        this.damageAbility = '';
+        this.threatNow = this.inPassive ? outerThreat : 1.0;
+        this.damageAbility = this.inPassive ? outerAbility : '';
         break;
       }
       case 'Trap':   // Snare Trap: Value = damage scale to the enemy that springs it, Duration = seconds it is held
@@ -4391,11 +4400,13 @@ export class CombatSim {
   private nextTrapId = 1;
   /** The traps lying in the room, for the view. */
   getTraps(): readonly Readonly<Trap>[] { return this.traps; }
-  /** A trap on the free hex next to the hero with the least health that is nearest an enemy. With no free hex it goes off under the closest enemy at once. */
+  /** A trap on the free hex next to the hero with the least health that is nearest an enemy. When an enemy already stands next to that hero
+   *  (balance pass Dec 16: a trap laid after the enemies arrived never sprang), or no hex is free, it goes off under the closest enemy at once. */
   private setTrap(u: Unit, scale: number, hold: number): void {
     let ward = u;
     for (const a of this.allies(u)) if (a.hp / this.maxHp(a) < ward.hp / this.maxHp(ward) - 1e-9) ward = a;
     const near = this.closestOf(ward, this.foes(u).filter((f) => !f.removed && !f.summon));
+    if (near && this.adjacent(ward, near)) { this.springTrap({ id: this.nextTrapId++, owner: u.id, x: near.x, y: near.y, key: hexKey(worldToHex(near.x, near.y)), scale, hold }, near); return; }
     const taken = this.hexTaken(), room = this.hexRoom();
     for (const t of this.traps) taken.add(t.key);
     let best: Hex | undefined, bd = Infinity;

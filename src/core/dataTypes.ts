@@ -37,6 +37,9 @@ export interface ClassDataRow {
   AdvancedClass?: string;
   /** Set when the advanced class brought its own basic attack (data/AdvancedClassData.csv SwapsAttack): the class whose attack tuning the hero uses. */
   AutoKit?: string;
+  /** A promoted hero's own tuning of the advanced class's active (data/AdvancedClassData.csv): a multiplier on its damage or healing, and its cooldown in seconds (0 or unset = AbilityData's). */
+  ActivePower?: number;
+  ActiveCooldown?: number;
   AdvancedPassiveId?: string;
 }
 

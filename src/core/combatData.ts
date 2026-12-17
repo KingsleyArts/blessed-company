@@ -7,8 +7,14 @@ import type {
   AbilityDataRow, AbilityEffectRow, ClassDataRow, ClassRole, EffectType, EnemyDataRow, EnemyRole, TargetType, TriggerMode,
 } from './dataTypes';
 
-/** Advanced classes that bring their own basic attack (data/AdvancedClassData.csv SwapsAttack: the Summoner). */
-const kSwapsAttack: ReadonlySet<string> = new Set((AdvancedClassData as readonly Record<string, unknown>[]).filter((r) => Number(r.SwapsAttack) === 1).map((r) => String(r.Id)));
+/** data/AdvancedClassData.csv by class id: what a promoted hero gets that the class's ClassData row does not say. */
+const kAdvancedRows = new Map((AdvancedClassData as readonly Record<string, unknown>[]).map((r) => [String(r.Id), r]));
+/** A number from an AdvancedClassData cell; undefined when the cell is blank or not a number. */
+const advNum = (id: string, col: string): number | undefined => {
+  const c = kAdvancedRows.get(id)?.[col];
+  const v = c === undefined || c === null || String(c).trim() === '' ? NaN : Number(c);
+  return Number.isFinite(v) ? v : undefined;
+};
 
 export interface CsvTable {
   col: Map<string, number>;
@@ -155,7 +161,8 @@ export class CombatData {
   abilities: AbilityDataRow[] = [];
   effects: AbilityEffectRow[] = [];
   /** A class row by name; a roster character id ("ftr_01") gives a fresh copy of its basic class row named after it, with its personal passive.
-   *  `path` is the advanced class a promoted character took (promotion.ts): the copy then has that class's base stats and passive, and its active
+   *  `path` is the advanced class a promoted character took (promotion.ts): the copy then has that class's base stats (data/AdvancedClassData.csv
+   *  where it gives them, else the class's ClassData row) and passive, and its active
    *  in place of the basic one (an advanced class with no active keeps the basic one). Basic attack, basic passive, reach and movement stay;
    *  an advanced class marked SwapsAttack (the Summoner) brings its own basic attack too. */
   findClassRow(n: string, path = ''): ClassDataRow | undefined {
@@ -167,9 +174,12 @@ export class CombatData {
     const out: ClassDataRow = { ...base, Name: n, PersonalPassiveId: c.PersonalPassiveId, KitClass: base.Name };
     const adv = path !== '' ? findClass(this.classes, path) : undefined;
     if (!adv) return out;
-    const promoted: ClassDataRow = { ...out, BaseStats: { ...adv.BaseStats }, AbilityId: adv.AbilityId !== '' ? adv.AbilityId : base.AbilityId, ExtraAbilityIds: [...adv.ExtraAbilityIds],
+    const stats = { HP: advNum(adv.Name, 'HP') ?? adv.BaseStats.HP, Damage: advNum(adv.Name, 'Damage') ?? adv.BaseStats.Damage,
+      AttackPerSec: advNum(adv.Name, 'AttackPerSec') ?? adv.BaseStats.AttackPerSec, DefensePct: advNum(adv.Name, 'DefensePct') ?? adv.BaseStats.DefensePct };
+    const promoted: ClassDataRow = { ...out, BaseStats: stats, AbilityId: adv.AbilityId !== '' ? adv.AbilityId : base.AbilityId, ExtraAbilityIds: [...adv.ExtraAbilityIds],
       AdvancedClass: adv.Name, AdvancedPassiveId: adv.PassiveId };
-    if (kSwapsAttack.has(adv.Name)) { promoted.AutoActionId = adv.AutoActionId; promoted.SmiteThreshold = adv.SmiteThreshold; promoted.AutoKit = adv.Name; }
+    if (adv.AbilityId !== '') { promoted.ActivePower = advNum(adv.Name, 'ActivePower') ?? 1; promoted.ActiveCooldown = advNum(adv.Name, 'ActiveCooldown') ?? 0; }
+    if (advNum(adv.Name, 'SwapsAttack') === 1) { promoted.AutoActionId = adv.AutoActionId; promoted.SmiteThreshold = adv.SmiteThreshold; promoted.AutoKit = adv.Name; }
     return promoted;
   }
   findEnemy(n: string): EnemyDataRow | undefined { return this.enemies.find((e) => e.Name === n); }

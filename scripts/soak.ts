@@ -6,6 +6,8 @@
 //          --nobuy (live: no buffs, shop or Sanctum; legacy: no sidebar buys), --temple (live: Sanctum buys; legacy: BotVisitTemple),
 //          --cast-times 0|1 (default 1, the shipped Unreal default), --fullheal (debug: full party after every win),
 //          --nosave (live: spend gold instead of saving for shop sigils), --socket-fee N, --move-fee N (live, trial only: Faith the bot pays),
+//          --promote 0|1|2 (live, with --temple: never promote, or each hero's first or second advanced class; default 1),
+//          --provisional (live: provisional advanced classes are offered too, so --promote 2 makes Archers Trappers),
 //          --quiet (summary only), --json <file> (write every run record).
 import { writeFileSync } from 'node:fs';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../src/data/generated';
@@ -42,6 +44,7 @@ function runLive(): void {
     noSigils: flag('nosigils'),
     saveForSigils: !flag('nosave'),
     promotePath: (Math.max(0, Math.min(2, Number(arg('promote') ?? '1'))) | 0) as 0 | 1 | 2,
+    provisional: flag('provisional'),
     socketFee: Number(arg('socket-fee') ?? '0'),
     sigilMoveFee: Number(arg('move-fee') ?? '0'),
   });
