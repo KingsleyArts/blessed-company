@@ -58,3 +58,10 @@ Ambush_1,Ambush,0,ApplyModifier,Self,Damage,0.5,4,roster workbook
 SnackBreak_1,SnackBreak,0,Heal,Self,,1.5,0,roster workbook
 DisarmingSmile_1,DisarmingSmile,0,ApplyModifier,AttackTarget,Damage,-0.25,3,roster workbook
 RooftopRoll_1,RooftopRoll,0,ApplyModifier,Self,DamageTakenReduction,0.5,1.5,roster workbook
+ArcLightning_1,ArcLightning,0,Chain,ChainTarget,,1.8,0,DRAFT Dec 16: Value = damage scale of the first hit; each jump deals ArcFalloff of the hit before it (AdvancedTuneData)
+AimedShot_1,AimedShot,0,Damage,AimedTarget,IgnoreDefense,3.2,0,DRAFT Dec 16: Value = damage scale; Stat IgnoreDefense = the target's Defense does not reduce it
+SnareTrap_1,SnareTrap,0,Trap,SelfInFight,,1.5,2,DRAFT Dec 16: Value = damage scale to the enemy that springs the trap; Duration = seconds it is held
+Challenge_1,Challenge,0,Leap,ChallengeTarget,,1,3,DRAFT Dec 16: Duration = reach in hexes; the enemy with the most health in reach that has a free hex beside it
+Challenge_2,Challenge,1,Damage,AttackTarget,,2,0,DRAFT Dec 16: Value = damage scale
+Challenge_3,Challenge,2,ApplyModifier,AttackTarget,Damage,-0.25,4,DRAFT Dec 16: the challenged enemy deals 25% less damage for Duration seconds
+Challenge_4,Challenge,3,ApplyModifier,Self,DamageTakenReduction,0.3,4,DRAFT Dec 16: the Duelist takes 30% less damage for Duration seconds

@@ -269,8 +269,12 @@ export function ownerInParty(owner: string, party: readonly string[]): boolean {
 export const cardRanked = (id: string): boolean => !kUnranked.has(id);
 /** "owner|skill" of every basic class active that has Essences: the skills promotion can take away from a hero. */
 const kActiveSkills: ReadonlySet<string> = new Set(kCardPool.filter((d) => d.kind === 'active').map((d) => `${d.owner}|${d.skill}`));
-/** Synergy Essences that also need the partner class's active to work (their text names it): Essence id -> that active. */
-const kPartnerActive: Readonly<Record<string, string>> = { s_mana_tide: 'ManaBurst', s_slowed_prey: 'ManaBurst', s_cutthroat: 'ManaBurst', s_shadow_pin: 'PinningShot' };
+/** The same for basic attacks: an advanced class that brings its own attack (the Summoner) takes the basic one away. */
+const kBasicSkills: ReadonlySet<string> = new Set(kCardPool.filter((d) => d.kind === 'basic').map((d) => `${d.owner}|${d.skill}`));
+/** Essences filed under another skill that also need the owner's basic attack (their text names it): Essence id -> that attack. */
+const kOwnerAttack: Readonly<Record<string, string>> = { h_remedy_touch: 'HealerMend' };
+/** Synergy Essences that also need the partner class's active or basic attack to work (their text names it): Essence id -> that active. */
+const kPartnerActive: Readonly<Record<string, string>> = { s_mana_tide: 'ManaBurst', s_slowed_prey: 'ManaBurst', s_cutthroat: 'ManaBurst', s_shadow_pin: 'PinningShot', s_spotter: 'HealerMend' };
 export const cardRankLabel = (rank: number): string => ['I', 'II', 'III'][Math.min(kMaxRank, Math.max(1, rank)) - 1];
 
 /** The description with its rank numbers filled in. Numbers that change with rank are written {Rank I|Rank II|Rank III} in the data: with no rank given they read "a / b / c",
@@ -316,6 +320,8 @@ export class CardDeck {
   /** Promoted heroes (promotion.ts): hero id -> the active it has now. An Essence for a basic class's active is offered only while a party hero
    *  of that class still has that active (set by the run manager; survives reset). */
   heroActives = new Map<string, string>();
+  /** Hero id -> the basic attack that hero has now, for heroes whose advanced class brought its own (the Summoner). */
+  heroAttacks = new Map<string, string>();
 
   reset(): void { this.taken.clear(); this.ranks.clear(); this.pending = 0; this.offer = []; this.offerKind = 'new'; }
   rankOf(id: string): number { return this.ranks.get(id) ?? kMaxRank; }
@@ -347,14 +353,24 @@ export class CardDeck {
   private classHasActive(cls: string, skill: string, party: readonly string[]): boolean {
     return party.includes(cls) || party.some((p) => characterClass(p) === cls && (this.heroActives.get(p) ?? skill) === skill);
   }
+  /** The same for the basic attack `skill`. */
+  private classHasAttack(cls: string, skill: string, party: readonly string[]): boolean {
+    return party.includes(cls) || party.some((p) => characterClass(p) === cls && (this.heroAttacks.get(p) ?? skill) === skill);
+  }
+  private classHasSkill(cls: string, skill: string, party: readonly string[]): boolean {
+    return kBasicSkills.has(`${cls}|${skill}`) ? this.classHasAttack(cls, skill, party) : this.classHasActive(cls, skill, party);
+  }
 
   /** Whether a card may be offered now for this party. */
   eligible(d: CardDef, party: readonly string[]): boolean {
     if (!ownerInParty(d.owner, party) || cardRetired(d.id)) return false;
     if (d.needs.some((n) => !ownerInParty(n, party))) return false;
     if (kActiveSkills.has(`${d.owner}|${d.skill}`) && !this.classHasActive(d.owner, d.skill, party)) return false;   // its active was replaced by promotion
+    if (kBasicSkills.has(`${d.owner}|${d.skill}`) && !this.classHasAttack(d.owner, d.skill, party)) return false;   // its basic attack was replaced (the Summoner)
+    const ownerAttack = kOwnerAttack[d.id];
+    if (ownerAttack !== undefined && !this.classHasAttack(d.owner, ownerAttack, party)) return false;
     const partnerActive = kPartnerActive[d.id];
-    if (partnerActive !== undefined && !d.needs.some((n) => this.classHasActive(n, partnerActive, party))) return false;
+    if (partnerActive !== undefined && !d.needs.some((n) => this.classHasSkill(n, partnerActive, party))) return false;
     if (this.has(d.owner, d.id) || this.locked.has(d.id)) return false;
     const mine = this.ownedBy(d.owner);
     if (d.vs.some((v) => mine.includes(v))) return false;

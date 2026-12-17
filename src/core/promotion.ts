@@ -12,19 +12,21 @@ export const kPromotionLevel = 10;
 export const kPromotionFee = econNum('PromotionFee', 400);   // data/EconomyData.csv
 
 /** One advanced class a basic class can be promoted to. `id` is a ClassData row (its stats, active and passive). */
-export interface AdvancedClass { id: string; baseClass: string; order: number; name: string; blurb: string }
+export interface AdvancedClass { id: string; baseClass: string; order: number; name: string; blurb: string; /** Offered only with the testing switch on (the Trapper, director Dec 16). */ provisional: boolean }
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
 export const kAdvancedClasses: readonly AdvancedClass[] = (AdvancedClassData as readonly Record<string, unknown>[]).map((r) => ({
-  id: str(r.Id), baseClass: str(r.BaseClass), order: Number(r.Order) || 0, name: str(r.Name), blurb: str(r.Blurb),
+  id: str(r.Id), baseClass: str(r.BaseClass), order: Number(r.Order) || 0, name: str(r.Name), blurb: str(r.Blurb), provisional: Number(r.Provisional) === 1,
 })).filter((a) => a.id !== '' && a.baseClass !== '').sort((x, y) => x.order - y.order);
 
 export const advancedClassById = (id: string): AdvancedClass | undefined => kAdvancedClasses.find((a) => a.id === id);
-/** The advanced classes a hero can choose from: those of a roster character's basic class. Anything else (an older hero, an enemy) has none. */
+/** The advanced classes of a roster character's basic class, provisional ones included. Anything else (an older hero, an enemy) has none. */
 export const pathsOf = (heroId: string): readonly AdvancedClass[] => {
   const base = characterClass(heroId);
   return base === '' ? [] : kAdvancedClasses.filter((a) => a.baseClass === base);
 };
+/** The advanced classes a hero is offered: a provisional class only with the testing switch on (`provisional`). */
+export const offeredPathsOf = (heroId: string, provisional: boolean): readonly AdvancedClass[] => pathsOf(heroId).filter((a) => provisional || !a.provisional);
 /** The advanced class this hero was promoted to; undefined before promotion (or when the saved id is no longer one of its paths). */
 export const heroPath = (m: MetaSave, heroId: string): AdvancedClass | undefined => {
   const id = m.heroPath.get(heroId);
@@ -41,8 +43,8 @@ export const heroPathIds = (m: MetaSave): Map<string, string> => {
 export type PromotionRefusal = '' | 'no such path' | 'already promoted' | 'level too low' | 'not enough Faith';
 
 /** Why this hero cannot be promoted to `pathId` now ('' when it can). `level` is the hero's current level. */
-export function promotionRefusal(m: MetaSave, heroId: string, pathId: string, level: number, fee: number = kPromotionFee): PromotionRefusal {
-  if (!pathsOf(heroId).some((a) => a.id === pathId)) return 'no such path';
+export function promotionRefusal(m: MetaSave, heroId: string, pathId: string, level: number, fee: number = kPromotionFee, provisional = false): PromotionRefusal {
+  if (!offeredPathsOf(heroId, provisional).some((a) => a.id === pathId)) return 'no such path';
   if (isPromoted(m, heroId)) return 'already promoted';
   if (level < kPromotionLevel) return 'level too low';
   if (m.gold < fee) return 'not enough Faith';
@@ -51,8 +53,8 @@ export function promotionRefusal(m: MetaSave, heroId: string, pathId: string, le
 
 /** Pays the fee and records the advanced class. The hero starts its new levels from level 10: XP an older save held past that is dropped
  *  (director Dec 16: no hero jumps levels on promotion). The caller passes the hero's level and saves the meta. */
-export function promote(m: MetaSave, heroId: string, pathId: string, level: number, fee: number = kPromotionFee): PromotionRefusal {
-  const why = promotionRefusal(m, heroId, pathId, level, fee);
+export function promote(m: MetaSave, heroId: string, pathId: string, level: number, fee: number = kPromotionFee, provisional = false): PromotionRefusal {
+  const why = promotionRefusal(m, heroId, pathId, level, fee, provisional);
   if (why !== '') return why;
   m.gold -= fee;
   m.heroPath.set(heroId, pathId);

@@ -51,7 +51,7 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
 import { kCardPool, cardDef, cardRarityLabel, cardRetired, ownerInParty, type CardWho } from './cards';
-import { heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, pathsOf, promote } from './promotion';
+import { heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, offeredPathsOf, promote } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
 
@@ -666,6 +666,17 @@ export class RunManager {
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
     flow.getDeck().locked = lockedEssences(this.meta);
     flow.getDeck().heroActives = new Map([...heroPathIds(this.meta).keys()].map((id) => [id, this.heroRow(id)?.AbilityId ?? ''] as [string, string]));
+    flow.getDeck().heroAttacks = new Map([...heroPathIds(this.meta).keys()].filter((id) => this.heroRow(id)?.AutoKit).map((id) => [id, this.heroRow(id)?.AutoActionId ?? ''] as [string, string]));
+  }
+
+  /** Provisional advanced classes (the Trapper, director Dec 16) are offered only with this on: testing builds, and soaks that ask for it. */
+  private provisionalClasses = false;
+  setProvisionalClasses(on: boolean): void { this.provisionalClasses = on; }
+  /** The advanced classes shown for a hero: those offered now, plus the one it already took. */
+  private promotionPaths(hero: string): ReturnType<typeof offeredPathsOf> {
+    const chosen = heroPath(this.meta, hero);
+    const offered = offeredPathsOf(hero, this.provisionalClasses);
+    return chosen && !offered.includes(chosen) ? [...offered, chosen] : offered;
   }
 
   /** Testing builds: the size of floors built from now on (the current floor keeps its layout). */
@@ -2097,7 +2108,7 @@ export class RunManager {
       ok = true;
     } else if (parts.length === 3 && parts[0] === 'Promote') {
       if (!rosterOwns(this.meta, parts[1])) return false;
-      ok = promote(this.meta, parts[1], parts[2], heroLevel(this.meta, parts[1])) === '';
+      ok = promote(this.meta, parts[1], parts[2], heroLevel(this.meta, parts[1]), kPromotionFee, this.provisionalClasses) === '';
     } else if (parts.length === 2 && parts[0] === 'Recruit') {
       ok = hireDirect(this.meta, parts[1]) === '';
     } else if (parts.length === 1 && parts[0] === 'RecruitDraw') {
@@ -2187,9 +2198,9 @@ export class RunManager {
         stats: heroStatLines(u.stats, (stat) => side.isUnlocked(stat)),
         skills: heroSkills(row),
         promotion: {
-          paths: pathsOf(cls).map((b) => ({ id: b.id, name: b.name, blurb: b.blurb })), chosen: heroPath(this.meta, cls)?.id ?? '',
+          paths: this.promotionPaths(cls).map((b) => ({ id: b.id, name: b.name, blurb: b.provisional ? `${b.blurb} (Testing only.)` : b.blurb })), chosen: heroPath(this.meta, cls)?.id ?? '',
           atLevel: kPromotionLevel, fee: kPromotionFee,
-          canPromote: owned && !isPromoted(this.meta, cls) && heroLevel(this.meta, cls) >= kPromotionLevel && this.meta.gold >= kPromotionFee && pathsOf(cls).length > 0,
+          canPromote: owned && !isPromoted(this.meta, cls) && heroLevel(this.meta, cls) >= kPromotionLevel && this.meta.gold >= kPromotionFee && this.promotionPaths(cls).length > 0,
         },
       });
     }

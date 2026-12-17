@@ -137,6 +137,11 @@ export class UnitView {
   /** Leap landings (sim time): the impact burst at the landing spot. */
   private leapImpacts: { x: number; y: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
   private leapSim: CombatSim | undefined;
+  /** Placeholder effects of the Dec 16 advanced classes: lightning arcs, sprung traps and parries, each with its sim start time. */
+  private arcs: { points: { x: number; y: number }[]; t0: number }[] = [];
+  private snaps: { x: number; y: number; t0: number }[] = [];
+  private parries: { unit: number; t0: number }[] = [];
+  private advSim: CombatSim | undefined;
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
   /** Assassins whose Execute was just cast and whose damage has not landed yet (unit id -> seconds waited). */
@@ -234,6 +239,9 @@ export class UnitView {
     });
     sim.getBus().subscribe('ExecuteFx', (ev) => this.onExecuteFx(sim, ev));
     sim.getBus().subscribe('LeapFx', (ev) => { this.leapImpacts.push({ x: ev.x, y: ev.y, t0: sim.getTime() }); });
+    sim.getBus().subscribe('ChainFx', (ev) => { this.arcs.push({ points: ev.points.map((p) => ({ x: p.x, y: p.y })), t0: sim.getTime() }); });
+    sim.getBus().subscribe('TrapFx', (ev) => { if (ev.phase === 'sprung') this.snaps.push({ x: ev.x, y: ev.y, t0: sim.getTime() }); });
+    sim.getBus().subscribe('ParryFx', (ev) => { this.parries.push({ unit: ev.unit, t0: sim.getTime() }); });
     sim.getBus().subscribe('FightEnded', () => { for (const q of this.execViews.values()) q.cutAt ??= this.clock; });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
     sim.getBus().subscribe('DamageDealt', (ev) => {
@@ -319,6 +327,7 @@ export class UnitView {
     this.drawSearing(sim);
     this.drawArcane(sim);
     this.drawLeap(sim);
+    this.drawAdvancedFx(sim);
     this.drawClassFx(sim);
     if (!hideOverlays && sim) this.drawOverlays(sim, scale);
     else this.clearProjImgs();
@@ -621,6 +630,59 @@ export class UnitView {
       if (!u || !a) { q.img?.destroy(); return false; }
       q.img = this.searImage(q.img, 'fx_searing_impact', frame);
       q.img?.setPosition(a.x, a.y - vfxScale.searingImpactY * a.pxPerUu).setScale(c.uuPerPx.impact * vfxScale.searingImpact * a.pxPerUu).setFlipX(false).setRotation(0).setDepth(depthOf(u, 0.9));
+      return true;
+    });
+  }
+  /** Placeholder effects for the advanced classes of Dec 16, drawn as shapes until they have art: Arc Lightning's bolt from enemy to enemy,
+   *  Snare Traps lying on their hexes and snapping shut, and the flash of a Parry. All on sim time. */
+  private drawAdvancedFx(sim: CombatSim | undefined): void {
+    if (this.advSim !== sim || !sim || sim.getState() !== FightState.Running) { this.arcs = []; this.snaps = []; this.parries = []; this.advSim = sim; if (!sim || sim.getState() !== FightState.Running) return; }
+    const g = this.overlay, t = sim.getTime();
+    const off = this.rm.isStaged() ? this.room.stagedOffset() : { x: 0, y: 0 };
+    const scr = (x: number, y: number, lift: number): { x: number; y: number; depth: number } => this.room.project(x + off.x, y + off.y, lift);
+    const pxPer = (x: number, y: number): number => Math.abs(scr(x + 100, y, 0).x - scr(x, y, 0).x) / 100;
+    for (const trap of sim.getTraps()) {   // a toothed ring on the hex
+      const c = scr(trap.x, trap.y, 0), k = pxPer(trap.x, trap.y);
+      if (c.depth <= 0) continue;
+      g.lineStyle(Math.max(1.5, 5 * k), 0x2a2420, 0.9).strokeEllipse(c.x, c.y, 120 * k, 62 * k);
+      g.lineStyle(Math.max(1, 3 * k), 0xc9ccd4, 0.95).strokeEllipse(c.x, c.y, 104 * k, 52 * k);
+      g.fillStyle(0xc9ccd4, 0.95);
+      for (let i = 0; i < 10; ++i) { const a = (i / 10) * Math.PI * 2; g.fillTriangle(c.x + Math.cos(a) * 52 * k, c.y + Math.sin(a) * 26 * k, c.x + Math.cos(a + 0.22) * 52 * k, c.y + Math.sin(a + 0.22) * 26 * k, c.x + Math.cos(a + 0.11) * 30 * k, c.y + Math.sin(a + 0.11) * 15 * k); }
+    }
+    this.snaps = this.snaps.filter((q) => {
+      const age = t - q.t0;
+      if (age < 0 || age >= 0.35) return false;
+      const c = scr(q.x, q.y, 20), k = pxPer(q.x, q.y), p = age / 0.35;
+      if (c.depth > 0) g.lineStyle(Math.max(1.5, 6 * k * (1 - p)), 0xffffff, 1 - p).strokeEllipse(c.x, c.y, (60 + 160 * p) * k, (30 + 80 * p) * k);
+      return true;
+    });
+    this.arcs = this.arcs.filter((q) => {
+      const age = t - q.t0;
+      if (age < 0 || age >= 0.3) return false;
+      const alpha = 1 - age / 0.3, pts = q.points.map((p) => scr(p.x, p.y, 90));
+      for (const [width, colour, a] of [[9, 0x6aa8ff, 0.35], [3.5, 0xeaf4ff, 1]] as const) {
+        g.lineStyle(width, colour, a * alpha);
+        for (let i = 1; i < pts.length; ++i) {
+          const a0 = pts[i - 1], b0 = pts[i];
+          if (a0.depth <= 0 || b0.depth <= 0) continue;
+          const nx = -(b0.y - a0.y), ny = b0.x - a0.x, len = Math.hypot(nx, ny) || 1;
+          g.beginPath();
+          g.moveTo(a0.x, a0.y);
+          for (let s = 1; s < 5; ++s) {   // a fixed zigzag per segment (no flicker between frames)
+            const f = s / 5, j = (((i * 7 + s * 13) % 5) - 2) * 0.035 * len;
+            g.lineTo(a0.x + (b0.x - a0.x) * f + (nx / len) * j, a0.y + (b0.y - a0.y) * f + (ny / len) * j);
+          }
+          g.lineTo(b0.x, b0.y);
+          g.strokePath();
+        }
+      }
+      return true;
+    });
+    this.parries = this.parries.filter((q) => {
+      const u = sim.getUnit(q.unit), age = t - q.t0;
+      if (!u || age < 0 || age >= 0.3) return false;
+      const p = this.worldPos(u), c = this.room.project(p.x, p.y, 70), k = pxPer(u.x, u.y), f = age / 0.3;
+      if (c.depth > 0) { g.lineStyle(Math.max(2, 7 * k), 0xfff3c4, 1 - f); g.beginPath(); g.arc(c.x, c.y, (45 + 30 * f) * k, -2.2, -0.4); g.strokePath(); }
       return true;
     });
   }

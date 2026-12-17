@@ -17,9 +17,9 @@ describe('promotion', () => {
     }
     expect(pathsOf('ftr_01').map((a) => a.id)).toEqual(['Warrior', 'Barbarian']);
     expect(pathsOf('hlr_01').map((a) => a.id)).toEqual(['Priest', 'Summoner']);
-    expect(pathsOf('cst_01').map((a) => a.id)).toEqual(['Mage']);   // the Stormcaller is not built yet
-    expect(pathsOf('rog_01').map((a) => a.id)).toEqual(['Assassin']);   // the Duelist is not built yet
-    expect(pathsOf('arc_01')).toEqual([]);   // the Sharpshooter and Trapper are not built yet
+    expect(pathsOf('cst_01').map((a) => a.id)).toEqual(['Mage', 'Stormcaller']);
+    expect(pathsOf('rog_01').map((a) => a.id)).toEqual(['Assassin', 'Duelist']);
+    expect(pathsOf('arc_01').map((a) => a.id)).toEqual(['Sharpshooter', 'Trapper']);   // the Trapper is provisional (advancedClasses.test.ts)
     expect(pathsOf('Warrior')).toEqual([]);   // an older hero is not promoted
     expect(pathsOf('Grunt')).toEqual([]);
   });
@@ -95,22 +95,6 @@ describe('promotion', () => {
       expect(u.stats.get(StatId.Damage)).toBe(adv.BaseStats.Damage);
       expect(p.advancedClass).toBe('');
     }
-  });
-
-  it('a Healer promoted to Summoner keeps healing with Mend while the spirits fight', () => {
-    const cfg = defaultCombatConfig();
-    cfg.heroPaths.set('hlr_01', 'Summoner');
-    const sim = new CombatSim(data, 3, cfg);
-    const h = sim.addPartyUnit('hlr_01'), f = sim.addPartyUnit('ftr_01');
-    const foes = ['Grunt', 'Grunt', 'Brute'].map((e) => sim.addEnemy(e, 2));
-    let heals = 0, spiritDamage = 0;
-    sim.getBus().subscribe('HealApplied', (e) => { if (e.source === h && e.target === f && e.effectiveAmount > 0) ++heals; });
-    sim.getBus().subscribe('DamageDealt', (e) => { if (sim.getUnit(e.source)?.summon && foes.includes(e.target)) spiritDamage += e.amount; });
-    sim.startFight();
-    for (let i = 0; i < 60 * 30; ++i) sim.step();
-    expect(sim.getUnits().some((u) => u.summon)).toBe(true);
-    expect(heals).toBeGreaterThan(0);
-    expect(spiritDamage).toBeGreaterThan(0);
   });
 
   it('the Heroes screen: locked until level 10, then the advanced class changes the stats and skills', () => {

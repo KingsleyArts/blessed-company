@@ -2,6 +2,7 @@
 // (instant actions); the combat scene calls installShippedCastTimes. ALL NUMBERS ARE PLACEHOLDERS to tune with the soak.
 import type { CombatConfig } from './combatSim';
 import { kBasicClasses } from './characters';
+import { ADV } from './advancedTune';
 
 export function installShippedCastTimes(cfg: CombatConfig): void {
   // Auto actions of the melee classes and enemies, by unit name: a short windup inside the attack-speed interval.
@@ -27,6 +28,7 @@ export function installShippedCastTimes(cfg: CombatConfig): void {
     // Goblin Champion (boss: eliteWindupFactor 1.5 stretches these, so Crushing Strike shows 1.8 s and Sweeping Cleave 1.5 s). DRAFT.
     ['CrushingStrike', 1.2], ['SweepingCleave', 1.0],
   ]);
+  if (ADV.aimedShotCast > 0) cfg.abilityCastTimes.set('AimedShot', ADV.aimedShotCast);   // Sharpshooter (data/AdvancedTuneData.csv)
   // The five basic classes of the roster (data/BasicClassData.csv, from the roster workbook): windup, cast time and projectile by class id.
   for (const k of kBasicClasses) {
     if (k.AutoWindup > 0) cfg.autoWindups.set(k.Class, k.AutoWindup);

@@ -1,7 +1,11 @@
-Id,BaseClass,Order,Name,Blurb,Notes
-Warrior,BasicFighter,1,Warrior,Holds the line. Every third swing sweeps every enemy next to the Warrior.,Id is a ClassData row. Keeps Shield Brace (the Warrior has no active of its own). Director Dec 16.
-Barbarian,BasicFighter,2,Barbarian,Fights harder when hurt and charges to the aid of an ally in trouble.,Director Dec 16.
-Priest,BasicHealer,1,Priestess,One great heal for the whole party. Healing an ally past full health becomes a shield.,Director Dec 16.
-Summoner,BasicHealer,2,Summoner,Calls a greater spirit to fight beside the party.,Director Dec 16.
-Mage,BasicCaster,1,Mage,Area damage where it is aimed. Shots at the same target grow stronger.,Director Dec 16.
-Assassin,BasicRogue,1,Assassin,Finishes weak enemies and punishes those busy with another hero.,Director Dec 16.
+Id,BaseClass,Order,Name,SwapsAttack,Provisional,Blurb,Notes
+Warrior,BasicFighter,1,Warrior,0,0,Holds the line. Every third swing sweeps every enemy next to the Warrior.,Id is a ClassData row. Keeps Shield Brace (the Warrior has no active of its own). Director Dec 16.
+Barbarian,BasicFighter,2,Barbarian,0,0,Fights harder when hurt and charges to the aid of an ally in trouble.,Director Dec 16.
+Priest,BasicHealer,1,Priestess,0,0,One great heal for the whole party. Healing an ally past full health becomes a shield.,Director Dec 16.
+Summoner,BasicHealer,2,Summoner,1,0,Attacks with Spirit Bolt while a spirit heals the party. Calls a greater spirit when the party is hurt.,SwapsAttack 1: the hero takes the class's own basic attack (Spirit Bolt) in place of Mend so the spirits do the healing (director Dec 16: the original Summoner).
+Mage,BasicCaster,1,Mage,0,0,Area damage where it is aimed. Shots at the same target grow stronger.,Director Dec 16.
+Stormcaller,BasicCaster,2,Stormcaller,0,0,Lightning that jumps between enemies and leaves them taking more damage from everyone.,Director Dec 16.
+Sharpshooter,BasicArcher,1,Sharpshooter,0,0,Reaches a hex farther and takes aim at the enemy healer or archer with one heavy shot.,Director Dec 16.
+Trapper,BasicArcher,2,Trapper,0,1,Lays traps beside the hero most in danger and hits held or slowed enemies harder.,Provisional 1: offered only with the testing switch on (director Dec 16: undecided on keeping it).
+Assassin,BasicRogue,1,Assassin,0,0,Finishes weak enemies and punishes those busy with another hero.,Director Dec 16.
+Duelist,BasicRogue,2,Duelist,0,0,Steps to the strongest enemy and ties it up. Parries a hit every few seconds.,Director Dec 16.

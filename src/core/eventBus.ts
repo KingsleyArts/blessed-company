@@ -29,6 +29,12 @@ export interface AbilityCast { caster: UnitId; abilityId: string; x?: number; y?
 export interface ExecuteFx { caster: UnitId; phase: 'start' | 'slash' | 'impact' | 'end'; combo: boolean; index: number; target: UnitId; plan: UnitId[]; cancelled: boolean; /** Seconds the whole sequence lasts ('start' only). */ duration: number }
 /** A hero moved at once from (fromX, fromY) to (x, y): Shadowstep, Shadow Dance, Light Feet. Announced for the view's landing burst. `target` is the enemy she landed beside (kNoUnit for a hop away). */
 export interface LeapFx { caster: UnitId; fromX: number; fromY: number; x: number; y: number; target: UnitId }
+/** Arc Lightning (Stormcaller): the caster's position, then each enemy struck in order, for the view's lightning. */
+export interface ChainFx { caster: UnitId; points: { x: number; y: number }[] }
+/** A Snare Trap (Trapper) was set, was sprung by `victim`, or is gone (replaced, or the fight ended). */
+export interface TrapFx { phase: 'set' | 'sprung' | 'gone'; id: number; x: number; y: number; victim: UnitId }
+/** The Duelist parried a hit from `attacker`. */
+export interface ParryFx { unit: UnitId; attacker: UnitId }
 export interface UnitDied { unit: UnitId; killer: UnitId; wasEnemy: boolean }
 export interface EnemyKilled { enemy: UnitId; killer: UnitId }
 export interface EnrageTick { step: number; damageBonus: number }
@@ -43,6 +49,9 @@ export interface EventMap {
   AbilityCast: AbilityCast;
   ExecuteFx: ExecuteFx;
   LeapFx: LeapFx;
+  ChainFx: ChainFx;
+  TrapFx: TrapFx;
+  ParryFx: ParryFx;
   UnitDied: UnitDied;
   EnemyKilled: EnemyKilled;
   EnrageTick: EnrageTick;
@@ -60,6 +69,9 @@ export const eventDefaults: { [K in EventName]: EventMap[K] } = {
   AbilityCast: { caster: kNoUnit, abilityId: '' },
   ExecuteFx: { caster: kNoUnit, phase: 'start', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: false, duration: 0 },
   LeapFx: { caster: kNoUnit, fromX: 0, fromY: 0, x: 0, y: 0, target: kNoUnit },
+  ChainFx: { caster: kNoUnit, points: [] },
+  TrapFx: { phase: 'set', id: 0, x: 0, y: 0, victim: kNoUnit },
+  ParryFx: { unit: kNoUnit, attacker: kNoUnit },
   UnitDied: { unit: kNoUnit, killer: kNoUnit, wasEnemy: false },
   EnemyKilled: { enemy: kNoUnit, killer: kNoUnit },
   EnrageTick: { step: 0, damageBonus: 0 },

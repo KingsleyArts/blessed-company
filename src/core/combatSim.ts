@@ -18,6 +18,7 @@ import { fmtF, padL } from './printf';
 import { CombatRng, u64 } from './rng';
 import { basicClassById, passiveById, type PassiveRow } from './characters';
 import { econNum } from './economyData';
+import { ADV } from './advancedTune';
 import { Terrain, SpawnPattern, kPlacement, patternSpot } from './placement';
 import { ModKind, ModSource, StatId, StatResolver, kInvalidModifier, type ModifierId } from './statResolver';
 import { EnemyScalingData } from '../data/generated';
@@ -34,6 +35,9 @@ export const kEnemyFloorGrowth = ((): number => {
 export const kHealBase = 8.0;
 
 const DBL_MAX = Number.MAX_VALUE;
+
+/** A Snare Trap lying on a hex (Trapper): `key` is its hex, `scale` the damage to the enemy that springs it, `hold` the seconds that enemy is held. */
+export interface Trap { id: number; owner: UnitId; x: number; y: number; key: string; scale: number; hold: number }
 
 /** Hex movement (director Dec 8): the distance between the centres of two neighbouring hexes. */
 export const kHexSpacing = kHexSize * Math.sqrt(3);
@@ -509,6 +513,13 @@ export class Unit {
   swingCount = 0;
   /** A promoted roster hero: the advanced class it took (its stats, active and passiveId come from that class); '' otherwise. */
   advancedClass = '';
+  /** The class whose basic attack tuning this hero uses when its advanced class brought its own attack (the Summoner); '' otherwise. */
+  autoKit = '';
+  /** Stormcaller's Shock: seconds this enemy still takes more damage from every hero. */
+  shockLeft = 0;
+  /** Duelist's Parry: seconds until the next parry, and whether the next hit is the stronger one a parry earned. */
+  parryLeft = 0;
+  parryCharged = false;
   /** Roster characters: the basic class (ClassData KitClass) whose tuning this unit uses in CombatConfig maps keyed by unit name; '' = its own name. */
   kit = '';
   /** Roster passives (data/PassiveData.csv): the class passive and the personal passive, with their state for this fight. */
@@ -693,6 +704,8 @@ export class CombatSim {
   private threatNow = 1.0;
   /** The AbilityData id of the ability whose damage is being dealt right now ('' outside one); carried on DamageDealt for the run report. */
   private damageAbility = '';
+  /** True while a Damage row marked IgnoreDefense lands (Aimed Shot): the target's Defense does not reduce it. */
+  private ignoreDefense = false;
   private nextProjectileId = 1;
   private pendingLifesteal: PendingLifesteal[] = [];
   /** The point the player aimed a ground ability at (castGround); undefined on Auto. lastGround: the point the latest AreaAtPoint effect struck, for the AbilityCast event. */
@@ -792,6 +805,7 @@ export class CombatSim {
     u.abilityId = row.AbilityId;
     u.passiveId = row.AdvancedPassiveId ?? row.PassiveId;   // the passive the sim's own rules read: the advanced class's once promoted
     u.advancedClass = row.AdvancedClass ?? '';
+    u.autoKit = row.AutoKit ?? '';
     u.kit = row.KitClass ?? '';
     for (const pid of [row.PassiveId, row.PersonalPassiveId ?? '']) {
       const p = pid !== '' ? passiveById(pid) : undefined;
@@ -1012,6 +1026,7 @@ export class CombatSim {
       }
     }
     this.advanceProjectiles();
+    if (this.traps.length > 0) this.tickTraps();
     this.separate();
     this.checkEnd();
   }
@@ -1053,6 +1068,8 @@ export class CombatSim {
     u.stunLeft = u.slowLeft = u.hideLeft = u.pulledLeft = u.packLeft = u.sunderStacks = u.sunderLeft = u.slowAmt = u.sunderStep = 0;
     u.poisonStacks = u.poisonDps = u.poisonLeft = u.lastStandLeft = u.storedDamage = u.cardSwings = u.gripStacks = u.surgeShots = u.furyForce = 0;
     u.lastStandUsed = u.reprisalOn = false;
+    u.shockLeft = u.parryLeft = 0;
+    u.parryCharged = false;
     u.ess = new EssState();
     if (u.sg.rallyMod !== kInvalidModifier) u.stats.removeModifier(u.sg.rallyMod);   // Last Rally's speed ends with the fight
     if (u.sg.vanguardMod !== kInvalidModifier) u.stats.removeModifier(u.sg.vanguardMod);   // and Vanguard's Call's
@@ -1285,6 +1302,13 @@ export class CombatSim {
       if (busy) dmg *= 1.0 + bonus;
       else if (opp) dmg *= 1.0 + bonus * this.rk(src, 'opportunist');
     }
+    if (src.advancedClass !== '' && tgt.enemy) {   // the advanced classes of Dec 16 (data/AdvancedTuneData.csv)
+      const own = (tags & (DamageTag.Auto | DamageTag.Ability)) !== 0 && (tags & DamageTag.Card) === 0;
+      if (src.passiveId === 'LongSight' && own && (tags & DamageTag.Auto) !== 0) dmg *= 1.0 + ADV.longSightPerHex * Math.max(0, Math.round(dist(src, tgt) / kHexSpacing) - 1);   // Long Sight: more per hex beyond the first
+      if (src.passiveId === 'Cornered' && (tgt.slowLeft > 0.0 || tgt.stunLeft > 0.0)) dmg *= 1.0 + ADV.corneredBonus;   // Cornered: slowed or held
+      if (src.parryCharged && own) { src.parryCharged = false; dmg *= 1.0 + ADV.parryBonus; }   // Parry: the hit after a parry
+    }
+    if (tgt.shockLeft > 0.0 && tgt.enemy && !src.enemy) dmg *= 1.0 + ADV.shockBonus;   // Shock: more from every hero
     if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg, tags);
     if (!src.enemy) dmg *= this.sigilOut(src, tgt, tags);
     if (!src.enemy && !src.summon) dmg *= (1.0 + this.partyBuff.damage) * (1.0 + this.buffFx.damage);
@@ -1300,9 +1324,15 @@ export class CombatSim {
       dmg *= (factor > 0.0 ? factor : this.cfg.baseCritFactor) + (deadeye ? ESS.deadeyeFactor * this.rk(src, 'a_deadeye') : 0.0);
     }
     const def = Math.min(this.cfg.defenseCap, Math.max(0.0, tgt.stats.get(StatId.DefensePercent) + (!tgt.enemy && !tgt.summon ? this.buffFx.defense + this.rootedDefense(tgt) : 0.0)));
-    dmg *= 1.0 - def / 100.0;
+    if (!this.ignoreDefense) dmg *= 1.0 - def / 100.0;   // Aimed Shot ignores Defense
     if (!tgt.enemy && !tgt.summon) dmg *= this.sigilIn(tgt);
     if (tgt.dmgReduction > 0.0) dmg *= 1.0 - Math.min(this.cfg.damageReductionCap, tgt.dmgReduction);
+    if (tgt.passiveId === 'Parry' && src.enemy && tgt.parryLeft <= 0.0 && tgt.stunLeft <= 0.0 && (tags & DamageTag.Thorns) === 0) {   // Parry: one hit cut every few seconds
+      dmg *= 1.0 - ADV.parryCut;
+      tgt.parryLeft = ADV.parrySeconds;
+      tgt.parryCharged = true;
+      this.bus.raise('ParryFx', { unit: tgt.id, attacker: src.id });
+    }
     if (this.terrain.size > 0 && (tags & (DamageTag.Thorns | DamageTag.Card)) === 0 && this.rangeOf(src) > this.cfg.tankMeleeFirstRange && this.terrainUnder(tgt) === Terrain.Cover) dmg *= 1.0 - kPlacement.coverRangedReduction;   // Cover: ranged hits land softer
     if (this.cardsOn) dmg = this.cardIn(tgt, dmg);
     if (tgt.fortitude > 0.0) dmg = Math.max(1.0, dmg - tgt.fortitude);
@@ -1333,6 +1363,7 @@ export class CombatSim {
       if (g) this.rawHeal(g, tgt, amt);
     }
     if (this.cardsOn && tgt.reprisalOn) tgt.storedDamage += applied;
+    if (src.passiveId === 'Shock' && tgt.enemy && (this.damageAbility === 'ArcLightning' || this.damageAbility === 'Overcharge')) tgt.shockLeft = Math.max(tgt.shockLeft, ADV.shockSeconds);   // set after the hit: Shock does not raise the hit that applies it
     this.bus.raise('DamageDealt', { source: sourceId, target: targetId, amount: applied, crit, tags, ability: this.damageAbility });
     this.bus.raise('DamageTaken', { target: targetId, source: sourceId, amount: applied, crit, tags });
     this.lastBlow = applied;
@@ -1625,6 +1656,8 @@ export class CombatSim {
     this.projectiles = [];
     this.fields = [];
     this.delayed = [];
+    for (const t of this.traps) this.bus.raise('TrapFx', { phase: 'gone', id: t.id, x: t.x, y: t.y, victim: kNoUnit });   // a trap lasts until it is sprung or the fight ends
+    this.traps = [];
     for (const u of this.units) if (!u.enemy) { u.mercyShield = u.mercyLeft = 0.0; u.ess.ward = 0.0; }   // Mercy shields end with the fight (no soak carried into the next room, nothing left to show)
     for (const [caster, seq] of this.execSeqs) if (!seq.cancelled) this.bus.raise('ExecuteFx', { caster, phase: 'end', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: true, duration: 0 });
     this.execSeqs.clear();
@@ -1685,6 +1718,8 @@ export class CombatSim {
     if (u.stunLeft > 0.0) u.stunLeft = Math.max(0.0, u.stunLeft - dt);
     if (u.slowLeft > 0.0) u.slowLeft = Math.max(0.0, u.slowLeft - dt);
     if (u.hideLeft > 0.0) u.hideLeft = Math.max(0.0, u.hideLeft - dt);
+    if (u.shockLeft > 0.0) u.shockLeft = Math.max(0.0, u.shockLeft - dt);
+    if (u.parryLeft > 0.0) u.parryLeft = Math.max(0.0, u.parryLeft - dt);
     if (this.cardsOn) this.tickCards(u, dt);
     if (u.mercyLeft > 0.0) {
       u.mercyLeft -= dt;
@@ -3052,10 +3087,13 @@ export class CombatSim {
   /** How far a unit reaches. Hex mode: a whole number of hexes (kDefaultHexRange, the testing menu's hexRange, else 1), as a distance a hair over that many hex spacings, which holds exactly for units standing on hex centres up to 6 hexes. Summons and the old mode use the Range stat. */
   /** The name CombatConfig maps are keyed by: a roster character uses its basic class's tuning. */
   private kitKey(u: Unit): string { return u.kit !== '' ? u.kit : u.name; }
+  /** The key for the basic attack's tuning (windup, cast time, projectile, testing multipliers): the advanced class when it brought its own attack. */
+  private autoKey(u: Unit): string { return u.autoKit !== '' ? u.autoKit : this.kitKey(u); }
   private rangeOf(u: Unit): number {
     if (!this.cfg.hexMovement || u.summon) return u.stats.get(StatId.Range);
     const k = this.kitKey(u);
     let n = Math.max(1, Math.round(this.cfg.hexRange.get(k) ?? kDefaultHexRange[k] ?? basicClassById(k)?.HexReach ?? 1));
+    if (u.passiveId === 'LongSight') n += Math.max(0, Math.round(ADV.longSightHexes));   // Sharpshooter: Long Sight
     if (n >= 2 && this.terrain.size > 0 && this.terrainUnder(u) === Terrain.HighGround) n += Math.max(0, Math.round(kPlacement.highGroundRangeBonus));   // High Ground: a ranged unit reaches further
     return n * kHexSpacing * 1.001;
   }
@@ -3251,7 +3289,7 @@ export class CombatSim {
   // ------------------------------------------------------------------ auto attack
   private tryAuto(u: Unit): void {
     if (u.summon && u.spiritHeals) { this.spiritHeal(u); return; } // a healing spirit pulses a heal instead of attacking
-    if (u.hasWeaponSpirit && !u.spiritHeals && u.advancedClass === '') return; // the (damage) Summoner's weapon is its spirit; a Healer promoted to Summoner keeps Mend
+    if (u.hasWeaponSpirit && !u.spiritHeals) return; // the (damage) Summoner's weapon is its spirit
     const interval = 1.0 / this.speedOf(u);
     const bound = this.autoCastBase(u) > 0.0; // cast-bound casters have no swing timer: the cast time is the limit
     if (!bound && u.attackTimer < interval - 1e-9) return;
@@ -3431,8 +3469,8 @@ export class CombatSim {
   }
 
   /** Testing-menu multipliers (see CombatConfig). */
-  private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(this.kitKey(u)) ?? 1.0; }
-  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(this.kitKey(u)) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : u.slowLeft > 0.0 ? 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction) : 1.0) * (!u.enemy && !u.summon ? 1.0 + this.buffFx.attackSpeed : 1.0); }
+  private autoPower(u: Unit): number { return u.summon ? 1.0 : this.cfg.autoPowerMult.get(this.autoKey(u)) ?? 1.0; }
+  private speedOf(u: Unit): number { return u.stats.get(StatId.AttackSpeed) * (u.summon ? 1.0 : this.cfg.autoSpeedMult.get(this.autoKey(u)) ?? 1.0) * (this.cardsOn ? this.cardSpeed(u) : u.slowLeft > 0.0 ? 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction) : 1.0) * (!u.enemy && !u.summon ? 1.0 + this.buffFx.attackSpeed : 1.0); }
   private abilityPower(name: string): number { return this.cfg.abilityPowerMult.get(name) ?? 1.0; }
   /** Boss phase 2's cooldown speed-up per ability (separate from the testing menu's abilityCooldownMult, which the HUD rewrites every frame). */
   private phaseCooldown = new Map<string, number>();
@@ -3441,7 +3479,7 @@ export class CombatSim {
   /** The unit's base auto cast time when it is cast-bound right now (listed in autoCastTimes and the time scale is on), else 0. */
   private autoCastBase(u: Unit): number {
     if (u.summon || this.cfg.castTimeScale <= 0.0) return 0.0;
-    const base = this.cfg.autoCastTimes.get(this.kitKey(u));
+    const base = this.cfg.autoCastTimes.get(this.autoKey(u));
     return base !== undefined && base > 0.0 ? base : 0.0;
   }
   /** Seconds one auto cast takes now: base x (class base AttackSpeed / current AttackSpeed), so AttackSpeed upgrades act as cast speed. */
@@ -3613,7 +3651,7 @@ export class CombatSim {
         scale *= 1.0 + m.perStack * u.momentumStacks;
       }
     }
-    if (this.cfg.projectileSpeed > 0.0 && this.cfg.projectileUnits.includes(this.kitKey(u))) {
+    if (this.cfg.projectileSpeed > 0.0 && this.cfg.projectileUnits.includes(this.autoKey(u))) {
       this.projectiles.push({ id: this.nextProjectileId++, source: u.id, target: targetId, x: u.x, y: u.y, scale, tags });
       return;
     }
@@ -3639,7 +3677,7 @@ export class CombatSim {
   // ------------------------------------------------------------------ casts and windups
   private autoWindup(u: Unit): number {
     if (u.summon) return 0.0;
-    const w = this.cfg.autoWindups.get(this.kitKey(u));
+    const w = this.cfg.autoWindups.get(this.autoKey(u));
     if (w === undefined || w <= 0.0) return 0.0;
     return Math.max(0.0, this.cfg.castTimeScale) * w * (u.elite || u.boss ? this.cfg.eliteWindupFactor : 1.0);
   }
@@ -3700,7 +3738,7 @@ export class CombatSim {
     const needsDuration = eff.Type === 'ApplyModifier' || eff.Type === 'SpawnSummon';
     const spiritStat = eff.Type === 'SpawnSummon';
     // -1 means "not configured"; a roster passive may LOWER a stat with any other negative ApplyModifier value (Least Effort, Disarming Smile).
-    const unset = eff.Type === 'ApplyModifier' ? value === -1 || (value < 0.0 && !passiveById(eff.AbilityId)) : value < 0.0;
+    const unset = eff.Type === 'ApplyModifier' ? value === -1 || (value < 0.0 && !passiveById(eff.AbilityId) && eff.AbilityId !== 'Challenge') : value < 0.0;
     if (unset || (needsDuration && duration < 0.0 && !spiritStat)) {
       this.warnNotConfigured(eff.Name);
       return undefined;
@@ -3717,7 +3755,7 @@ export class CombatSim {
   /** One hex apart (the next ring is 1.73 hex spacings away, so 1.25 leaves room for a unit that is mid-step). */
   private adjacent(a: Unit, b: Unit): boolean { return dist(a, b) <= kHexSpacing * 1.25; }
   /** Shadowstep's target and the hex she lands on: the weakest enemy in reach with a free hex beside it (the hex nearest her). */
-  private leapVictim(u: Unit, eff: AbilityEffectRow, skip: readonly UnitId[] = []): Unit | undefined {
+  private leapVictim(u: Unit, eff: AbilityEffectRow, skip: readonly UnitId[] = [], strongest = false): Unit | undefined {
     const hexes = (eff.Duration >= 1.0 ? Math.round(eff.Duration) : 2) + (this.cardsOn && u.cards.has('r_long_shadow') ? 1 : 0);   // Long Shadow: a hex farther
     const reach = hexes * kHexSpacing * 1.001;
     const pinFirst = this.cardsOn && u.cards.has('s_shadow_pin');   // Shadow Pin: an enemy pinned by Pinning Shot comes first
@@ -3726,6 +3764,7 @@ export class CombatSim {
       if (f.removed || f.summon || skip.includes(f.id) || dist(u, f) > reach) continue;
       if (!this.adjacent(u, f) && !this.leapSpot(u, f)) continue;
       const pinned = pinFirst && f.ess.pinLeft > 0.0, bestPinned = pinFirst && !!best && best.ess.pinLeft > 0.0;
+      if (strongest) { if (!best || f.hp > best.hp + 1e-9) best = f; continue; }   // Challenge picks the enemy with the most health
       if (!best || (pinned && !bestPinned) || (pinned === bestPinned && f.hp < best.hp - 1e-9)) best = f;
     }
     return best;
@@ -3761,6 +3800,18 @@ export class CombatSim {
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
+    if (sel === 'SelfInFight') return this.state === FightState.Running && this.foes(u).some((f) => !f.removed && !f.summon) ? [u] : [];   // Snare Trap: only with an enemy on the field
+    if (sel === 'ChallengeTarget') {   // Challenge: the enemy with the most health within the row's Duration in hexes
+      const t = this.leapVictim(u, eff, [], true);
+      return t ? [t] : [];
+    }
+    if (sel === 'AimedTarget') {   // Aimed Shot: a healer, then an archer, then the enemy with the most health, anywhere in the room (the closest breaks a tie)
+      const all = this.foes(u).filter((f) => !f.removed && !f.summon);
+      const pool = all.some((f) => f.healer) ? all.filter((f) => f.healer) : all.some((f) => f.archer) ? all.filter((f) => f.archer) : all;
+      let best: Unit | undefined;
+      for (const f of pool) if (!best || f.hp > best.hp + 1e-9 || (Math.abs(f.hp - best.hp) <= 1e-9 && dist(u, f) < dist(u, best) - 1e-9)) best = f;
+      return best ? [best] : [];
+    }
     if (sel === 'AttackTarget') {   // roster passives: the enemy the unit is attacking
       const t = this.getUnit(u.target);
       return t && t.alive && !t.removed && t.enemy !== u.enemy ? [t] : [];
@@ -3834,6 +3885,10 @@ export class CombatSim {
       return [best];
     }
     if (sel === 'ClosestEnemy') return [this.closestOf(u, inRange)!];
+    if (sel === 'ChainTarget') {   // Arc Lightning: the caster's target when it is in reach, else the closest enemy in reach
+      const t = this.getUnit(u.target);
+      return [t && t.alive && !t.removed && t.enemy !== u.enemy && dist(u, t) <= reach ? t : this.closestOf(u, inRange)!];
+    }
     if (sel === 'AreaAroundTarget') {
       let centre = this.getUnit(u.target);
       if (!centre || !centre.alive || dist(u, centre) > range) centre = this.closestOf(u, inRange)!;
@@ -4148,6 +4203,7 @@ export class CombatSim {
         const outerThreat = this.threatNow, outerAbility = this.damageAbility;   // a passive's hit inside another ability's loop (Riposte during a Cleave) restores them
         this.threatNow = this.cardsOn && eff.AbilityId === 'Execute' && u.cards.has('shadowstep') ? 0.0 : this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
         this.damageAbility = eff.AbilityId;
+        this.ignoreDefense = eff.Stat === 'IgnoreDefense';
         if (this.cfg.executeSequence && eff.AbilityId === 'Execute') this.startExecute(u, eff, value);
         else if (this.cardsOn && eff.AbilityId === 'Execute' && u.cards.size > 0) this.cardExecute(u, ids, value);
         else {
@@ -4161,10 +4217,41 @@ export class CombatSim {
             this.dealDamage(u.id, id, value, DamageTag.Ability, t ? pct! * this.maxHp(t) : undefined);
           }
         }
+        this.ignoreDefense = false;
         this.threatNow = this.inPassive ? outerThreat : 1.0;
         this.damageAbility = this.inPassive ? outerAbility : '';
         break;
       }
+      case 'Chain': {   // Arc Lightning: the first enemy, then jump after jump to the nearest enemy not yet hit, each for a share of the hit before
+        let cur = ids.length ? this.getUnit(ids[0]) : undefined;
+        if (!cur) break;
+        this.threatNow = this.data.findAbility(eff.AbilityId)?.ThreatMultiplier ?? 1.0;
+        this.damageAbility = eff.AbilityId;
+        const reach = Math.max(1, Math.round(ADV.arcJumpHexes)) * kHexSpacing * 1.001, hit = new Set<UnitId>();
+        const points = [{ x: u.x, y: u.y }];
+        let scale = value;
+        for (let j = 0; cur && j <= Math.round(ADV.arcJumps); ++j) {
+          const at = { x: cur.x, y: cur.y };
+          hit.add(cur.id);
+          points.push(at);
+          this.dealDamage(u.id, cur.id, scale, DamageTag.Ability);
+          scale *= ADV.arcFalloff;
+          let next: Unit | undefined, bd = Infinity;
+          for (const f of this.foes(u)) {
+            if (hit.has(f.id) || f.removed) continue;
+            const d = hypot(f.x - at.x, f.y - at.y);
+            if (d <= reach && d < bd - 1e-9) { bd = d; next = f; }
+          }
+          cur = next;
+        }
+        this.bus.raise('ChainFx', { caster: u.id, points });
+        this.threatNow = 1.0;
+        this.damageAbility = '';
+        break;
+      }
+      case 'Trap':   // Snare Trap: Value = damage scale to the enemy that springs it, Duration = seconds it is held
+        this.setTrap(u, value, duration);
+        break;
       case 'Rush': {
         // Bloodrush: the rush itself (advanceRush) moves him and lands the hit; this only starts it.
         if (ids.length === 0) break;
@@ -4297,6 +4384,66 @@ export class CombatSim {
         if (eff.Stat === 'Greater' && u.cards.has('twin_greaters')) this.spawnSpirit(u, duration, true, N.twinPower * this.rk(u, 'twin_greaters'), false);
         break;
     }
+  }
+
+  // ------------------------------------------------------------------ Snare Trap (Trapper, provisional class, Dec 16)
+  private traps: Trap[] = [];
+  private nextTrapId = 1;
+  /** The traps lying in the room, for the view. */
+  getTraps(): readonly Readonly<Trap>[] { return this.traps; }
+  /** A trap on the free hex next to the hero with the least health that is nearest an enemy. With no free hex it goes off under the closest enemy at once. */
+  private setTrap(u: Unit, scale: number, hold: number): void {
+    let ward = u;
+    for (const a of this.allies(u)) if (a.hp / this.maxHp(a) < ward.hp / this.maxHp(ward) - 1e-9) ward = a;
+    const near = this.closestOf(ward, this.foes(u).filter((f) => !f.removed && !f.summon));
+    const taken = this.hexTaken(), room = this.hexRoom();
+    for (const t of this.traps) taken.add(t.key);
+    let best: Hex | undefined, bd = Infinity;
+    for (const h of hexNeighbours(worldToHex(ward.x, ward.y))) {
+      const k = hexKey(h);
+      if (!room.has(k) || taken.has(k)) continue;
+      const c = hexCenter(h), d = near ? hypot(c.x - near.x, c.y - near.y) : 0.0;
+      if (d < bd - 1e-9) { bd = d; best = h; }
+    }
+    if (!best) {
+      if (near) this.springTrap({ id: this.nextTrapId++, owner: u.id, x: near.x, y: near.y, key: hexKey(worldToHex(near.x, near.y)), scale, hold }, near);
+      return;
+    }
+    const mine = this.traps.filter((t) => t.owner === u.id);
+    while (mine.length >= Math.max(1, Math.round(ADV.trapMax))) {   // the oldest gives way
+      const old = mine.shift()!;
+      this.traps = this.traps.filter((t) => t !== old);
+      this.bus.raise('TrapFx', { phase: 'gone', id: old.id, x: old.x, y: old.y, victim: kNoUnit });
+    }
+    const c = hexCenter(best);
+    const trap: Trap = { id: this.nextTrapId++, owner: u.id, x: c.x, y: c.y, key: hexKey(best), scale, hold };
+    this.traps.push(trap);
+    this.bus.raise('TrapFx', { phase: 'set', id: trap.id, x: trap.x, y: trap.y, victim: kNoUnit });
+    this.note(`${this.label(u)} sets a trap beside ${this.label(ward)}`);
+  }
+  /** Each tick: the first enemy standing on a trap's hex springs it. */
+  private tickTraps(): void {
+    for (const t of [...this.traps]) {
+      const e = this.units.find((o) => o.enemy && o.alive && !o.removed && !o.summon && hexKey(worldToHex(o.x, o.y)) === t.key);
+      if (e) { this.traps = this.traps.filter((x) => x !== t); this.springTrap(t, e); }
+    }
+  }
+  private springTrap(t: Trap, e: Unit): void {
+    const owner = this.getUnit(t.owner);
+    this.bus.raise('TrapFx', { phase: 'sprung', id: t.id, x: t.x, y: t.y, victim: e.id });
+    if (!owner) return;
+    this.note(`${this.label(e)} springs a trap`);
+    const slow = (f: Unit): void => {
+      const v = Math.min(0.9, Math.max(0.0, ADV.trapSlow)) * (f.boss ? 0.5 : 1.0);
+      f.slowAmt = f.slowLeft > 0.0 ? Math.max(f.slowAmt, v) : v;
+      f.slowLeft = Math.max(f.slowLeft, ADV.trapSlowSeconds);
+    };
+    for (const f of this.foes(owner)) if (f.id !== e.id && !f.removed && hypot(f.x - t.x, f.y - t.y) <= kHexSpacing * 1.25) slow(f);
+    this.cardStun(e, t.hold);
+    const was = this.damageAbility;
+    this.damageAbility = 'SnareTrap';
+    this.dealDamage(owner.id, e.id, t.scale, DamageTag.Ability);
+    this.damageAbility = was;
   }
 
   /** Standard (capped at one: it is the weapon spirit) or greater spirit; a recast replaces the same kind. */

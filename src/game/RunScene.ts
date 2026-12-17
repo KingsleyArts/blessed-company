@@ -76,6 +76,7 @@ export class RunScene extends Phaser.Scene {
     this.rm = new RunManager(data, this.store, liveRunManagerOptions(this.params.enemyMult, this.params.castTimes));
     this.rm.setPlacementMode(true);   // fight rooms pause on a hex grid so the party can be placed (director Dec 8)
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());
+    this.rm.setProvisionalClasses(this.params.testing);   // the Trapper is offered in testing builds only (director Dec 16)
     this.room = new RoomView(this.rm);
     this.rm.setTransitionHook(this.room);
     this.roomCanvas = new RoomCanvas(this, 0);

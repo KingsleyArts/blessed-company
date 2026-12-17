@@ -20,3 +20,7 @@ SoothingWave,12,SoothingWave_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsL
 ManaBurst,10,ManaBurst_1|ManaBurst_2,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Area is one hex ring in hex mode. The slow lands first so the damage cannot change the centre.
 PinningShot,9,PinningShot_1|PinningShot_2,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Reach is the Archer's own reach (3 hexes).
 Backstab,8,Backstab_1|Backstab_2,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Id kept as Backstab (stable id). Effect1Duration = reach in hexes; needs a free hex beside the target.
+ArcLightning,9,ArcLightning_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Stormcaller active (Dec 16): strikes the target then jumps to nearby enemies (data/AdvancedTuneData.csv ArcJumps / ArcJumpHexes / ArcFalloff). DRAFT.
+AimedShot,10,AimedShot_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Sharpshooter active (Dec 16): one heavy arrow at the enemy healer then an archer then the enemy with the most health; cast time AdvancedTuneData AimedShotCast. DRAFT.
+SnareTrap,9,SnareTrap_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Trapper active (Dec 16; PROVISIONAL class): a trap on a free hex next to the hero with the least health. DRAFT.
+Challenge,10,Challenge_1|Challenge_2|Challenge_3|Challenge_4,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,1,Duelist active (Dec 16): steps to the strongest enemy in reach and strikes it; it deals less damage and the Duelist takes less for a time. DRAFT.

@@ -2,9 +2,13 @@
 // std::stof prefix parsing into float, rows with a bad numeric cell skipped, enum fallbacks) so the sim sees the same numbers.
 import { findClass, parseClassDataCsv, stof } from './classData';
 import { characterById } from './characters';
+import { AdvancedClassData } from '../data/generated';
 import type {
   AbilityDataRow, AbilityEffectRow, ClassDataRow, ClassRole, EffectType, EnemyDataRow, EnemyRole, TargetType, TriggerMode,
 } from './dataTypes';
+
+/** Advanced classes that bring their own basic attack (data/AdvancedClassData.csv SwapsAttack: the Summoner). */
+const kSwapsAttack: ReadonlySet<string> = new Set((AdvancedClassData as readonly Record<string, unknown>[]).filter((r) => Number(r.SwapsAttack) === 1).map((r) => String(r.Id)));
 
 export interface CsvTable {
   col: Map<string, number>;
@@ -45,7 +49,7 @@ export const parseClassRole = (s: string): ClassRole => oneOf(s, ['Healer', 'Mel
 export const parseEnemyRole = (s: string): EnemyRole => oneOf(s, ['Tank', 'Ranged', 'Healer'] as const, 'Melee');
 export const parseTriggerMode = (s: string): TriggerMode => oneOf(s, ['SaveForBossOrElite', 'PackIsLarge', 'AllyIsLow'] as const, 'OnCooldown');
 export const parseTargetType = (s: string): TargetType => oneOf(s, ['Weakest', 'Strongest', 'HealerFirst', 'ArcherFirst'] as const, 'Closest');
-export const parseEffectType = (s: string): EffectType => oneOf(s, ['Heal', 'AddThreat', 'ApplyModifier', 'SpawnSummon', 'Rush', 'ThreatBurst', 'Shield', 'ReduceCooldown', 'Slow', 'Leap'] as const, 'Damage');
+export const parseEffectType = (s: string): EffectType => oneOf(s, ['Heal', 'AddThreat', 'ApplyModifier', 'SpawnSummon', 'Rush', 'ThreatBurst', 'Shield', 'ReduceCooldown', 'Slow', 'Leap', 'Chain', 'Trap'] as const, 'Damage');
 export const parseBool = (s: string): boolean => s === 'true' || s === 'True' || s === '1';
 
 /** ClassData.csv with ALL columns: numeric ones through the class reader, string/enum ones from the generic table. */
@@ -152,7 +156,8 @@ export class CombatData {
   effects: AbilityEffectRow[] = [];
   /** A class row by name; a roster character id ("ftr_01") gives a fresh copy of its basic class row named after it, with its personal passive.
    *  `path` is the advanced class a promoted character took (promotion.ts): the copy then has that class's base stats and passive, and its active
-   *  in place of the basic one (an advanced class with no active keeps the basic one). Basic attack, basic passive, reach and movement stay. */
+   *  in place of the basic one (an advanced class with no active keeps the basic one). Basic attack, basic passive, reach and movement stay;
+   *  an advanced class marked SwapsAttack (the Summoner) brings its own basic attack too. */
   findClassRow(n: string, path = ''): ClassDataRow | undefined {
     const row = findClass(this.classes, n);
     if (row) return row;
@@ -162,8 +167,10 @@ export class CombatData {
     const out: ClassDataRow = { ...base, Name: n, PersonalPassiveId: c.PersonalPassiveId, KitClass: base.Name };
     const adv = path !== '' ? findClass(this.classes, path) : undefined;
     if (!adv) return out;
-    return { ...out, BaseStats: { ...adv.BaseStats }, AbilityId: adv.AbilityId !== '' ? adv.AbilityId : base.AbilityId, ExtraAbilityIds: [...adv.ExtraAbilityIds],
+    const promoted: ClassDataRow = { ...out, BaseStats: { ...adv.BaseStats }, AbilityId: adv.AbilityId !== '' ? adv.AbilityId : base.AbilityId, ExtraAbilityIds: [...adv.ExtraAbilityIds],
       AdvancedClass: adv.Name, AdvancedPassiveId: adv.PassiveId };
+    if (kSwapsAttack.has(adv.Name)) { promoted.AutoActionId = adv.AutoActionId; promoted.SmiteThreshold = adv.SmiteThreshold; promoted.AutoKit = adv.Name; }
+    return promoted;
   }
   findEnemy(n: string): EnemyDataRow | undefined { return this.enemies.find((e) => e.Name === n); }
   findAbility(n: string): AbilityDataRow | undefined { return this.abilities.find((a) => a.Name === n); }

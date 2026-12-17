@@ -6,7 +6,7 @@ export type ClassRole = 'Tank' | 'Healer' | 'MeleeDPS' | 'RangedDPS' | 'Support'
 export type EnemyRole = 'Melee' | 'Tank' | 'Ranged' | 'Healer';
 export type TriggerMode = 'OnCooldown' | 'SaveForBossOrElite' | 'PackIsLarge' | 'AllyIsLow';
 export type TargetType = 'Closest' | 'Weakest' | 'Strongest' | 'HealerFirst' | 'ArcherFirst';
-export type EffectType = 'Damage' | 'Heal' | 'AddThreat' | 'ApplyModifier' | 'SpawnSummon' | 'Rush' | 'ThreatBurst' | 'Shield' | 'ReduceCooldown' | 'Slow' | 'Leap';
+export type EffectType = 'Damage' | 'Heal' | 'AddThreat' | 'ApplyModifier' | 'SpawnSummon' | 'Rush' | 'ThreatBurst' | 'Shield' | 'ReduceCooldown' | 'Slow' | 'Leap' | 'Chain' | 'Trap';
 
 export interface StatBlock { HP: number; Damage: number; AttackPerSec: number; DefensePct: number }
 
@@ -35,6 +35,8 @@ export interface ClassDataRow {
   KitClass?: string;
   /** A promoted roster character only (promotion.ts): the advanced class (a ClassData row) and its passive. PassiveId stays the basic class's. */
   AdvancedClass?: string;
+  /** Set when the advanced class brought its own basic attack (data/AdvancedClassData.csv SwapsAttack): the class whose attack tuning the hero uses. */
+  AutoKit?: string;
   AdvancedPassiveId?: string;
 }
 

@@ -1,0 +1,16 @@
+Key,Value,Notes
+ArcJumps,3,DRAFT Dec 16. Stormcaller: Arc Lightning jumps to this many more enemies after the first.
+ArcJumpHexes,2,DRAFT. Each jump reaches an enemy within this many hexes of the last one hit.
+ArcFalloff,0.75,DRAFT. Each jump deals this share of the hit before it.
+ShockSeconds,4,DRAFT. Stormcaller passive Shock: how long an enemy hit by Arc Lightning or an Overcharge burst stays Shocked.
+ShockBonus,0.1,DRAFT. A Shocked enemy takes this much more damage from every hero.
+AimedShotCast,1.5,DRAFT. Sharpshooter: seconds Aimed Shot takes to aim (with cast times on).
+LongSightHexes,1,DRAFT. Sharpshooter passive Long Sight: extra hexes of reach.
+LongSightPerHex,0.08,DRAFT. Arrow Shot deals this much more for each hex to the target beyond the first.
+TrapMax,2,DRAFT. Trapper: traps one Trapper may have lying at once (a new one replaces the oldest).
+TrapSlow,0.4,DRAFT. Enemies next to a sprung trap are slowed by this share.
+TrapSlowSeconds,3,DRAFT. How long that slow lasts.
+CorneredBonus,0.25,DRAFT. Trapper passive Cornered: more damage to enemies that are slowed or held.
+ParrySeconds,4,DRAFT. Duelist passive Parry: seconds between parries.
+ParryCut,0.6,DRAFT. Share of the parried hit that is removed.
+ParryBonus,0.6,DRAFT. The Duelist's next hit after a parry deals this much more.
