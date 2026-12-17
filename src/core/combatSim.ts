@@ -149,8 +149,8 @@ export interface CombatConfig {
   enemyMinSpacing: number;
   enemyEdgeMargin: number;
   areaRadius: number;
-  /** Extra reach for a SelfIfEnemyInRange cast (Taunt): it fires when an enemy is within max(Range, this). 0 = the caster's Range (C++ parity). */
-  tauntCastRange: number;
+  /** Extra reach for a SelfIfEnemyInRange cast (Shield Brace): it fires when an enemy is within max(Range, this). 0 = the caster's Range (C++ parity). */
+  selfCastRange: number;
   spiritHp: number;
   spiritDamage: number;
   spiritAttackPerSec: number;
@@ -178,7 +178,7 @@ export interface CombatConfig {
   lastHealerAttacks: boolean;
   /** Abilities that ride the swing timer: when ready they replace the next melee auto (windup is the auto's, no cast time) instead of casting on their own. */
   swingAbilities: string[];
-  /** Swing abilities a Taunt can pull off their locked target: ability -> the share of the cast (0..1) during which a taunting hero takes the blow over (director Nov 29). Absent/0 = the lock holds. */
+  /** Swing abilities whose locked target can change hands (see swingBodyguard): ability -> the share of the cast (0..1) during which that can happen. Absent/0 = the lock holds. */
   swingRedirect: Map<string, number>;
   /** Bodyguard (director Nov 29): a swing in this map that locks onto a hero who is not a frontline tank is taken by a tank standing within this many world units of that hero (the closest to that hero), during the same window as swingRedirect. Absent/0 = off. */
   swingBodyguard: Map<string, number>;
@@ -311,7 +311,7 @@ export function defaultCombatConfig(): CombatConfig {
     enemyMinSpacing: 170.0,
     enemyEdgeMargin: kPlacement.enemyEdgeMargin,   // data/PlacementData.csv
     areaRadius: 300.0,
-    tauntCastRange: 0.0,
+    selfCastRange: 0.0,
     spiritHp: 40.0,
     spiritDamage: 5.0,
     spiritAttackPerSec: 1.0,
@@ -351,7 +351,7 @@ export function defaultCombatConfig(): CombatConfig {
     bossDamageMult: 1.0,
     bossReinforce: undefined,
     bossPhases: undefined,
-    readyAtStartAbilities: ['Taunt'],
+    readyAtStartAbilities: [],
     logCapacity: 4096,
   };
 }
@@ -420,7 +420,6 @@ export class Unit {
   flanker = false;
   elite = false;
   boss = false;
-  taunts = false;
   greater = false;
   weapon = false;
   hasWeaponSpirit = false;
@@ -429,9 +428,6 @@ export class Unit {
   spiritHeals = false;
   /** A healing spirit is walking to its spot (see moveHealSpirit). */
   spiritWalking = false;
-  tauntLeft = 0;
-  tauntForced = false;
-  tauntEnemiesLeft = 0;
   retreating = false;
   smiteThreshold = 0.85;
   autoHealScale = 1.0;
@@ -475,7 +471,7 @@ export class Unit {
   castLeft = 0;
   castTotal = 0;
   castTarget: UnitId = kNoUnit;
-  /** The swing's lock was handed to a taunting hero mid-cast: the caster walks to them if they are out of reach. */
+  /** The swing's lock was handed to a bodyguard mid-cast: the caster walks to them if they are out of reach. */
   swingRedirected = false;
   castTags = 0;
   castHeal = 0;
@@ -573,7 +569,6 @@ export class Unit {
   spiritPower = 1;
   /** Twin Greaters' second spirit: enemies never target it. */
   noTarget = false;
-  pulledLeft = 0;
   packLeft = 0;
   sunderStacks = 0;
   sunderLeft = 0;
@@ -584,8 +579,7 @@ export class Unit {
   lastStandLeft = 0;
   lastStandUsed = false;
   floorSaveUsed = false;
-  storedDamage = 0;
-  reprisalOn = false;
+
   cardSwings = 0;
   gripStacks = 0;
   gripTarget: UnitId = kNoUnit;
@@ -876,7 +870,6 @@ export class CombatSim {
     u.prefMin = row.PreferredDistMin;
     u.prefMax = row.PreferredDistMax;
     u.retreat = row.RetreatDistance;
-    u.taunts = row.Taunts;
     u.abilityId = row.AbilityId;
     // Swing abilities of an enemy (Crushing Blow) open a few seconds in, staggered by how many of its kind are already out so a pack does not swing together.
     const sameKind = this.units.filter((x) => x.enemy && x.name === enemyName).length;
@@ -1064,8 +1057,6 @@ export class CombatSim {
     u.stuckFor = 0.0;
     u.blockedTarget = kNoUnit;
     u.blockedUntil = 0.0;
-    u.tauntLeft = 0.0;
-    u.tauntEnemiesLeft = 0.0;
     u.dmgReduction = u.dmgReductionLeft = 0.0;
     u.shieldLeft = 0.0;
     u.mercyShield = u.mercyLeft = 0.0;
@@ -1073,9 +1064,9 @@ export class CombatSim {
     u.furyLeft = 0.0;
     u.ghostFrom = u.rushMarkBy = kNoUnit;
     u.rushMarkUntil = 0;
-    u.stunLeft = u.slowLeft = u.hideLeft = u.pulledLeft = u.packLeft = u.sunderStacks = u.sunderLeft = u.slowAmt = u.sunderStep = 0;
-    u.poisonStacks = u.poisonDps = u.poisonLeft = u.lastStandLeft = u.storedDamage = u.cardSwings = u.gripStacks = u.surgeShots = u.furyForce = 0;
-    u.lastStandUsed = u.reprisalOn = false;
+    u.stunLeft = u.slowLeft = u.hideLeft = u.packLeft = u.sunderStacks = u.sunderLeft = u.slowAmt = u.sunderStep = 0;
+    u.poisonStacks = u.poisonDps = u.poisonLeft = u.lastStandLeft = u.cardSwings = u.gripStacks = u.surgeShots = u.furyForce = 0;
+    u.lastStandUsed = false;
     u.shockLeft = u.parryLeft = u.shockAmt = 0;
     u.shockSrc = kNoUnit;
     u.parryCharged = false;
@@ -1091,7 +1082,6 @@ export class CombatSim {
     u.rushLeft = 0.0;
     u.buffRefs = [];
     u.retreating = false;
-    u.tauntForced = false;
     u.swingRedirected = false;
     for (const x of u.extraAbilities) x.timer = 0.0;
     this.initAbilityTimers(u);
@@ -1140,7 +1130,7 @@ export class CombatSim {
       const held = this.cfg.holdCooldowns && u.alive ? [u.abilityTimer, ...u.extraAbilities.map((x) => x.timer)] : undefined;
       this.resetTransientState(u);
       if (gs !== undefined) this.setGreaterSpiritTimer(u, gs);
-      if (held) {   // cooldowns wait between rooms; the ready-at-start ability (Taunt) is full again
+      if (held) {   // cooldowns wait between rooms; a ready-at-start ability is full again
         const ready = (id: string): boolean => this.cfg.readyAtStartAbilities.includes(id);
         if (!(u.abilityId !== '' && ready(u.abilityId))) u.abilityTimer = held[0];
         u.extraAbilities.forEach((x, i) => { if (!ready(x.id)) x.timer = held[i + 1]; });
@@ -1372,7 +1362,6 @@ export class CombatSim {
       tgt.ess.graceHeal = 0.0;
       if (g) this.rawHeal(g, tgt, amt);
     }
-    if (this.cardsOn && tgt.reprisalOn) tgt.storedDamage += applied;
     if (src.passiveId === 'Shock' && tgt.enemy && (this.damageAbility === 'ArcLightning' || this.damageAbility === 'Overcharge') && tgt.hp > 1e-9) this.applyShock(src, tgt);   // set after the hit: Shock does not raise the hit that applies it
     this.bus.raise('DamageDealt', { source: sourceId, target: targetId, amount: applied, crit, tags, ability: this.damageAbility });
     this.bus.raise('DamageTaken', { target: targetId, source: sourceId, amount: applied, crit, tags });
@@ -1575,8 +1564,6 @@ export class CombatSim {
     if (victim.enemy && this.buffFx.killHeal > 0.0) for (const a of this.units) if (!a.enemy && !a.summon && !a.removed && a.alive) a.hp = Math.min(this.maxHp(a), a.hp + this.buffFx.killHeal * this.maxHp(victim));
     victim.castKind = CastKind.None;
     victim.target = kNoUnit;
-    victim.tauntLeft = 0.0;
-    victim.tauntEnemiesLeft = 0.0;
     if (!victim.enemy) this.retireSpiritsOf(victim.id, 'vanishes (its Summoner died)');
     if (victim.boss) for (const o of this.units) if (o.enemy && o.alive && o.callerId === victim.id) this.kill(o, kNoUnit);   // the called goblins break with their Champion
     const k = this.getUnit(killer);
@@ -1708,10 +1695,8 @@ export class CombatSim {
       u.rageLifestealLeft -= dt;
       if (u.rageLifestealLeft <= 0.0) u.rageLifesteal = 0.0;
     }
-    if (u.tauntLeft > 0.0) u.tauntLeft = Math.max(0.0, u.tauntLeft - dt);
     if (u.passiveId !== '' && u.alive && !u.summon) this.updateLowHealthPassive(u, dt);
     if (u.passives.length > 0 && u.alive && !u.summon && this.state === FightState.Running) this.tickPassives(u, dt);
-    if (u.tauntEnemiesLeft > 0.0) u.tauntEnemiesLeft = Math.max(0.0, u.tauntEnemiesLeft - dt);
     const regen = u.stats.get(StatId.HealthRegen);
     if (regen > 0.0) u.hp = Math.min(this.maxHp(u), u.hp + regen * dt);
     if (this.potions > 0 && !u.enemy && !u.summon && !u.removed && u.alive && this.state === FightState.Running && u.hp < this.potionBelow * this.maxHp(u)) {
@@ -1774,7 +1759,6 @@ export class CombatSim {
     g.costMult = base.costMult * cheap;
   }
   private refreshCards(): void { this.cardsOn = this.partyCards.size > 0 || this.units.some((u) => u.cards.size > 0); }
-  private anyHas(id: string): boolean { return this.units.some((o) => !o.enemy && o.cards.has(id)); }
   /** A new floor: once-per-floor card saves are ready again. */
   cardNewFloor(): void { for (const u of this.units) u.floorSaveUsed = false; }
   /** A room was won: Second Wind. */
@@ -1869,7 +1853,6 @@ export class CombatSim {
       if (src.cards.has('coup_de_grace') && this.damageAbility === 'Execute' && tgt.hp / this.maxHp(tgt) < N.coupThreshold) dmg *= 1.0 + (N.coupMult - 1.0) * this.rk(src, 'coup_de_grace');
       if (src.cards.has('pack_hunters') && tgt.packLeft > 0.0) dmg *= 1.0 + N.packBonus * this.rk(src, 'pack_hunters');
     }
-    if (this.damageAbility === 'ArcaneBloom' && tgt.pulledLeft > 0.0 && this.anyHas('pull_and_bloom')) dmg *= 1.0 + N.pullBloomBonus * this.bestRk('pull_and_bloom');
     if (!src.enemy && tgt.boss && this.partyCards.has('boss_slayer')) dmg *= 1.0 + N.slayerBonus * this.partyRk('boss_slayer');
     if (tgt.sunderStacks > 0) dmg *= 1.0 + (tgt.sunderStep > 0 ? tgt.sunderStep : N.sunderStep) * tgt.sunderStacks;
     if (tgt.ess.exposeStacks > 0) dmg *= 1.0 + tgt.ess.exposeStep * tgt.ess.exposeStacks;
@@ -1950,7 +1933,6 @@ export class CombatSim {
         tgt.poisonSrc = o.id;
       }
     }
-    if (this.damageAbility === 'ArcaneBloom' && c.has('frozen_fury') && tgt.alive && tgt.pulledLeft > 0.0) { tgt.slowLeft = N.slowSeconds; tgt.slowAmt = N.slowFraction * this.rk(o, 'frozen_fury'); }
   }
   private cardOnKill(victim: Unit, killer: UnitId): void {
     const k = this.getUnit(killer);
@@ -1978,18 +1960,7 @@ export class CombatSim {
     if (u.enemy || u.summon) return;
     this.essOnCast(u, id);
     const c = u.cards;
-    if (id === 'Taunt') {
-      for (const f of this.units) if (f.enemy && f.alive) f.pulledLeft = 4.0;
-      if (c.has('rallying_cry')) for (const a of this.allies(u)) if (a.id !== u.id) { a.dmgReduction = Math.max(a.dmgReduction, N.rallyingCryReduction * this.rk(u, 'rallying_cry')); a.dmgReductionLeft = Math.max(a.dmgReductionLeft, 4.0); }
-      if (c.has('gravity_well')) {
-        for (const f of this.foes(u)) {
-          const d = dist(u, f);
-          if (d > N.gravityPullStop) { const k = (d - N.gravityPullStop) / d; f.x -= (f.x - u.x) * k; f.y -= (f.y - u.y) * k; this.clampToArena(f); }
-        }
-      }
-      if (c.has('iron_reprisal')) { u.reprisalOn = true; u.storedDamage = 0.0; }
-      if (c.has('shield_wall')) { u.mercyShield = Math.max(u.mercyShield, N.wallShield * this.rk(u, 'shield_wall') * this.maxHp(u)); u.mercyLeft = 10.0; }
-    } else if (id === 'GroupHeal') {
+    if (id === 'GroupHeal') {
       const eff = this.sortedEffects('GroupHeal')[0];
       const base = (eff ? eff.Value : 1.0) * kHealBase * this.abilityPower('GroupHeal');
       const allies = this.allies(u).filter((a) => !a.summon);
@@ -2719,7 +2690,7 @@ export class CombatSim {
     const near = this.closestOf(u, this.units.filter((f) => f.enemy && f.alive && !f.removed));
     if (near) this.cardRaw(o.id, near, u.mercyShield * N.martyrFraction * this.rk(o, 'martyrs_mercy'));
   }
-  /** Ghost: the hide is over, so every enemy that was attacking this hero when it hid goes back to it (a Taunt still wins on the next tick). */
+  /** Ghost: the hide is over, so every enemy that was attacking this hero when it hid goes back to it. */
   private ghostReturn(u: Unit): void {
     for (const e of this.units) {
       if (e.ghostFrom !== u.id) continue;
@@ -2737,7 +2708,6 @@ export class CombatSim {
     if (near) this.dealDamage(s.id, near.id, 0.5 * this.rk(owner, 'healing_wisp'), DamageTag.Summon | DamageTag.Card);
   }
   private tickCards(u: Unit, dt: number): void {
-    if (u.pulledLeft > 0.0) u.pulledLeft = Math.max(0.0, u.pulledLeft - dt);
     if (u.packLeft > 0.0) u.packLeft = Math.max(0.0, u.packLeft - dt);
     if (u.lastStandLeft > 0.0) u.lastStandLeft = Math.max(0.0, u.lastStandLeft - dt);
     if (u.furyForce > 0.0) u.furyForce = Math.max(0.0, u.furyForce - dt);
@@ -2760,12 +2730,6 @@ export class CombatSim {
       e.venomLeft -= dt;
       this.cardRaw(e.venomSrc, u, e.venomDps * dt);
       if (e.venomLeft <= 0.0) { e.venomLeft = 0.0; e.venomStacks = 0; e.venomDps = 0.0; }
-    }
-    if (u.reprisalOn && u.tauntEnemiesLeft <= 0.0) {   // Iron Reprisal: the Taunt ended, so the stored damage goes back out
-      u.reprisalOn = false;
-      const stored = u.storedDamage;
-      u.storedDamage = 0.0;
-      if (stored > 0.0) for (const f of this.units) if (f.enemy && f.alive && !f.removed && dist(u, f) <= N.reprisalRadius) this.cardRaw(u.id, f, stored * this.rk(u, 'iron_reprisal'));
     }
     if (u.cards.has('eternal_guardian') && this.units.some((s) => s.summon && s.alive && s.greater && s.owner === u.id)) u.abilityTimer = 0.0;
     this.essTick(u, dt);
@@ -2857,31 +2821,25 @@ export class CombatSim {
     const t = this.getUnit(u.castTarget);
     return t && t.alive && !t.removed ? t : undefined;
   }
-  /** An enemy's locked swing (config swingRedirect) can change hands early in its telegraph: a taunting hero takes it, else (config swingBodyguard) a frontline tank
-   *  standing near the marked hero steps in. Later than the window the lock holds. */
+  /** An enemy's locked swing (config swingRedirect) can change hands early in its telegraph: a frontline tank standing near
+   *  the marked hero steps in (config swingBodyguard). Later than the window the lock holds. */
   private redirectSwing(u: Unit): void {
     if (!u.enemy || u.castKind !== CastKind.Ability) { u.swingRedirected = false; return; }
     const window = this.cfg.swingRedirect.get(u.castAbility) ?? 0;
     if (window <= 0 || u.castTotal <= 0 || u.castTotal - u.castLeft > window * u.castTotal + 1e-9) return;
     const foes = this.foes(u);
     const cur = this.getUnit(u.castTarget);
-    const taunters = foes.filter((f) => f.alive && !f.removed && f.tauntEnemiesLeft > 0.0);
     let to: Unit | undefined;
-    let why = 'Taunt';
-    if (taunters.length > 0) { if (cur && taunters.includes(cur)) return; to = this.closestOf(u, taunters); }
-    else {
-      const range = this.cfg.swingBodyguard.get(u.castAbility) ?? 0;
-      if (range <= 0 || !cur || cur.behavior === Behavior.Frontline) return;
-      for (const f of foes) {
-        if (!f.alive || f.removed || f.summon || f.behavior !== Behavior.Frontline || dist(f, cur) > range) continue;
-        if (!to || dist(f, cur) < dist(to, cur)) to = f;
-      }
-      why = 'bodyguard';
+    const range = this.cfg.swingBodyguard.get(u.castAbility) ?? 0;
+    if (range <= 0 || !cur || cur.behavior === Behavior.Frontline) return;
+    for (const f of foes) {
+      if (!f.alive || f.removed || f.summon || f.behavior !== Behavior.Frontline || dist(f, cur) > range) continue;
+      if (!to || dist(f, cur) < dist(to, cur)) to = f;
     }
     if (!to || to.id === u.castTarget) return;
     u.castTarget = to.id;
     u.swingRedirected = true;
-    this.note(`${this.label(u)}: ${u.castAbility} taken by ${this.label(to)} (${why})`);
+    this.note(`${this.label(u)}: ${u.castAbility} taken by ${this.label(to)} (bodyguard)`);
   }
   /** A hero's weight as a target before distance: a ranged enemy favours heroes who are not frontline, and a flanker is pulled less by frontline heroes. */
   private targetPull(enemy: Unit, f: Unit): number {
@@ -2917,12 +2875,11 @@ export class CombatSim {
     for (const u of this.units) {
       if (u.enemy || !u.alive || u.removed || u.summon) continue;
       if (this.foes(u).length === 0) continue;
-      const saved = u.target, savedForced = u.tauntForced;
+      const saved = u.target;
       u.target = kNoUnit;
       this.updateTarget(u);
       const t = u.target;
       u.target = saved;
-      u.tauntForced = savedForced;
       if (t !== kNoUnit) out.push({ hero: u.id, target: t });
     }
     return out;
@@ -2935,9 +2892,6 @@ export class CombatSim {
       if (rest.length) foes = rest;
     }
     if (u.enemy) {
-      // Warrior Taunt: while a party unit's taunt is active, every enemy must target it (closest of several).
-      const taunters = foes.filter((f) => f.tauntEnemiesLeft > 0.0);
-      if (taunters.length) { u.target = this.closestOf(u, taunters)!.id; return; }
       // Position and unit type decide. Pull = type weight / distance; keep the current target while it is close to best.
       const pull = (f: Unit): number => this.targetPull(u, f) / Math.max(1.0, dist(u, f));
       let best = -1.0;
@@ -2947,16 +2901,6 @@ export class CombatSim {
       if (cur && pull(cur) * this.cfg.retargetMargin >= best - 1e-12) return;
       u.target = this.bestPull(u, foes).id;
       return;
-    }
-    // Enemy taunt: every party unit (summons keep their own rules) must target a taunting enemy (closest of several).
-    u.tauntForced = false;
-    if (!u.summon) {
-      const taunters = foes.filter((f) => f.tauntLeft > 0.0);
-      if (taunters.length) {
-        u.target = this.closestOf(u, taunters)!.id;
-        u.tauntForced = true;
-        return;
-      }
     }
     if (!u.summon) {   // an objective (the War Banner) comes first for everyone
       const goals = foes.filter((f) => f.objective);
@@ -3343,7 +3287,7 @@ export class CombatSim {
       tags |= DamageTag.Smite;
     }
     let tgt = this.getUnit(u.target);
-    if (!this.cfg.hexMovement && u.behavior === Behavior.Frontline && !u.tauntForced && (!tgt || !tgt.alive || dist(u, tgt) > range)) {
+    if (!this.cfg.hexMovement && u.behavior === Behavior.Frontline && (!tgt || !tgt.alive || dist(u, tgt) > range)) {
       // The target is out of reach: attack any enemy in melee reach (u.target stays the preference). Hex mode: a unit only ever hits its own target.
       const reach = this.foes(u).filter((f) => dist(u, f) <= range);
       if (reach.length) tgt = this.closestOf(u, reach);
@@ -3401,13 +3345,12 @@ export class CombatSim {
   }
 
   /** Bloodrush's target: the enemy closest to the Barbarian that is attacking a vulnerable ally (a ranged or back-line hero), else his normal
-   *  target, else the closest enemy; only enemies within bloodrushRange. A forced (taunted) target wins. */
+   *  target, else the closest enemy; only enemies within bloodrushRange. */
   private bloodrushTarget(u: Unit): Unit | undefined {
     const foes = this.foes(u).filter((f) => !f.removed && dist(u, f) <= this.cfg.bloodrushRange);
     if (foes.length === 0) return undefined;
     const current = this.getUnit(u.target);
     const normal = current && current.alive && foes.includes(current) ? current : undefined;
-    if (u.tauntForced && normal) return normal;
     let best: Unit | undefined;
     let bestD = 0.0;
     for (const f of foes) {
@@ -3811,7 +3754,7 @@ export class CombatSim {
     if (sel === 'SelfIfEnemyInRange') {
       // In OnCooldown mode only cast with an enemy inside the caster's Range; other trigger modes and forced casts skip it.
       if (this.forcingCast || (u.trigger !== 'OnCooldown' && !this.manualCast)) return [u];
-      const reach = Math.max(range, this.cfg.tauntCastRange);
+      const reach = Math.max(range, this.cfg.selfCastRange);
       for (const f of this.foes(u)) if (dist(u, f) <= reach) return [u];
       return [];
     }
@@ -4201,8 +4144,8 @@ export class CombatSim {
     let { duration } = r;
     let slowValue = r.value;
     const powerMult = this.abilityPower(eff.AbilityId);
-    // Power scales damage, heals and buff strength; a Taunt's "value" is only a flag.
-    let value = eff.Type === 'ApplyModifier' && eff.Stat === 'Taunt' ? r.value : r.value * powerMult;
+    // Power scales damage, heals and buff strength.
+    let value = r.value * powerMult;
     if (this.effValueMult !== 1.0 && eff.Type === 'ApplyModifier') value *= this.effValueMult;
     if (u.activePower !== 1.0 && eff.AbilityId === u.abilityId && (eff.Type === 'Damage' || eff.Type === 'Heal' || eff.Type === 'Rush' || eff.Type === 'Chain' || eff.Type === 'Trap')) value *= u.activePower;   // a promoted hero's own tuning of the active
     if (this.effDamageMult !== 1.0 && (eff.Type === 'Damage' || eff.Type === 'Chain')) value *= this.effDamageMult;
@@ -4306,9 +4249,6 @@ export class CombatSim {
           } else if (eff.Stat === 'Lifesteal') {
             t.rageLifesteal = value;
             t.rageLifestealLeft = duration;
-          } else if (eff.Stat === 'Taunt') {
-            if (t.enemy) t.tauntLeft = duration; // Brute: the whole party must target it
-            else if (!t.summon) t.tauntEnemiesLeft = u.cards.has('gravity_well') ? Math.min(duration, N.gravityTauntSeconds) : duration; // Warrior: every enemy must target it
           } else {
             const st = CombatSim.statFromName(eff.Stat);
             if (st !== undefined) {

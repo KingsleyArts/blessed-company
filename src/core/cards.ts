@@ -31,7 +31,6 @@ const c = (id: string, name: string, owner: string, kind: CardKind, rarity: Card
 
 /** Every number a card uses (DRAFT). */
 export const CARD_NUM = {
-  rallyingCryReduction: 0.10, gravityTauntSeconds: 3, gravityPullStop: 170, reprisalRadius: 300,
   steelStormEvery: 2, steelStormRadius: 1.5, bulwarkAbove: 0.7, bulwarkReduction: 0.10,
   lastStandSeconds: 5, shieldBashEvery: 4, shieldBashSeconds: 1, sunderStep: 0.05, sunderMax: 5, sunderSeconds: 6,
   echoDelay: 2, echoFraction: 0.5, wardShield: 0.12, wardSeconds: 10, litanySeconds: 3, martyrFraction: 1,
@@ -43,7 +42,7 @@ export const CARD_NUM = {
   chainRushLeft: 2, chainRushWindow: 3, rampageHits: 3, /** Rampage: each hit's share of the usual Bloodrush hit at Rank I, II, III. */ rampageScale: [0.4, 0.5, 0.6], draggedSeconds: 1.5, priceBelow: 0.75, priceDrain: 0.005, undyingBelow: 0.25, thickReduction: 0.2,
   cleaveFraction: 0.5, gripStep: 0.04, gripMax: 5,
   twinPower: 0.6, burstFraction: 1.5, burstRadius: 300, bondShare: 0.3, wispFraction: 0.25, siphonFraction: 0.05,
-  pullBloomBonus: 0.25, slowFraction: 0.3, slowSeconds: 3, wallShield: 0.3, steelSpeed: 0.2, steelSeconds: 5, mendingFraction: 0.03, mendingSeconds: 3,
+  slowFraction: 0.3, slowSeconds: 3, steelSpeed: 0.2, steelSeconds: 5, mendingFraction: 0.03, mendingSeconds: 3,
   packBonus: 0.4, packSeconds: 5, furyExtend: 5, linkShare: 0.25,
   windHeal: 0.08, veteranCharge: 0.25, edgeDiscount: 0.2, surgeGauge: 0.15, slayerBonus: 0.25, overtimeCdr: 0.35,
 } as const;
@@ -152,8 +151,6 @@ export const kCardPool: readonly CardDef[] = [
   c('piercing_spirit_bolt', 'Piercing Spirit Bolt', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Spirit Bolt also hits a second enemy for {30%|45%|60%} damage.'),
   c('soul_siphon', 'Soul Siphon', 'Summoner', 'basic', 'common', 'SpiritBolt', 'Each enemy the Summoner or the spirits kill heals the most hurt hero for {2.5%|3.75%|5%} of that hero\'s health.'),
   // ---- Synergy
-  c('pull_and_bloom', 'Pull and Bloom', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Enemies the Warrior has taunted take {12.5%|19%|25%} more damage from Arcane Bloom.', [], ['Warrior']),
-  c('frozen_fury', 'Frozen Fury', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Arcane Bloom slows enemies the Warrior has taunted by {15%|22.5%|30%} for 3 s.', [], ['Warrior']),
   c('sanctified_steel', 'Sanctified Steel', 'Priest', 'synergy', 'common', 'GroupHeal', 'Healing Chorus gives melee allies {10%|15%|20%} attack speed for 5 s.'),
   c('mending_bloom', 'Mending Bloom', 'Mage', 'synergy', 'rare', 'ArcaneBloom', 'Allies standing in Arcane Bloom\'s area are healed {1.5%|2.25%|3%} of their max health each second for 3 s.', [], ['Priest']),
   c('pack_hunters', 'Pack Hunters', 'Assassin', 'synergy', 'rare', 'Execute', 'An enemy hit by Bloodrush takes {20%|30%|40%} more damage from the Assassin for 5 s.', [], ['Barbarian']),
@@ -304,7 +301,7 @@ export const cardKindLabel = (k: CardKind): string => (k === 'active' ? 'Ability
 export const kMaxRank = 3;
 export const cardRankFactor = (rank: number): number => [0.5, 0.75, 1][Math.min(kMaxRank, Math.max(1, Math.round(rank))) - 1];
 /** Essences that are pure behaviours with no number worth splitting: one rank, never offered in a rank-up window. */
-const kUnranked = new Set(['gravity_well', 'eternal_guardian', 'legion', 'c_quick_charge', 'shadowstep']);
+const kUnranked = new Set(['eternal_guardian', 'legion', 'c_quick_charge', 'shadowstep']);
 /** Essences kept only so old saves still read: never offered (director: the Miracle Gauge is gone, so these do nothing). */
 const kRetired = new Set(['fortunes_edge', 'gauge_surge']);
 export const cardRetired = (id: string): boolean => kRetired.has(id);
@@ -498,10 +495,11 @@ export class CardDeck {
     return { taken: [...this.taken.entries()].map(([k, v]) => [k, [...v]] as [string, string[]]), pending: this.pending, offer: [...this.offer], ranks: [...this.ranks.entries()], offerKind: this.offerKind };
   }
   importState(s: { taken: readonly (readonly [string, readonly string[]])[]; pending: number; offer: readonly string[]; ranks?: readonly (readonly [string, number])[]; offerKind?: 'new' | 'rank' } | undefined): void {
-    this.taken = new Map((s?.taken ?? []).map(([k, v]) => [k, [...v]] as [string, string[]]));
+    // An Essence that no longer exists (an older save) is dropped, so it is neither owned nor shown as a choice.
+    this.taken = new Map((s?.taken ?? []).map(([k, v]) => [k, v.filter((id) => cardDef(id) !== undefined)] as [string, string[]]));
     this.ranks = new Map((s?.ranks ?? []).filter(([id, r]) => cardDef(id) !== undefined && Number.isInteger(r) && r >= 1 && r <= kMaxRank).map(([id, r]) => [id, r] as [string, number]));
     this.offerKind = s?.offerKind === 'rank' ? 'rank' : 'new';
     this.pending = s?.pending ?? 0;
-    this.offer = [...(s?.offer ?? [])];
+    this.offer = (s?.offer ?? []).filter((id) => cardDef(id) !== undefined);
   }
 }

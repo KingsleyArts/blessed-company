@@ -2,7 +2,7 @@
 // autoRun.parity.test.ts, which `npm test` runs and `npm run test:fast` skips.
 import { describe, expect, it } from 'vitest';
 import { AutoRunSession, botVisitTemple, makeAutoRunParams, type AutoRunRecord } from './autoRun';
-import { unrealTauntData as data } from './combatTestKit';   // exact Unreal soak numbers: the Unreal-era Taunt
+import { pinnedSoakData as data } from './combatTestKit';
 import { makeMeta } from './metaSave';
 import { RunOutcome } from './runFlow';
 import { GearSlot, gearTempleLevel } from './temple';
@@ -19,7 +19,7 @@ describe('autoRun soak bot', () => {
   it('nobuy_40_runs_floor_1_usually_fails', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, noBuy: true })).runAll();
     expect(rs.length).toBe(40);
-    expect(floors(rs)).toBe('F1 x19 F2 x18 F3 x3');
+    expect(floors(rs)).toBe('F1 x16 F2 x17 F3 x7');
     for (const r of rs) expect(r.results.outcome).toBe(RunOutcome.Wiped);
     expect(rs.map((r) => r.seed)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
   });
@@ -56,7 +56,7 @@ describe('autoRun soak bot', () => {
 
   it('temple_soak_climbs', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, temple: true })).runAll();
-    expect(floors(rs)).toBe('F1 x18 F2 x15 F3 x7');
+    expect(floors(rs)).toBe('F1 x16 F2 x14 F3 x10');
     expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(16);   // 25 -> 16 with enemies x1.17 a floor (Dec 14). Dec 8: run 5 before the Warrior's damage rose (run 1), and run 3 once units walk hex to hex; 16 -> 25 with Cutthroats from floor 2 (Dec 13)
   });
 });

@@ -1,8 +1,8 @@
-// Port of tests/units/brute/tests.cpp: the Brute (slow, high HP, melee tank enemy) and its party taunt.
+// Port of tests/units/brute/tests.cpp: the Brute (slow, high HP, melee tank enemy).
 import { describe, it } from 'vitest';
 import { Behavior, CastKind, CombatSim, FightState, defaultCombatConfig, runFightHeadless } from '../combatSim';
 import { installShippedCastTimes } from '../castTimes';
-import { DamageTag, kNoUnit } from '../eventBus';
+import { DamageTag } from '../eventBus';
 import { StatId } from '../statResolver';
 import { CHECK, Cls, Enemy, Freeze, NEAR, Place, StepSeconds, StepTicks, data, dist } from '../combatTestKit';
 
@@ -25,15 +25,12 @@ function bruteFight(seed: number, floor: number) {
   const r = runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Brute'], floor);
   return { log: r.logText + r.summary, state: r.state, killed: r.enemiesKilled };
 }
-const tauntDuration = (): number => data.findEffect('BruteTaunt_1')!.Duration;
 
 describe('units: Brute data and stats', () => {
-  it('BruteRowIsATankThatTaunts', () => {
+  it('BruteRowIsATank', () => {
     const b = Enemy('Brute');
     CHECK(b.RoleTag === 'Tank');
-    CHECK(b.Taunts);
     CHECK(!b.IsBoss && !b.IsElite);
-    CHECK(!Enemy('Grunt').Taunts && !Enemy('Archer').Taunts && !Enemy('Shaman').Taunts);
   });
   it('BruteIsSlowAndHighHpComparedToTheRoster', () => {
     const b = Enemy('Brute');
@@ -69,7 +66,6 @@ describe('units: Brute data and stats', () => {
     NEAR(u.moveSpeed, b.MoveSpeed, 1e-6);
     NEAR(u.retreat, 0, 1e-9);
     CHECK(u.behavior === Behavior.Melee);
-    CHECK(u.taunts);
   });
   it('BruteHpAndDamageScaleByCompoundingFloorFactorOnly', () => {
     const s = new CombatSim(data, 1);
@@ -176,7 +172,7 @@ describe('units: Brute movement and attacks', () => {
     Freeze(s, w); Freeze(s, m); Freeze(s, b);
     Place(s, w, -900, 0); Place(s, m, -300, 0); Place(s, b, 300, 0);
     s.startFight();
-    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
+    s.mutableUnit(w)!.abilityTimer = 1e9;
     s.step();
     CHECK(s.getUnit(b)!.target === m, 'the nearer Mage');
     s.dealDamage(m, b, 1.0, DamageTag.Auto);
@@ -232,170 +228,6 @@ describe('units: Brute fights', () => {
       const st = bruteFight(seed, 1).state;
       CHECK(st === FightState.Won || st === FightState.Wiped);
     }
-  });
-});
-
-describe('units: Brute enemy taunt', () => {
-  it('BruteTauntIsDataDrivenAbility', () => {
-    CHECK(Enemy('Brute').AbilityId === 'BruteTaunt');
-    const a = data.findAbility('BruteTaunt');
-    CHECK(a && a.Cooldown > 0 && a.EffectIds.length === 1 && a.EffectIds[0] === 'BruteTaunt_1');
-    const e = data.findEffect('BruteTaunt_1');
-    CHECK(e && e.Type === 'ApplyModifier' && e.Stat === 'Taunt' && e.Duration > 0);
-    CHECK(Enemy('Grunt').AbilityId === '');
-  });
-  const setup = () => {
-    const s = new CombatSim(data, 1);
-    const m = s.addPartyUnit('Mage');
-    const grunt = s.addEnemy('Grunt', 1);
-    const brute = s.addEnemy('Brute', 1);
-    Freeze(s, m); Freeze(s, grunt); Freeze(s, brute);
-    Place(s, m, 0, 0);
-    Place(s, grunt, 300, 0);
-    Place(s, brute, 700, 0);
-    s.startFight();
-    return { s, m, grunt, brute };
-  };
-  it('BruteTauntPullsPartyTargetingOffACloserEnemy', () => {
-    const { s, m, grunt, brute } = setup();
-    s.step();
-    CHECK(s.getUnit(m)!.target === grunt);
-    CHECK(s.forceCastAbility(brute));
-    s.step();
-    CHECK(s.getUnit(m)!.target === brute);
-  });
-  it('TauntEndsAfterItsDurationAndPartyReturnsToNormalRules', () => {
-    const { s, m, grunt, brute } = setup();
-    s.forceCastAbility(brute);
-    s.step();
-    CHECK(s.getUnit(m)!.target === brute);
-    StepSeconds(s, tauntDuration() - 0.5);
-    CHECK(s.getUnit(m)!.target === brute);
-    StepSeconds(s, 1.0);
-    CHECK(s.getUnit(m)!.target === grunt);
-  });
-  it('BruteTauntEndsWhenTheBruteDies', () => {
-    const { s, m, grunt, brute } = setup();
-    s.forceCastAbility(brute);
-    s.step();
-    CHECK(s.getUnit(m)!.target === brute);
-    s.dealDamage(m, brute, 1e6, DamageTag.Ability);
-    CHECK(!s.getUnit(brute)!.alive);
-    s.step();
-    CHECK(s.getUnit(m)!.target === grunt);
-  });
-  it('ClosestBruteWinsWhenSeveralTaunt', () => {
-    const s = new CombatSim(data, 1);
-    const m = s.addPartyUnit('Mage');
-    const farBrute = s.addEnemy('Brute', 1);
-    const nearBrute = s.addEnemy('Brute', 1);
-    const grunt = s.addEnemy('Grunt', 1);
-    for (const id of [m, farBrute, nearBrute, grunt]) Freeze(s, id);
-    Place(s, m, 0, 0);
-    Place(s, grunt, 200, 0);
-    Place(s, nearBrute, 600, 0);
-    Place(s, farBrute, 900, 0);
-    s.startFight();
-    s.forceCastAbility(farBrute);
-    s.forceCastAbility(nearBrute);
-    s.step();
-    CHECK(s.getUnit(m)!.target === nearBrute);
-  });
-  it('TauntForcesTheWholePartyIncludingTheWarrior', () => {
-    const s = new CombatSim(data, 1);
-    const war = s.addPartyUnit('Warrior');
-    const assassin = s.addPartyUnit('Assassin');
-    const priest = s.addPartyUnit('Priest');
-    const grunt = s.addEnemy('Grunt', 1);
-    const brute = s.addEnemy('Brute', 1);
-    for (const id of [war, assassin, priest, grunt, brute]) Freeze(s, id);
-    Place(s, war, 100, 0);
-    Place(s, assassin, 0, 0);
-    Place(s, priest, -400, 0);
-    Place(s, grunt, 200, 0);
-    Place(s, brute, 800, 0);
-    s.startFight();
-    s.step();
-    CHECK(s.getUnit(war)!.target === grunt);
-    s.forceCastAbility(brute);
-    s.step();
-    CHECK(s.getUnit(war)!.target === brute);
-    CHECK(s.getUnit(assassin)!.target === brute);
-    CHECK(s.getUnit(priest)!.target === brute);
-  });
-  it('TauntedWarriorDoesNotUseTheInReachFallback', () => {
-    const s = new CombatSim(data, 1);
-    const war = s.addPartyUnit('Warrior');
-    const grunt = s.addEnemy('Grunt', 1);
-    const brute = s.addEnemy('Brute', 1);
-    Freeze(s, war); Freeze(s, grunt); Freeze(s, brute);
-    Place(s, war, 0, 0);
-    Place(s, grunt, 100, 0);
-    Place(s, brute, 900, 0);
-    s.startFight();
-    s.forceCastAbility(brute);
-    StepSeconds(s, 1.5);
-    NEAR(s.getUnit(war)!.damageDone, 0, 1e-12);
-  });
-  it('TauntedMageWalksTowardTheBruteNotTheCloserGrunt', () => {
-    const s = new CombatSim(data, 1);
-    const m = s.addPartyUnit('Mage');
-    const grunt = s.addEnemy('Grunt', 1);
-    const brute = s.addEnemy('Brute', 1);
-    Freeze(s, grunt); Freeze(s, brute);
-    Place(s, m, -1100, 400);
-    Place(s, grunt, 0, 0);
-    Place(s, brute, 800, 400);
-    s.startFight();
-    s.forceCastAbility(brute);
-    s.mutableUnit(brute)!.tauntLeft = 100;
-    StepTicks(s, 30);
-    CHECK(s.getUnit(m)!.target === brute);
-    StepTicks(s, 180);
-    CHECK(s.getUnit(brute)!.hp < s.maxHp(s.getUnit(brute)!));
-  });
-  it('EnemyArrivingDuringATauntIsIgnoredUntilTheTauntEnds', () => {
-    const s = new CombatSim(data, 1);
-    const m = s.addPartyUnit('Mage');
-    const war = s.addPartyUnit('Warrior');
-    const brute = s.addEnemy('Brute', 1);
-    Freeze(s, m); Freeze(s, war); Freeze(s, brute);
-    Place(s, m, 0, 0);
-    Place(s, war, -300, 300);
-    Place(s, brute, 800, 0);
-    s.scheduleWave(1.0, ['Grunt'], 1);
-    s.startFight();
-    s.forceCastAbility(brute);
-    StepSeconds(s, 1.2);
-    let grunt = kNoUnit;
-    for (const u of s.getUnits()) if (u.enemy && u.name === 'Grunt') grunt = u.id;
-    CHECK(grunt !== kNoUnit);
-    if (grunt === kNoUnit) return;
-    Place(s, grunt, 150, 0);
-    Freeze(s, grunt);
-    StepSeconds(s, 0.5);
-    CHECK(s.getUnit(m)!.target === brute);
-    CHECK(s.getUnit(war)!.target === brute);
-    NEAR(s.getUnit(grunt)!.hp, s.maxHp(s.getUnit(grunt)!), 1e-9);
-    StepSeconds(s, tauntDuration());
-    CHECK(s.getUnit(m)!.target === grunt);
-  });
-  it('BruteRecastsItsTauntOnCooldown', () => {
-    const s = new CombatSim(data, 1);
-    s.addPartyUnit('Warrior');
-    const brute = s.addEnemy('Brute', 1);
-    Freeze(s, brute);
-    Place(s, brute, 800, 0);
-    let casts = 0;
-    s.getBus().subscribe('AbilityCast', (e) => { if (e.caster === brute) ++casts; });
-    s.startFight();
-    const cd = data.findAbility('BruteTaunt')!.Cooldown;
-    StepSeconds(s, cd - 0.5);
-    CHECK(casts === 0);
-    StepSeconds(s, 1.0);
-    CHECK(casts === 1);
-    StepSeconds(s, cd);
-    CHECK(casts === 2);
   });
 });
 

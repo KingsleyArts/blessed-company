@@ -24,7 +24,7 @@ describe('units: Shaman data', () => {
   it('ShamanDataRowMatchesTheDocs', () => {
     const e = Enemy('Shaman');
     CHECK(e.RoleTag === 'Healer');
-    CHECK(!e.Taunts && !e.IsBoss && !e.IsElite);
+    CHECK(!e.IsBoss && !e.IsElite);
     NEAR(e.MoveSpeed, 240, 1e-6);
     NEAR(e.AttackRange, 600, 1e-6);
     NEAR(e.PreferredDistMin, 500, 1e-6);

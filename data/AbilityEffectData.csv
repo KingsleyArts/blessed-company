@@ -1,6 +1,4 @@
 Name,AbilityId,Order,EffectType,TargetSelector,Stat,Value,Duration,Notes
-Taunt_3,Taunt,0,ApplyModifier,SelfIfEnemyInRange,Taunt,1,4,PLACEHOLDER draft (director Nov 12): every enemy (also ones that spawn while it lasts) must target the Warrior for Duration seconds; like the Brute taunt does to the party; Value unused; the cast waits for an enemy in the Warrior's range
-Taunt_2,Taunt,1,ApplyModifier,Self,DamageTakenReduction,0.3,4,PLACEHOLDER draft: 30% less damage taken for 4 s (spec: short damage reduction)
 GroupHeal_1,GroupHeal,0,Heal,AllAllies,,1.7,0,PLACEHOLDER draft: value = heal scale x base heal 8 (director Nov 17: lowered from 2 after the Priest plus miracles made every floor easy)
 Execute_1,Execute,0,Damage,WeakestEnemy,,3,0,PLACEHOLDER draft: value = damage scale (spec: big hit)
 Rage_1,Rage,0,ApplyModifier,SelfIfEnemyInRange,AttackSpeed,0.3,8,director Nov 21: +30% attack speed for 8 s
@@ -12,7 +10,6 @@ SummonSpirit_1,SummonSpirit,0,SpawnSummon,Self,,1,10,UNUSED since the Nov 12 wea
 Fireball_1,Fireball,0,Damage,AreaAroundTarget,,3,0,PLACEHOLDER draft: value = damage scale; area radius TBD
 GreaterSpirit_1,GreaterSpirit,0,SpawnSummon,Self,Greater,1,20,DRAFT: greater spirit base duration 20 s; Spirit Duration stat adds to it (greater only); stats of the greater spirit are CombatConfig greaterSpirit* DRAFT
 Cleave_1,Cleave,0,Damage,AreaAroundSelf,,0.5,300,PLACEHOLDER draft: Value = damage scale x Warrior Damage (small on purpose: it is not a damage dealer); Duration column = area RADIUS in units around the Warrior (about melee reach 150 plus margin; Damage effects have no duration)
-BruteTaunt_1,BruteTaunt,0,ApplyModifier,Self,Taunt,1,3,PLACEHOLDER draft: whole party must target this enemy for 3 s (Value unused)
 ShamanHeal_1,ShamanHeal,0,Heal,Self,,0.25,0,PLACEHOLDER draft: value = heal scale x base heal 8 (2 HP per heal; was 8 hard-coded; retuned Nov 12 toward the ~20 s fight); scaled by 1.08^(floor-1) like other enemy stats
 Bloodrush_1,Bloodrush,0,Rush,RushTarget,,1.8,0,director Nov 21: rush an enemy and hit for Value x Damage (180%); Duration unused; rush speed, range and time limit are CombatConfig bloodrush*
 CrushingBlow_1,CrushingBlow,0,Damage,CurrentTarget,,8,0,director Nov 22 PLACEHOLDER draft: Value = damage scale x the Brute's Damage (8x: about 29 on a floor 1 Warrior); CurrentTarget = the target locked when the cast began

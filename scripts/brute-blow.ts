@@ -25,7 +25,7 @@ for (const v of variants) {
       const cfg = defaultCombatConfig();
       installShippedCastTimes(cfg);
       cfg.swingAbilities = ['CrushingBlow']; if (!process.env.NOREDIR) { cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]); cfg.swingBodyguard = new Map([['CrushingBlow', Number(process.env.GUARD ?? 600)]]); }
-      cfg.tauntCastRange = 450; cfg.holdCooldowns = true; cfg.flankerBonus = 0.3; cfg.randomEnemySpawn = true; cfg.autoActives = true;
+      cfg.selfCastRange = 450; cfg.holdCooldowns = true; cfg.flankerBonus = 0.3; cfg.randomEnemySpawn = true; cfg.autoActives = true;
       cfg.passiveSwingEvery = new Map([['Cleave', 3]]); cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);
       cfg.momentum = { perStack: 0.05, max: 5 }; cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };
       const sim = new CombatSim(data, seed, cfg);

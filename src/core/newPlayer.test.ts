@@ -537,7 +537,7 @@ describe('the Training expedition', () => {
     rm.startNewRun(21);
     rm.setAuto(true);
     let guard = 0;
-    while (rm.getFlow().active() && guard++ < 30 * 3000) rm.tick(1 / 30);
+    while (rm.getFlow().active() && guard++ < 30 * 3000) { rm.tick(1 / 30); if (rm.inRecovery()) rm.chooseRecovery(rm.recoveryFallen()[0]?.id); if (rm.getFlow().shopOpen()) rm.closeShop(); }   // Auto waits at a Recovery room or a shop for the player
     const r = rm.getRunResults();
     expect(r.renown).toBeDefined();
     expect(r.renown!.gained).toBeGreaterThanOrEqual(r.roomsCleared * kProgression.renownPerRoom);

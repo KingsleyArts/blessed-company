@@ -18,10 +18,8 @@ describe('combat: data readers', () => {
     CHECK(Cls('Warrior').AbilityId === '');   // no active for now (director Dec 7)
     CHECK(Cls('Priest').RoleTag === 'Healer');
     CHECK(Enemy('Grunt').RoleTag === 'Melee');
-    CHECK(Enemy('Brute').Taunts);
     CHECK(Enemy('Shaman').PreferredDistMax < 0);
-    const taunt = data.findAbility('Taunt');
-    CHECK(taunt && taunt.EffectIds.join('|') === 'Taunt_3|Taunt_2');   // the forced attack, then the damage reduction
+    CHECK(!data.findAbility('Taunt') && !data.findAbility('BruteTaunt'));   // Taunt was removed (director Dec 17)
   });
 });
 
@@ -146,7 +144,7 @@ describe('combat: targeting', () => {
     Freeze(s, w); Freeze(s, m); Freeze(s, g);
     Place(s, g, 0, 0); Place(s, w, 600, 0); Place(s, m, 200, 0);
     s.startFight();
-    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
+    s.mutableUnit(w)!.abilityTimer = 1e9;
     s.step();
     CHECK(s.getUnit(g)!.target === m, 'the nearer hero is picked');
     // damage no longer decides, and a tank pulls no harder than anyone (director Dec 8): only nearness, with the retarget margin as hysteresis
@@ -464,12 +462,10 @@ describe('combat: lifecycle', () => {
 
 describe('combat: review fixes (G2 round 2)', () => {
   it('EffectDraftValuesLiveInDataNotCpp', () => {
-    for (const n of ['Taunt_2', 'GroupHeal_1', 'Execute_1', 'Rage_1', 'Rage_2', 'SummonSpirit_1', 'Fireball_1']) {
+    for (const n of ['GroupHeal_1', 'Execute_1', 'Rage_1', 'Rage_2', 'SummonSpirit_1', 'Fireball_1']) {
       const e = data.findEffect(n);
       CHECK(e && e.Value >= 0, n);
     }
-    NEAR(EffectValue('Taunt_2'), 0.3, 1e-6);
-    NEAR(EffectDuration('Taunt_2'), 4, 1e-9);
     NEAR(EffectValue('Rage_1'), 0.3, 1e-6);   // director Nov 21: +30% attack speed
     NEAR(EffectDuration('Rage_2'), 8, 1e-9);   // for 8 s
     NEAR(EffectDuration('SummonSpirit_1'), 10, 1e-9);
@@ -684,26 +680,8 @@ describe('combat: swing redirect', () => {
     for (let i = 0; i < 600 && s.getUnit(b)!.castAbility !== 'CrushingBlow'; ++i) s.step();
     CHECK(s.getUnit(b)!.castKind === CastKind.Ability);
     s.mutableUnit(b)!.castTarget = m;   // the blow is locked on the Mage
-    s.mutableUnit(w)!.tauntEnemiesLeft = 0;   // no Taunt running unless a test sets it
     return { s, w, m, b };
   };
-  it('a Taunt early in the telegraph pulls the blow onto the Warrior', () => {
-    const { s, w, b } = setup(0.6);
-    s.mutableUnit(w)!.tauntEnemiesLeft = 4;
-    s.step();
-    CHECK(s.getUnit(b)!.castTarget === w);
-  });
-  it('without the window, or too late in the cast, the lock holds', () => {
-    const a = setup(0);
-    a.s.mutableUnit(a.w)!.tauntEnemiesLeft = 4;
-    a.s.step();
-    CHECK(a.s.getUnit(a.b)!.castTarget === a.m);
-    const c = setup(0.6);
-    c.s.mutableUnit(c.b)!.castLeft = 0.2 * c.s.getUnit(c.b)!.castTotal;
-    c.s.mutableUnit(c.w)!.tauntEnemiesLeft = 4;
-    c.s.step();
-    CHECK(c.s.getUnit(c.b)!.castTarget === c.m);
-  });
   it('bodyguard: a tank near the marked hero takes the blow; a far or dead tank does not', () => {
     const a = setup(0.6, 5000);
     a.s.step();

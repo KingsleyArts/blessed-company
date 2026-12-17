@@ -2,7 +2,7 @@
 // the RunBot spending option. One named test per rule, same names and numbers as the C++ suite.
 import { describe, it } from 'vitest';
 import { StatDefCsv } from '../data/generated';
-import { CHECK, NEAR, unrealTauntData as g_data } from './combatTestKit';   // native distributions: the Unreal-era Taunt
+import { CHECK, NEAR, pinnedSoakData as g_data } from './combatTestKit';
 import { CombatSim } from './combatSim';
 import { applyEssenceToSim, classAllowedStats, kEssenceAppliesToRunningFight } from './essenceApply';
 import {
@@ -410,8 +410,8 @@ describe('essence', () => {
   // this data, Nov 18): the port must reproduce them exactly, which covers RunFlow, RunAuto, RunBot, the sidebar and CombatSim together.
   // Beta: a floor is a route of eight rooms with no way back, so these were re-recorded (the native port numbers are retired).
   const kNativeDistribution = [
-    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 30.05, avg ranks 0.0, avg essence spent 0; floors: F3 x2 F4 x7 F5 x10 F6 x1',   // Dec 14: enemies x1.17 a floor (was 1.25)
-    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 36.35, avg ranks 147.0, avg essence spent 819; floors: F4 x4 F5 x9 F6 x7',
+    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 31.65, avg ranks 0.0, avg essence spent 0; floors: F3 x1 F4 x8 F5 x10 F7 x1',   // Dec 14: enemies x1.17 a floor (was 1.25)
+    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 35.40, avg ranks 143.6, avg essence spent 797; floors: F3 x1 F4 x3 F5 x11 F6 x4 F7 x1',
   ];
   it('bot_distribution_matches_native', () => {
     const lines: string[] = [];

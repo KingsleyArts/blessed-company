@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CardDeck, kCardPool } from './cards';
 import { StatId } from './statResolver';
-import { unrealTauntData as data } from './combatTestKit';
+import { pinnedSoakData as data } from './combatTestKit';
 import { makeMeta, metaEquals, parseMeta, serializeMeta } from './metaSave';
 import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager';
 import { Rng } from './rng';

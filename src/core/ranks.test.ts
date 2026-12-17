@@ -9,7 +9,7 @@ import { MemoryMetaStore, RunManager, makeRunManagerOptions } from './runManager
 describe('essence ranks', () => {
   it('scale 50/75/100 and a new essence starts at Rank I (behaviour-only essences stay full)', () => {
     expect([1, 2, 3].map(cardRankFactor)).toEqual([0.5, 0.75, 1]);
-    expect(cardRanked('gravity_well')).toBe(false);
+    expect(cardRanked('eternal_guardian')).toBe(false);
     const deck = new CardDeck();
     deck.pending = 1;
     deck.offer = deck.roll(new Rng(1n), ['Warrior', 'Priest', 'Mage'], 3, 0);

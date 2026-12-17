@@ -65,7 +65,7 @@ const kCastBound = ['Mage', 'Priest', 'Summoner'];
 const kTuneEnemyNames = ['Grunt', 'Cutthroat', 'Archer', 'Brute', 'Shaman', 'Champion'];
 /** The shipped Cutthroat pull toward frontline heroes (PlacementData FlankerFrontlinePull), kept because the menu overwrites kPlacement. */
 const kShippedFlankPull = kPlacement.flankerFrontlinePull;
-const kEnemyAbilityNames: Record<string, string> = { BruteTaunt: 'Brute Taunt', CrushingBlow: 'Crushing Blow', CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave' };
+const kEnemyAbilityNames: Record<string, string> = { CrushingBlow: 'Crushing Blow', CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave' };
 const kTuneAbilities: [string, string, string, boolean, string][] = [['SpiritHeal', 'Spirit healing', 'Summoner', false, 'healing per pulse (HP)'], ['Cleave', 'Steel Arc', 'Warrior', true, 'damage per enemy'], ['ArcaneBloom', 'Arcane Bloom', 'Mage', false, 'damage per enemy'], ['Execute', 'Execute', 'Assassin', true, 'damage'],
   ['GroupHeal', 'Healing Chorus', 'Priest', false, 'heal per ally (HP)'], ['PrimalFury', 'Primal Fury', 'Barbarian', false, 'attack speed bonus below half health (0.30 = +30%; lifesteal scales with it)'],
   ['Bloodrush', 'Bloodrush', 'Barbarian', false, 'damage'], ['GreaterSpirit', 'Greater Spirit', 'Summoner', true, 'healing per pulse (HP)']];
@@ -102,8 +102,6 @@ const kTune: TuneDef[] = [
   { id: 'vfx:execReticle', name: 'Execute targeting reticle size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   { id: 'vfx:execSlash', name: 'Execute slash size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   { id: 'vfx:shield', name: 'Holy Shield size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
-  { id: 'vfx:tauntMark', name: 'Warrior - Taunt VFX: Taunted Mark scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
-  { id: 'vfx:tauntMarkOffset', name: 'Warrior - Taunt VFX: Taunted Mark vertical offset', step: 1, min: -50, max: 100, tab: 3 },
   { id: 'vfx:searingBuildup', name: 'Priestess - Searing Light VFX: Cast Buildup scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
   { id: 'vfx:searingCharge', name: 'Priestess - Searing Light VFX: Cast Charge scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
   { id: 'vfx:searingRelease', name: 'Priestess - Searing Light VFX: Cast Release scale', step: 0.05, min: 0.25, max: 3, tab: 3 },
@@ -208,7 +206,7 @@ const tuneRow = (id: string): number => kTune.findIndex((d) => d.id === id);
 
 /** The icon and colour of each ability's tile (placeholder glyphs from the HUD's icon set until there is art). */
 const kAbilityIcons: Record<string, [IconName, number]> = {
-  Taunt: ['shield', 0x9fc4ff], Cleave: ['swords', 0xffb070], GroupHeal: ['cross', 0xf1ece4], Execute: ['sword', 0xff7a7a],
+  Cleave: ['swords', 0xffb070], GroupHeal: ['cross', 0xf1ece4], Execute: ['sword', 0xff7a7a],
   Rage: ['crit', 0xff8040], Bloodrush: ['crit', 0xff8040], Fireball: ['sun', 0xffa040], ArcaneBloom: ['sun', 0xc690ff], GreaterSpirit: ['heart', 0x9cf0c0],
 };
 

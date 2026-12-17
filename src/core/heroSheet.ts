@@ -97,7 +97,6 @@ const kSkillText: Record<string, [string, string]> = {
   MeleeSwing: ['Axe Swing', 'A strong melee attack.'],
   SpiritBolt: ['Spirit Bolt', "A ranged bolt of spirit energy: the cast takes a moment, then the green bolt flies to the target. Meanwhile the Summoner's spirit heals the most hurt ally."],
   RangedBolt: ['Arcane Shot', 'A ranged magic attack: the cast takes a moment, then the bolt flies to the target.'],
-  Taunt: ['Taunt', 'Forces every enemy to attack the Warrior for a few seconds, taking less damage meanwhile.'],
   Cleave: ['Steel Arc', 'Every third swing also strikes every enemy close by.'],
   Mercy: ['Mercy', 'Healing that goes beyond what an ally is missing becomes a shield that soaks damage for a few seconds.'],
   GroupHeal: ['Healing Chorus', 'Heals the whole party.'],

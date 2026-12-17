@@ -1,4 +1,4 @@
-﻿// Port of tests/combat/tests.cpp, part 2 (shared-core pass, setters, Cleave, Taunt rework, rally and placement).
+﻿// Port of tests/combat/tests.cpp, part 2 (shared-core pass, setters, Cleave, rally and placement).
 import { describe, it } from 'vitest';
 import { CombatSim, FightState, defaultCombatConfig, runFightHeadless } from './combatSim';
 import { DamageTag } from './eventBus';
@@ -141,22 +141,6 @@ describe('combat: shared-core pass', () => {
       const u = s.getUnit(p)!;
       CHECK(Math.sqrt(u.x * u.x + u.y * u.y) >= row.PreferredDistMin - 1, cls);
     }
-  });
-  it('TauntedPartyIgnoresOtherEnemiesUntilItEnds', () => {
-    const s = new CombatSim(data, 1);
-    const m = s.addPartyUnit('Mage');
-    const g = s.addEnemy('Grunt', 1);
-    const br = s.addEnemy('Brute', 1);
-    Freeze(s, m); Freeze(s, g); Freeze(s, br);
-    Place(s, m, 0, 0);
-    Place(s, g, 200, 0);
-    Place(s, br, 700, 0);
-    s.startFight();
-    CHECK(s.forceCastAbility(br));
-    s.step();
-    CHECK(s.getUnit(m)!.target === br && s.getUnit(m)!.tauntForced);
-    StepTicks(s, Math.trunc((EffectDuration('BruteTaunt_1') + 0.5) / s.config().dt));
-    CHECK(s.getUnit(m)!.target === g && !s.getUnit(m)!.tauntForced);
   });
 });
 

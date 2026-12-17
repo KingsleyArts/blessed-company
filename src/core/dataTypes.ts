@@ -47,7 +47,6 @@ export interface EnemyDataRow {
   BaseStats: StatBlock;
   AutoActionId: string;
   AbilityId: string;
-  Taunts: boolean;
   IsBoss: boolean;
   IsElite: boolean;
   MoveSpeed: number;
@@ -137,7 +136,6 @@ export const enemyDataFromRecord = (r: Rec): EnemyDataRow => ({
   BaseStats: { HP: flt(r, 'BaseHP', 0), Damage: flt(r, 'BaseDamage', 0), AttackPerSec: flt(r, 'BaseAttackPerSec', 0), DefensePct: flt(r, 'BaseDefensePct', 0) },
   AutoActionId: str(r, 'AutoActionId'),
   AbilityId: str(r, 'AbilityId'),
-  Taunts: bool(r, 'Taunts'),
   IsBoss: bool(r, 'IsBoss'),
   IsElite: bool(r, 'IsElite'),
   MoveSpeed: flt(r, 'MoveSpeed', 0),

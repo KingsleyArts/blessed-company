@@ -67,7 +67,7 @@ export enum RunChange {
 export const kTuneAbilityOwners: [string, string][] = [['SpiritHeal', 'Summoner'], ['Cleave', 'Warrior'], ['ArcaneBloom', 'Mage'], ['Execute', 'Assassin'],
   ['GroupHeal', 'Priest'], ['PrimalFury', 'Barbarian'], ['Bloodrush', 'Barbarian'], ['GreaterSpirit', 'Summoner']];
 /** [AbilityData id, owner enemy] for the enemy abilities the testing menu can time. */
-export const kTuneEnemyAbilities: [string, string][] = [['BruteTaunt', 'Brute'], ['CrushingBlow', 'Brute'], ['CrushingStrike', 'Champion'], ['SweepingCleave', 'Champion']];
+export const kTuneEnemyAbilities: [string, string][] = [['CrushingBlow', 'Brute'], ['CrushingStrike', 'Champion'], ['SweepingCleave', 'Champion']];
 /** See RunManager.tuneBases. */
 export interface TuneBases {
   heroes: Record<string, { rawDamage: number; damage: number; swing: number; cast: number; heal: number; health: number; defensePct: number }>;
@@ -822,15 +822,15 @@ export class RunManager {
     cfg.hexMovement = true;   // director Dec 8: units stand on hexes and walk hex to hex
     cfg.executeSequence = true;   // director Nov 29: Execute plays as a timed sequence (reticle, slashes, ground effect) with damage on the impact frames
     cfg.swingAbilities = ['CrushingBlow'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
-    cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]);   // director Nov 29 (DRAFT: 60%): a Taunt in the first 0.9 s of the telegraph pulls the blow onto the tank
+    cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]);   // DRAFT 60%: the share of the telegraph in which a bodyguard can take the blow; it does nothing in the live game while swingBodyguard is off
     cfg.percentBlows = new Map([['CrushingBlow', kPlacement.crushingBlowHealthShare]]);   // director Dec 8 (PLACEHOLDER 25%, data/PlacementData.csv): the Brute's Crushing Blow takes a share of the target's max health, then defense applies
     // Dec 8: no bodyguard in the live game: a Crushing Blow lands on the hero it was aimed at (CombatConfig.swingBodyguard stays off).
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
     cfg.abilityReachMult = new Map([['Execute', 1.6]]);   // director Nov 28: Execute reaches 40% past melee (DRAFT) so an Assassin chasing a target just out of reach still casts
     cfg.autoActives = true;   // director Dec 8: abilities are automatic by default (the player can still tap one: castActives)
     cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);   // director Nov 23, Barbarian passive Primal Fury: +30% attack speed and 20% lifesteal below half health (effect rows PrimalFury_1/2)
-    cfg.tauntCastRange = 450;   // director Nov 28: Taunt casts when an enemy is within 450 (draft), not only in melee reach, so it lands before enemies reach the squishies
-    cfg.holdCooldowns = true;   // director Nov 23: cooldown timers hold between rooms; the tank's Taunt is ready at the start of every room
+    cfg.selfCastRange = 450;   // a self-cast that waits for an enemy (Shield Brace) fires when one is within 450 (draft), not only in melee reach
+    cfg.holdCooldowns = true;   // director Nov 23: cooldown timers hold between rooms; abilities keep their timers between rooms
     cfg.flankerBonus = 0.3;   // director Nov 23, Assassin passive Flanker: +30% damage to an enemy attacking a different hero (DRAFT)
     cfg.momentum = { perStack: 0.05, max: 5 };   // director Nov 23, Mage passive Arcane Momentum: each bolt on the same target adds 5%, up to 5 stacks (DRAFT)
     cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };   // director Nov 23, Priest passive Mercy: overheal becomes a shield (DRAFT)

@@ -230,7 +230,7 @@ describe('combat: cast times and windups', () => {
     const shipped = defaultCombatConfig();
     installShippedCastTimes(shipped);
     // Nov 21: GroupHeal is instant (it fires between the Priestess's auto casts); Mage and Priest are cast-bound, not windups.
-    CHECK(!shipped.abilityCastTimes.has('GroupHeal') && !shipped.abilityCastTimes.has('Taunt') && !shipped.abilityCastTimes.has('Rage'));
+    CHECK(!shipped.abilityCastTimes.has('GroupHeal') && !shipped.abilityCastTimes.has('Rage'));
     NEAR(shipped.abilityCastTimes.get('Fireball')!, 1.2, 1e-9);
     CHECK(shipped.autoWindups.get('Warrior')! > 0 && shipped.autoWindups.get('Grunt')! > 0);
     CHECK(!shipped.autoWindups.has('Mage') && !shipped.autoWindups.has('Priest'));

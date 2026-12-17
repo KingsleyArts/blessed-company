@@ -44,9 +44,9 @@ function winAndLeave(rm: RunManager): void {
 const stepUntil = (s: CombatSim, f: () => boolean, max = 60): void => { while (s.getTime() < max && s.getState() === FightState.Running && !f()) s.step(); };
 
 describe('Goblin Champion data', () => {
-  it('is a boss row with its two special attacks and no taunt', () => {
+  it('is a boss row with its two special attacks', () => {
     const r = Enemy(kChampionName);
-    CHECK(r.IsBoss && !r.IsElite && !r.Taunts);
+    CHECK(r.IsBoss && !r.IsElite);
     CHECK(r.ExtraAbilityIds.join('|') === 'CrushingStrike|SweepingCleave');
     CHECK(data.findAbility('CrushingStrike')!.Cooldown > 0 && data.findAbility('SweepingCleave')!.Cooldown > 0);
     CHECK(data.findEffect('CrushingStrike_1')!.TargetSelector === 'CurrentTarget');
@@ -70,7 +70,7 @@ describe('Goblin Champion abilities', () => {
     const { s, w, b, hits } = setup((c) => { c.enemyOpenerSeconds = 0; c.enemyOpenerStagger = 0; });
     stepUntil(s, () => s.getUnit(b)!.castKind === CastKind.Ability && s.getUnit(b)!.castAbility === 'CrushingStrike');
     const u = s.getUnit(b)!;
-    s.mutableUnit(w)!.dmgReduction = 0; s.mutableUnit(w)!.dmgReductionLeft = 0;   // the Warrior's opening Taunt would soften the blow
+    s.mutableUnit(w)!.dmgReduction = 0; s.mutableUnit(w)!.dmgReductionLeft = 0;
     CHECK(u.castKind === CastKind.Ability && u.castTotal >= 1.7, `visible cast bar ${u.castTotal}`);
     CHECK(u.castTarget === w);
     const before = hits.length;

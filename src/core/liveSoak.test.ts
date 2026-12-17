@@ -18,7 +18,7 @@ describe('live soak (the game\'s own RunManager and options, director Dec 14)', 
     expect(a.reduce((n, r) => n + r.buffsUsed, 0)).toBeGreaterThan(0);
     expect(a.reduce((n, r) => n + r.shopBuys, 0)).toBeGreaterThan(0);
     expect(a[a.length - 1].owned).toBeGreaterThan(5);   // recruitment between runs
-    expect(floors(a)).toBe('F3 F1 F1 F2 F3 F3 F5 F7');   // pin: re-record when balance or the bot changes on purpose
+    expect(floors(a)).toBe('F3 F1 F2 F2 F3 F3 F5 F7');   // pin: re-record when balance or the bot changes on purpose
   });
 
   it('fights with the game\'s percentage Crushing Blow (the --legacy bot keeps the old flat one on purpose)', () => {

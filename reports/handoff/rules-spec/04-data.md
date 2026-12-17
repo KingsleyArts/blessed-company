@@ -244,7 +244,7 @@ Row ids (10): attacks `FighterSlash`, `HealerMend`, `SparkBolt`, `ArrowShot`, `T
 
 Purpose: cooldown and effect list of every ability (hero actives, enemy abilities, and a few passives of the older heroes that reuse the effect system).
 
-Row ids (21): `Taunt`, `GroupHeal`, `Execute`, `Rage` (unused), `PrimalFury` (passive), `ArcaneBloom`, `SummonSpirit` (unused), `Fireball` (unused), `Cleave` (Warrior passive Steel Arc), `GreaterSpirit`, `Bloodrush`, `BruteTaunt`, `ShamanHeal`, `CrushingBlow`, `CrushingStrike`, `SweepingCleave`, `ShieldBrace`, `SoothingWave`, `ManaBurst`, `PinningShot`, `Backstab`.
+Row ids (19): `GroupHeal`, `Execute`, `Rage` (unused), `PrimalFury` (passive), `ArcaneBloom`, `SummonSpirit` (unused), `Fireball` (unused), `Cleave` (Warrior passive Steel Arc), `GreaterSpirit`, `Bloodrush`, `ShamanHeal`, `CrushingBlow`, `CrushingStrike`, `SweepingCleave`, `ShieldBrace`, `SoothingWave`, `ManaBurst`, `PinningShot`, `Backstab`.
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -254,7 +254,7 @@ Row ids (21): `Taunt`, `GroupHeal`, `Execute`, `Rage` (unused), `PrimalFury` (pa
 | `AllowedTriggerModes` | list of enum | Trigger modes the ability accepts. Hero abilities list all four; enemy abilities only `OnCooldown`. The notes call this list a placeholder. |
 | `Notes` | text | Not read. |
 
-Cooldowns today: Taunt 8, GroupHeal 18, Execute 10, Rage 16, ArcaneBloom 9, SummonSpirit 15, Fireball 9, Cleave 3, GreaterSpirit 30, Bloodrush 8, BruteTaunt 12, CrushingBlow 12, CrushingStrike 14, SweepingCleave 11, ShieldBrace 12, SoothingWave 12, ManaBurst 10, PinningShot 9, Backstab 8.
+Cooldowns today: GroupHeal 18, Execute 10, Rage 16, ArcaneBloom 9, SummonSpirit 15, Fireball 9, Cleave 3, GreaterSpirit 30, Bloodrush 8, CrushingBlow 12, CrushingStrike 14, SweepingCleave 11, ShieldBrace 12, SoothingWave 12, ManaBurst 10, PinningShot 9, Backstab 8.
 
 Cast times, windups and recovery are **not** in this table; they are in code (section 4.3).
 
@@ -262,9 +262,9 @@ Cast times, windups and recovery are **not** in this table; they are in code (se
 
 Purpose: what an ability, basic attack or passive does, one row per effect. Found two ways: by name through `AbilityData.EffectIds` (abilities), or by `AbilityId` sorted by `Order` (passives, and the healers' basic-attack heal).
 
-Row ids (61):
+Row ids (54):
 
-- Older heroes and enemies (24): `Taunt_3`, `Taunt_1`, `Taunt_2`, `GroupHeal_1`, `Execute_1`, `Rage_1`..`Rage_4`, `PrimalFury_1`, `PrimalFury_2`, `ArcaneBloom_1`, `SummonSpirit_1`, `Fireball_1`, `GreaterSpirit_1`, `Cleave_1`, `Cleave_2`, `BruteTaunt_1`, `ShamanHeal_1`, `Bloodrush_1`, `CrushingBlow_1`, `CrushingStrike_1`, `SweepingCleave_1`, `HealOrSmite_1`.
+- Older heroes and enemies (17): `GroupHeal_1`, `Execute_1`, `Rage_1`, `Rage_2`, `PrimalFury_1`, `PrimalFury_2`, `ArcaneBloom_1`, `SummonSpirit_1`, `Fireball_1`, `GreaterSpirit_1`, `Cleave_1`, `ShamanHeal_1`, `Bloodrush_1`, `CrushingBlow_1`, `CrushingStrike_1`, `SweepingCleave_1`, `HealOrSmite_1`.
 - Basic attacks (1): `HealerMend_1`.
 - Basic class actives (8): `ShieldBrace_1`, `SoothingWave_1`, `ManaBurst_1`, `ManaBurst_2`, `PinningShot_1`, `PinningShot_2`, `Backstab_1`, `Backstab_2`.
 - Class passives (5): `ShieldWall_1`, `LingeringRemedy_1`, `Overcharge_1`, `SteadyAim_1`, `Momentum_1`.
@@ -274,7 +274,7 @@ Row ids (61):
 |---|---|---|
 | `Name` | text id | Effect id, `<AbilityId>_<n>`. |
 | `AbilityId` | text id | The ability, basic attack or passive it belongs to. |
-| `Order` | whole number | Order inside a passive (0 first). For abilities the order is the `EffectIds` list, not this column (see `Taunt`: listed `Taunt_3|Taunt_1|Taunt_2`). |
+| `Order` | whole number | Order inside a passive (0 first). For abilities the order is the `EffectIds` list, not this column. |
 | `EffectType` | enum | See below. |
 | `TargetSelector` | text | See below. Free text to the reader; the sim knows the listed names. |
 | `Stat` | text | For `ApplyModifier`: the stat changed. For `SpawnSummon`: `Greater` for the greater spirit. Otherwise empty. |
@@ -288,7 +288,7 @@ Effect types:
 |---|---|
 | `Damage` | x the caster's Damage to each target. |
 | `Heal` | x the base heal (8, in code) to each target. |
-| `ApplyModifier` | `Stat` + `Value` as a fraction (0.2 = +20%, negative lowers) for `Duration` seconds. A new cast replaces the same source's buff on that stat. `DamageTakenReduction` and `Lifesteal` are flat fractions. `Taunt` forces targets to attack the caster (`Value` unused). |
+| `ApplyModifier` | `Stat` + `Value` as a fraction (0.2 = +20%, negative lowers) for `Duration` seconds. A new cast replaces the same source's buff on that stat. `DamageTakenReduction` and `Lifesteal` are flat fractions. |
 | `SpawnSummon` | Summon a spirit for `Duration` seconds. |
 | `Rush` | Charge the rush target and hit for x Damage. |
 | `Shield` | A shield worth `Value` x the target's max health for `Duration` seconds. Does not stack with a bigger one. |
@@ -298,7 +298,7 @@ Effect types:
 
 Target selectors in use: `Self`, `SelfIfEnemyInRange`, `SelfIfNoEnemyAdjacent`, `SelfIfNoAllyAdjacent`, `AllAllies`, `AllAlliesIfOneLow`, `AdjacentAllies`, `AllEnemies`, `CurrentTarget`, `AttackTarget`, `TriggerUnit`, `WeakestEnemy`, `AreaAroundSelf`, `AreaAroundTarget`, `AreaAtPoint`, `RushTarget`, `LeapTarget`. The workbook also allows `LowestAlly` and `ClosestEnemy` (no row uses them). In the live game (hex movement) an area is one hex ring around the centre regardless of the radius number, except where `PlacementData.AbilityHexRadius*` says otherwise.
 
-Stats used in the `Stat` column: `Taunt`, `DamageTakenReduction`, `AttackSpeed`, `Lifesteal`, `Damage`, `Greater`.
+Stats used in the `Stat` column: `DamageTakenReduction`, `AttackSpeed`, `Lifesteal`, `Damage`, `Greater`.
 
 ### 3.8 `EnemyData.csv`: enemy types
 
@@ -312,8 +312,7 @@ Row ids (7): `Grunt`, `Brute`, `Archer`, `Shaman`, `Champion` (floor 10 boss), `
 | `RoleTag` | enum | `Melee`, `Tank`, `Ranged`, `Healer`. |
 | `BaseHP`, `BaseDamage`, `BaseAttackPerSec`, `BaseDefensePct` | number | Floor 1 base stats. |
 | `AutoActionId` | text id | Basic attack id. `ShamanHeal` points at a Heal effect (the Shaman heals instead of attacking). The `PLACEHOLDER_...` ids are labels only. |
-| `AbilityId` | text id | A cooldown ability (`BruteTaunt` on the Brute). |
-| `Taunts` | boolean | The enemy forces the party to target it (Brute). |
+| `AbilityId` | text id | A cooldown ability (no enemy has one today; the Brute's and the Champion's abilities are in `ExtraAbilityIds`). |
 | `IsBoss` | boolean | Boss rules apply (Champion): longer windups, half slows and stuns, boss multipliers, vow health. |
 | `IsElite` | boolean | Elite flag. False on every row today (an Elite room is a bigger pack, not a special enemy). |
 | `MoveSpeed`, `AttackRange`, `PreferredDistMin`, `PreferredDistMax`, `RetreatDistance` | number | As in `ClassData`. `PreferredDistMax` -1 = no upper bound (Shaman). |
@@ -326,7 +325,7 @@ Values today:
 | Name | Role | HP | Damage | Attacks/s | Defense % | Move | Range | Ability | Extra |
 |---|---|---|---|---|---|---|---|---|---|
 | Grunt | Melee | 110 | 8 | 1.0 | 0 | 280 | 150 | | |
-| Brute | Tank | 320 | 6 | 0.6 | 10 | 220 | 150 | BruteTaunt | CrushingBlow |
+| Brute | Tank | 320 | 6 | 0.6 | 10 | 220 | 150 | (none) | CrushingBlow |
 | Archer | Ranged | 100 | 3 | 0.6 | 0 | 240 | 800 | | |
 | Shaman | Healer | 180 | 4 | 0.8 | 0 | 240 | 600 | | |
 | Champion | Tank, boss | 190 | 2.7 | 0.5 | 10 | 200 | 200 | | CrushingStrike, SweepingCleave |
@@ -722,7 +721,7 @@ Constants:
 | `bloodrushSpeedMult`, `bloodrushRange`, `bloodrushMaxSeconds` | 332-334 | 2.5, 900, 3.0 |
 | `diveSeconds` | 352 | 1.0 |
 | `enemyOpenerSeconds`, `enemyOpenerStagger` | 353-354 | 5.0, 2.0 |
-| `readyAtStartAbilities` | 361 | Taunt |
+| `readyAtStartAbilities` | 361 | (empty) |
 
 What the live game sets on top (`runManager.ts:775-808`):
 
@@ -731,11 +730,11 @@ What the live game sets on top (`runManager.ts:775-808`):
 | Miracle gauge capacity | 778 | 100 + 10 per Sanctum Gauge rank |
 | `randomEnemySpawn`, `hexMovement`, `executeSequence` | 786-788 | all on |
 | `swingAbilities` | 789 | CrushingBlow (the Champion adds its two) |
-| `swingRedirect` | 790 | CrushingBlow 0.6 (a Taunt in the first 60% of the telegraph pulls the blow onto the tank) |
+| `swingRedirect` | 790 | CrushingBlow 0.6 (the share of the telegraph in which a bodyguard may take the blow; `swingBodyguard` is off) |
 | `passiveSwingEvery` | 793 | Cleave every 3rd swing (Warrior, Steel Arc) |
 | `abilityReachMult` | 794 | Execute 1.6 |
 | `lowHealthPassives` | 796 | PrimalFury below 0.5 health |
-| `tauntCastRange` | 797 | 450 |
+| `selfCastRange` | 797 | 450 |
 | `holdCooldowns` | 798 | on |
 | `flankerBonus` (Assassin) | 799 | 0.3 |
 | `momentum` (Mage) | 800 | 0.05 per stack, max 5 |

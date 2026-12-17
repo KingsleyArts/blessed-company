@@ -26,7 +26,7 @@ export const pinnedData: CombatData = loadCombatData(pinnedClassCsv, EnemyDataCs
 export function StubRow(name: string, hp: number, dmg: number): EnemyDataRow {
   return {
     Name: name, RoleTag: 'Melee', BaseStats: { HP: Math.fround(hp), Damage: Math.fround(dmg), AttackPerSec: 1, DefensePct: 0 },
-    AutoActionId: '', AbilityId: '', Taunts: false, IsBoss: false, IsElite: false,
+    AutoActionId: '', AbilityId: '', IsBoss: false, IsElite: false,
     MoveSpeed: 280, AttackRange: 150, PreferredDistMin: 0, PreferredDistMax: 150, RetreatDistance: 0, ExtraAbilityIds: [], TargetRule: '',
   };
 }
@@ -84,7 +84,7 @@ export const legacyHeroData: CombatData = (() => {
 })();
 
 /** The older six-hero data as the tests that pin exact soak numbers or distributions use it (its own copy, so a test may change it). */
-export const unrealTauntData: CombatData = (() => {
+export const pinnedSoakData: CombatData = (() => {
   const d = cloneData(legacyHeroData);
   return d;
 })();

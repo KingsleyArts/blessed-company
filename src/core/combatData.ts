@@ -99,7 +99,6 @@ export function parseEnemyDataCsv(text: string): EnemyDataRow[] {
       },
       AutoActionId: str(t, cells, 'AutoActionId'),
       AbilityId: str(t, cells, 'AbilityId'),
-      Taunts: parseBool(str(t, cells, 'Taunts')),
       IsBoss: parseBool(str(t, cells, 'IsBoss')),
       IsElite: parseBool(str(t, cells, 'IsElite')),
       MoveSpeed: num(t, cells, 'MoveSpeed', 0, ok),

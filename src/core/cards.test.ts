@@ -17,7 +17,7 @@ function runConfig(): CombatConfig {
   cfg.randomEnemySpawn = true;
   cfg.autoActives = true;
   cfg.holdCooldowns = true;
-  cfg.tauntCastRange = 450;
+  cfg.selfCastRange = 450;
   cfg.passiveSwingEvery = new Map([['Cleave', 3]]);
   cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);
   cfg.flankerBonus = 0.3;
@@ -40,14 +40,14 @@ function makeSim(party: string[], enemies: string[], seed = 7): { sim: CombatSim
 const allClasses = ['Warrior', 'Priest', 'Mage', 'Assassin', 'Barbarian', 'Summoner'];
 
 describe('the card pool', () => {
-  it('has 176 Essences: the 59 of the older advanced heroes, the 93 of the five basic classes (director Dec 12: the draft pool), and the 24 of the four new advanced classes (Dec 16)', () => {
-    expect(kCardPool.length).toBe(176);
-    expect(new Set(kCardPool.map((d) => d.id)).size).toBe(176);
+  it('has 174 Essences: the 57 of the older advanced heroes, the 93 of the five basic classes (director Dec 12: the draft pool), and the 24 of the four new advanced classes (Dec 16)', () => {
+    expect(kCardPool.length).toBe(174);
+    expect(new Set(kCardPool.map((d) => d.id)).size).toBe(174);
     for (const cls of ['Stormcaller', 'Sharpshooter', 'Trapper', 'Duelist']) expect(kCardPool.filter((d) => d.owner === cls).length, cls).toBe(6);
     for (const h of allClasses) expect(kCardPool.filter((d) => d.owner === h && d.kind !== 'synergy').length, h).toBe(h === 'Warrior' ? 5 : 8);
     const per: Record<string, number> = { BasicFighter: 15, BasicHealer: 15, BasicCaster: 16, BasicArcher: 15, BasicRogue: 15 };
     for (const [cls, n] of Object.entries(per)) expect(kCardPool.filter((d) => d.owner === cls && d.kind !== 'synergy').length, cls).toBe(n);
-    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(7 + 11);
+    expect(kCardPool.filter((d) => d.kind === 'synergy').length).toBe(5 + 11);
     expect(kCardPool.filter((d) => d.kind === 'party').length).toBe(7 + 6);
   });
   it('is consistent: exclusive pairs exist both ways and each card changes a skill its hero really has', () => {
@@ -126,6 +126,13 @@ describe('the deck', () => {
     copy.importState(JSON.parse(JSON.stringify(deck.exportState())));
     expect(copy.exportState()).toEqual(deck.exportState());
     expect(copy.has('Warrior', 'steel_storm')).toBe(true);
+  });
+  it('a saved run drops an Essence that no longer exists, from what is owned and from the choice on screen', () => {
+    const copy = new CardDeck();
+    copy.importState({ taken: [['Mage', ['pull_and_bloom', 'mending_bloom']]], pending: 1, offer: ['frozen_fury', 'second_wind'], ranks: [['pull_and_bloom', 2]] });
+    expect(copy.exportState().taken).toEqual([['Mage', ['mending_bloom']]]);
+    expect(copy.offer).toEqual(['second_wind']);
+    expect(copy.exportState().ranks).toEqual([]);
   });
 });
 

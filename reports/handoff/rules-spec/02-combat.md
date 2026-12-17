@@ -51,13 +51,12 @@ A unit that is walking between two hexes does not start attacks or abilities unt
 3. Essence timers (stun, slow, hidden, poison, marks, Renewal, brace, Light Feet; section 14). See OPEN-1: this step only runs once the party owns at least one Essence.
 4. Shield timer: when it reaches 0 the shield is removed.
 5. Damage-taken reduction timer: when it reaches 0 the reduction is removed.
-6. Enemy taunt timer.
-7. Roster passives: internal cooldowns, Periodic, health-line and Aura triggers (section 9).
-8. Health regen: `hp += HealthRegen x dt`, capped at max health.
-9. **Potion belt** (section 10.4).
-10. Group buff regen (heroes): `hp += regen x maxHealth x dt`, capped.
-11. Attack timer: `attackTimer = min(attackTimer + dt, interval + dt)` where `interval = 1 / attackSpeedNow` (section 6.1). The timer can hold at most one tick more than one interval, so the remainder of a swing carries over but attacks never burst.
-12. Ability cooldown timers: `timer = min(timer + dt x rate, cooldown)` with `rate = 1 + CooldownReduction + groupBuff.cooldown (heroes) + Overtime Essence (heroes)`. An ability is ready when `timer >= cooldown`. So "cooldown reduction" is a recharge-speed bonus: the effective cooldown is `cooldown / rate`.
+6. Roster passives: internal cooldowns, Periodic, health-line and Aura triggers (section 9).
+7. Health regen: `hp += HealthRegen x dt`, capped at max health.
+8. **Potion belt** (section 10.4).
+9. Group buff regen (heroes): `hp += regen x maxHealth x dt`, capped.
+10. Attack timer: `attackTimer = min(attackTimer + dt, interval + dt)` where `interval = 1 / attackSpeedNow` (section 6.1). The timer can hold at most one tick more than one interval, so the remainder of a swing carries over but attacks never burst.
+11. Ability cooldown timers: `timer = min(timer + dt x rate, cooldown)` with `rate = 1 + CooldownReduction + groupBuff.cooldown (heroes) + Overtime Essence (heroes)`. An ability is ready when `timer >= cooldown`. So "cooldown reduction" is a recharge-speed bonus: the effective cooldown is `cooldown / rate`.
 
 The game layer steps the sim from real time with an accumulator at the chosen play speed, at most 128 steps per rendered frame (in code: `runManager.ts:277`).
 
@@ -275,10 +274,9 @@ With equal weights this is simply **the nearest hero**; a Cutthroat treats a Fig
 
 Checked in this order every tick:
 
-1. **Enemy taunt**: if any enemy's taunt is running (Brute Taunt, 11.1), the hero must target the nearest taunting enemy. This overrides the sticky rule for as long as the taunt lasts. When it ends the hero keeps that enemy as its (sticky) target.
-2. **Objective**: if an objective enemy is alive (the War Banner, 12.3), target the nearest objective. This also overrides stickiness.
-3. **Sticky**: keep the current target while it is alive.
-4. Otherwise: the **nearest** enemy.
+1. **Objective**: if an objective enemy is alive (the War Banner, 12.3), target the nearest objective. This also overrides stickiness.
+2. **Sticky**: keep the current target while it is alive.
+3. Otherwise: the **nearest** enemy.
 
 Every live hero uses the "Closest" rule. The other target priorities and the ability trigger modes in the data (`AllowedTargetTypes`, `AllowedTriggerModes`) are never set by the live game.
 
@@ -473,7 +471,7 @@ Effect types used in the live game:
 |---|---|
 | Damage | each target takes a hit of `scale = Value` through section 7, tagged Ability. For a health-share ability see 8.5 |
 | Heal | each target is healed `Value x 8` through section 10.1 |
-| ApplyModifier | by `Stat`: `DamageTakenReduction` sets the reduction slot (7.2) to Value for Duration seconds; `Lifesteal` sets the unit's lifesteal to Value for Duration seconds (one slot; a new one overwrites); `Taunt` on an enemy caster makes the whole party target it for Duration seconds; any real stat name adds a timed Percent modifier of Value (may be negative) with the refresh rule of 2.2 |
+| ApplyModifier | by `Stat`: `DamageTakenReduction` sets the reduction slot (7.2) to Value for Duration seconds; `Lifesteal` sets the unit's lifesteal to Value for Duration seconds (one slot; a new one overwrites); any real stat name adds a timed Percent modifier of Value (may be negative) with the refresh rule of 2.2 |
 | Shield | each target's shield becomes `max(current, Value x its max health)` and its timer `max(current, Duration)` (10.2) |
 | Slow | each target is slowed (8.7) by Value for Duration seconds |
 | Leap | Shadowstep's jump (8.6) |
@@ -633,7 +631,7 @@ The party carries a number of potion charges (bought in the shop; `01-run.md`). 
 |---|---|---|---|---|---|---|---|---|
 | Grunt | Melee | 110 | 8 | 1.0 | 0 | 280 | 1 | Walks to its target and attacks |
 | Cutthroat | Melee, flanker | 80 | 9 | 1.2 | 0 | 380 | 1 | As a Grunt, but a Fighter pulls it at 0.25 (5.1), so it goes for the backline |
-| Brute | Tank | 320 | 6 | 0.6 | 10 | 220 | 1 | **Brute Taunt**: cooldown 12 s, first cast 12 s into the fight, instant; the whole party must target it for 3 s (5.2). **Crushing Blow**: cooldown 12 s, first at 5 s (+2 s per earlier Brute), 1.8 s telegraph, 25% of the target's max health (8.4, 8.5) |
+| Brute | Tank | 320 | 6 | 0.6 | 10 | 220 | 1 | **Crushing Blow**: cooldown 12 s, first at 5 s (+2 s per earlier Brute), 1.8 s telegraph, 25% of the target's max health (8.4, 8.5) |
 | Archer | Ranged | 100 | 3 | 0.6 | 0 | 240 | 3 | Walks until its target is within 3 hexes, then shoots; never backs away |
 | Shaman | Healer | 180 | 4 | 0.8 | 0 | 240 | 2 | See below |
 | Champion | Tank, boss | 190 | 2.7 | 0.5 | 10 | 200 | 1 | Section 12 |
@@ -974,7 +972,7 @@ Before the next fight (`combatSim.ts:1048-1169`): enemies are removed. For each 
 | cast times (`installShippedCastTimes`) | on | windups, casts, projectiles (6, 8.2) |
 | `swingAbilities` | CrushingBlow, CrushingStrike, SweepingCleave | 8.4 |
 | `percentBlows` | CrushingBlow = 0.25 | 8.5 |
-| `tauntCastRange` | 450 | SelfIfEnemyInRange, 8.3 |
+| `selfCastRange` | 450 | SelfIfEnemyInRange, 8.3 |
 | `holdCooldowns` | on | 8.1 |
 | `autoActives` | on | 8.1 |
 | `lastHealerAttacks` | on | Shaman, 11.1 |
@@ -987,7 +985,6 @@ Before the next fight (`combatSim.ts:1048-1169`): enemies are removed. For each 
 
 | Switch or feature | State in the live game |
 |---|---|
-| Hero Taunt; `swingRedirect` (a Taunt pulls a Crushing Blow) | set, but no live hero has Taunt, so it never happens |
 | `swingBodyguard` | off |
 | Free movement: separation push, kiting, preferred distance bands, `abilityReachMult`, radius columns in world units | replaced by hexes |
 | Miracle Gauge and Miracles | not used; group buffs replaced them |
@@ -1009,7 +1006,7 @@ Before the next fight (`combatSim.ts:1048-1169`): enemies are removed. For each 
 | OPEN-3 | `runManager.ts:267` vs `src/game/params.ts:42` | The options default says enemy multiplier 1.3 ("shipped"); the game starts with 1.1 unless the `mult` parameter is given. This spec uses 1.1 |
 | OPEN-4 | `EnemyData.csv` IsElite | No enemy row is an Elite, so nothing in a fight is ever "elite": the Elite Hunters Essence does nothing, the elite-health vow only affects the boss, and the 1.5 x windup factor only affects the boss. Elite rooms differ only by their pack (`01-run.md`). Intended? |
 | OPEN-5 | `AbilityData.csv` notes vs `castTimes.ts:26-28` | Notes say Crushing Blow casts 1.5 s (code 1.8), Crushing Strike 1.8 s (code 1.2 x 1.5 = 1.8), Sweeping Cleave windup 1.4 s (code 1.0 x 1.5 = 1.5). The `ShamanHeal_1` note says heals scale by 1.08 per floor (code: the damage scale, 1.17). The Champion note says about 1850 health on floor 10 (at 1.17 and x1.1 it is about 859). `CrushingBlow_1` Value 8 is unused. This spec follows the code |
-| OPEN-6 | `AbilityData.csv` ShieldBrace note vs `runManager.ts:797` | The note says Shield Brace casts "only with an enemy in reach" (1 hex, 190 units). The code uses max(reach, 450), a setting made for the old Warrior Taunt, so the Fighter braces when an enemy is about 2 hexes away. Which is intended? |
+| OPEN-6 | `AbilityData.csv` ShieldBrace note vs `runManager.ts:797` | The note says Shield Brace casts "only with an enemy in reach" (1 hex, 190 units). The code uses max(reach, 450), a setting (`selfCastRange`) first made for an ability that no longer exists, so the Fighter braces when an enemy is about 2 hexes away. Which is intended? |
 | OPEN-7 | `PlacementData.csv`, `BasicClassData.csv`, `castTimes.ts` | Reach, windups and cast times are split across two CSVs and code. Cast times, recovery, projectile speed, the heal unit (8), enrage, the 85% Shaman line, the 40% low-tank line and all Essence numbers have no CSV home |
 | OPEN-8 | `combatSim.ts:3461-3465` | The Healer's heal cast ignores Essence speed bonuses, slows and the attack-speed group buff; her damage cast uses them. Intended or an oversight? |
 | OPEN-9 | `combatSim.ts:4173-4174`, `:3071` | The War Banner appears at the Champion's y + 160 "toward the party", which is only toward the party when it entered from the South. Also the banner gets reach 1 and "attacks" for 0 damage every 10 s (harmless; a port can make it inert) |

@@ -74,7 +74,7 @@ describe('advanced class Essences: the pool and the offers', () => {
     const adv = offered(deck, party).map((id) => cardDef(id)!).filter((d) => ['Warrior', 'Priest', 'Mage', 'Assassin'].includes(d.owner));
     expect(adv.map((d) => d.id)).toEqual(expect.arrayContaining(['steel_storm', 'echoing_chorus', 'last_rites', 'twin_bloom', 'glass_cannon', 'coup_de_grace', 'backstab']));
     expect(adv.every((d) => d.kind === 'active' || d.kind === 'passive')).toBe(true);
-    expect(adv.some((d) => ['shield_bash', 'searing_chain', 'piercing_bolt', 'quick_hands', 'pull_and_bloom', 'mending_bloom'].includes(d.id))).toBe(false);
+    expect(adv.some((d) => ['shield_bash', 'searing_chain', 'piercing_bolt', 'quick_hands', 'mending_bloom'].includes(d.id))).toBe(false);
   });
 
   it('a Summoner, who took Spirit Bolt, is also offered its attack Essences; the older six-hero party is offered what it was before', () => {
@@ -86,7 +86,7 @@ describe('advanced class Essences: the pool and the offers', () => {
     expect(ids).toEqual(expect.arrayContaining(['piercing_spirit_bolt', 'soul_siphon', 'twin_greaters', 'bonded_spirit']));
     const old = ['Warrior', 'Priest', 'Mage'], plain = new CardDeck();
     expect(offered(deck, old)).toEqual(offered(plain, old));
-    expect(offered(plain, old)).toEqual(expect.arrayContaining(['shield_bash', 'searing_chain', 'pull_and_bloom']));
+    expect(offered(plain, old)).toEqual(expect.arrayContaining(['shield_bash', 'searing_chain']));
   });
 });
 
@@ -236,11 +236,10 @@ describe('Sharpshooter Essences', () => {
     const e = sim.mutableUnit(b)!;
     expect(sim.forceCastAbility(a)).toBe(true);
     expect(e.ess.silenceLeft).toBeCloseTo(ADVE.silencing, 4);
-    e.abilityTimer = 999;
-    sim.step();
-    const cd = data.findAbility(e.abilityId)!.Cooldown;
-    expect(e.abilityTimer).toBeLessThan(cd);
     expect(e.extraAbilities.length).toBeGreaterThan(0);   // Crushing Blow, a swing ability
+    const held = e.extraAbilities[0].timer;
+    sim.step();
+    expect(e.extraAbilities[0].timer).toBe(held);   // its timer does not run while silenced
     const hits = hitsOf(sim);
     at(sim, b, 1, 0);
     e.stats.setBase(StatId.Damage, 5);

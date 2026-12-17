@@ -2,7 +2,7 @@
 // gearApply). One named test per rule, same names, seeds and numbers as the C++ suite. The printed C++ reports (bot runs over
 // 20 seeds, rescue win rate, Elite fights per run) are pinned to the native output on this data.
 import { describe, it } from 'vitest';
-import { CHECK, NEAR, unrealTauntData as g_data } from './combatTestKit';   // native distributions: the Unreal-era Taunt
+import { CHECK, NEAR, pinnedSoakData as g_data } from './combatTestKit';   // the data the pinned distributions were taken with
 import { CombatSim, FightState } from './combatSim';
 import { LogKind } from './combatSupport';
 import { lround } from './cstd';
@@ -389,12 +389,9 @@ describe('run', () => {
     m.goalTimer = 0.7;
     m.attackTimer = 0.4;
     m.abilityTimer = 3.0;
-    m.tauntLeft = 2.0;
-    m.tauntEnemiesLeft = 2.0;
     m.dmgReduction = m.dmgReductionLeft = 0.5;
     m.rageLifesteal = m.rageLifestealLeft = 0.3;
     m.retreating = true;
-    m.tauntForced = true;
     m.stats.addModifier(StatId.Health, ModKind.Flat, 10.0, ModSource.Buff, 5.0);
     CHECK(m.stats.modifierCountForSource(ModSource.Buff) === 1);
     m.damageFrom = [9, 9, 9, 9];
@@ -410,9 +407,9 @@ describe('run', () => {
     const r = f.sim.getUnit(f.m)!;
     CHECK(r.alive && !r.removed);
     CHECK(r.target === kNoUnit && !r.hasGoal && r.goalTimer === 0.0);
-    CHECK(r.attackTimer === 0.0 && r.tauntLeft === 0.0 && r.tauntEnemiesLeft === 0.0);
+    CHECK(r.attackTimer === 0.0);
     CHECK(r.dmgReduction === 0.0 && r.dmgReductionLeft === 0.0 && r.rageLifesteal === 0.0 && r.rageLifestealLeft === 0.0);
-    CHECK(!r.retreating && !r.tauntForced && r.buffRefs.length === 0);
+    CHECK(!r.retreating && r.buffRefs.length === 0);
     CHECK(r.stats.modifierCountForSource(ModSource.Buff) === 0);
     CHECK(r.damageFrom.length === 0 && r.damageTaken === 0.0 && r.kills === 0);
     CHECK(Math.abs(r.abilityTimer - 3.0) > 1e-9);
@@ -824,9 +821,9 @@ describe('run', () => {
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
     // Beta (a route of eight rooms a floor, no way back): the distribution changed from the native port; these are the beta numbers.
     const native = [
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, avg gold 177, avg fights 25.9',   // Dec 14: enemies x1.17 a floor (was 1.25)
-      '  floor reached: F3 x2 F4 x7 F5 x10 F6 x1',
-      '  cause of death (enemy that killed the first party member to fall): Archer x2 Brute x4 Cutthroat x4 Grunt x10',   // Dec 13: Cutthroats from floor 2
+      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, avg gold 183, avg fights 27.1',   // Dec 14: enemies x1.17 a floor (was 1.25)
+      '  floor reached: F3 x1 F4 x8 F5 x10 F7 x1',
+      '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x5 Cutthroat x7 Grunt x7',   // Dec 13: Cutthroats from floor 2
     ];
     const got = BotRunsOver20Seeds(true);
     for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);

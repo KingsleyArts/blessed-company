@@ -13,7 +13,7 @@ describe('units: Archer data', () => {
   it('ArcherDataRowMatchesDocs', () => {
     const a = ArcherRow();
     CHECK(a.RoleTag === 'Ranged');
-    CHECK(!a.Taunts && !a.IsBoss && !a.IsElite);
+    CHECK(!a.IsBoss && !a.IsElite);
     NEAR(a.MoveSpeed, 240, 1e-6);
     NEAR(a.AttackRange, 800, 1e-6);
     NEAR(a.PreferredDistMin, 600, 1e-6);
@@ -31,7 +31,7 @@ describe('units: Archer data', () => {
     CHECK(u.enemy && !u.summon);
     CHECK(u.archer);
     CHECK(!u.healer);
-    CHECK(!u.taunts && !u.elite && !u.boss);
+    CHECK(!u.elite && !u.boss);
     CHECK(u.behavior === Behavior.Caster);
     NEAR(u.moveSpeed, ArcherRow().MoveSpeed, 1e-6);
     NEAR(u.prefMin, ArcherRow().PreferredDistMin, 1e-6);
@@ -216,8 +216,9 @@ describe('units: Archer attack and positioning', () => {
     Place(s, w, -400, 0);
     Place(s, m, 0, 0);
     Place(s, a, 300, 0);
+    s.mutableConfig().retargetMargin = 1e9;   // the Archer keeps the Warrior while the Mage stands nearer
     s.startFight();
-    s.mutableUnit(w)!.tauntEnemiesLeft = 60;   // a taunt holds the Archer on the Warrior while the Mage stands nearer
+    s.mutableUnit(a)!.target = w;
     StepN(s, 1);
     CHECK(s.getUnit(a)!.target === w);
     const before = dist(s, a, m);
@@ -276,7 +277,7 @@ describe('units: Archer targeting', () => {
     Place(s, a, 400, 0);
     Tough(s, a);
     s.startFight();
-    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
+    s.mutableUnit(w)!.abilityTimer = 1e9;
     StepN(s, 1);
     CHECK(s.getUnit(a)!.target === m, 'the nearest back-liner, not the far tank');
     s.dealDamage(w, a, 20.0, DamageTag.Auto);
@@ -300,7 +301,7 @@ describe('units: Archer targeting', () => {
     Place(s, p, -300, 100);
     Place(s, a, 500, 0);
     s.startFight();
-    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
+    s.mutableUnit(w)!.abilityTimer = 1e9;
     s.mutableUnit(w)!.hp -= 50;
     const healed = s.applyHeal(p, w, 8.0);
     CHECK(healed > 0);
@@ -338,7 +339,7 @@ describe('units: Archer targeting', () => {
     Place(s, p, -300, -150);
     Place(s, a, 400, 0);
     s.startFight();
-    s.mutableUnit(w)!.abilityTimer = 1e9;   // no opening Taunt
+    s.mutableUnit(w)!.abilityTimer = 1e9;
     StepN(s, 1);
     CHECK(s.getUnit(a)!.target === w);
     s.dealDamage(a, w, 1e6, DamageTag.Auto);

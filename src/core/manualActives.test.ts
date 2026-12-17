@@ -13,11 +13,11 @@ describe('manual actives in the run', () => {
   });
 });
 
-describe('Taunt cast range', () => {
-  it('RunManager gives Taunt a reach beyond melee; the parity default stays at Range', () => {
+describe('self-cast range', () => {
+  it('RunManager gives a self-cast that waits for an enemy a reach beyond melee; the default stays at Range', () => {
     const rm = new RunManager(data, new MemoryMetaStore(), makeRunManagerOptions({}));
     rm.startRunWithFights(1);
-    expect(rm.getSim()!.mutableConfig().tauntCastRange).toBeGreaterThan(150);
-    expect(defaultCombatConfig().tauntCastRange).toBe(0);
+    expect(rm.getSim()!.mutableConfig().selfCastRange).toBeGreaterThan(150);
+    expect(defaultCombatConfig().selfCastRange).toBe(0);
   });
 });

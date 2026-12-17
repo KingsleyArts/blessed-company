@@ -5,11 +5,10 @@ import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
 import { kExecuteVfxBase, kExecuteVfxCombo } from '../core/executeSeq';
-import { kBasicClassFxByAbility, kBasicProjectiles, kExecuteStripByKey, kShieldStripByKey, kTauntStripByKey, type BasicClassFx } from './executeFxAssets';
+import { kBasicClassFxByAbility, kBasicProjectiles, kExecuteStripByKey, kShieldStripByKey, type BasicClassFx } from './executeFxAssets';
 import { kArcaneStripByKey, kLeapStripByKey, kSearingStripByKey } from './executeFxAssets';
 import { arcaneCastFrame, arcaneImpactFrame, arcaneProjFrame, kArcaneFps, kArcaneVfx } from '../core/arcaneVfx';
 import { kSearingVfx, searingCastFrame, searingImpactFrame, searingTravelFrame } from '../core/searingVfx';
-import { kTauntVfx, markFrame } from '../core/tauntVfx';
 import { kShieldNone, kShieldVfx, shieldFrame, stepShield, type ShieldState } from '../core/shieldVfx';
 import type { RunManager } from '../core/runManager';
 import { StatId } from '../core/statResolver';
@@ -27,7 +26,7 @@ const kWalkHoldSeconds = 0.15;
 /** Testing-only tuning values (the pause menu in Unreal): hurt frame time, hurt cooldown, sprite size (uu per frame pixel). */
 export const spriteTuning = { hurtSeconds: 0.3, hurtCooldown: 1.0, scale: 1.15 };
 /** Testing-only size multipliers for each sprite effect (tuning menu, tab 3). */
-export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1.85, execGround: 1, shield: 1.6, tauntMark: 1, tauntMarkOffset: 0, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 23, searingCastY: -80, searingProjX: 36, searingProjY: 0, searingImpactY: 0, arcaneCast: 1, arcaneProj: 1.2, arcaneImpact: 1, arcaneCastX: 32, arcaneCastY: -80, arcaneProjX: 32, arcaneProjY: -80, arcaneImpactY: 0, arcaneProjFps: kArcaneFps.proj, arcaneImpactFps: kArcaneFps.impact };
+export const vfxScale = { chorus: 1, bloom: 1, execReticle: 1, execSlash: 1.85, execGround: 1, shield: 1.6, searingBuildup: 1, searingCharge: 1, searingRelease: 1, searingTravel: 1, searingImpact: 1, searingCastX: 23, searingCastY: -80, searingProjX: 36, searingProjY: 0, searingImpactY: 0, arcaneCast: 1, arcaneProj: 1.2, arcaneImpact: 1, arcaneCastX: 32, arcaneCastY: -80, arcaneProjX: 32, arcaneProjY: -80, arcaneImpactY: 0, arcaneProjFps: kArcaneFps.proj, arcaneImpactFps: kArcaneFps.impact };
 /** The shipped effect sizes and offsets, kept apart because the testing menu overwrites vfxScale. */
 export const kVfxShipped: Readonly<typeof vfxScale> = { ...vfxScale };
 
@@ -115,9 +114,6 @@ export class UnitView {
   private shields = new Map<number, { st: ShieldState; img?: Phaser.GameObjects.Image }>();
   private shieldSim: CombatSim | undefined;
   private shieldT = 0;
-  /** Warrior Taunt sequences playing (a Taunted Mark per enemy pulled), timed on the sim clock. */
-  private taunts: { caster: number; t0: number; faceRight: boolean; marks: Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }> }[] = [];
-  private tauntSim: CombatSim | undefined;
   /** Roster class effects playing once (sim clock), and casts still waiting for the first enemy their ability hits (same tick). */
   private classFx: { fx: BasicClassFx; unit: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
   private classFxPending = new Map<number, BasicClassFx>();
@@ -220,7 +216,6 @@ export class UnitView {
         const c = sim.getUnit(ev.caster);
         if (c) this.slashes.push({ kind: 'arc', x: c.x, y: c.y, radius: 170, flip: this.slashes.length % 2 === 0 ? 1 : -1, age: 0 });
       } else if (ev.abilityId === 'Execute') this.executePending.set(ev.caster, 0);
-      else if (ev.abilityId === 'Taunt') this.startTaunt(sim, ev.caster);
       else if (kBasicClassFxByAbility.has(ev.abilityId)) this.startClassFx(sim, ev.caster, kBasicClassFxByAbility.get(ev.abilityId)!);
       else if (ev.abilityId === 'GroupHeal') {
         const party = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
@@ -323,7 +318,6 @@ export class UnitView {
     this.drawChorus(dt, !!sim);
     this.drawExecute(sim);
     this.drawShields(sim, dt);
-    this.drawTaunts(sim);
     this.drawSearing(sim);
     this.drawArcane(sim);
     this.drawLeap(sim);
@@ -427,56 +421,6 @@ export class UnitView {
     }
     // a hero who left the sim altogether
     for (const [id, e] of this.shields) if (!sim.getUnit(id)) { e.img?.destroy(); this.shields.delete(id); }
-  }
-  /** A Warrior's Taunt just landed (the sim applies it at once): start its sequence. A recast replaces that Warrior's earlier one. */
-  private startTaunt(sim: CombatSim, casterId: number): void {
-    const c = sim.getUnit(casterId);
-    if (!c || c.enemy || c.summon) return;
-    this.clearTauntFor(casterId);
-    const marks = new Map<number, { img?: Phaser.GameObjects.Image; outAt?: number }>();
-    for (const e of sim.getUnits()) if (e.enemy && e.alive && !e.removed && this.rm.unitShown(e)) marks.set(e.id, {});
-    this.taunts.push({ caster: casterId, t0: sim.getTime(), faceRight: this.visuals.get(this.keyOf(c))?.faceRight ?? true, marks });
-  }
-  private clearTauntFor(casterId: number): void {
-    this.taunts = this.taunts.filter((q) => { if (q.caster !== casterId) return true; this.destroyTaunt(q); return false; });
-  }
-  private destroyTaunt(q: UnitView['taunts'][number]): void {
-    for (const m of q.marks.values()) m.img?.destroy();
-  }
-  private clearTaunts(): void { for (const q of this.taunts) this.destroyTaunt(q); this.taunts = []; }
-  private drawTaunts(sim: CombatSim | undefined): void {
-    const exist = (k: string): boolean => this.scene.textures.exists(k);
-    if (!sim || !exist('fx_taunt_mark')) { this.clearTaunts(); return; }
-    if (this.tauntSim !== sim) { this.clearTaunts(); this.tauntSim = sim; }
-    if (sim.getState() !== FightState.Running) { this.clearTaunts(); return; }   // the fight ended: nothing carries over
-    const t = sim.getTime(), c = kTauntVfx;
-    const scaleAt = (x: number, y: number): number => { const a = this.room.project(x, y, 0), b = this.room.project(x + 100, y, 0); return Math.abs(b.x - a.x) / 100; };
-    const strip = (key: string, img: Phaser.GameObjects.Image | undefined, frame: number): Phaser.GameObjects.Image | undefined => {
-      const st = kTauntStripByKey.get(key);
-      if (!st) return undefined;
-      img ??= this.scene.add.image(0, 0, key, 0).setOrigin(st.px / st.w, st.py / st.h);
-      return img.setFrame(frame);
-    };
-    this.taunts = this.taunts.filter((q) => {
-      const age = t - q.t0;
-      if (q.marks.size === 0) { this.destroyTaunt(q); return false; }
-      const cu = sim.getUnit(q.caster);
-      const holding = !!cu && cu.alive && cu.tauntEnemiesLeft > 0;   // the enemies are still forced onto the Warrior
-      for (const [id, m] of q.marks) {
-        const e = sim.getUnit(id);
-        if (!e || !e.alive || e.removed) { m.img?.destroy(); q.marks.delete(id); continue; }
-        if (!holding) m.outAt ??= age;
-        const mf = markFrame(age, m.outAt);
-        if (mf === -2) { m.img?.destroy(); q.marks.delete(id); continue; }
-        const v = this.visuals.get(this.keyOf(e));
-        const top = v && (v.sprite ?? v.hero)?.getTopCenter();
-        if (mf < 0 || !top) { m.img?.setVisible(false); continue; }
-        const p = this.worldPos(e), pxPerUu = scaleAt(p.x, p.y);
-        m.img = strip('fx_taunt_mark', m.img, mf);
-        m.img?.setVisible(true).setPosition(top.x, top.y - (c.mark.gap + vfxScale.tauntMarkOffset) * pxPerUu).setScale(c.mark.uuPerPx * vfxScale.tauntMark * pxPerUu).setDepth(100 + (p.y + 5000) / 100 + 1);
-      }
-      return true;
-    });
   }
   /** A screen point `share` of the way up a unit's sprite (its overhead is the top of the image) and the screen size of a world unit there. */
   private bodyScreen(u: Unit, share: number): { x: number; y: number; pxPerUu: number; h: number } | undefined {
