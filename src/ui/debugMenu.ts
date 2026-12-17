@@ -2,7 +2,12 @@
 // phases land. Rooms is first: how many main rooms every floor has. Side rooms come on top, and a change applies from the next floor built.
 import { defaultFloorSize, kFloorSizeHigh, kFloorSizeLow, normalizeFloorSize, type FloorSize } from '../core/floorGenerator';
 
-export interface FloorSizeDebug { get: () => FloorSize; set: (s: FloorSize) => void }
+export interface FloorSizeDebug {
+  get: () => FloorSize;
+  set: (s: FloorSize) => void;
+  /** Skips ahead to test promotion (RunManager.debugPromotionReady); returns the heroes now ready, -1 when refused. Absent where it cannot apply. */
+  promotionReady?: () => number;
+}
 export interface DebugMenuHandles { floorSize: FloorSizeDebug }
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, text = ''): HTMLElementTagNameMap[K] {
@@ -55,8 +60,34 @@ function roomsTab(h: DebugMenuHandles): HTMLElement {
   return panel;
 }
 
-const kTabs: { id: string; label: string; build: (h: DebugMenuHandles) => HTMLElement }[] = [
+// The menu is rebuilt whenever the screen redraws (the skip-ahead itself causes a redraw): the open tab and the last result are kept here.
+let openTab = 'rooms';
+let promotionNote = '';
+
+function heroesTab(h: DebugMenuHandles): HTMLElement {
+  const panel = node('div', 'display:flex;flex-direction:column;gap:8px');
+  panel.dataset.debugTab = 'heroes';
+  panel.appendChild(node('div', '', 'Skip ahead to test promotion'));
+  const note = node('div', 'opacity:.8;font-size:.9em', 'Ends Training, adds every character to the company, raises every unpromoted hero to level 10, opens the fourth party slot and gives enough Faith to promote them all. Changes this save for good.');
+  const result = node('div', 'font-weight:bold;min-height:1.2em');
+  result.dataset.debug = 'promotionResult';
+  result.textContent = promotionNote;
+  const go = node('button', `${kBtn};width:auto;height:36px;padding:0 12px;font-size:1em;align-self:flex-start`, 'Unlock all, ready to promote');
+  go.type = 'button';
+  go.dataset.debug = 'promotionReady';
+  go.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const n = h.floorSize.promotionReady ? h.floorSize.promotionReady() : -1;
+    promotionNote = n < 0 ? 'Not now: finish or leave the expedition first.' : `Done: ${n} heroes are ready to promote. Open the Heroes screen.`;
+    result.textContent = promotionNote;
+  });
+  panel.append(note, go, result);
+  return panel;
+}
+
+const kTabs: { id: string; label: string; build: (h: DebugMenuHandles) => HTMLElement; when?: (h: DebugMenuHandles) => boolean }[] = [
   { id: 'rooms', label: 'Rooms', build: roomsTab },
+  { id: 'heroes', label: 'Heroes', build: heroesTab, when: (h) => h.floorSize.promotionReady !== undefined },
 ];
 
 export function buildDebugMenu(h: DebugMenuHandles): HTMLElement {
@@ -67,11 +98,13 @@ export function buildDebugMenu(h: DebugMenuHandles): HTMLElement {
   const body = node('div', '');
   const tabButtons = new Map<string, HTMLButtonElement>();
   const show = (id: string): void => {
-    const tab = kTabs.find((t) => t.id === id) ?? kTabs[0];
+    const tab = kTabs.find((t) => t.id === id && (!t.when || t.when(h))) ?? kTabs[0];
+    openTab = tab.id;
     body.replaceChildren(tab.build(h));
     for (const [k, b] of tabButtons) b.style.background = k === tab.id ? 'rgba(160,110,40,.95)' : 'rgba(60,38,20,.9)';
   };
   for (const t of kTabs) {
+    if (t.when && !t.when(h)) continue;
     const b = node('button', `${kBtn};width:auto;height:34px;padding:0 12px;font-size:1em`, t.label);
     b.type = 'button';
     b.dataset.tab = t.id;
@@ -80,6 +113,6 @@ export function buildDebugMenu(h: DebugMenuHandles): HTMLElement {
     strip.appendChild(b);
   }
   box.append(strip, body);
-  show(kTabs[0].id);
+  show(openTab);
   return box;
 }

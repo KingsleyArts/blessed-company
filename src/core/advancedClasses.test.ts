@@ -63,6 +63,28 @@ describe('advanced class list', () => {
   });
 });
 
+describe('testing skip-ahead (debugPromotionReady)', () => {
+  it('owns all 20 characters at level 10 with Faith for every promotion, keeps what is already there, and is refused during a run', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    rm.getMeta().heroXp.set('ftr_01', xpForLevel(12));   // XP an older save held past level 10 is not lowered
+    expect(rm.debugPromotionReady()).toBe(20);
+    const heroes = rm.getHeroes();
+    expect(heroes.length).toBe(20);
+    expect(heroes.every((h) => h.owned && h.level === 10 && h.promotion.canPromote)).toBe(true);
+    expect(rm.getMeta().gold).toBe(20 * 400);
+    expect(rm.getMeta().heroXp.get('ftr_01')).toBe(xpForLevel(12));
+    expect(rm.getMeta().slot4).toBe(true);
+    for (const h of heroes) expect(rm.templeBuy(`Promote:${h.className}:${h.promotion.paths[0].id}`), h.className).toBe(true);
+    expect(rm.getMeta().gold).toBe(0);
+    rm.getMeta().gold = 123456;
+    expect(rm.debugPromotionReady()).toBe(0);   // again: nobody left to promote, and Faith is never lowered
+    expect(rm.getMeta().gold).toBe(123456);
+    rm.setParty(rm.autoParty());
+    rm.startNewRun(3);
+    expect(rm.debugPromotionReady()).toBe(-1);
+  });
+});
+
 describe('Summoner (the original: the hero attacks, the spirits heal)', () => {
   it('a Healer promoted to Summoner takes Spirit Bolt in place of Mend; the other Healer path keeps Mend', () => {
     const s = data.findClassRow('hlr_01', 'Summoner')!, p = data.findClassRow('hlr_01', 'Priest')!;

@@ -299,6 +299,7 @@ export class RunScene extends Phaser.Scene {
         this.rm.setFloorSize(s);
         saveFloorSize(s);
       },
+      promotionReady: () => this.rm.debugPromotionReady(),
     };
   }
 

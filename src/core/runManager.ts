@@ -33,7 +33,7 @@ import { RunStats, type DamageReport, type RoomDamage } from './runStats';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults, type ShopItem } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
-import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, passiveById, pronounOf } from './characters';
+import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, kCharacterIds, passiveById, pronounOf } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
@@ -53,7 +53,7 @@ import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } fro
 import { kCardPool, cardDef, cardRarityLabel, cardRetired, ownerInParty, type CardWho } from './cards';
 import { heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, offeredPathsOf, promote } from './promotion';
 import { templeStatLabel } from './uiText';
-import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress } from './heroLevel';
+import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress, xpForLevel } from './heroLevel';
 
 /** Why the run changed (ETolRunChange). Read the snapshots again after any of them. */
 export enum RunChange {
@@ -2348,6 +2348,31 @@ export class RunManager {
   }
 
   // ------------------------------------------------------------------------------------------ debug
+  /** Testing builds (director Dec 16): skips ahead to test promotion. Training is ended, every roster character joins the company, every
+   *  hero not yet promoted is raised to level 10 (a higher level is kept), the fourth party slot opens, and Faith is raised to at least the
+   *  fee for every hero still to promote. Nothing is taken away. Refused during a run and outside the company roster. Returns how many
+   *  heroes are now ready to promote (-1 when refused). */
+  debugPromotionReady(): number {
+    if (this.flow.active() || !this.opts.companyRoster || !this.meta.companyRoster) return -1;
+    const m = this.meta;
+    completeTraining2(m);
+    m.notices = m.notices.filter((n) => n !== 'tutorial' && n !== 'permit');   // no pop-ups for steps the tester skipped
+    for (const id of kCharacterIds) if (!rosterOwns(m, id) && !m.recruits.includes(id)) m.recruits.push(id);
+    m.slot4 = true;
+    const cap = xpForLevel(kPromotionLevel);
+    let ready = 0;
+    for (const id of kCharacterIds) {
+      if (isPromoted(m, id)) continue;
+      if ((m.heroXp.get(id) ?? 0) < cap) m.heroXp.set(id, cap);
+      ++ready;
+    }
+    m.gold = Math.max(m.gold, ready * kPromotionFee);
+    this.applyMetaToFlow();
+    this.saveMeta();
+    this.notify(RunChange.MetaChanged);
+    return ready;
+  }
+
   debugGrantEssence(amount: number): void {
     this.flow.debugGrantEssence(amount);
     this.notify(RunChange.EssenceChanged);
