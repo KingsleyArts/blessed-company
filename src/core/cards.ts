@@ -86,14 +86,14 @@ export const ESS = {
  *  balance pass). Lists are the value at Rank I, II, III; single numbers are the full (Rank III) value, scaled 50% / 75% / 100% by rank. */
 export const ADVE = {
   // Stormcaller
-  longArcJumps: [1, 1, 2], longArcHexes: 1, cleanCurrent: [0.80, 0.85, 0.90], thunderclap: 1, deepShock: [0.125, 0.14, 0.15],
-  liveWireHexes: 2, liveWire: 0.6, stormFrontCount: 3, stormFront: 0.30,
+  longArcJumps: [1, 1, 2], longArcHexes: 1, cleanCurrent: [0.85, 0.92, 1.0], thunderclap: 2, deepShock: [0.15, 0.175, 0.20],
+  liveWireHexes: 2, liveWire: 1.0, stormFrontCount: 2, stormFront: 0.80,
   // Sharpshooter
-  steadyBreath: 0.4, heartseeker: [0.10, 0.20, 0.30], secondArrow: [3, 4, 5], silencing: 2, fartherStill: [0.10, 0.11, 0.12], highGround: 0.6,
+  steadyBreath: 0.4, heartseeker: [0.05, 0.125, 0.20], secondArrow: [5, 6.5, 8], silencing: 4, fartherStill: [0.11, 0.13, 0.15], highGround: 0.6,
   // Trapper
-  ironJaws: 1, barbed: 0.20, barbedSeconds: 4, trapLineMax: [3, 3, 4], trapLineCdr: [1, 1.5, 1.5], baitHexes: 2, bait: 2, noWayOut: [0.30, 0.35, 0.40], springLoaded: [2, 3, 4],
+  ironJaws: 1, barbed: 0.30, barbedSeconds: 4, trapLineMax: [3, 3, 4], trapLineCdr: [1.5, 2.25, 3], baitHexes: 2, bait: 2, noWayOut: [0.40, 0.50, 0.60], springLoaded: [2, 3, 4],
   // Duelist
-  calledOut: 2, disarm: [0.30, 0.35, 0.40], toTheLastAbove: 0.6, toTheLast: 0.5, quickWrist: [3.5, 3.25, 3], counter: 0.8, unbroken: 0.06,
+  calledOut: 2, disarm: [0.35, 0.425, 0.50], toTheLastAbove: 0.6, toTheLast: 0.5, quickWrist: [3.5, 3, 2.5], counter: 0.8, unbroken: 0.08,
 } as const;
 
 /** Ids of the advanced classes (data/AdvancedClassData.csv): an Essence owned by one belongs to the roster heroes promoted to it. */
@@ -268,32 +268,32 @@ export const kCardPool: readonly CardDef[] = [
   c('warding_start', 'Warding Start', '*', 'party', 'rare', '', 'Every hero starts each fight with a shield worth {4%|6%|8%} of max health.'),
   // ---- Stormcaller (advanced class, Dec 16)
   c('st_long_arc', 'Long Arc', 'Stormcaller', 'active', 'common', 'ArcLightning', 'Arc Lightning jumps {1|1|2} more times and each jump reaches 1 hex farther.'),
-  c('st_clean_current', 'Clean Current', 'Stormcaller', 'active', 'rare', 'ArcLightning', 'Each jump deals {80%|85%|90%} of the hit before it instead of 75%.'),
-  c('st_thunderclap', 'Thunderclap', 'Stormcaller', 'active', 'rare', 'ArcLightning', 'The last enemy Arc Lightning hits is held in place for {0.5 s|0.75 s|1 s}.'),
-  c('st_deep_shock', 'Deep Shock', 'Stormcaller', 'passive', 'common', 'Shock', 'Shocked enemies take {12.5%|14%|15%} more damage instead of 10%.'),
-  c('st_live_wire', 'Live Wire', 'Stormcaller', 'passive', 'rare', 'Shock', 'When a Shocked enemy dies, the nearest enemy within 2 hexes is Shocked and takes {30%|45%|60%} damage.'),
-  c('st_storm_front', 'Storm Front', 'Stormcaller', 'passive', 'epic', 'Shock', 'While 3 or more enemies are Shocked, Arc Lightning comes back {15%|22.5%|30%} faster.'),
+  c('st_clean_current', 'Clean Current', 'Stormcaller', 'active', 'rare', 'ArcLightning', 'Each jump deals {85%|92%|100%} of the hit before it instead of 75%.'),
+  c('st_thunderclap', 'Thunderclap', 'Stormcaller', 'active', 'rare', 'ArcLightning', 'The last enemy Arc Lightning hits is held in place for {1 s|1.5 s|2 s}.'),
+  c('st_deep_shock', 'Deep Shock', 'Stormcaller', 'passive', 'common', 'Shock', 'Shocked enemies take {15%|17.5%|20%} more damage instead of 10%.'),
+  c('st_live_wire', 'Live Wire', 'Stormcaller', 'passive', 'rare', 'Shock', 'When a Shocked enemy dies, the nearest enemy within 2 hexes is Shocked and takes {50%|75%|100%} damage.'),
+  c('st_storm_front', 'Storm Front', 'Stormcaller', 'passive', 'epic', 'Shock', 'While 2 or more enemies are Shocked, Arc Lightning comes back {40%|60%|80%} faster.'),
   // ---- Sharpshooter
   c('sh_steady_breath', 'Steady Breath', 'Sharpshooter', 'active', 'common', 'AimedShot', 'Aimed Shot takes {0.2 s|0.3 s|0.4 s} less time to aim.'),
-  c('sh_heartseeker', 'Heartseeker', 'Sharpshooter', 'active', 'rare', 'AimedShot', 'Aimed Shot is always a critical hit with {10%|20%|30%} extra crit damage.'),
-  c('sh_second_arrow', 'Second Arrow', 'Sharpshooter', 'active', 'rare', 'AimedShot', 'If Aimed Shot kills, it comes back {3 s|4 s|5 s} sooner.'),
-  c('sh_silencing_shot', 'Silencing Shot', 'Sharpshooter', 'active', 'epic', 'AimedShot', 'Aimed Shot stops the target\'s cast and its abilities for {1 s|1.5 s|2 s}.'),
-  c('sh_farther_still', 'Farther Still', 'Sharpshooter', 'passive', 'common', 'LongSight', 'Long Sight gives {10%|11%|12%} per hex instead of 8%.'),
+  c('sh_heartseeker', 'Heartseeker', 'Sharpshooter', 'active', 'rare', 'AimedShot', 'Aimed Shot is always a critical hit with {5%|12.5%|20%} extra crit damage.'),
+  c('sh_second_arrow', 'Second Arrow', 'Sharpshooter', 'active', 'rare', 'AimedShot', 'If Aimed Shot kills, it comes back {5 s|6.5 s|8 s} sooner.'),
+  c('sh_silencing_shot', 'Silencing Shot', 'Sharpshooter', 'active', 'epic', 'AimedShot', 'Aimed Shot stops the target\'s cast and its abilities for {2 s|3 s|4 s} (half as long on a boss).'),
+  c('sh_farther_still', 'Farther Still', 'Sharpshooter', 'passive', 'common', 'LongSight', 'Long Sight gives {11%|13%|15%} per hex instead of 8%.'),
   c('sh_high_ground', 'High Ground', 'Sharpshooter', 'passive', 'rare', 'LongSight', 'The first Arrow Shot at each new target deals {30%|45%|60%} more.'),
   // ---- Trapper (provisional class)
   c('tr_iron_jaws', 'Iron Jaws', 'Trapper', 'active', 'common', 'SnareTrap', 'Snare Trap holds for {0.5 s|0.75 s|1 s} longer.'),
-  c('tr_barbed', 'Barbed', 'Trapper', 'active', 'common', 'SnareTrap', 'A trapped enemy bleeds for {10%|15%|20%} damage each second for 4 s.'),
-  c('tr_trap_line', 'Trap Line', 'Trapper', 'active', 'rare', 'SnareTrap', 'Up to {3|3|4} traps lie at once and Snare Trap comes back {1 s|1.5 s|1.5 s} sooner.'),
+  c('tr_barbed', 'Barbed', 'Trapper', 'active', 'common', 'SnareTrap', 'A trapped enemy bleeds for {15%|22.5%|30%} damage each second for 4 s.'),
+  c('tr_trap_line', 'Trap Line', 'Trapper', 'active', 'rare', 'SnareTrap', 'Up to {3|3|4} traps lie at once and Snare Trap comes back {1.5 s|2.25 s|3 s} sooner.'),
   c('tr_bait', 'Bait', 'Trapper', 'active', 'rare', 'SnareTrap', 'Enemies within 2 hexes of a trap walk toward it for {1 s|1.5 s|2 s} after it is set.'),
-  c('tr_no_way_out', 'No Way Out', 'Trapper', 'passive', 'rare', 'Cornered', 'Cornered gives {30%|35%|40%} instead of 25%.'),
+  c('tr_no_way_out', 'No Way Out', 'Trapper', 'passive', 'rare', 'Cornered', 'Cornered gives {40%|50%|60%} instead of 25%.'),
   c('tr_spring_loaded', 'Spring-Loaded', 'Trapper', 'passive', 'epic', 'Cornered', 'When a trap is sprung, the Trapper\'s next {2|3|4} Arrow Shots are critical hits.'),
   // ---- Duelist
   c('du_called_out', 'Called Out', 'Duelist', 'active', 'common', 'Challenge', 'Challenge\'s effects last {1 s|1.5 s|2 s} longer.'),
-  c('du_disarm', 'Disarm', 'Duelist', 'active', 'rare', 'Challenge', 'The challenged enemy deals {30%|35%|40%} less damage instead of 25%.'),
+  c('du_disarm', 'Disarm', 'Duelist', 'active', 'rare', 'Challenge', 'The challenged enemy deals {35%|42.5%|50%} less damage instead of 25%.'),
   c('du_to_the_last', 'To the Last', 'Duelist', 'active', 'rare', 'Challenge', 'Challenge deals {25%|37.5%|50%} more to an enemy above 60% health.'),
-  c('du_quick_wrist', 'Quick Wrist', 'Duelist', 'passive', 'common', 'Parry', 'Parry is ready every {3.5 s|3.25 s|3 s} instead of every 4 s.'),
+  c('du_quick_wrist', 'Quick Wrist', 'Duelist', 'passive', 'common', 'Parry', 'Parry is ready every {3.5 s|3 s|2.5 s} instead of every 4 s.'),
   c('du_counter', 'Counter', 'Duelist', 'passive', 'rare', 'Parry', 'When Parry cuts a hit, the attacker takes {40%|60%|80%} damage at once.'),
-  c('du_unbroken', 'Unbroken', 'Duelist', 'passive', 'epic', 'Parry', 'While Challenge\'s effects last, each Parry heals the Duelist for {3%|4.5%|6%} of max health.'),
+  c('du_unbroken', 'Unbroken', 'Duelist', 'passive', 'epic', 'Parry', 'While Challenge\'s effects last, each Parry heals the Duelist for {4%|6%|8%} of max health.'),
 ];
 
 const byId = new Map<string, CardDef>(kCardPool.map((d) => [d.id, d]));
@@ -319,6 +319,11 @@ const kActiveSkills: ReadonlySet<string> = new Set(kCardPool.filter((d) => d.kin
 const kBasicSkills: ReadonlySet<string> = new Set(kCardPool.filter((d) => d.kind === 'basic').map((d) => `${d.owner}|${d.skill}`));
 /** Essences filed under another skill that also need the owner's basic attack (their text names it): Essence id -> that attack. */
 const kOwnerAttack: Readonly<Record<string, string>> = { h_remedy_touch: 'HealerMend' };
+/** Essences filed under the basic attack or the passive that only work with the owner's basic class active (their text names it): Essence id -> that
+ *  active. A hero promoted away from that active is not offered them. */
+const kOwnerActive: Readonly<Record<string, string>> = {
+  f_second_breath: 'ShieldBrace', c_feedback: 'ManaBurst', c_spellweave: 'ManaBurst', r_near_miss: 'Backstab', r_killing_spree: 'Backstab', r_shadow_dance: 'Backstab',
+};
 /** Synergy Essences that also need the partner class's active or basic attack to work (their text names it): Essence id -> that active. */
 const kPartnerActive: Readonly<Record<string, string>> = { s_mana_tide: 'ManaBurst', s_slowed_prey: 'ManaBurst', s_cutthroat: 'ManaBurst', s_shadow_pin: 'PinningShot', s_spotter: 'HealerMend' };
 export const cardRankLabel = (rank: number): string => ['I', 'II', 'III'][Math.min(kMaxRank, Math.max(1, rank)) - 1];
@@ -439,6 +444,8 @@ export class CardDeck {
     if (kBasicSkills.has(`${d.owner}|${d.skill}`) && !this.classHasAttack(d.owner, d.skill, party)) return false;   // its basic attack was replaced (the Summoner)
     const ownerAttack = kOwnerAttack[d.id];
     if (ownerAttack !== undefined && !this.classHasAttack(d.owner, ownerAttack, party)) return false;
+    const ownerActive = kOwnerActive[d.id];
+    if (ownerActive !== undefined && !this.classHasActive(d.owner, ownerActive, party)) return false;
     const partnerActive = kPartnerActive[d.id];
     if (partnerActive !== undefined && !d.needs.some((n) => this.classHasSkill(n, partnerActive, party))) return false;
     return this.freeToTake(d);

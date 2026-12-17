@@ -177,6 +177,66 @@ The texts that say "instead of" now quote the tuned base numbers (Clean Current 
 
 No run got stuck. The bot that never promotes plays exactly as before, which shows unpromoted parties are untouched. The promoted bots move by one or two runs either way, which is within the noise of 60 runs.
 
+## Essence balance pass (Dec 17)
+
+This covers the 24 new Essences only. The older classes' Essences were measured for comparison and not changed.
+
+### How it was measured
+
+`npx tsx scripts/essenceTrial.ts` runs the same 240 seeded fights (four enemy packs, floor 2, level 10 party) with and without one Essence on the promoted hero, at Rank I and Rank III. It shows the change in fight length, party health lost and the hero's own damage and healing. It measures one Essence alone, not combinations, and one room, not a whole run.
+
+As a yardstick, the older classes' Essences at Rank III shorten a fight by about 1 to 4% (Common) and 5 to 13% (the stronger Rares). Several of the new ones did almost nothing.
+
+### Values changed
+
+| Essence | Was (Rank I / II / III) | Now | Fight length at Rank III, before and after |
+|---|---|---|---|
+| Clean Current (Stormcaller) | 80 / 85 / 90% kept per jump | 85 / 92 / 100% | -2.5% to -4.2% |
+| Thunderclap | holds 0.5 / 0.75 / 1 s | 1 / 1.5 / 2 s | -1.4% to -2.2% |
+| Deep Shock | 12.5 / 14 / 15% | 15 / 17.5 / 20% | -1.2% to -2.6% |
+| Live Wire | 30 / 45 / 60% damage | 50 / 75 / 100% | -1.5% to -2.5% |
+| Storm Front (Epic) | 3 Shocked, 15 / 22.5 / 30% faster | 2 Shocked, 40 / 60 / 80% faster | -0.2% to -6.0% |
+| Heartseeker (Sharpshooter) | 10 / 20 / 30% extra crit damage | 5 / 12.5 / 20% | -12.0% to -8.5% (it was the strongest Rare) |
+| Second Arrow | back 3 / 4 / 5 s sooner | 5 / 6.5 / 8 s | -0.5% to -0.8% |
+| Silencing Shot (Epic) | 1 / 1.5 / 2 s | 2 / 3 / 4 s, and the text now says half as long on a boss | no change in these fights |
+| Farther Still | 10 / 11 / 12% a hex | 11 / 13 / 15% | -0.9% to -1.4% |
+| Barbed (Trapper) | 10 / 15 / 20% a second | 15 / 22.5 / 30% | -1.1% to -1.7% |
+| Trap Line | back 1 / 1.5 / 1.5 s sooner | 1.5 / 2.25 / 3 s | health lost -0.9 to -1.7 points |
+| No Way Out | 30 / 35 / 40% | 40 / 50 / 60% | -0.8% to -2.0% |
+| Disarm (Duelist) | 30 / 35 / 40% less | 35 / 42.5 / 50% | health lost -0.9 to -1.8 points |
+| Quick Wrist | every 3.5 / 3.25 / 3 s | 3.5 / 3 / 2.5 s | health lost -0.8 to -1.8 points |
+| Unbroken (Epic) | 3 / 4.5 / 6% | 4 / 6 / 8% | health lost -3.3 to -3.8 points |
+
+Not changed: Long Arc, Steady Breath, High Ground, Iron Jaws, Bait, Spring-Loaded, Called Out, To the Last, Counter.
+
+### Still weak, and why numbers will not fix them
+
+- **Second Arrow.** Aimed Shot goes for the enemy healer, an archer, then the enemy with the most health, so it seldom kills. The Essence needs a different trigger, not a bigger number.
+- **Silencing Shot.** It only matters against enemies with a cast or a swing ability. The trial packs have few, so the tool cannot judge it. It needs a look in play against the Shaman, the Brute and the bosses.
+- **Bait.** Unchanged; see the note above. Replace it if the Trapper stays.
+- **Long Arc.** Rank III is barely better than Rank I (the extra jump seldom finds an enemy), so ranking it up is a poor pick.
+
+### A fault found in the running game, fixed
+
+A Barbarian was offered Second Breath, which needs Shield Brace, the active a promoted Fighter no longer has. Six basic class Essences name the basic active while filed under the attack or the passive: Second Breath, Feedback, Spellweave, Near Miss, Killing Spree, Shadow Dance. They are no longer offered once no hero of that class in the party still has the active.
+
+Left as it is: a run saved before this change that already holds one of the six can still be offered its rank-up.
+
+### Older Essences that look off (measured, not changed)
+
+- No ranks: Shadowstep, Ghost (Assassin), Twin Greaters, Eternal Guardian, Legion (Summoner) do the same at Rank I and Rank III.
+- Worse than nothing at Rank I: Blade Dance (Assassin), Rampage (Barbarian). Blood Price (Barbarian) loses more fights at every rank.
+- Almost no effect: Overcharged Momentum (Mage), Radiant Ward (Priestess), Chain Rush (Barbarian), Spirit Burst and Soul Siphon (Summoner), Coup de Grace (Assassin).
+- Very strong: Ghost (Assassin, -13.8% fight length), Martyr's Mercy (Priestess), Lingering Bloom (Mage), Glass Cannon (Mage, +12 points of fights won).
+
+### Checks for this pass
+
+- Seen in the running game: Essence offers for a promoted party (Summoner Essences offered, one picked), and the Sanctum list showing the Epics for Barbarian, Summoner and Sharpshooter. A Sharpshooter Essence offer was not seen on screen.
+- Lint clean. Full test suite: 1,181 passed, 2 skipped.
+- Six soaks of 60 runs (both class paths, three seeds): first paths 46 / 46 / 46 wins, second paths 46 / 47 / 45, no stuck run.
+- Code review: nothing blocking or major. Two small points fixed (Silencing Shot's text, a Rank III test for Clean Current).
+- The numbers in `reports/plans/new-advanced-classes.md` are the draft's; this page has the current ones.
+
 ## Checks
 
 - Full test suite: 1,127 passed, 2 skipped (before the last small fixes; the fast suite, 1,110 tests, passes after them). Lint and typecheck clean.

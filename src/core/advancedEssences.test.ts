@@ -55,6 +55,18 @@ describe('advanced class Essences: the pool and the offers', () => {
     expect(deck.rankCandidates(['ftr_01', 'hlr_01'])).not.toContain('st_long_arc');
   });
 
+  it('an Essence that needs the basic class\'s active is not offered once promotion replaced that active', () => {
+    const deck = new CardDeck(), party = ['ftr_01', 'cst_01', 'rog_01'];
+    const needs = ['f_second_breath', 'c_feedback', 'c_spellweave', 'r_near_miss', 'r_killing_spree', 'r_shadow_dance'];
+    deck.locked = new Set();
+    for (const id of needs) expect(offered(deck, party), id).toContain(id);
+    deck.heroClasses = new Map([['ftr_01', 'Barbarian'], ['cst_01', 'Stormcaller'], ['rog_01', 'Duelist']]);
+    deck.heroActives = new Map([['ftr_01', 'Bloodrush'], ['cst_01', 'ArcLightning'], ['rog_01', 'Challenge']]);
+    for (const id of needs) expect(offered(deck, party), id).not.toContain(id);
+    expect(offered(deck, party)).toContain('f_sweeping_cut');   // the attack Essences that do not need the active stay
+    expect(offered(deck, [...party, 'rog_02'])).toContain('r_near_miss');   // an unpromoted Rogue still has Shadowstep
+  });
+
   it('the older classes: a promoted hero is offered the active and passive Essences, not the older attack or synergy ones', () => {
     const deck = new CardDeck(), party = ['ftr_01', 'hlr_01', 'cst_01', 'rog_01'];
     deck.heroClasses = new Map([['ftr_01', 'Warrior'], ['hlr_01', 'Priest'], ['cst_01', 'Mage'], ['rog_01', 'Assassin']]);
@@ -107,11 +119,13 @@ describe('Stormcaller Essences', () => {
     at(sim, foes[1], 5, 0); at(sim, foes[2], 20, 0); at(sim, foes[3], 21, 0); at(sim, foes[4], 22, 0); at(sim, foes[5], 23, 0); at(sim, foes[6], 24, 0);   // the next enemy is three hexes on
     expect(arcHits(sim, c).map((h) => h.t)).toEqual([foes[0], foes[1]]);
   });
-  it('Clean Current: each jump keeps 80 / 85 / 90% of the hit before', () => {
+  it('Clean Current: each jump keeps 85 / 92 / 100% of the hit before', () => {
     const { sim, c } = setup('st_clean_current', 2);
     const h = arcHits(sim, c);
-    expect(h[1].a / h[0].a).toBeCloseTo(0.85, 4);
-    expect(h[3].a / h[2].a).toBeCloseTo(0.85, 4);
+    expect(h[1].a / h[0].a).toBeCloseTo(0.92, 4);
+    expect(h[3].a / h[2].a).toBeCloseTo(0.92, 4);
+    const full = setup('st_clean_current', 3), f = arcHits(full.sim, full.c);
+    expect(f[1].a / f[0].a).toBeCloseTo(1, 4);   // Rank III: no falloff
   });
   it('Thunderclap: the last enemy hit is held', () => {
     const { sim, c, foes } = setup('st_thunderclap');
@@ -119,8 +133,8 @@ describe('Stormcaller Essences', () => {
     expect(sim.getUnit(foes[3])!.stunLeft).toBeCloseTo(ADVE.thunderclap, 4);
     expect(sim.getUnit(foes[2])!.stunLeft).toBe(0);
   });
-  it('Deep Shock: Shocked enemies take 15% more at Rank III, 12.5% at Rank I', () => {
-    for (const [rank, v] of [[3, 0.15], [1, 0.125]] as const) {
+  it('Deep Shock: Shocked enemies take 20% more at Rank III, 15% at Rank I', () => {
+    for (const [rank, v] of [[3, 0.20], [1, 0.15]] as const) {
       const { sim, c, a, foes } = setup('st_deep_shock', rank);
       const before = sim.dealDamage(a, foes[1], 1, DamageTag.Ability);
       arcHits(sim, c);
@@ -152,7 +166,7 @@ describe('Stormcaller Essences', () => {
     expect(sim.getUnit(foes[0])!.alive).toBe(false);
     expect(hits.some((h) => h.ability === 'LiveWire')).toBe(false);
   });
-  it('Storm Front: with three enemies Shocked, Arc Lightning comes back 30% faster', () => {
+  it('Storm Front: with two or more enemies Shocked, Arc Lightning comes back 80% faster', () => {
     const { sim, c, u } = setup('st_storm_front');
     const tick = (): number => { u.abilityTimer = 0; sim.step(); return u.abilityTimer; };
     const plain = tick();
@@ -198,7 +212,7 @@ describe('Sharpshooter Essences', () => {
     const h = hits.find((x) => x.ability === 'AimedShot')!;
     expect(h.crit).toBe(true);
     const factor = u.stats.get(StatId.CritFactor) > 0 ? u.stats.get(StatId.CritFactor) : defaultCombatConfig().baseCritFactor;
-    expect(h.a).toBeCloseTo(EffectValue('AimedShot_1') * u.stats.get(StatId.Damage) * (factor + 0.2), 3);
+    expect(h.a).toBeCloseTo(EffectValue('AimedShot_1') * u.stats.get(StatId.Damage) * (factor + 0.125), 3);
   });
   it('Second Arrow: a kill brings Aimed Shot back sooner', () => {
     const { sim, a, b, u } = setup('sh_second_arrow', 3);
@@ -208,7 +222,7 @@ describe('Sharpshooter Essences', () => {
     u.abilityTimer = 999;
     expect(sim.forceCastAbility(a)).toBe(true);
     expect(sim.getUnit(b)!.alive).toBe(false);
-    expect(u.abilityTimer).toBeCloseTo(5, 1);
+    expect(u.abilityTimer).toBeCloseTo(8, 1);
     const other = setup('sh_farther_still');
     other.sim.startFight();
     other.sim.mutableUnit(other.b)!.hp = 1;
@@ -248,11 +262,11 @@ describe('Sharpshooter Essences', () => {
     expect(sim.getUnit(g)!.alive).toBe(false);
     expect(u.abilityTimer).toBe(after);
   });
-  it('Farther Still: 12% a hex at Rank III; High Ground: the first Arrow Shot at each enemy deals 60% more', () => {
+  it('Farther Still: 15% a hex at Rank III; High Ground: the first Arrow Shot at each enemy deals 60% more', () => {
     const far = setup('sh_farther_still');
     at(far.sim, far.b, 4, 0);
     const def = 1 - far.sim.getUnit(far.b)!.stats.get(StatId.DefensePercent) / 100, dmg = far.u.stats.get(StatId.Damage);
-    expect(far.sim.dealDamage(far.a, far.b, 1, DamageTag.Auto)).toBeCloseTo(dmg * (1 + 0.12 * 3) * def, 4);
+    expect(far.sim.dealDamage(far.a, far.b, 1, DamageTag.Auto)).toBeCloseTo(dmg * (1 + 0.15 * 3) * def, 4);
     const hg = setup('sh_high_ground');
     at(hg.sim, hg.b, 1, 0);
     expect(hg.sim.dealDamage(hg.a, hg.b, 1, DamageTag.Auto)).toBeCloseTo(dmg * (1 + ADVE.highGround) * def, 4);
@@ -282,7 +296,7 @@ describe('Trapper Essences', () => {
     spring(sim, a, g);
     expect(sim.getUnit(g)!.stunLeft).toBeCloseTo(EffectDuration('SnareTrap_1') + 0.75, 1);
   });
-  it('Barbed: the trapped enemy bleeds 20% damage a second for 4 s', () => {
+  it('Barbed: the trapped enemy bleeds 30% damage a second for 4 s', () => {
     const { sim, a, g, u } = setup('tr_barbed');
     u.stats.setBase(StatId.AttackSpeed, 0.0001);   // no Arrow Shots: only the trap and the bleed hurt
     spring(sim, a, g);
@@ -292,12 +306,12 @@ describe('Trapper Essences', () => {
     expect(before - e.hp).toBeCloseTo(ADVE.barbed * u.stats.get(StatId.Damage) * ADVE.barbedSeconds, 0);
     expect(e.ess.bleedLeft).toBe(0);
   });
-  it('Trap Line: four traps at Rank III, and Snare Trap comes back 1.5 s sooner', () => {
+  it('Trap Line: four traps at Rank III, and Snare Trap comes back 3 s sooner', () => {
     const { sim, a } = setup('tr_trap_line');
     for (let i = 0; i < 6; ++i) sim.forceCastAbility(a);
     expect(sim.getTraps().length).toBe(4);
     const plain = setup('tr_iron_jaws');
-    expect(sim.primaryAbilityCooldown(a).total - plain.sim.primaryAbilityCooldown(plain.a).total).toBeCloseTo(-1.5, 4);
+    expect(sim.primaryAbilityCooldown(a).total - plain.sim.primaryAbilityCooldown(plain.a).total).toBeCloseTo(-3, 4);
   });
   it('Bait: an enemy within 2 hexes of a new trap walks onto it', () => {
     const run = (card: string): number => {
@@ -316,11 +330,11 @@ describe('Trapper Essences', () => {
     expect(run('tr_bait')).toBe(1);
     expect(run('tr_iron_jaws')).toBe(0);
   });
-  it('No Way Out: Cornered gives 40% at Rank III; Spring-Loaded: the next Arrow Shots are critical hits', () => {
+  it('No Way Out: Cornered gives 60% at Rank III; Spring-Loaded: the next Arrow Shots are critical hits', () => {
     const nw = setup('tr_no_way_out');
     const e = nw.sim.mutableUnit(nw.g)!, plain = nw.sim.dealDamage(nw.a, nw.g, 1, DamageTag.Auto);
     e.slowLeft = 3; e.slowAmt = 0.2;
-    expect(nw.sim.dealDamage(nw.a, nw.g, 1, DamageTag.Auto)).toBeCloseTo(plain * 1.4, 4);
+    expect(nw.sim.dealDamage(nw.a, nw.g, 1, DamageTag.Auto)).toBeCloseTo(plain * 1.6, 4);
     const sl = setup('tr_spring_loaded', 2);
     sl.sim.mutableUnit(sl.g)!.hp = 1e6;
     spring(sl.sim, sl.a, sl.g);
@@ -345,7 +359,7 @@ describe('Duelist Essences', () => {
     return { sim, r, brute, d, b };
   };
 
-  it('Called Out: Challenge lasts longer; Disarm: the challenged enemy deals 40% less at Rank III', () => {
+  it('Called Out: Challenge lasts longer; Disarm: the challenged enemy deals 50% less at Rank III', () => {
     const co = setup('du_called_out');
     co.d.parryLeft = 99;
     expect(co.sim.forceCastAbility(co.r)).toBe(true);
@@ -353,7 +367,7 @@ describe('Duelist Essences', () => {
     const di = setup('du_disarm');
     const before = di.b.stats.get(StatId.Damage);
     expect(di.sim.forceCastAbility(di.r)).toBe(true);
-    expect(di.b.stats.get(StatId.Damage)).toBeCloseTo(before * 0.6, 4);
+    expect(di.b.stats.get(StatId.Damage)).toBeCloseTo(before * 0.5, 4);
   });
   it('To the Last: Challenge deals 50% more to an enemy above 60% health, and no more to one below', () => {
     for (const [share, mult] of [[1, 1.5], [0.5, 1]] as const) {
@@ -365,10 +379,10 @@ describe('Duelist Essences', () => {
       expect(hits.find((h) => h.ability === 'Challenge')!.a).toBeCloseTo(EffectValue('Challenge_2') * d.stats.get(StatId.Damage) * mult * (1 - b.stats.get(StatId.DefensePercent) / 100), 3);
     }
   });
-  it('Quick Wrist: Parry is ready every 3 s at Rank III', () => {
+  it('Quick Wrist: Parry is ready every 2.5 s at Rank III', () => {
     const { sim, r, brute, d } = setup('du_quick_wrist');
     sim.dealDamage(brute, r, 1, DamageTag.Auto);
-    expect(d.parryLeft).toBe(3);
+    expect(d.parryLeft).toBe(2.5);
   });
   it('Counter: the parried attacker takes 80% damage at once, and the Duelist\'s stronger next hit is kept', () => {
     const { sim, r, brute, d, b } = setup('du_counter');
