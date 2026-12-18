@@ -58,4 +58,4 @@ Director's answers: (1) the Architect voice and "Director's Cut" theme belong to
 - **Parked in `.claude/agents-ue/`** (not loaded; README explains): architect, editor-integrator, release-manager, relic-designer and the Unreal originals of the ten rewritten agents.
 - **Rewritten for Phaser in `.claude/agents/` (12 total):** combat-programmer (opus), run-programmer, unit-builder, data-designer, sim-balancer, tools-programmer, ui-programmer, qa-tester, asset-producer, narrative-writer (sonnet), code-reviewer (opus), and the new essence-sigil-designer (opus).
 - **Removed from `.claude/agents/`:** gdd-gap-builder (copy in `Assignments/Assignment_5/`), the four bc-dragoon-* (copies in `Assignments/Assignment_6/dragoon/agents/`); the four bc-style-loop files moved to `Assignments/Assignment_6/agents/`.
-- **Not done:** tools-programmer was not merged into another agent; the Assignment 7 `bc-hero-*` set was left under `Assignments/`.
+- **Not done:** tools-programmer was not merged into another agent; the Assignment 7 `bc-hero-*` set was registered in `.claude/agents/` (director: keep the hero builder for Phaser stand-ins of the advanced classes).
