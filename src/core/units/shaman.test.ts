@@ -44,7 +44,7 @@ describe('units: Shaman data', () => {
     NEAR(s.maxHp(U(s, a)), e.BaseStats.HP, 1e-6);
     NEAR(U(s, a).stats.get(StatId.Damage), e.BaseStats.Damage, 1e-6);
     NEAR(s.maxHp(U(s, b)), e.BaseStats.HP * f, 1e-6);
-    NEAR(U(s, b).stats.get(StatId.Damage), e.BaseStats.Damage * f, 1e-6);
+    NEAR(U(s, b).stats.get(StatId.Damage), e.BaseStats.Damage * Math.pow(s.config().floorDamageScaling, 3), 1e-6);
     NEAR(U(s, b).stats.get(StatId.AttackSpeed), e.BaseStats.AttackPerSec, 1e-9);
     NEAR(U(s, b).stats.get(StatId.Range), e.AttackRange, 1e-9);
     CHECK(U(s, a).healer && !U(s, a).archer && U(s, a).enemy);
@@ -63,7 +63,7 @@ describe('units: Shaman data', () => {
       s.getBus().subscribe('HealApplied', (e) => { if (e.source === sh && healed < 0) healed = e.effectiveAmount; });
       s.startFight();
       StepSeconds(s, 2);
-      NEAR(healed, shamanHealValue() * kHealBase * Math.pow(s.config().floorScaling, floor - 1), 1e-9, `floor ${floor}`);
+      NEAR(healed, shamanHealValue() * kHealBase * Math.pow(s.config().floorDamageScaling, floor - 1), 1e-9, `floor ${floor}`);
     }
   });
 });
@@ -76,8 +76,8 @@ describe('units: Shaman healing rule', () => {
     const br = s.addEnemy('Brute', 1);
     for (const id of [sh, gr, br]) Freeze(s, id);
     Place(s, sh, 800, 0); Place(s, gr, 900, -300); Place(s, br, 900, 300);
-    s.mutableUnit(gr)!.hp = 100;
-    s.mutableUnit(br)!.hp = 250;
+    s.mutableUnit(gr)!.hp = 30;   // enemy health was halved in the pacing trial (Dec 17)
+    s.mutableUnit(br)!.hp = 80;
     addBystander(s);
     let firstTarget = kNoUnit, heals = 0;
     s.getBus().subscribe('HealApplied', (e) => {
@@ -482,7 +482,7 @@ describe('units: Shaman formerly pending, now implemented', () => {
       ++k;
     }
     CHECK(healed[0] > 0);
-    NEAR(healed[1] / healed[0], Math.pow(defaultCombatConfig().floorScaling, 5), 1e-9);
+    NEAR(healed[1] / healed[0], Math.pow(defaultCombatConfig().floorDamageScaling, 5), 1e-9);
   });
   it('a lone Shaman attacks instead of healing itself (lastHealerAttacks)', () => {
     const run = (flag: boolean, withGrunt: boolean): { hits: number; heals: number } => {

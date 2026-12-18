@@ -54,7 +54,7 @@ describe('units: Archer data', () => {
       const f = Math.pow(s.config().floorScaling, floorNo - 1);
       NEAR(s.maxHp(u), ArcherRow().BaseStats.HP * f, 1e-6);
       NEAR(u.hp, ArcherRow().BaseStats.HP * f, 1e-6);
-      NEAR(u.stats.get(StatId.Damage), ArcherRow().BaseStats.Damage * f, 1e-6);
+      NEAR(u.stats.get(StatId.Damage), ArcherRow().BaseStats.Damage * Math.pow(s.config().floorDamageScaling, floorNo - 1), 1e-6);
       NEAR(u.stats.get(StatId.AttackSpeed), ArcherRow().BaseStats.AttackPerSec, 1e-9);
       NEAR(u.stats.get(StatId.DefensePercent), ArcherRow().BaseStats.DefensePct, 1e-9);
       NEAR(u.stats.get(StatId.Range), ArcherRow().AttackRange, 1e-9);
