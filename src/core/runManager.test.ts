@@ -5,6 +5,7 @@ import { FightState } from './combatSim';
 import { Dir } from './floorGenerator';
 import { hexCenter, hexKey, partyZone, sameHex, worldToHex } from './hexGrid';
 import { parseMeta } from './metaSave';
+import { parseRunSave, serializeRunSave } from './runSave';
 import { MemoryMetaStore, RunChange, RunManager, makeRunManagerOptions, type TransitionHook, type WalkStep } from './runManager';
 
 /** Ticks at 60 fps until `until` holds or the time runs out (game seconds). */
@@ -295,6 +296,29 @@ describe('hex placement (director Dec 8)', () => {
     const u = sim.getUnits().find((q) => !q.enemy && q.name === a.name)!;
     const c = hexCenter(target);
     expect(Math.abs(u.x - c.x)).toBeLessThan(5);   // nothing has moved yet
+  });
+
+  it('the next room entered from the same side starts in the last formation, and a saved run keeps it', () => {
+    const rm = start();
+    const [a] = rm.placementHeroes();
+    const target = rm.placementZone().find((h) => !rm.placementHeroes().some((p) => sameHex(p.hex, h)))!;
+    rm.placeHero(a.name, target);
+    rm.confirmPlacement();
+    for (let i = 0; i < 4000 && rm.getSim()!.getState() === FightState.Running; ++i) rm.tick(0.1);
+    rm.tick(0.1);
+    const save = parseRunSave(rm.getRunSave())!;
+    expect(save.formations).toHaveLength(1);
+    const [side, heroes] = save.formations![0];
+    expect(side).toBe(3);   // the start room has no door: it shares West
+    expect(heroes).toContainEqual([a.name, target.q, target.r]);
+    // A run resumed from that save, with a fight back in the start room, puts the party on the same hexes.
+    const again = new RunManager(data, new MemoryMetaStore());
+    again.setPlacementMode(true);
+    expect(again.resumeRun(serializeRunSave({ ...save, flow: { ...save.flow, cleared: [] } }))).toBe(true);
+    expect(again.placementHeroes().find((h) => h.name === a.name)!.hex).toEqual(target);
+    // A new run forgets it.
+    again.startRunWithFights(7);
+    expect(again.placementHeroes().find((h) => h.name === a.name)!.hex).not.toEqual(target);
   });
 
   it('Auto skips placement, and turning it on while placing starts the fight', () => {
