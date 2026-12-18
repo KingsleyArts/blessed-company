@@ -29,7 +29,7 @@ ShieldWall_1,ShieldWall,0,ApplyModifier,AdjacentAllies,DamageTakenReduction,0.15
 LingeringRemedy_1,LingeringRemedy,0,Shield,AllAllies,,0.05,4,roster workbook
 Overcharge_1,Overcharge,0,Damage,AreaAroundTarget,,0.6,200,roster workbook
 SteadyAim_1,SteadyAim,0,ApplyModifier,SelfIfNoEnemyAdjacent,Damage,0.2,0.5,roster workbook
-Momentum_1,Momentum,0,ReduceCooldown,Self,,3,0,roster workbook (Dec 17 pacing trial: was 99 = ready at once)
+Momentum_1,Momentum,0,ReduceCooldown,Self,,3,0,roster workbook
 ShieldForTheCompany_1,ShieldForTheCompany,0,Shield,TriggerUnit,,0.15,5,roster workbook
 Riposte_1,Riposte,0,Damage,TriggerUnit,,0.8,0,roster workbook
 BrawlersBlood_1,BrawlersBlood,0,ApplyModifier,Self,AttackSpeed,0.35,1,roster workbook
