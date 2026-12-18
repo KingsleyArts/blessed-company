@@ -26,7 +26,8 @@ import { heroLabel, skillOf, type HeroSkill } from '../core/heroSheet';
 import { basicClassLabel } from '../core/characters';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
-import { heroFaceKey, kShippedUnitSizes, spriteSizes } from './heroMotion';
+import { heroArtId, heroFaceKey, kShippedUnitSizes, spriteSizes } from './heroMotion';
+import { heroPath } from '../core/promotion';
 import { loadTuning, saveTuning } from './localStore';
 import { kVfxShipped, spriteTuning, vfxScale, type UnitView } from './unitView';
 
@@ -386,7 +387,7 @@ export class Hud {
 
   /** Shows a hero's face in `r`; false when the art is not loaded (the caller draws the class initial). */
   private face(slot: string, cls: string, r: Rect, dead: boolean): boolean {
-    const key = heroFaceKey(cls);
+    const key = heroFaceKey(heroArtId(cls, heroPath(this.rm.getMeta(), cls)?.id ?? ''));
     if (!this.scene.textures.exists(key)) return false;
     let im = this.faces.get(slot);
     if (!im) {

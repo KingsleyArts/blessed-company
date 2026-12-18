@@ -1,0 +1,15 @@
+Use the built-in image generation tool. Never use drawing code. Make ONE image and save it as b_raw.png in the current directory.
+
+Attached images:
+1. sheet.png: approved character reference sheet of Nadira the Duelist (an adult woman). Match face, hair, outfit, weapons and colours exactly.
+2-4. warrior_sprite_x8.png, mage_sprite_x8.png, priest_sprite_x8.png: shipped game sprites, pixel-art STYLE only (proportions, shading, outline, pixel size). Do not copy their characters, pose or direction.
+
+Draw ONE chibi pixel-art figure filling most of the picture on a flat pure magenta (#FF00FF) background. No floor, shadow, text, frame or other figure.
+
+She FACES SCREEN-RIGHT in a fencing guard: nose and front foot point to the right edge, knees bent, both feet on one baseline. She is RIGHT-HANDED. The long saber (gold cup guard) is in her RIGHT hand, thrust forward, nearly level, toward the right edge. The short parrying dagger (gold crossguard) is in her LEFT hand, held back toward the left edge. The teal cloth wrap is on her RIGHT forearm, the SAME arm that holds the saber. The short half-cape with gold clasp and ivory plume is on her LEFT shoulder, the shoulder of the DAGGER arm. The saber arm has NO cape on it. The brown pouch is on her LEFT hip.
+
+VIEW: a three-quarter BACK view, as in a fencer seen slightly from behind: we see her upper back and the back of her coat, with her face turned in profile to the right over her right shoulder. Her RIGHT shoulder is forward, toward the right edge of the picture, and the saber arm extends from it to the right. Her LEFT shoulder is toward the left edge, wearing the half-cape that drapes over her back, and the left arm holds the dagger back to the left. The pouch is on the left hip, toward the left.
+
+Outfit: short messy white hair with thin braid and one upright strand, no hat; dark brown skin; amber eyes; teal diamond earrings; midnight-blue duelling coat with split tails, teal lining, gold trim, high collar over ivory stock, chest and midriff covered; brown belt with brass buckle; dark leather gloves; short black shorts; black thigh-high stockings with brown thigh straps and brass buckles; brown knee boots.
+Hair is neutral cool white with cool grey shading, no pink or lilac. Blades are cool steel.
+Style: detailed pixel art with several shades per material; chibi proportions, head with hair 40-50% of height; dark tinted outline; soft light from above; hard pixel edges, no blur. It will be reduced to 72 px tall, so use large clean pixel blocks.

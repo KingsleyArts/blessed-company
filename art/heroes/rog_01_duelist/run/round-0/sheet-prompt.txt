@@ -1,0 +1,11 @@
+Use the built-in image generation tool. Do not use drawing code or edit pixels with a script. Make ONE image and save it as sheet_raw.png in the current directory.
+
+The attached picture is the approved character reference sheet of Nadira, an original game character, an adult woman in her early twenties. Make a new character reference sheet of THE SAME PERSON promoted to a Duelist (a trained fencer).
+
+Keep identical to the attached sheet: face, half-lidded sly amber-gold eyes, dark brown skin, white short messy layered hair with the thin braid across the top like a headband and the single upright strand, build, age, and the anime art style (clean cel shading, thin dark line, soft two-tone shadows). Keep her teal diamond drop earrings, the teal cloth wrap on one forearm, and the brown leather belt with brass buckle and drawstring pouch.
+
+New Duelist outfit (replaces all of the old clothes): a fitted midnight-blue (#24365E) duelling coat with split tails, teal (#2A9A9A) lining and narrow gold trim, buttoned closed to a high collar over an ivory neck stock. Chest and midriff are completely covered: no neckline opening, no cleavage, no bare midriff, no cut-outs, modest and practical, natural proportions, suitable for a teen-rated game. A short half-cape on her LEFT shoulder only, teal inside, fastened with a gold clasp holding a small ivory plume. Dark leather gloves, dark fitted trousers, brown knee boots with buckled straps. No hat. No chest knife harness, no black cowl.
+
+Weapons: in the right hand a long slim duelling blade like a long stiletto with a gold cup guard; in the left hand a shorter parrying dagger with a wide gold crossguard. The same two weapons in every view that shows them.
+
+Layout, same as the attached sheet but WITHOUT its right-hand text panel, on a plain white background: a large waist-up view on the left; a full-body turnaround in a row (front, side, back); four head-and-shoulders face expressions (calm, smirk, focused frown, surprised); the long blade and the parrying dagger drawn separately; the gold plume clasp drawn separately; three detail crops (collar and clasp, belt and pouch, forearm wrap and glove); 6 to 8 flat colour swatches. No text, letters, labels or watermark anywhere. Landscape, wide format.

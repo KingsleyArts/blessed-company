@@ -33,6 +33,11 @@ export const kLeapStrips: readonly ExecuteStrip[] = [
 ];
 export const kLeapStripByKey = new Map(kLeapStrips.map((e) => [e.key, e] as const));
 
+// Duelist strips: the blade catching a hit (on the Duelist, at each Parry) and the thrust with its duel mark (on the challenged enemy).
+export const kDuelistStrips: readonly ExecuteStrip[] = [
+  s('rog_01_duelist_parry', 110, 100, 6, 55.0, 50.0), s('rog_01_duelist_challenge', 120, 120, 6, 60.0, 60.0),
+];
+
 // Roster basic-class strips (Dec 9, Phase Two): one shared effect per class active ability, played once. 'self' on the caster, 'allies' at every living
 // ally's feet, 'target' on the enemy the ability hit first. The healer wave pivots at its ground ring (bottom centre); the rest centre on the frame.
 export interface BasicClassFx { ability: string; strip: ExecuteStrip; at: 'self' | 'allies' | 'target'; seconds: number; uuPerPx: number }
@@ -42,6 +47,8 @@ export const kBasicClassFx: readonly BasicClassFx[] = [
   { ability: 'ManaBurst', strip: s('basic_caster_burst', 149, 150, 6), at: 'target', seconds: 0.45, uuPerPx: 1.2 },
   { ability: 'PinningShot', strip: s('basic_archer_pin', 117, 110, 5), at: 'target', seconds: 0.4, uuPerPx: 0.9 },
   { ability: 'Backstab', strip: s('basic_rogue_stab', 148, 120, 6), at: 'target', seconds: 0.35, uuPerPx: 0.9 },
+  { ability: 'Parry', strip: kDuelistStrips[0], at: 'self', seconds: 0.35, uuPerPx: 0.9 },   // a passive: started by ParryFx, not by a cast
+  { ability: 'Challenge', strip: kDuelistStrips[1], at: 'target', seconds: 0.45, uuPerPx: 0.9 },
 ];
 export const kBasicClassFxByAbility = new Map(kBasicClassFx.map((e) => [e.ability, e] as const));
 

@@ -1,0 +1,16 @@
+Use the built-in image generation tool (never drawing code, never a script) to make ONE image, and save it as portrait_raw.png in the current directory.
+
+Attached images:
+1. sheet.png: the approved character reference sheet of the character to draw. It decides the person, face, hair, outfit, weapons and colours.
+2. priest_art.webp and 3. warrior_art.webp: shipped hero portraits of this game. Use them ONLY for finish: line weight, cel shading and level of polish. Do not copy their people, outfits, poses or body exposure.
+
+Draw: a waist-up anime portrait of the woman on the sheet, Nadira the Duelist. Dark brown skin, half-lidded amber eyes, sly confident face, short messy white hair with a thin braid across the top and one upright strand, teal diamond drop earrings, closed high-collar midnight-blue duelling coat with gold trim and teal lining over an ivory stock, short half-cape on HER left shoulder (viewer's right) with a gold clasp and small ivory plume, dark leather gloves, teal cloth wrap on one forearm, brown leather belt. The long slim duelling blade with a gold cup guard is in HER right hand; it may be partly in view.
+
+Style rules:
+- "Anime style matching the character sheet and the shipped heroes' portraits: the same line weight, cel shading and finish."
+- "Waist up: from the top of the head (hair strand included) to the belt line. Nothing cut through the face, and no legs."
+- "Three-quarter or front facing, looking toward the viewer or slightly right."
+- "Teen-appropriate: clothing covers chest and midriff; no exposed cleavage, no exaggerated anatomy, no revealing cut-outs."
+The top of the hair must have clear margin above it. The figure is cut off only at the bottom edge (belt line); the blade and cape stay inside the left and right edges.
+
+Background: flat pure magenta (#FF00FF), one single colour, not white, no gradient. Portrait orientation, about 1:1.8 (narrow and tall). No text, no frame, no floor, no shadow.

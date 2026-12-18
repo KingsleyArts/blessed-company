@@ -1,0 +1,17 @@
+Use the built-in image generation tool (never drawing code, never a script) to make ONE image, and save it as parry_raw.png in the current directory.
+
+Attached images:
+1. sheet.png: the hero (a duellist with a long slim blade and a parrying dagger). Use only her colours; do NOT draw her or any person.
+2. basic_fighter_brace.png and 3. basic_rogue_stab.png: existing effect strips of this game. Match their flat, hard-edged, solid-colour style, weight and finish.
+
+Draw a VFX sprite strip for "Parry" (a hit on the duellist is deflected): ONE horizontal row of exactly 6 frames, evenly spaced in 6 equal cells, the effect centred on the same point of each cell.
+Frame 1: a short bright glint where two blades meet. Frame 2: the parrying dagger (gold wide crossguard, pale blade) angled across, a small star flash at the contact point. Frame 3: the biggest star flash with a teal deflecting arc sweeping around it. Frame 4: the arc opens wider, two or three solid wedge shards fly outward, the dagger gone. Frame 5: thinner arc pieces. Frame 6: a last small glint.
+The effect is compact, roughly square, about the same size in the cell as the existing strips, with clear magenta gaps between frames.
+
+Style rules:
+- "Full alpha clipping and hard edges: crisp outline, no blur, feathering, soft shadow or gradient."
+- "Solid colours only: every area one flat colour, at most 8 colours per strip including the outline, no dithering, no texture noise."
+- "No haze, smoke, dust, mist or sparks. No glow."
+- "Colours from the hero": white highlight #FFFFFF, ivory #E8DDC4, gold #C9A24A, teal #2A9A9A, a lighter teal, midnight blue #24365E, and one dark outline colour.
+- "The shape changes clearly from frame to frame."
+Background: flat pure magenta (#FF00FF) everywhere, including between frames. No text, no numbers, no frame borders, no grid lines, no floor, no character. Wide image, about 6:1.

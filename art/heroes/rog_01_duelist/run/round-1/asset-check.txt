@@ -1,0 +1,1 @@
+public/assets/fx/rog_01_duelist_parry.png: 660x100, partly transparent 0, opaque colours 8, magenta pixels 0 strip cells 110x100x6: fits

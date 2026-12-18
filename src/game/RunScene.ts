@@ -13,6 +13,9 @@ import { coachArea } from '../ui/hudLayout';
 import type { SlotCard } from '../ui/saves';
 import { classColor, hex } from './draw';
 import { heroLabel } from '../core/heroSheet';
+import { parseMeta } from '../core/metaSave';
+import { heroPath } from '../core/promotion';
+import { heroArtId } from './heroMotion';
 import type { FloorSizeDebug } from '../ui/debugMenu';
 import { parseReport, serializeReport, type ExpeditionReport } from '../core/expeditionReport';
 import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
@@ -91,7 +94,7 @@ export class RunScene extends Phaser.Scene {
     });
     this.overlay = new Overlay(document.getElementById('ui-root')!);
     this.coach = new CoachView(document.getElementById('ui-root')!, () => this.rm.tutorialRetry());
-    this.meterView = new MeterView(document.getElementById('ui-root')!, this.meter, heroLabel, () => this.hud.hideHeroInfo());
+    this.meterView = new MeterView(document.getElementById('ui-root')!, this.meter, heroLabel, () => this.hud.hideHeroInfo(), (h) => heroArtId(h, heroPath(this.rm.getMeta(), h)?.id ?? ''));
     this.heroTab = new HeroTabView(document.getElementById('ui-root')!, () => {
       this.hud.toggleHeroInfo();
       if (this.hud.heroInfoShown()) this.meterView.setOpen(false);   // one side panel at a time, settled at the click
@@ -188,10 +191,12 @@ export class RunScene extends Phaser.Scene {
       const [r, g, b] = classColor(c);
       return hex((Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255));
     };
+    const saved = parseMeta(this.store.metaText(slot) ?? '');   // that slot's own promotions, for its faces
+    const artOf = (c: string): string => heroArtId(c, saved.ok ? heroPath(saved.meta, c)?.id ?? '' : '');
     return {
       slot, name: info.name, location: info.location, when, playTime,
       picture: info.place === 'temple' ? `${import.meta.env.BASE_URL}assets/ui/temple_bg.webp` : '',
-      party: info.party.map((c) => ({ name: heroLabel(c), letter: heroLabel(c).charAt(0), color: colorOf(c), face: `${import.meta.env.BASE_URL}assets/heroes/${c.toLowerCase()}_face.webp` })),
+      party: info.party.map((c) => ({ name: heroLabel(c), letter: heroLabel(c).charAt(0), color: colorOf(c), face: `${import.meta.env.BASE_URL}assets/heroes/${artOf(c).toLowerCase()}_face.webp` })),
     };
   }
 

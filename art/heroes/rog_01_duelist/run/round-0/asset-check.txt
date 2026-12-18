@@ -1,0 +1,8 @@
+public/assets/heroes/rog_01_duelist_sprite_left.png: 106x72, partly transparent 0, opaque colours 2003, magenta pixels 0
+public/assets/heroes/rog_01_duelist_sprite_right.png: 108x72, partly transparent 0, opaque colours 2165, magenta pixels 0
+public/assets/heroes/rog_01_duelist_ko_left.png: 74x36, partly transparent 0, opaque colours 1425, magenta pixels 0
+public/assets/heroes/rog_01_duelist_ko_right.png: 74x36, partly transparent 0, opaque colours 1365, magenta pixels 0
+public/assets/heroes/rog_01_duelist_art.webp: 581x1024, partly transparent 21525, opaque colours 63753, magenta pixels 0
+public/assets/heroes/rog_01_duelist_face.webp: 256x256, partly transparent 0, opaque colours 18811, magenta pixels 0
+public/assets/fx/rog_01_duelist_parry.png: 624x100, partly transparent 0, opaque colours 8, magenta pixels 0 strip cells 104x100x6: fits
+public/assets/fx/rog_01_duelist_challenge.png: 720x120, partly transparent 0, opaque colours 8, magenta pixels 0 strip cells 120x120x6: fits

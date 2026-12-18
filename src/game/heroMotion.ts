@@ -119,5 +119,16 @@ export const spiritTextureKey = (greater: boolean): string => (greater ? 'spirit
 /** Which way the chibi art (heroes and the still enemies) faces as drawn. It faces right (director, Nov 20: with `true` the heroes attacked with their backs turned),
  *  so it is mirrored only when the hero looks left. */
 export const kSpriteFacesLeft = false;
+/** A roster hero's own look once promoted to a class. The art is asymmetrical: a left and a right picture, never flipped. `footLeft` and
+ *  `footRight` are where the middle of the feet sits across each standing picture (0 to 1), since the drawn blade pushes it off centre. */
+export interface PromotedLook { hero: string; path: string; art: string; footLeft: number; footRight: number }
+export const kPromotedLooks: readonly PromotedLook[] = [
+  { hero: 'rog_01', path: 'Duelist', art: 'rog_01_duelist', footLeft: 60.5 / 106, footRight: 43.5 / 103 },
+];
+export const promotedLook = (hero: string, path: string): PromotedLook | undefined => kPromotedLooks.find((l) => l.hero === hero && l.path === path);
+/** The name a hero's art files go by (`path` is the advanced class it was promoted to, '' before promotion). */
+export const heroArtId = (hero: string, path: string): string => promotedLook(hero, path)?.art ?? hero;
+/** One side of a promoted look: the suffix of its sprite and KO textures and files. */
+export const sideArt = (look: PromotedLook, faceRight: boolean): string => `${look.art}_${faceRight ? 'right' : 'left'}`;
 /** A hero's portrait (256 px face from their character sheet), shown in the in-run HUD. */
 export const heroFaceKey = (cls: string): string => `hero_face_${cls}`;
