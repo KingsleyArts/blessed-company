@@ -97,6 +97,7 @@ const kTune: TuneDef[] = [
   { id: 'hazeAlpha', name: 'Room haze darkness at edge', step: 0.05, min: 0, max: 1, tab: 3 },
   { id: 'pauseDim', name: 'Pause screen darkening', step: 0.05, min: 0, max: 1, tab: 3 },
   { id: 'teleportDelay', name: 'Teleport delay (s the crystal charges after Ascend)', step: 0.1, min: 0, max: 5, tab: 3 },
+  { id: 'roomWagers', name: 'Room wagers (1 on, 0 off)', step: 1, min: 0, max: 1, tab: 3 },
   // Size of each sprite effect (director Nov 29), x the shipped size.
   { id: 'vfx:chorus', name: 'Healing Chorus size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
   { id: 'vfx:bloom', name: 'Arcane Bloom size x', step: 0.05, min: 0.3, max: 3, tab: 3 },
@@ -1535,6 +1536,23 @@ export class Hud {
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });
+    this.drawWager(S, r, r.bottom() + (hint !== '' ? 34 : 4) * S);
+  }
+
+  /** The room's wager under the placement banner: what it asks, what it pays, and a button to take it or put it back. */
+  private drawWager(S: number, banner: Rect, y: number): void {
+    const offer = this.rm.wagerOffer();
+    if (!offer) { for (const k of ['wg.t', 'wg.go']) this.hideText(k); return; }
+    const { wager, taken } = offer;
+    const r = new Rect(banner.x, y, banner.w, 36 * S);
+    plate(this.g, r, S, kHud.panel, { edge: taken ? kHud.goldLit : kHud.gold, sheen: 0.04 });
+    this.hit(r, 2, () => undefined);
+    const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 4 * S, bw, r.h - 8 * S);
+    this.texts.fit('wg.t', `${taken ? 'Wager taken' : 'Wager'}: ${wager.name}. ${wager.text}. Pays ${wager.gold} gold.`,
+      new Rect(r.x + 12 * S, r.y, r.w - bw - 28 * S, r.h), kBaseFontPx * 1.2 * S, taken ? lin(1, 0.92, 0.6) : kTextLight);
+    this.frame(b, taken ? lin(0.45, 0.3, 0.1) : lin(0.18, 0.3, 0.45), 1, b.contains(this.mouse.x, this.mouse.y), false);
+    this.texts.centered('wg.go', taken ? 'Drop wager' : 'Take wager', b, kBaseFontPx * 1.2 * S, kTextLight);
+    this.hit(b, 3, () => this.rm.toggleWager());
   }
 
   private hexAt(x: number, y: number): Hex | undefined {
@@ -1623,6 +1641,7 @@ export class Hud {
     kTune.forEach((d, i) => { if (d.id.startsWith('size:')) spriteSizes.unit[d.id.slice(5)] = this.tuneValue[i]; });
     // This runs every frame, so the room (an expensive repaint) is redrawn only when the haze really changed.
     this.rm.teleportDelay = this.tuneValue[tuneRow('teleportDelay')];
+    this.rm.setWagerMode(this.tuneValue[tuneRow('roomWagers')] >= 0.5);
     const hazeDepth = this.tuneValue[tuneRow('hazeDepth')], hazeAlpha = this.tuneValue[tuneRow('hazeAlpha')];
     if (hazeDepth !== roomHaze.depth || hazeAlpha !== roomHaze.alpha) {
       roomHaze.depth = hazeDepth;
@@ -1705,6 +1724,7 @@ export class Hud {
         case 'hazeAlpha': return kHazeDefault.alpha;
         case 'pauseDim': return 0.6;
         case 'teleportDelay': return 1.5;
+        case 'roomWagers': return 1;
         case 'executeReach': return kDefaultAbilityHexReach.Execute;   // CombatSim abilityHexReach
         case 'flankPull': return kShippedFlankPull;
       }

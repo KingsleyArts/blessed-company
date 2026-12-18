@@ -9,6 +9,7 @@
 //   * the saved meta through a MetaStore (the browser keeps it in localStorage); the Temple and the party picker between runs
 import { hexCenter, hexDistance, kHexSize, nearestFreeHex, partyZone, roomHexes, worldToHex, hexKey, sameHex, type Hex } from './hexGrid';
 import { Terrain, kPlacement, rollTerrain } from './placement';
+import { type Wager, rollWager } from './wagers';
 import { installShippedCastTimes } from './castTimes';
 import type { CombatData } from './combatData';
 import type { ClassDataRow } from './dataTypes';
@@ -325,6 +326,10 @@ export class RunManager {
   private placementOn = false;
   private placing = false;
   private zone: Hex[] = [];
+  /** Room wagers (trial, Dec 18): the live game turns them on; the offer of the fight being placed, and whether it was taken. */
+  private wagersOn = false;
+  private wager: Wager | undefined;
+  private wagerTaken = false;
   private grid: Hex[] = [];
   /** The formation the player last started a fight with, per side the party entered from (0 North, 1 East, 2 South, 3 West): hero to hex. */
   private formations = new Map<number, Map<string, Hex>>();
@@ -909,6 +914,13 @@ export class RunManager {
 
   // ------------------------------------------------------------------------------------------ hex placement (director Dec 8)
   setPlacementMode(on: boolean): void { this.placementOn = on; }
+  setWagerMode(on: boolean): void { this.wagersOn = on; }
+  /** The wager on offer at this placement pause (none in Training or boss rooms). */
+  wagerOffer(): { wager: Wager; taken: boolean } | undefined {
+    return this.placing && this.wagersOn && this.wager ? { wager: this.wager, taken: this.wagerTaken } : undefined;
+  }
+  /** Takes the offered wager, or puts it back. */
+  toggleWager(): void { if (this.wagerOffer()) this.wagerTaken = !this.wagerTaken; }
   /** Every hex of the room (drawn faintly while placing). */
   placementGrid(): readonly Hex[] { return this.grid; }
   /** The hexes the party may stand on while placing. */
@@ -1000,6 +1012,8 @@ export class RunManager {
     const terrain = rollTerrain(spec.seed, this.zone, this.grid, this.entryDoor, cfg.arenaW, cfg.arenaH,
       !this.flow.isTutorial() && spec.room !== RoomType.Boss && this.flow.fightPending());
     sim.setTerrain(terrain);
+    this.wagerTaken = false;
+    this.wager = this.flow.isTutorial() || spec.room === RoomType.Boss ? undefined : rollWager(spec.seed, this.flow.getPotions() > 0);
     const taken = new Set<string>([...terrain].filter(([, t]) => t === Terrain.Embers).map(([k]) => k));
     for (const u of sim.getUnits()) {
       if (!u.enemy || u.removed || !u.alive) continue;
@@ -1059,6 +1073,7 @@ export class RunManager {
       kept.set(h.name, h.hex);
     }
     this.formations.set(side, kept);
+    if (!this.wagersOn || !this.wagerTaken) this.wager = undefined;   // from here on `wager` is the one in force
     this.placing = false;
     this.beginFight();
     this.afterFightBegan();
@@ -1071,6 +1086,10 @@ export class RunManager {
     sim.potions = this.flow.getPotions();
     sim.potionBelow = this.flow.config().potionBelow;
     sim.potionHeal = this.flow.config().potionHeal;
+    const w = this.wager;
+    if (w?.id === 'hardened') sim.raiseEnemyHealth(1 + w.amount);
+    else if (w?.id === 'reinforced') sim.scheduleWave(w.amount, ['Grunt'], this.flow.pendingFightSpec().floor);
+    else if (w?.id === 'dry_belt') sim.potionBelow = 0;   // the belt is kept, nothing in it fires
     sim.startFight();
     this.trackStats(sim);
     this.pushBuffsToSim();
@@ -1447,7 +1466,7 @@ export class RunManager {
     return true;
   }
 
-  private stopTimers(): void { this.placing = false; this.stepTimer = undefined; this.chest = undefined; this.teleporting = undefined; }
+  private stopTimers(): void { this.placing = false; this.wager = undefined; this.stepTimer = undefined; this.chest = undefined; this.teleporting = undefined; }
 
   private canMoveManually(): boolean {
     if (!this.flow.active() || this.transitioning || this.flow.fightPending() || this.chest || this.teleporting) return false;
@@ -1782,9 +1801,18 @@ export class RunManager {
     }
     if (won) sim.cardRoomWon();
     this.flow.setPotions(sim.potions);
+    const wager = this.wager;
+    this.wager = undefined;
+    const wagerWon = won && wager !== undefined && (wager.id !== 'clock' || sim.getTime() <= wager.amount);
+    if (wagerWon) this.flow.payWager(wager.gold);
     this.tickBuffRooms();
     this.flow.onFightFinished(result, cause, killer);
     this.syncMeta();
+    if (won && wager) {
+      const line = wagerWon ? `Wager won: ${wager.name}, +${wager.gold} gold` : `Wager missed: ${wager.name}`;
+      this.lastGearDropText = this.lastGearDropTime === this.clock && this.lastGearDropText ? `${line}. ${this.lastGearDropText}` : line;
+      this.lastGearDropTime = this.clock;
+    }
     this.notify(RunChange.FightFinished);
     this.notify(RunChange.EssenceChanged);
     this.notify(RunChange.MapChanged);

@@ -847,6 +847,11 @@ export class RunFlow {
     return r;
   }
 
+  /** A won room wager's gold; paid before the room's own reward so the same save holds both. */
+  payWager(gold: number): void {
+    if (this.run.active) this.pay(gold);
+  }
+
   onEnemyKilled(): void {
     if (!this.run.active) return;
     ++this.floorKills;

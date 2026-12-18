@@ -700,6 +700,8 @@ export class CombatSim {
   private gauge: MiracleGauge;
   private units: Unit[] = [];
   private waves: WaveSpec[] = [];
+  /** Enemy health multiplier from an accepted room wager; this fight only. */
+  private wagerHealth = 1;
   private warnedEffects: string[] = [];
   private projectiles: Projectile[] = [];
   /** The AbilityData id of the ability whose damage is being dealt right now ('' outside one); carried on DamageDealt for the run report. */
@@ -879,6 +881,7 @@ export class CombatSim {
     }
     u.smiteThreshold = this.cfg.smiteThreshold;
     u.healFloorMult = scale;
+    if (this.wagerHealth !== 1) u.stats.addModifier(StatId.Health, ModKind.Multiplier, this.wagerHealth, ModSource.FloorScaling);
     for (const fx of this.data.effects) {
       if (fx.Type === 'Heal' && row.AutoActionId !== '' && fx.AbilityId === row.AutoActionId && fx.Value >= 0) {
         u.autoHealScale = fx.Value;
@@ -917,6 +920,16 @@ export class CombatSim {
     u.hp = this.maxHp(u);
     this.logSpawn(u);
     return u.id;
+  }
+
+  /** Room wager: every enemy of this fight, those already out and those still to come, has `mult` times the health. */
+  raiseEnemyHealth(mult: number): void {
+    this.wagerHealth = mult;
+    for (const u of this.units) {
+      if (!u.enemy || !u.alive || u.removed) continue;
+      u.stats.addModifier(StatId.Health, ModKind.Multiplier, mult, ModSource.FloorScaling);
+      u.hp = this.maxHp(u);
+    }
   }
 
   /** A staggered wave: enemies appear at atSeconds into the fight. */
@@ -1150,6 +1163,7 @@ export class CombatSim {
       this.carriedSpirits.push(s);
     }
     this.waves = [];
+    this.wagerHealth = 1;
     this.enemySpawnCount = 0;
     this.spawnPattern = SpawnPattern.Scattered;
     this.terrain = new Map();
