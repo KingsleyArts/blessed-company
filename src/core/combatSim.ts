@@ -30,6 +30,13 @@ export const kEnemyFloorGrowth = ((): number => {
   return Number.isFinite(v) && v > 0 ? v : 1.17;   // fallback = the shipped value
 })();
 
+/** data/EnemyScalingData.csv DamageGrowth (optional): enemy Damage growth per floor when it differs from FloorGrowth (pacing trial); -1 = same as FloorGrowth. */
+export const kEnemyDamageGrowth = ((): number => {
+  const r = (EnemyScalingData as readonly Record<string, unknown>[]).find((x) => String(x.Key) === 'DamageGrowth');
+  const v = r === undefined ? NaN : Number(r.Value);
+  return Number.isFinite(v) && v > 0 ? v : -1.0;
+})();
+
 /** DESIGN-DECISIONS 3: the Priest's heal is 8 per cast; also the unit of Group Heal and the Shaman heal. DRAFT, no CSV home yet. */
 /** How long a tapped active waits for the hero to finish its current swing or cast. */
 export const kHealBase = 8.0;
@@ -259,7 +266,7 @@ export function defaultCombatConfig(): CombatConfig {
     vowHeavyBlows: 1.0,
     floorScaling: kEnemyFloorGrowth,
     floorHealthScaling: -1.0,
-    floorDamageScaling: -1.0,
+    floorDamageScaling: kEnemyDamageGrowth,
     arenaW: 2400.0,
     arenaH: 1400.0,
     separation: 100.0,
