@@ -1,0 +1,23 @@
+Use the built-in image generation tool. Never use drawing code. Make ONE image and save it as idle_raw.png in the current directory.
+
+Attached images:
+1. sheet.png: the approved character reference sheet of this hero (Nadira the Duelist, an adult woman). Match it exactly: face, hair, skin, outfit, weapons, colours. Its front view in the turnaround is authoritative; where a small detail crop disagrees with the large view or the turnaround, follow the large view and the turnaround.
+2-4. warrior_sprite_x8.png, mage_sprite_x8.png, priest_sprite_x8.png: shipped game sprites, for pixel-art STYLE only (proportions, shading, outline, pixel size). Do not copy their characters, clothes or colours. Where words and these references disagree about style, the references win.
+
+Draw ONE chibi pixel-art figure of her, the idle sprite, filling most of the picture on a flat pure magenta (#FF00FF) background. No floor, no shadow, no text, no frame, no UI, no other figure or object.
+
+Pose: a relaxed fencing guard, standing, seen from the front to three-quarters, turned slightly to the right, both feet on one baseline. Both blades clearly visible and separate from the body against the background: the long slim duelling blade with a gold cup guard in her right hand (held low and angled outward), and the shorter parrying dagger with a wide gold crossguard in her other hand. Calm, sly, confident face.
+
+Outfit (as on the sheet): white short messy layered hair with the thin braid across the top and one upright strand, no hat; dark brown skin; amber eyes; teal diamond drop earrings; midnight-blue duelling coat with split tails, teal lining, narrow gold trim, high closed collar over an ivory stock, chest and midriff fully covered; short teal-lined half-cape on one shoulder with a gold clasp and small ivory plume (same shoulder as in the front view); teal cloth wrap on one forearm; dark leather gloves; brown belt with brass buckle and drawstring pouch; short black shorts under the coat; black thigh-high stockings with brown leather thigh straps and brass buckles; brown knee boots with buckled straps.
+Colours: hair #EEEAF0, eyes #D8A040, skin #5A3828, coat #24365E, teal #2A9A9A, ivory #E8DDC4, gold #C9A24A, leather #4A3226. No magenta or pink-purple on the figure.
+
+Style rules:
+L1 Detailed pixel art with several shades per material. Not flat vector, not a smooth painting, not a very low-colour 8-bit style.
+L2 Chibi proportions: the head with hair is about 40-50% of the height; short body and limbs, small feet and hands.
+L3 A dark outline, tinted toward the neighbouring colour, separates the figure from a dark cave floor.
+L4 Soft light from above; darker undersides. Muted, warm colours with one or two accent colours. No neon.
+L5 Standing pose seen from the front or three-quarters, turned slightly to the right, feet on one baseline.
+L6 No baked ground shadow or glow.
+L7 Readable at game size: the weapon and the hair make a distinct silhouette.
+F2 Hard pixel edges: no blur or smooth gradient edge. The figure will be reduced to about 72 px tall, so use large clean pixel blocks and keep the blades at least one block thick.
+W5 Nothing modern, no brands, teen-appropriate.

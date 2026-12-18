@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { artKeys, kThemes } from '../ui/roomTheme';
-import { enemyKoTextureKey, enemyTextureKey, heroFaceKey, heroKoTextureKey, heroTextureKey, kEnemyKoNames, kEnemySpriteNames, kHeroKoClasses, kHeroSpriteClasses, kSpiritTextures, spiritTextureKey } from './heroMotion';
+import { enemyKoTextureKey, enemyTextureKey, heroFaceKey, heroKoTextureKey, heroTextureKey, kEnemyKoNames, kEnemySpriteNames, kHeroKoClasses, kHeroSpriteClasses, kPromotedLooks, kSpiritTextures, sideArt, spiritTextureKey } from './heroMotion';
 import { goblinFrames } from './unitView';
-import { kExecuteStrips, kShieldStrips, kSearingStrips, kArcaneStrips, kLeapStrips, kBasicClassFx, kBasicProjectiles } from './executeFxAssets';
+import { kExecuteStrips, kShieldStrips, kSearingStrips, kArcaneStrips, kLeapStrips, kBasicClassFx, kBasicProjectiles, kDuelistStrips } from './executeFxAssets';
 
 /** Loads what exists of the optional art and music (public/assets/vendor, copied by `npm run assets`), then starts the run scene.
  *  Missing files are skipped: the goblin falls back to a cube and the game plays silent. */
@@ -26,6 +26,14 @@ export class BootScene extends Phaser.Scene {
       this.load.image(heroTextureKey(cls), `${import.meta.env.BASE_URL}assets/heroes/${cls.toLowerCase()}_sprite.png`);
     }
     for (const cls of kHeroKoClasses) this.load.image(heroKoTextureKey(cls), `${import.meta.env.BASE_URL}assets/heroes/${cls.toLowerCase()}_ko.png`);
+    for (const look of kPromotedLooks) {   // a promoted hero's own art: sprite and KO for each side, and a face
+      for (const art of [sideArt(look, false), sideArt(look, true)]) {
+        const side = art.slice(look.art.length);   // _left / _right
+        this.load.image(heroTextureKey(art), `${import.meta.env.BASE_URL}assets/heroes/${look.art}_sprite${side}.png`);
+        this.load.image(heroKoTextureKey(art), `${import.meta.env.BASE_URL}assets/heroes/${look.art}_ko${side}.png`);
+      }
+      this.load.image(heroFaceKey(look.art), `${import.meta.env.BASE_URL}assets/heroes/${look.art}_face.webp`);
+    }
     for (const k of kSpiritTextures) this.load.image(spiritTextureKey(k === 'greater'), `${import.meta.env.BASE_URL}assets/heroes/spirit_${k}.png`);
     for (const cls of kHeroSpriteClasses) {   // every hero with a sprite has a face (the roster characters included)
       this.load.image(heroFaceKey(cls), `${import.meta.env.BASE_URL}assets/heroes/${cls.toLowerCase()}_face.webp`);
@@ -57,7 +65,7 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     // Pixel sprites stay crisp when scaled up.
-    for (const key of [...kHeroSpriteClasses.map(heroTextureKey), ...kHeroKoClasses.map(heroKoTextureKey), ...kSpiritTextures.map((k) => spiritTextureKey(k === 'greater')), ...kEnemySpriteNames.map(enemyTextureKey), ...kEnemyKoNames.map(enemyKoTextureKey)]) {
+    for (const key of [...kHeroSpriteClasses.map(heroTextureKey), ...kHeroKoClasses.map(heroKoTextureKey), ...kSpiritTextures.map((k) => spiritTextureKey(k === 'greater')), ...kEnemySpriteNames.map(enemyTextureKey), ...kEnemyKoNames.map(enemyKoTextureKey), ...kPromotedLooks.flatMap((l) => [sideArt(l, false), sideArt(l, true)].flatMap((a) => [heroTextureKey(a), heroKoTextureKey(a)])), ...kDuelistStrips.map((e) => e.key)]) {
       if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
     for (const k of ['chest_closed', 'chest_open', 'chest_silver_closed', 'chest_silver_open', 'chest_copper_closed', 'chest_copper_open', 'npc_goblin_shop', 'npc_anvil', 'npc_crystal_idle', 'npc_crystal_ready', 'npc_crystal_charge', 'fx_group_heal', 'fx_arcane_bloom', ...kExecuteStrips.map((e) => e.key), ...kShieldStrips.map((e) => e.key), ...kSearingStrips.map((e) => e.key), ...kArcaneStrips.map((e) => e.key), ...kLeapStrips.map((e) => e.key)]) if (this.textures.exists(k)) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.NEAREST);

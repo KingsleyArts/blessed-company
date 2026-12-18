@@ -1,0 +1,17 @@
+Use the built-in image generation tool (never drawing code, never a script) to make ONE image, and save it as challenge_raw.png in the current directory.
+
+Attached images:
+1. sheet.png: the hero (a duellist). Use only her colours; do NOT draw her or any person.
+2. basic_rogue_stab.png and 3. leap_impact.png: existing effect strips of this game. Match their flat, hard-edged, solid-colour style, weight and finish.
+
+Draw a VFX sprite strip for "Challenge" (the duellist strikes one enemy and marks it as their duel opponent). The effect plays on top of the enemy. ONE horizontal row of exactly 6 frames, evenly spaced in 6 equal cells, the effect centred on the same point of each cell.
+Frame 1: a thin sharp thrust line streaking in from the upper left toward the centre. Frame 2: the thrust lands: a long narrow blade-shaped streak through the centre with a star flash. Frame 3: the flash bursts, and a gold ring starts to form around the centre. Frame 4: the duel mark complete: two crossed slim rapiers with gold cup guards inside a gold ring with teal accents. Frame 5: the same duel mark, a little larger, with a bright white glint. Frame 6: the mark breaking into a few solid pieces of the ring.
+The effect is compact, roughly square, with clear magenta gaps between frames. Do not show shields, chains, damage numbers or anything else.
+
+Style rules:
+- "Full alpha clipping and hard edges: crisp outline, no blur, feathering, soft shadow or gradient."
+- "Solid colours only: every area one flat colour, at most 8 colours per strip including the outline, no dithering, no texture noise."
+- "No haze, smoke, dust, mist or sparks. No glow."
+- "Colours from the hero": white highlight #FFFFFF, ivory #E8DDC4, gold #C9A24A, teal #2A9A9A, a lighter teal, midnight blue #24365E, and one dark outline colour.
+- "The shape changes clearly from frame to frame."
+Background: flat pure magenta (#FF00FF) everywhere, including between frames. No text, no numbers, no frame borders, no grid lines, no floor, no character. Wide image, about 6:1.

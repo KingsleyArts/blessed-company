@@ -1,0 +1,19 @@
+Use the built-in image generation tool. Never use drawing code. Make ONE image and save it as ko_raw.png in the current directory.
+
+Attached images:
+1. sheet.png: the approved character reference sheet of this hero (Nadira the Duelist, an adult woman). Match it exactly; the turnaround front view is authoritative.
+2-4. warrior_ko_x8.png, mage_ko_x8.png, priest_ko_x8.png: shipped game KO poses, for pixel-art STYLE and lying pose only. Do not copy their characters, clothes or colours. Where words and these references disagree about style, the references win.
+5. idle_raw.png: her idle sprite. The KO figure is the same pixel-art character, with the same proportions, pixel size, colours and gear.
+
+Draw ONE chibi pixel-art figure of her knocked out, lying down sideways across the picture, filling most of the picture width on a flat pure magenta (#FF00FF) background. No floor, no shadow, no text, no frame, no UI, no other figure.
+
+W4 KO pose: lying down, same colours and gear. Eyes closed. No blood or wounds. Calm, like the reference KO sprites. Her long duelling blade and parrying dagger lie with her, close to her body or hand, both visible. Outfit unchanged: midnight-blue coat with teal lining and gold trim, high collar, half-cape with gold clasp and ivory plume, teal forearm wrap, gloves, belt and pouch, black shorts, black thigh-high stockings with brown thigh straps, brown knee boots. White short hair with braid and upright strand.
+
+Style rules:
+L1 Detailed pixel art with several shades per material.
+L2 Chibi proportions: large head, short body and limbs, small feet and hands.
+L3 A dark outline, tinted toward the neighbouring colour.
+L4 Soft light from above; darker undersides. Muted, warm colours with one or two accent colours. No neon.
+L6 No baked ground shadow or glow.
+F2 Hard pixel edges: no blur or smooth gradient edge. The figure will be reduced to about 74 px wide, so use large clean pixel blocks.
+W5 Nothing modern, teen-appropriate. No magenta or pink-purple on the figure.

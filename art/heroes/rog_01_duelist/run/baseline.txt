@@ -1,0 +1,12 @@
+37669a336a3399ce31600d793ecaf87462a509a0
+ M .claude/agents/bc-hero-art.md
+ M .claude/agents/bc-hero-code.md
+ M .claude/agents/bc-hero-design.md
+ M .claude/agents/bc-hero-evaluator.md
+ M .claude/agents/bc-hero-loop.md
+ M .claude/agents/bc-hero-refiner.md
+?? art/heroes/duelist/
+?? art/heroes/rog_01_duelist/
+?? docs/gdd_index.md
+?? reports/plans/build-tags.csv
+?? reports/plans/build-tags.md

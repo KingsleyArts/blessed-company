@@ -1,0 +1,9 @@
+Use the built-in image generation tool to edit. Do not use drawing code or edit pixels with a script. Make ONE image and save it as sheet_raw.png in the current directory.
+
+Picture 1 is the current Duelist reference sheet of Nadira, an original adult woman character in her early twenties. Picture 2 is her approved Rogue reference sheet. Reproduce picture 1 with the same layout, same person, same face, hair, coat, half-cape, plume clasp, belt, pouch, weapons, expressions, detail crops and swatches, plain white background, no text.
+
+Change only this:
+1. Replace the dark trousers with her legwear from picture 2: short black shorts worn under the coat, black thigh-high stockings, and brown leather thigh straps with brass buckles. Keep the brown knee boots from picture 1. Show this in the large view and all three turnaround views.
+2. In the side view of the turnaround, show BOTH weapons: the long slim duelling blade with gold cup guard in her right hand and the short parrying dagger in her left hand.
+
+The coat stays closed to the high collar; chest and midriff stay completely covered. Keep the pose natural and practical, suitable for a teen-rated game.

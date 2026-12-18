@@ -10,6 +10,7 @@ import type { RecruitCard, RecruitView, TempleItem, TempleSnapshot } from '../co
 import type { ExpeditionReport } from '../core/expeditionReport';
 import { kReportCss, reportDamageBody } from './reportView';
 import { formatCount } from '../core/uiText';
+import { heroArtId, promotedLook } from '../game/heroMotion';
 import { buildDebugMenu, type FloorSizeDebug } from './debugMenu';
 
 export type TempleTab = 'equipment' | 'heroes' | 'recruit' | 'sanctum' | 'vows' | 'report' | 'settings';
@@ -272,7 +273,8 @@ const kCss = `
 .pt-slot .plus { position: absolute; left: 0; right: 0; top: 18%; text-align: center; color: var(--gold-dim); font-size: 1.6em; }
 .pt-btn { font-size: 0.95em; padding: 0.35em 0.9em; cursor: pointer; color: #f3ecdf; background: rgba(60, 36, 84, 0.95); border: 1px solid var(--gold);
   border-radius: 3px; white-space: nowrap; }
-.pt-btns { display: flex; flex-direction: column; gap: 0.3em; flex: none; }
+/* Above the slots: a long weapon drawn out of a sprite passes behind the buttons, not over their labels. */
+.pt-btns { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.3em; flex: none; }
 .tp-party .tp-go { margin-left: auto; font-size: clamp(14px, 3.4vh, 32px); flex: none; }
 .tp-go:disabled { filter: grayscale(0.85) brightness(0.7); cursor: default; }
 .pt-slot.locked { cursor: default; opacity: 0.8; }
@@ -654,7 +656,7 @@ function recruitTile(c: RecruitCard, v: TempleView, a: TempleActions, inOffer: b
   const r = v.recruit!;
   const card = el('div', `rc-card ${c.state}${inOffer ? ' offer' : ''}`);
   const face = el('span', 'rc-face');
-  face.style.background = `url("${heroArt(c.id, 'face')}") center / cover no-repeat, #3a2a4a`;
+  face.style.background = `url("${heroArt(heroArtId(c.id, v.heroes.find((h) => h.className === c.id)?.promotion.chosen ?? ''), 'face')}") center / cover no-repeat, #3a2a4a`;
   face.setAttribute('aria-hidden', 'true');
   const words = el('div', 'rc-words');
   words.append(el('b', '', c.name), el('span', 'rc-cls', c.classLabel), el('div', 'rc-pas', `${c.passiveName}: ${c.passiveText}`));
@@ -739,9 +741,9 @@ function xpBar(h: { xp: { have: number; need: number; capped: boolean } }): HTML
   return bar;
 }
 
-function token(h: { className: string; label: string }): HTMLElement {
+function token(h: { className: string; label: string; promotion: { chosen: string } }): HTMLElement {
   const t = el('span', 'hr-tok');
-  t.style.background = `url("${heroArt(h.className, 'face')}") center / cover no-repeat, ${kHeroTint[h.className] ?? '#777'}`;
+  t.style.background = `url("${heroArt(heroArtId(h.className, h.promotion.chosen), 'face')}") center / cover no-repeat, ${kHeroTint[h.className] ?? '#777'}`;
   t.setAttribute('aria-hidden', 'true');
   return t;
 }
@@ -758,7 +760,7 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
 
   const art = el('div', 'hr-art');
   const fig = el('img', 'fig');
-  fig.src = heroArt(h.className, 'art');
+  fig.src = heroArt(heroArtId(h.className, h.promotion.chosen), 'art');
   fig.alt = h.label;
   fig.draggable = false;
   art.append(fig);
@@ -862,7 +864,12 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
     s.appendChild(el('span', 'ring'));
     if (h) {
       const spr = el('img', 'spr');
+      const look = promotedLook(h.className, h.promotion.chosen);
       spr.src = heroSprite(h.className);
+      if (look) {   // the right-facing picture, centred on the feet rather than the picture's middle (the blade is drawn out)
+        spr.src = `${import.meta.env.BASE_URL}assets/heroes/${look.art}_sprite_right.png`;
+        spr.style.transform = `translateX(-${(look.footRight * 100).toFixed(1)}%)`;
+      }
       spr.alt = '';
       spr.draggable = false;
       spr.style.height = `${((kSpriteH[h.className] ?? 72) / 72) * 100}%`;

@@ -79,7 +79,7 @@ export class MeterView {
 
   /** `onOpen` runs when the player opens the meter (RunScene closes the hero panel then: one side panel at a time). */
   constructor(private readonly root: HTMLElement, private readonly meter: CombatMeter, private readonly nameOf: (hero: string) => string,
-    private readonly onOpen: () => void = () => undefined) {
+    private readonly onOpen: () => void = () => undefined, private readonly artOf: (hero: string) => string = (hero) => hero) {
     const s = document.createElement('style');
     s.textContent = kCss;
     document.head.appendChild(s);
@@ -113,7 +113,7 @@ export class MeterView {
       const el = this.slots[i];
       if (!el) return;
       const v = r[this.stat];
-      const src = `${import.meta.env.BASE_URL}assets/heroes/${r.hero.toLowerCase()}_face.webp`;
+      const src = `${import.meta.env.BASE_URL}assets/heroes/${this.artOf(r.hero).toLowerCase()}_face.webp`;
       if (el.face.getAttribute('src') !== src) { el.face.setAttribute('src', src); el.face.alt = el.face.title = this.nameOf(r.hero); }
       el.face.classList.toggle('top', i === 0 && v > 0);
       el.fill.style.width = `${top > 0 ? (100 * v) / top : 0}%`;

@@ -1,0 +1,9 @@
+Use the built-in image generation tool. Never use drawing code. Make ONE image and save it as ko_right_raw.png in the current directory.
+
+Attached image: ko_right_raw_v1.png, the current knocked-out sprite of this character (lying down, head toward the right). Edit this image and keep its pose, composition, proportions, face, weapons, outfit and pixel-art style exactly.
+
+Change the pouch only: the brown drawstring pouch is on her LEFT hip, which in this pose is the lower side, underneath her body. It must not show at the front of the hip. Remove it from the front of the hip and show at most a small sliver of it peeking out from under her body; fill the uncovered area with the belt, coat, shorts and leg that belong there.
+
+Also her hair must be neutral white: cool white (#EEF0F4) with cool light-grey shading (#C4C8D0, #8A8F9C), no pink, lilac or rose.
+
+Nothing else changes. Flat pure magenta (#FF00FF) background. No floor, shadow, text or frame. Eyes closed, no blood. Hard pixel edges.

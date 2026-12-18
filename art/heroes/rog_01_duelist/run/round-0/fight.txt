@@ -1,0 +1,193 @@
+
+> blessed-company@0.0.0 fight
+> npm run data && tsx scripts/fight.ts --seed 7 --party Duelist,Warrior,Priest,Mage --enemies Grunt,Grunt,Brute --floor 2
+
+
+> blessed-company@0.0.0 data
+> tsx scripts/csv-to-ts.ts
+
+csv-to-ts: 20 tables -> src\data\generated
+[  0.00s t00000] Duelist#0 spawns: HP 160.0 Damage 13.0 at (-800, -375)
+[  0.00s t00000] Warrior#1 spawns: HP 300.0 Damage 9.0 at (-800, -125)
+[  0.00s t00000] Priest#2 spawns: HP 150.0 Damage 4.4 at (-800, 125)
+[  0.00s t00000] Mage#3 spawns: HP 130.0 Damage 16.0 at (-800, 375)
+[  0.00s t00000] Grunt#4 spawns: HP 128.7 Damage 9.4 at (800, -500)
+[  0.00s t00000] Grunt#5 spawns: HP 128.7 Damage 9.4 at (800, -250)
+[  0.00s t00000] Brute#6 spawns: HP 374.4 Damage 7.0 at (800, 0)
+[  0.00s t00000] Fight 1 begins
+[  0.00s t00000] FightStarted #1
+[  1.63s t00049] Mage#3 attacks Brute#6
+[  1.63s t00049] Mage#3 hits Brute#6 for 14.4
+[  2.23s t00067] Duelist#0 attacks Grunt#4
+[  2.23s t00067] Duelist#0 hits Grunt#4 for 13.0
+[  2.23s t00067] Grunt#4 attacks Duelist#0
+[  2.23s t00067] Grunt#4 hits Duelist#0 for 4.2
+[  2.27s t00068] Grunt#5 attacks Duelist#0
+[  2.27s t00068] Grunt#5 hits Duelist#0 for 8.4
+[  2.63s t00079] Warrior#1 attacks Grunt#5
+[  2.63s t00079] Warrior#1 hits Grunt#5 for 9.0
+[  3.00s t00090] Duelist#0 attacks Grunt#4
+[  3.00s t00090] Duelist#0 hits Grunt#4 for 13.0
+[  3.03s t00091] Mage#3 attacks Brute#6
+[  3.03s t00091] Mage#3 hits Brute#6 for 14.4
+[  3.20s t00096] Grunt#4 attacks Duelist#0
+[  3.20s t00096] Grunt#4 hits Duelist#0 for 8.4
+[  3.23s t00097] Grunt#5 attacks Duelist#0
+[  3.23s t00097] Grunt#5 hits Duelist#0 for 8.4
+[  3.27s t00098] Brute#6 attacks Warrior#1
+[  3.27s t00098] Brute#6 hits Warrior#1 for 4.2
+[  3.37s t00101] Priest#2 attacks Brute#6
+[  3.37s t00101] Priest#2 hits Brute#6 for 4.0
+[  3.60s t00108] Warrior#1 attacks Brute#6
+[  3.60s t00108] Warrior#1 hits Brute#6 for 8.1
+[  3.77s t00113] Duelist#0 attacks Grunt#4
+[  3.77s t00113] Duelist#0 hits Grunt#4 for 13.0
+[  4.20s t00126] Grunt#4 attacks Duelist#0
+[  4.20s t00126] Grunt#4 hits Duelist#0 for 8.4
+[  4.23s t00127] Grunt#5 attacks Duelist#0
+[  4.23s t00127] Grunt#5 hits Duelist#0 for 8.4
+[  4.47s t00134] Mage#3 attacks Brute#6
+[  4.47s t00134] Mage#3 hits Brute#6 for 14.4
+[  4.53s t00136] Duelist#0 attacks Grunt#4
+[  4.53s t00136] Duelist#0 hits Grunt#4 for 13.0
+[  4.60s t00138] Warrior#1 attacks Brute#6
+[  4.60s t00138] Warrior#1 hits Brute#6 for 8.1
+[  4.60s t00138] Priest#2 attacks Brute#6
+[  4.60s t00138] Priest#2 hits Brute#6 for 4.0
+[  4.90s t00147] Brute#6 attacks Warrior#1
+[  4.90s t00147] Brute#6 hits Warrior#1 for 4.2
+[  5.20s t00156] Grunt#4 attacks Duelist#0
+[  5.20s t00156] Grunt#4 hits Duelist#0 for 8.4
+[  5.23s t00157] Grunt#5 attacks Duelist#0
+[  5.23s t00157] Grunt#5 hits Duelist#0 for 8.4
+[  5.30s t00159] Duelist#0 attacks Grunt#4
+[  5.30s t00159] Duelist#0 hits Grunt#4 for 13.0
+[  5.60s t00168] Warrior#1 attacks Brute#6
+[  5.60s t00168] Warrior#1 hits Brute#6 for 8.1
+[  5.83s t00175] Priest#2 attacks Brute#6
+[  5.83s t00175] Priest#2 hits Brute#6 for 4.0
+[  5.90s t00177] Mage#3 attacks Brute#6
+[  5.90s t00177] Mage#3 hits Brute#6 for 14.4
+[  6.07s t00182] Duelist#0 attacks Grunt#4
+[  6.07s t00182] Duelist#0 hits Grunt#4 for 13.0
+[  6.20s t00186] Grunt#4 attacks Duelist#0
+[  6.20s t00186] Grunt#4 hits Duelist#0 for 8.4
+[  6.23s t00187] Grunt#5 attacks Duelist#0
+[  6.23s t00187] Grunt#5 hits Duelist#0 for 8.4
+[  6.57s t00197] Brute#6 attacks Warrior#1
+[  6.57s t00197] Brute#6 hits Warrior#1 for 4.2
+[  6.60s t00198] Warrior#1 attacks Brute#6
+[  6.60s t00198] Warrior#1 hits Brute#6 for 8.1
+[  6.83s t00205] Duelist#0 attacks Grunt#4
+[  6.83s t00205] Duelist#0 hits Grunt#4 for 13.0
+[  7.10s t00213] Priest#2 heals Duelist#0 for 12.7
+[  7.20s t00216] Grunt#4 attacks Duelist#0
+[  7.20s t00216] Grunt#4 hits Duelist#0 for 4.2
+[  7.23s t00217] Grunt#5 attacks Duelist#0
+[  7.23s t00217] Grunt#5 hits Duelist#0 for 8.4
+[  7.33s t00220] Mage#3 attacks Brute#6
+[  7.33s t00220] Mage#3 hits Brute#6 for 14.4
+[  7.60s t00228] Duelist#0 attacks Grunt#4
+[  7.60s t00228] Duelist#0 hits Grunt#4 for 13.0
+[  7.60s t00228] Warrior#1 attacks Brute#6
+[  7.60s t00228] Warrior#1 hits Brute#6 for 8.1
+[  8.20s t00246] Grunt#4 attacks Duelist#0
+[  8.20s t00246] Grunt#4 hits Duelist#0 for 8.4
+[  8.23s t00247] Grunt#5 attacks Duelist#0
+[  8.23s t00247] Grunt#5 hits Duelist#0 for 8.4
+[  8.23s t00247] Brute#6 attacks Warrior#1
+[  8.23s t00247] Brute#6 hits Warrior#1 for 4.2
+[  8.33s t00250] Priest#2 heals Duelist#0 for 12.7
+[  8.37s t00251] Duelist#0 attacks Grunt#4
+[  8.37s t00251] Duelist#0 hits Grunt#4 for 13.0
+[  8.60s t00258] Warrior#1 attacks Brute#6
+[  8.60s t00258] Warrior#1 hits Brute#6 for 8.1
+[  8.77s t00263] Mage#3 attacks Brute#6
+[  8.77s t00263] Mage#3 hits Brute#6 for 14.4
+[  9.00s t00270] Mage#3 casts ArcaneBloom
+[  9.00s t00270] Mage#3 hits Grunt#4 for 11.7 [ability]
+[  9.00s t00270] Grunt#4 dies (killed by Mage#3)
+[  9.00s t00270] EnemyKilled: Grunt#4 (quota count 1)
+[  9.00s t00270] Mage#3 hits Grunt#5 for 48.0 [ability]
+[  9.00s t00270] Mage#3 hits Brute#6 for 43.2 [ability]
+[  9.13s t00274] Duelist#0 attacks Grunt#5
+[  9.13s t00274] Duelist#0 hits Grunt#5 for 13.0
+[  9.23s t00277] Grunt#5 attacks Duelist#0
+[  9.23s t00277] Grunt#5 hits Duelist#0 for 8.4
+[  9.60s t00288] Warrior#1 attacks Brute#6
+[  9.60s t00288] Warrior#1 hits Brute#6 for 8.1
+[  9.60s t00288] Priest#2 heals Duelist#0 for 12.7
+[  9.90s t00297] Duelist#0 attacks Grunt#5
+[  9.90s t00297] Duelist#0 hits Grunt#5 for 13.0
+[  9.90s t00297] Brute#6 attacks Warrior#1
+[  9.90s t00297] Brute#6 hits Warrior#1 for 4.2
+[ 10.00s t00300] Duelist#0 casts Challenge
+[ 10.00s t00300] Duelist#0 steps to Brute#6
+[ 10.00s t00300] Duelist#0 hits Brute#6 for 21.1 [ability]
+[ 10.20s t00306] Mage#3 attacks Brute#6
+[ 10.20s t00306] Mage#3 hits Brute#6 for 14.4
+[ 10.23s t00307] Grunt#5 attacks Duelist#0
+[ 10.23s t00307] Grunt#5 hits Duelist#0 for 5.9
+[ 10.60s t00318] Warrior#1 attacks Brute#6
+[ 10.60s t00318] Warrior#1 hits Brute#6 for 8.1
+[ 10.67s t00320] Duelist#0 attacks Grunt#5
+[ 10.67s t00320] Duelist#0 hits Grunt#5 for 13.0
+[ 10.83s t00325] Priest#2 heals Duelist#0 for 12.7
+[ 11.23s t00337] Grunt#5 attacks Duelist#0
+[ 11.23s t00337] Grunt#5 hits Duelist#0 for 2.9
+[ 11.43s t00343] Duelist#0 attacks Grunt#5
+[ 11.43s t00343] Duelist#0 hits Grunt#5 for 13.0
+[ 11.57s t00347] Brute#6 attacks Duelist#0
+[ 11.57s t00347] Brute#6 hits Duelist#0 for 3.3
+[ 11.60s t00348] Warrior#1 attacks Brute#6
+[ 11.60s t00348] Warrior#1 hits Brute#6 for 8.1
+[ 11.63s t00349] Mage#3 attacks Brute#6
+[ 11.63s t00349] Mage#3 hits Brute#6 for 14.4
+[ 12.10s t00363] Priest#2 heals Duelist#0 for 12.7
+[ 12.23s t00367] Duelist#0 attacks Grunt#5
+[ 12.23s t00367] Duelist#0 hits Grunt#5 for 13.0
+[ 12.23s t00367] Grunt#5 attacks Duelist#0
+[ 12.23s t00367] Grunt#5 hits Duelist#0 for 5.9
+[ 12.60s t00378] Warrior#1 attacks Brute#6
+[ 12.60s t00378] Warrior#1 hits Brute#6 for 8.1
+[ 13.00s t00390] Duelist#0 attacks Grunt#5
+[ 13.00s t00390] Duelist#0 hits Grunt#5 for 6.7
+[ 13.00s t00390] Grunt#5 dies (killed by Duelist#0)
+[ 13.00s t00390] EnemyKilled: Grunt#5 (quota count 2)
+[ 13.03s t00391] Mage#3 attacks Brute#6
+[ 13.03s t00391] Mage#3 hits Brute#6 for 14.4
+[ 13.23s t00397] Brute#6 attacks Duelist#0
+[ 13.23s t00397] Brute#6 hits Duelist#0 for 3.3
+[ 13.33s t00400] Priest#2 heals Duelist#0 for 12.7
+[ 13.60s t00408] Warrior#1 attacks Brute#6
+[ 13.60s t00408] Warrior#1 hits Brute#6 for 8.1
+[ 13.77s t00413] Duelist#0 attacks Brute#6
+[ 13.77s t00413] Duelist#0 hits Brute#6 for 11.7
+[ 14.47s t00434] Mage#3 attacks Brute#6
+[ 14.47s t00434] Mage#3 hits Brute#6 for 14.4
+[ 14.53s t00436] Duelist#0 attacks Brute#6
+[ 14.53s t00436] Duelist#0 hits Brute#6 for 11.7
+[ 14.60s t00438] Warrior#1 attacks Brute#6
+[ 14.60s t00438] Warrior#1 hits Brute#6 for 8.1
+[ 14.60s t00438] Priest#2 attacks Brute#6
+[ 14.60s t00438] Priest#2 hits Brute#6 for 4.0
+[ 14.90s t00447] Brute#6 attacks Duelist#0
+[ 14.90s t00447] Brute#6 hits Duelist#0 for 6.3
+[ 15.30s t00459] Duelist#0 attacks Brute#6
+[ 15.30s t00459] Duelist#0 hits Brute#6 for 11.7
+[ 15.60s t00468] Warrior#1 attacks Brute#6
+[ 15.60s t00468] Warrior#1 hits Brute#6 for 8.1
+[ 15.83s t00475] Priest#2 heals Duelist#0 for 12.7
+[ 15.90s t00477] Mage#3 attacks Brute#6
+[ 15.90s t00477] Mage#3 hits Brute#6 for 9.7
+[ 15.90s t00477] Brute#6 dies (killed by Mage#3)
+[ 15.90s t00477] EnemyKilled: Brute#6 (quota count 3)
+[ 15.90s t00477] FightEnded: WIN
+Duelist#0    alive dmg 244.9  heal 0.0  taken 145.6  kills 1  hp 103.3/160.0
+Warrior#1    alive dmg 114.3  heal 0.0  taken 21.1  kills 0  hp 278.9/300.0
+Priest#2     alive dmg 16.0  heal 88.9  taken 0.0  kills 0  hp 150.0/150.0
+Mage#3       alive dmg 256.6  heal 0.0  taken 0.0  kills 2  hp 130.0/130.0
+Grunt#4      dead  dmg 50.5  heal 0.0  taken 128.7  kills 0  hp 0.0/128.7
+Grunt#5      dead  dmg 82.1  heal 0.0  taken 128.7  kills 0  hp 0.0/128.7
+Brute#6      dead  dmg 34.0  heal 0.0  taken 374.4  kills 0  hp 0.0/374.4
+WIN in 15.90s (477 ticks), enemies killed 3, party alive 4 | seed 7 floor 2 party Duelist+Warrior+Priest+Mage vs Grunt+Grunt+Brute

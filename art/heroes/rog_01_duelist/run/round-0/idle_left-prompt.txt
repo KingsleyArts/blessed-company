@@ -1,0 +1,9 @@
+Use the built-in image generation tool. Never use drawing code. Make ONE image and save it as idle_left_raw.png in the current directory.
+
+Attached images:
+1. idle_left_raw_v1.png: the current left-facing sprite of this character. It is the image to remake: keep its pose, facing, proportions, size in the picture, weapons, outfit, face, expression and pixel-art style exactly.
+2. idle_right_raw.png: COLOUR reference for the hair only (her right-facing sprite). Do not take its pose or facing.
+
+Change ONE thing only: the hair colour. Her hair must be neutral white like the right-facing sprite's: cool white (#EEF0F4) with cool light-grey and grey shading (#C4C8D0, #8A8F9C). No pink, lilac, lavender or rose in the hair, its highlights, its shadows or its outline. Skin, eyes, coat, teal, gold, leather and steel stay as they are.
+
+Everything else unchanged: facing screen-left, saber in her right hand thrust forward with the teal wrap on that forearm, dagger in her left hand held back, half-cape on her left shoulder, pouch on her left hip. Flat pure magenta (#FF00FF) background. No floor, shadow, text or frame. Hard pixel edges.

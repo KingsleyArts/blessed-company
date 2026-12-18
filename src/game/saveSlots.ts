@@ -71,6 +71,8 @@ export class SlotStore implements MetaStore {
   slot: number | undefined;
 
   load(): string | undefined { return this.slot === undefined ? undefined : get(key(this.slot, 'meta')); }
+  /** Any slot's saved progress, for its card (which heroes are promoted). */
+  metaText(slot: number): string | undefined { return get(key(slot, 'meta')); }
   save(text: string): void { if (this.slot !== undefined) set(key(this.slot, 'meta'), text); }
   keepCorrupt(text: string): void { if (this.slot !== undefined) set(`${key(this.slot, 'meta')}.corrupt`, text); }
 

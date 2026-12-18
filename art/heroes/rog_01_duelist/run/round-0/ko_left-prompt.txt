@@ -1,0 +1,19 @@
+Use the built-in image generation tool. Never use drawing code. Make ONE image and save it as ko_left_raw.png in the current directory.
+
+Attached images:
+1. sheet.png: the approved character reference sheet of this hero (Nadira the Duelist, an adult woman). Match it exactly; the turnaround front view is authoritative.
+2-4. warrior_ko_x8.png, mage_ko_x8.png, priest_ko_x8.png: shipped game KO poses, for pixel-art STYLE and lying pose only. Do not copy their characters, clothes, colours or direction.
+5. idle_left_raw.png: her idle sprite. The KO figure is the same pixel-art character, with the same proportions, pixel size, colours and gear.
+
+Draw ONE chibi pixel-art figure of her knocked out, lying down horizontally across the picture, filling most of the width on a flat pure magenta (#FF00FF) background. No floor, shadow, text, frame, UI or other figure.
+
+W4 KO pose: lying down, same colours and gear, eyes closed, no blood or wounds, calm.
+She lies with her head toward the LEFT edge of the picture, resting on her right side so that HER LEFT SIDE is up and visible: the half-cape and the pouch are clearly seen; the teal wrap on her right forearm is on the lower arm, partly visible.
+Readability, important: the face is turned toward the viewer, large and unobstructed by hair, arms or weapons, with both closed eyes and the mouth clearly seen. The two legs are separated from each other and from the coat, so the thigh-highs, thigh straps and both boots read clearly. The saber (from her right hand) and the dagger (from her left hand) lie beside her, not across her face or legs, both visible.
+This is not a mirrored picture of the other direction.
+
+Outfit, exactly as on the sheet, every item on the same side of HER body as on the sheet front view: long slim duelling blade (her saber) with gold cup guard in her RIGHT hand; shorter parrying dagger with wide gold crossguard in her LEFT hand; teal cloth wrap on her RIGHT forearm only; short teal-lined half-cape with gold clasp and small ivory plume on her LEFT shoulder only; brown drawstring pouch on her LEFT hip only; midnight-blue duelling coat with split tails, teal lining, narrow gold trim, high closed collar over an ivory stock, chest and midriff fully covered; brown belt with brass buckle; dark leather gloves; short black shorts; black thigh-high stockings with brown leather thigh straps and brass buckles; brown knee boots with buckled straps; teal diamond drop earrings; dark brown skin; amber eyes; short messy layered hair with the thin braid across the top and one upright strand, no hat.
+
+Colour, important: her hair is clearly WHITE (#EEEAF0) with neutral light-grey and cool-grey shading, never pink, lilac or rose. Both blades are cool STEEL: silver-white and blue-grey (#C8D0DA, #7E8A99), never pink, mauve or purple. Other colours: eyes #D8A040, skin #5A3828, coat #24365E, teal #2A9A9A, ivory #E8DDC4, gold #C9A24A, leather #4A3226. No magenta or pink-purple anywhere on the figure or its outline. The background is one flat pure magenta #FF00FF with no variation.
+
+Style rules: L1 Detailed pixel art with several shades per material. Not flat vector, not a smooth painting, not a very low-colour 8-bit style. L2 Chibi proportions: the head with hair is about 40-50% of the height; short body and limbs, small feet and hands. L3 A dark outline, tinted toward the neighbouring colour, separates the figure from a dark cave floor. L4 Soft light from above; darker undersides. Muted, warm colours with one or two accent colours. No neon. L6 No baked ground shadow or glow. L7 Readable at game size: the weapon and hair make a distinct silhouette. F2 Hard pixel edges, no blur or smooth gradient edge. W5 Nothing modern, teen-appropriate. The figure will be reduced to 74 px wide, so use large clean pixel blocks with strong contrast between face, legs and coat.

@@ -16,7 +16,7 @@ import { formatAmount } from '../core/uiText';
 import { fillFraction, floatAnimAt, jitter } from '../ui/hudLayout';
 import { barVisible, kHealOffsetPx, kHealSize, pushFloat, readability, type FloatEntry, type FloatKind } from './combatText';
 import { TextPool, classColor, lin } from './draw';
-import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, kHeroFootDropPx, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, kHeroKoFacesLeft, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, spriteSizes, unitSpriteSize, kBossSpriteScale, type HeroFx } from './heroMotion';
+import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, kHeroFootDropPx, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, kHeroKoFacesLeft, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, promotedLook, sideArt, spriteSizes, unitSpriteSize, kBossSpriteScale, type HeroFx } from './heroMotion';
 import type { RoomView } from './roomView';
 
 const kBodyXY = 1.7;
@@ -133,10 +133,9 @@ export class UnitView {
   /** Leap landings (sim time): the impact burst at the landing spot. */
   private leapImpacts: { x: number; y: number; t0: number; img?: Phaser.GameObjects.Image }[] = [];
   private leapSim: CombatSim | undefined;
-  /** Placeholder effects of the Dec 16 advanced classes: lightning arcs, sprung traps and parries, each with its sim start time. */
+  /** Placeholder effects of the Dec 16 advanced classes: lightning arcs and sprung traps, each with its sim start time. */
   private arcs: { points: { x: number; y: number }[]; t0: number }[] = [];
   private snaps: { x: number; y: number; t0: number }[] = [];
-  private parries: { unit: number; t0: number }[] = [];
   private advSim: CombatSim | undefined;
   /** Blade effects: Steel Arc (a crescent sweeping around the Warrior) and Execute (two crossing cuts through the struck enemy). */
   private slashes: { kind: 'arc' | 'cross'; x: number; y: number; radius: number; flip: number; age: number }[] = [];
@@ -159,9 +158,11 @@ export class UnitView {
       && (!u.enemy || (kEnemySpriteNames as readonly string[]).includes(u.name));
   }
   /** The still texture to show now: a spirit's, a hero's knocked-out sprite when it has one and is down, else the idle sprite. */
-  private stillKey(u: Unit): string {
+  private stillKey(u: Unit, faceRight: boolean): string {
     if (u.summon) return spiritTextureKey(u.greater);
     if (u.enemy) return !u.alive && (kEnemyKoNames as readonly string[]).includes(u.name) && this.scene.textures.exists(enemyKoTextureKey(u.name)) ? enemyKoTextureKey(u.name) : enemyTextureKey(u.name);
+    const look = promotedLook(u.name, u.advancedClass);
+    if (look) return (u.alive ? heroTextureKey : heroKoTextureKey)(sideArt(look, faceRight));
     return !u.alive && (kHeroKoClasses as readonly string[]).includes(u.name) ? heroKoTextureKey(u.name) : heroTextureKey(u.name);
   }
 
@@ -236,7 +237,7 @@ export class UnitView {
     sim.getBus().subscribe('LeapFx', (ev) => { this.leapImpacts.push({ x: ev.x, y: ev.y, t0: sim.getTime() }); });
     sim.getBus().subscribe('ChainFx', (ev) => { this.arcs.push({ points: ev.points.map((p) => ({ x: p.x, y: p.y })), t0: sim.getTime() }); });
     sim.getBus().subscribe('TrapFx', (ev) => { if (ev.phase === 'sprung') this.snaps.push({ x: ev.x, y: ev.y, t0: sim.getTime() }); });
-    sim.getBus().subscribe('ParryFx', (ev) => { this.parries.push({ unit: ev.unit, t0: sim.getTime() }); });
+    sim.getBus().subscribe('ParryFx', (ev) => { this.startClassFx(sim, ev.unit, kBasicClassFxByAbility.get('Parry')!); });
     sim.getBus().subscribe('FightEnded', () => { for (const q of this.execViews.values()) q.cutAt ??= this.clock; });
     sim.getBus().subscribe('UnitDied', (ev) => { const f = heroFx(ev.unit); if (f) f.ko = 0; });
     sim.getBus().subscribe('DamageDealt', (ev) => {
@@ -578,9 +579,9 @@ export class UnitView {
     });
   }
   /** Placeholder effects for the advanced classes of Dec 16, drawn as shapes until they have art: Arc Lightning's bolt from enemy to enemy,
-   *  Snare Traps lying on their hexes and snapping shut, and the flash of a Parry. All on sim time. */
+   *  and Snare Traps lying on their hexes and snapping shut. All on sim time. */
   private drawAdvancedFx(sim: CombatSim | undefined): void {
-    if (this.advSim !== sim || !sim || sim.getState() !== FightState.Running) { this.arcs = []; this.snaps = []; this.parries = []; this.advSim = sim; if (!sim || sim.getState() !== FightState.Running) return; }
+    if (this.advSim !== sim || !sim || sim.getState() !== FightState.Running) { this.arcs = []; this.snaps = []; this.advSim = sim; if (!sim || sim.getState() !== FightState.Running) return; }
     const g = this.overlay, t = sim.getTime();
     const off = this.rm.isStaged() ? this.room.stagedOffset() : { x: 0, y: 0 };
     const scr = (x: number, y: number, lift: number): { x: number; y: number; depth: number } => this.room.project(x + off.x, y + off.y, lift);
@@ -620,13 +621,6 @@ export class UnitView {
           g.strokePath();
         }
       }
-      return true;
-    });
-    this.parries = this.parries.filter((q) => {
-      const u = sim.getUnit(q.unit), age = t - q.t0;
-      if (!u || age < 0 || age >= 0.3) return false;
-      const p = this.worldPos(u), c = this.room.project(p.x, p.y, 70), k = pxPer(u.x, u.y), f = age / 0.3;
-      if (c.depth > 0) { g.lineStyle(Math.max(2, 7 * k), 0xfff3c4, 1 - f); g.beginPath(); g.arc(c.x, c.y, (45 + 30 * f) * k, -2.2, -0.4); g.strokePath(); }
       return true;
     });
   }
@@ -801,7 +795,7 @@ export class UnitView {
     if (!v) {
       v = { gfx: this.scene.add.graphics(), hurtClock: 99, moveClock: 99, lastX: u.x, lastY: u.y, lastHp: u.hp, faceRight: !u.enemy, anim: '', seen: true };
       if (sprite) v.sprite = this.scene.add.sprite(0, 0, 'gob_13_Idle_R_1').setOrigin(0.5, 1);
-      if (this.hasStill(u)) v.hero = this.scene.add.image(0, 0, this.stillKey(u)).setOrigin(0.5, 1);
+      if (this.hasStill(u)) v.hero = this.scene.add.image(0, 0, this.stillKey(u, v.faceRight)).setOrigin(0.5, 1);
       this.visuals.set(key, v);
     }
     v.seen = true;
@@ -917,16 +911,18 @@ export class UnitView {
     g.fillEllipse(foot.x, foot.y, rx * 2, rx * 0.7);
     // Lying down turns about the sprite's middle, so lift it to sit on the floor.
     // A hero with a knocked-out sprite swaps to it instead of tipping over.
-    const key = this.stillKey(u);
+    const key = this.stillKey(u, v.faceRight);
     if (img.texture.key !== key) img.setTexture(key);
+    const look = u.enemy || u.summon ? undefined : promotedLook(u.name, u.advancedClass);
     const koSprite = !u.alive && !u.summon && (u.enemy ? key === enemyKoTextureKey(u.name) : key !== heroTextureKey(u.name));
     if (koSprite) pose.angle = 0;
     const down = Math.abs(pose.angle) > 1;
-    img.setOrigin(0.5, down ? 0.5 : 1);
+    // A promoted look stands on its feet, which are off the middle of the picture; its knocked-out pictures are centred like any other.
+    img.setOrigin(look && u.alive ? (v.faceRight ? look.footRight : look.footLeft) : 0.5, down ? 0.5 : 1);
     img.setPosition(lifted.x, down ? lifted.y - img.width * sc * 0.5 * Math.abs(Math.sin((pose.angle * Math.PI) / 180)) - (img.height * sc * 0.5) * Math.abs(Math.cos((pose.angle * Math.PI) / 180)) : lifted.y + (koSprite ? 0 : kHeroFootDropPx[u.name] ?? 0) * sc);   // the foot drop belongs to the standing art only
     img.setScale(sc, sc * pose.scaleY).setAngle(pose.angle).setAlpha(pose.alpha).setDepth(depth);
     const drawnLeft = koSprite ? (u.enemy ? kEnemyKoFacesLeft[u.name] === true : kHeroKoFacesLeft[u.name] === true) : kSpriteFacesLeft;   // KO art can face either way
-    img.setFlipX(drawnLeft === v.faceRight);
+    img.setFlipX(!look && drawnLeft === v.faceRight);   // a promoted look has a picture per side and is never mirrored
     if (pose.flash) img.setTintFill(0xffffff);
     else if (koSprite) img.setTint(0xffffff).setAlpha(1);   // KO art keeps normal brightness
     else img.setTint(pose.tint);

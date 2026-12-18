@@ -1,0 +1,18 @@
+Use the built-in image generation tool (never drawing code, never a script) to EDIT the previous strip into ONE new image, and save it as parry_raw.png in the current directory.
+
+Attached images:
+1. parry_prev_raw.png: the previous version of this VFX strip (6 frames in one row on magenta). This is the image to edit.
+2. sheet.png: the hero. Use only her colours; do NOT draw her or any person.
+3. basic_fighter_brace.png and 4. basic_rogue_stab.png: existing effect strips of this game. Match their flat, hard-edged, solid-colour style.
+
+Keep frames 1, 2, 4, 5 and 6 exactly as they are in image 1: same shapes, sizes, positions and colours. Keep the 6 equal columns and the wide aspect ratio.
+
+The one problem is FRAME 3: its two teal arcs look chopped off. Their outermost edges are long straight flat lines (flat along the top of the upper arc, the bottom of the lower arc, the far left and the far right), as if cropped by a box, and the dark outline is missing there.
+Redraw only the two teal arcs of frame 3 as complete, smoothly curved crescents:
+- the outer edge is one continuous round curve, with NO straight horizontal or vertical segment anywhere;
+- both ends of each crescent taper to a sharp point;
+- a crisp dark outline goes all the way around each crescent;
+- keep the same big gold and white four-point star in the middle, and keep the whole frame about the same size as now, clearly inside its own column with magenta on all sides.
+
+Style rules: "Full alpha clipping and hard edges: crisp outline, no blur, feathering, soft shadow or gradient." "Solid colours only: every area one flat colour, at most 8 colours per strip including the outline, no dithering." "No haze, smoke, dust, mist or sparks. No glow."
+Background: flat pure magenta (#FF00FF) everywhere. No text, numbers, borders, grid lines, floor or character.
