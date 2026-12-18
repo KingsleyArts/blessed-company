@@ -2466,7 +2466,7 @@ export class CombatSim {
   private essPassiveFired(u: Unit, id: string): void {
     if (u.cards.size === 0) return;
     if (id === 'Overcharge' && u.cards.has('c_feedback') && u.abilityId === 'ManaBurst') this.nearer(u, ESS.feedback * this.rk(u, 'c_feedback'));
-    if (id === 'Momentum' && u.cards.has('r_shadow_dance')) u.ess.danceArmed = true;
+    if (id === 'Momentum' && u.cards.has('r_shadow_dance') && u.abilityId !== '' && u.abilityTimer >= this.cooldownOf(u.abilityId, u)) u.ess.danceArmed = true;   // only when the cooldown cut left Shadowstep ready (Momentum is a 3 s cut since the Dec 17 pacing trial)
   }
 
   /** An ApplyModifier row's value for one target, changed by Essences (Shield Wall, Steady Aim). */

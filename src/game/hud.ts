@@ -1694,8 +1694,8 @@ export class Hud {
       if (d.abs) return d.abs.base();
       switch (d.id) {
         case 'enemyMult': return this.rm.opts.enemyMult;
-        case 'floorHealth':
-        case 'floorDamage': return defaultCombatConfig().floorScaling;
+        case 'floorHealth': { const c = defaultCombatConfig(); return c.floorHealthScaling >= 0 ? c.floorHealthScaling : c.floorScaling; }
+        case 'floorDamage': { const c = defaultCombatConfig(); return c.floorDamageScaling >= 0 ? c.floorDamageScaling : c.floorScaling; }
         case 'gaugeFill': return defaultMiracle.fillPerHit;
         case 'smiteRadius': return 0;
         case 'smiteThreshold': return 0.85; // CombatConfig smiteThreshold / the Priest's ClassData SmiteThreshold
