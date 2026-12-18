@@ -20,7 +20,11 @@ export interface RunCheckpoint {
   /** The best floor when the run began and whether it pays Renown (Dec 9). Absent in older saves. */
   bestAtStart?: number;
   renownOk?: boolean;
+  /** The last formation per entry side: [side, [hero, q, r][]][]. Absent in older saves. */
+  formations?: SavedFormations;
 }
+
+export type SavedFormations = [number, [string, number, number][]][];
 
 type Json = Record<string, unknown>;
 
@@ -33,6 +37,7 @@ export function serializeRunSave(cp: RunCheckpoint): string {
     gauge: cp.gauge,
     ...(cp.bestAtStart !== undefined ? { bestAtStart: cp.bestAtStart } : {}),
     ...(cp.renownOk !== undefined ? { renownOk: cp.renownOk } : {}),
+    ...(cp.formations?.length ? { formations: cp.formations } : {}),
     ...(cp.groupBuffs ? { groupBuffs: { ...cp.groupBuffs, rng: cp.groupBuffs.rng.toString() } } : {}),
   });
 }
@@ -44,6 +49,10 @@ const isStr = (x: unknown): x is string => typeof x === 'string';
 const isIntList = (x: unknown): x is number[] => Array.isArray(x) && x.every(isInt);
 const isPairList = (x: unknown): x is [string, number][] =>
   Array.isArray(x) && x.every((p) => Array.isArray(p) && p.length === 2 && isStr(p[0]) && isNum(p[1]));
+
+const isFormations = (x: unknown): x is SavedFormations =>
+  Array.isArray(x) && x.every((s) => Array.isArray(s) && s.length === 2 && isInt(s[0]) && Array.isArray(s[1])
+    && s[1].every((h: unknown) => Array.isArray(h) && h.length === 3 && isStr(h[0]) && isInt(h[1]) && isInt(h[2])));
 
 function u64Text(x: unknown): bigint | undefined {
   if (!isStr(x) || !/^\d{1,20}$/.test(x)) return undefined;
@@ -167,5 +176,6 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
     ...(gb ? { groupBuffs: gb } : {}),
     ...(isInt(r.bestAtStart) && r.bestAtStart >= 0 ? { bestAtStart: r.bestAtStart } : {}),
     ...(isBool(r.renownOk) ? { renownOk: r.renownOk } : {}),
+    ...(isFormations(r.formations) ? { formations: r.formations } : {}),
   };
 }

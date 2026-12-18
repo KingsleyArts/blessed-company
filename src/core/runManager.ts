@@ -326,6 +326,8 @@ export class RunManager {
   private placing = false;
   private zone: Hex[] = [];
   private grid: Hex[] = [];
+  /** The formation the player last started a fight with, per side the party entered from (0 North, 1 East, 2 South, 3 West): hero to hex. */
+  private formations = new Map<number, Map<string, Hex>>();
   /** Bumped whenever unit ids are reused (new sim, PrepareNextFight): the view keys enemy visuals by (serial, id). */
   fightSerial = 0;
   /** Dead party units whose body is hidden until a revive (DespawnDeadParty). */
@@ -713,6 +715,7 @@ export class RunManager {
     this.lastXp = { gained: 0, levelUps: [] };   // a test run pays none, so its results must not show the last run's
     this.armedMerge = '';
     this.debugArrival = !!debug;
+    this.formations = new Map();
     this.bossMults = debug ? { health: debug.bossHealthMult, damage: debug.bossDamageMult } : { health: 1, damage: 1 };
     this.stats.reset();
     this.flow.setGearChoice(this.opts.gearChoice);
@@ -1007,9 +1010,15 @@ export class RunManager {
       m.x = p.x;
       m.y = p.y;
     }
-    for (const u of sim.getUnits()) {
-      if (u.enemy || u.summon || u.removed || !u.alive) continue;
-      const h = nearestFreeHex(u.x, u.y, this.zone, taken);
+    // The party takes the hexes it was last placed on for this side. Those heroes go first, so a hero with no saved hex cannot take one;
+    // a saved hex now under Embers (or otherwise taken) gives the free hex nearest to it.
+    const saved = this.formations.get(this.formationSide());
+    const party = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
+    party.sort((a, b) => Number(!saved?.has(a.name)) - Number(!saved?.has(b.name)));
+    for (const u of party) {
+      const want = saved?.get(u.name);
+      const from = want ? hexCenter(want) : u;
+      const h = nearestFreeHex(from.x, from.y, this.zone, taken);
       if (!h) continue;
       taken.add(hexKey(h));
       const m = sim.mutableUnit(u.id)!, p = hexCenter(h);
@@ -1018,6 +1027,9 @@ export class RunManager {
     }
     this.placing = true;
   }
+
+  /** No entry door (a run or floor start) uses the West zone, so it shares West's formation. */
+  private formationSide(): number { return this.entryDoor < 0 ? 3 : this.entryDoor; }
 
   /** Moves a hero to a hex of the party's zone; a hero already there swaps places. */
   placeHero(name: string, hex: Hex): boolean {
@@ -1040,6 +1052,13 @@ export class RunManager {
   /** The Start Fight button: the fight begins with the party where it was placed. */
   confirmPlacement(): void {
     if (!this.placing) return;
+    const side = this.formationSide();
+    const kept = this.formations.get(side) ?? new Map<string, Hex>();   // a fallen hero keeps their spot for when they are back
+    for (const h of this.placementHeroes()) {
+      for (const [other, hex] of kept) if (sameHex(hex, h.hex)) kept.delete(other);   // the hex now belongs to whoever stands on it
+      kept.set(h.name, h.hex);
+    }
+    this.formations.set(side, kept);
     this.placing = false;
     this.beginFight();
     this.afterFightBegan();
@@ -1349,7 +1368,8 @@ export class RunManager {
       for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) units.push({ name: u.name, hp: u.hp, alive: u.alive });
     }
     const gauge = withUnits && this.sim ? this.sim.getGauge().value() : 0;
-    this.runSaveText = serializeRunSave({ flow: this.flow.checkpoint(), units, gauge, groupBuffs: { offers: this.buffOffers.map((o) => o ?? null), active: this.buffActive.map((b) => ({ ...b })), rng: this.buffRng.getState() }, bestAtStart: this.bestAtStart, renownOk: this.renownOk });
+    this.runSaveText = serializeRunSave({ flow: this.flow.checkpoint(), units, gauge, groupBuffs: { offers: this.buffOffers.map((o) => o ?? null), active: this.buffActive.map((b) => ({ ...b })), rng: this.buffRng.getState() }, bestAtStart: this.bestAtStart, renownOk: this.renownOk,
+      formations: [...this.formations].map(([side, heroes]) => [side, [...heroes].map(([name, h]) => [name, h.q, h.r] as [string, number, number])] as [number, [string, number, number][]]) });
     this.notify(RunChange.RunSaved);
   }
 
@@ -1394,6 +1414,7 @@ export class RunManager {
     this.inFirstFight = false;
     this.despawnedParty.clear();
     this.restoreBuffs(cp.groupBuffs, cp.flow.seed);
+    this.formations = new Map((cp.formations ?? []).map(([side, heroes]) => [side, new Map(heroes.map(([name, q, r]) => [name, { q, r }]))]));
     // A fresh sim with the party standing in the room (no fight yet), as the first fight would make it.
     const sim = new CombatSim(this.data, (cp.flow.seed ^ 0x9e3779b97f4a7c15n) & 0xffffffffffffffffn, this.combatConfig());
     this.entryDoor = -1;
