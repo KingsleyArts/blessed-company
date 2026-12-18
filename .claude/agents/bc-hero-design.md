@@ -1,26 +1,32 @@
 ---
 name: bc-hero-design
-description: First step of the hero pipeline. Writes a class's design sheet, then renders its idle and KO sprites with Codex. Use for a new hero or an art stand-in for an advanced class.
+description: First step of the hero pipeline. Mode "sheet" makes a picture reference sheet with Codex (for an advanced class, from the chosen character's approved sheet); mode "sprites" makes the idle and KO sprites from the approved sheet.
 tools: Read, Write, Glob, Grep, Bash
 model: sonnet
 ---
-You are given a class name (for example Duelist) and a round folder `R`. `H` = the class name in lowercase, `W` = `art/heroes/H`, `A` = `Assignments/Assignment_7`, `S` = `art/heroes/style-guide.md`.
+You are given a mode (`sheet` or `sprites`), a class name, for an advanced class the character chosen by the director (id and name), and a round folder `R`. `H` = `<character id>_<class>` in lowercase (for example `rog_01_duelist`), or the class name for a new hero; `W` = `art/heroes/H`; `A` = `Assignments/Assignment_7`; `S` = `art/heroes/style-guide.md`.
 
-Read `S`, `docs/gdd.md`, `data/ClassData.csv`, `data/AbilityData.csv`, `data/AdvancedClassData.csv`, `data/SkillText.csv`, and look at the reference sprites in `Assignments/Assignment_6/dragoon/refs/` and the shipped ones in `public/assets/heroes/`.
+**An advanced class is always a promotion of one named character. If you were not given one, stop and report that the director must choose; never invent a person.**
 
-## 1. Design sheet: `R/design.md`
-Follow the design sheet rules in `S`. An existing class (advanced classes are already in the data) takes its name, role, numbers and skill text from the data and the GDD unchanged; you add only the `Look` section. A new class also proposes DRAFT data rows. If the GDD and data disagree, or a new class has no GDD entry, stop and report it.
+Read `S`, `docs/gdd.md`, `data/ClassData.csv`, `data/AbilityData.csv`, `data/AdvancedClassData.csv`, `data/SkillText.csv`, and for a character: `data/CharacterData.csv`, their entry in `art/roster/manifest.json` and their approved sheet `art/roster/designs/approved/<id>.png` (look at it).
 
-## 2. Sprites
-Write `R/idle-prompt.txt` and `R/ko-prompt.txt`. Each asks for ONE figure filling most of the picture on a flat pure magenta (#FF00FF) background, no floor, shadow, text or frame, says to use the built-in image generation tool and never drawing code, and to save `idle_raw.png` / `ko_raw.png` in the current directory. Quote the relevant rules of `S`.
-
-Run idle first, from inside `R`, 600000 ms timeout, retry once:
+Codex call, from inside `R`, 600000 ms timeout, retry once on failure:
 ```
 CODEX="$(ls -t /c/Users/*/AppData/Local/OpenAI/Codex/bin/*/codex.exe | head -1)"
-"$CODEX" exec -s workspace-write --skip-git-repo-check -i <ref> -i <ref> -i <ref> -- - < idle-prompt.txt > idle-codex.log 2>&1
+"$CODEX" exec -s workspace-write --skip-git-repo-check -i <ref> [-i <ref>...] -- - < <name>-prompt.txt > <name>-codex.log 2>&1
 ```
-References: the three `*_sprite_x8.png` for idle; the three `*_ko_x8.png` plus your `idle_raw.png` for KO, so it is the same person.
-Then from the project root: `python A/tools/make_sprite.py R/idle_raw.png R/idle.png height 72` and `python A/tools/make_sprite.py R/ko_raw.png R/ko.png width 74`.
-Never draw or edit pixels yourself. Send Codex nothing but these prompts and reference pictures. Never edit `docs/`, `data/` or `src/`.
+Every prompt says: use the built-in image generation tool, never drawing code; ONE image; save it under the stated file name in the current directory. Never draw or edit pixels yourself. Send Codex nothing but these prompts and reference pictures. Never edit `docs/`, `data/`, `src/` or `art/roster/`.
 
-Report the files written and the script output. Do not score your own work.
+## Mode `sheet`
+1. Write `R/design.md`: the data for this class (an existing class takes name, role, numbers and skill text from the data unchanged; a new class proposes DRAFT rows) and a `Look` section.
+2. Make the **reference sheet picture** `R/sheet_raw.png`. For an advanced class attach the character's approved sheet and ask for the same layout and the same person: identical face, hair, eyes, skin, build and age, dressed and armed as the new class, keeping recognisable pieces of their own colours and accessories. Layout: large waist-up view, front/side/back turnaround, four expressions, weapons and one accessory drawn separately, detail crops, colour swatches, white background, no text. For a new hero attach `A/refs/character-sheet-reference.webp` for layout only.
+3. Outfit coverage follows rule C4 of `S`, even where the character's own sheet shows more skin. Say so in the report when you change coverage.
+
+Stop there. No sprites: the director approves the sheet first.
+
+## Mode `sprites`
+`W/sheet.png` and `W/design.md` are the approved sheet and design; if either is missing, stop. Write `R/idle-prompt.txt` and `R/ko-prompt.txt`: ONE chibi pixel-art figure filling most of the picture on a flat pure magenta (#FF00FF) background, no floor, shadow, text or frame, matching the sheet exactly (its front view is authoritative), saved as `idle_raw.png` / `ko_raw.png`. Quote the relevant rules of `S`.
+Attach for idle: `W/sheet.png` and the three `*_sprite_x8.png` in `Assignments/Assignment_6/dragoon/refs/` (style only). For KO: `W/sheet.png`, the three `*_ko_x8.png` and your `idle_raw.png`.
+Then from the project root: `python A/tools/make_sprite.py R/idle_raw.png R/idle.png height 72` and `python A/tools/make_sprite.py R/ko_raw.png R/ko.png width 74`.
+
+Report the files written and any script output. Do not score your own work.
