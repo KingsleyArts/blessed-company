@@ -359,7 +359,8 @@ describe('Duelist', () => {
     sim.mutableUnit(g)!.hp = 1;
     sim.dealDamage(r, g, 1, DamageTag.Auto);
     expect(sim.getUnit(g)!.alive).toBe(false);
-    expect(sim.getUnit(r)!.abilityTimer).toBeGreaterThanOrEqual(data.findAbility('Challenge')!.Cooldown);
+    // Momentum cuts the cooldown by 3 s (pacing trial Dec 17; it used to make the ability ready at once)
+    expect(sim.getUnit(r)!.abilityTimer).toBeGreaterThanOrEqual(3 - 1e-6);
   });
 });
 

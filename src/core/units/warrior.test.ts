@@ -51,7 +51,7 @@ describe('units: Warrior', () => {
     CHECK(wins === seeds);
     CHECK(onWarrior > 0);
     CHECK(onMage <= 0.1 * (onMage + onWarrior));
-    CHECK(len / seeds > 12);
+    CHECK(len / seeds > 6);   // was 12 before enemy health was halved (pacing trial Dec 17)
   });
   it('WarriorFightsAreDeterministic', () => {
     for (const seed of [3, 17]) {

@@ -40,7 +40,7 @@ describe('units: Brute data and stats', () => {
     }
     CHECK(b.MoveSpeed < Enemy('Grunt').MoveSpeed);
     CHECK(b.BaseStats.AttackPerSec < Enemy('Grunt').BaseStats.AttackPerSec);
-    CHECK(b.BaseStats.HP > Cls('Warrior').BaseStats.HP);
+    CHECK(b.BaseStats.HP > Enemy('Grunt').BaseStats.HP * 2);   // enemy health halved in the pacing trial (Dec 17), so no longer above the Warrior's
     CHECK(b.BaseStats.HP > 0 && b.BaseStats.Damage > 0 && b.BaseStats.AttackPerSec > 0);
   });
   it('BruteMovementRowMatchesCombatHooksTable', () => {
@@ -79,7 +79,7 @@ describe('units: Brute data and stats', () => {
     NEAR(s.maxHp(s.getUnit(id1)!), b.BaseStats.HP, 1e-6);
     NEAR(s.maxHp(s.getUnit(id5)!), b.BaseStats.HP * f5, 1e-4);
     NEAR(s.getUnit(id5)!.hp, b.BaseStats.HP * f5, 1e-4);
-    NEAR(s.getUnit(id5)!.stats.get(StatId.Damage), b.BaseStats.Damage * f5, 1e-6);
+    NEAR(s.getUnit(id5)!.stats.get(StatId.Damage), b.BaseStats.Damage * Math.pow(s.config().floorDamageScaling, 4), 1e-6);
     NEAR(s.maxHp(s.getUnit(id10)!), b.BaseStats.HP * f10, 1e-4);
     const u5 = s.getUnit(id5)!;
     NEAR(u5.stats.get(StatId.DefensePercent), b.BaseStats.DefensePct, 1e-9);

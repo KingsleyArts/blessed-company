@@ -269,7 +269,7 @@ describe('essence', () => {
     const before = b.maxHp(w);
     applyEssenceToSim(b, sb);
     NEAR(w.hp, 100.0 + (b.maxHp(w) - before), 1e-6);
-    for (let i = 0; i < 6; ++i) {
+    for (let i = 0; i < 12; ++i) {
       a.addEnemy('Grunt', 1);
       b.addEnemy('Grunt', 1);
     }
@@ -410,8 +410,8 @@ describe('essence', () => {
   // this data, Nov 18): the port must reproduce them exactly, which covers RunFlow, RunAuto, RunBot, the sidebar and CombatSim together.
   // Beta: a floor is a route of eight rooms with no way back, so these were re-recorded (the native port numbers are retired).
   const kNativeDistribution = [
-    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 31.65, avg ranks 0.0, avg essence spent 0; floors: F3 x1 F4 x8 F5 x10 F7 x1',   // Dec 14: enemies x1.17 a floor (was 1.25)
-    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 35.40, avg ranks 143.6, avg essence spent 797; floors: F3 x1 F4 x3 F5 x11 F6 x4 F7 x1',
+    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 29.80, avg ranks 0.0, avg essence spent 0; floors: F4 x13 F5 x7',   // Dec 17 pacing trial: enemy health halved, damage +38% a floor
+    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 33.75, avg ranks 138.1, avg essence spent 759; floors: F4 x5 F5 x13 F6 x2',
   ];
   it('bot_distribution_matches_native', () => {
     const lines: string[] = [];

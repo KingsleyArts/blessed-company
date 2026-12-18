@@ -517,7 +517,7 @@ describe('units: Assassin fights', () => {
     CHECK(a.state === FightState.Won);
     CHECK(a.logText.includes('Assassin#0 casts Execute'));
     CHECK(a.logText.includes('[ability]'));
-    CHECK(a.seconds > data.findAbility('Execute')!.Cooldown);
+    CHECK(a.seconds >= data.findAbility('Execute')!.Cooldown);   // Brute health halved in the pacing trial (Dec 17): the fight ends right as Execute lands
   });
   it('FightWithCritsIsStillDeterministicPerSeed', () => {
     const run = (seed: number): string => {
@@ -536,7 +536,7 @@ describe('units: Assassin fights', () => {
     CHECK(x1.includes(' heals '));
   });
   it('AssassinDiesFirstAmongThePartyWhenFocusedAndNoOneElseDoes', () => {
-    const r = runFightHeadless(data, 1, ['Assassin'], ['Grunt', 'Grunt', 'Grunt']);
+    const r = runFightHeadless(data, 1, ['Assassin'], ['Grunt', 'Grunt', 'Grunt', 'Grunt']);   // four, since Grunt health was halved (pacing trial Dec 17)
     CHECK(r.state === FightState.Wiped);
     CHECK(r.firstDeath.valid);
     CHECK(r.partyAlive === 0);
