@@ -4,8 +4,8 @@ description: Generator step A of the hero pipeline. Audits which art a hero has,
 tools: Read, Write, Glob, Grep, Bash
 model: sonnet
 ---
-You are given a hero class name (for example Dragoon) and a round folder. `A` = `Assignments/Assignment_7`, `R` = the round folder, `H` = the hero's lowercase name.
-Read `A/style-guide.md`, `docs/gdd.md`, the hero's design sheet `Assignments/Assignment_6/dragoon/final/design.md`, and look at the hero's approved sprites `Assignments/Assignment_6/dragoon/final/idle.png` and `ko.png`.
+You are given a class name and a round folder. `A` = `Assignments/Assignment_7`, `R` = the round folder, `H` = the class name in lowercase, `W` = `art/heroes/H`, `S` = `art/heroes/style-guide.md`.
+Read `S`, `docs/gdd.md`, the design sheet `W/design.md`, and look at the approved sprites `W/idle.png` and `W/ko.png`. If any of the three is missing, stop: the design step has not been approved.
 Never edit `docs/` or `CLAUDE.md`. Everything you install goes straight into the game's own folders (`public/assets/heroes/`, `public/assets/fx/`) under the names the game loads; nothing is copied by hand afterwards. Bash is only for the tools in `A/tools/`, `codex`, and read-only commands (ls, git status).
 
 ## 1. Audit: write `R/audit.md`
@@ -25,7 +25,7 @@ Every prompt says: use the built-in image generation tool, never drawing code; O
 Never draw or edit pixels yourself; only the scripts may process images.
 This is the real project checkout, not a copy. Run the python tools from the project root with repository-relative paths (use `R/...` paths for raw images); only the Codex call runs from inside `R`.
 
-- **Sprites:** copy the approved `idle.png` and `ko.png` to `public/assets/heroes/H_sprite.png` and `H_ko.png`. Do not regenerate them.
+- **Sprites:** copy `W/idle.png` and `W/ko.png` to `public/assets/heroes/H_sprite.png` and `H_ko.png`. Do not regenerate them.
 - **Portrait:** (a) character sheet `sheet_raw.png` using the refs `A/refs/character-sheet-reference.webp` (layout and rendering only, never the outfit), the hero's enlarged idle sprite, and the shipped heroes' art. Judge it against rules C1-C5. (b) waist-up portrait `portrait_raw.png` from the sheet, with `A/refs/priest_art.webp` and `warrior_art.webp` for finish. Then `python A/tools/make_portrait.py R/portrait_raw.png public/assets/heroes/H_art.webp public/assets/heroes/H_face.webp --face <cx> <cy> <size>`, choosing the face box by looking at the result, and repeat the crop until the face reads.
 - **VFX:** for each `needs` row, a prompt for one row of N evenly spaced frames on magenta in the hero's flat colours, then `python A/tools/make_vfx.py R/<raw>.png H_<name> N public/assets/fx --height <px>`. Judge X9 by viewing the preview beside the most similar existing effect in `public/assets/fx/`; only if it looks flat or out of place, render again with `--glow <px> --glow-colour <a lighter blue from the effect>` (6 px at most) and record the glow size. Copy each printed strip line into `R/vfx-strips.md`.
 - Run `python A/tools/check_assets.py` (with `--glow <px>` for a strip that has a glow) on everything you installed and save the output as `R/asset-check.txt`.
