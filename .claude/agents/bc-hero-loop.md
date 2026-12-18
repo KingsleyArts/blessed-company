@@ -13,7 +13,7 @@ The main session runs this for one class named in the request. It only asks the 
 Before round 0: save `git rev-parse HEAD` and `git status -s` as `W/run/baseline.txt`. This marks the director's own uncommitted work, which the agents leave alone.
 
 1. `bc-hero-design` in mode `sheet` makes the reference sheet in `round-0`. **Show it to the director and wait for approval.** Then copy it to `W/sheet.png` and `design.md` to `W/design.md`.
-2. `bc-hero-design` in mode `sprites` makes the sprites in `round-0`. **Show them and wait for approval.** Then copy `idle.png` and `ko.png` into `W`.
+2. `bc-hero-design` in mode `sprites` makes the sprites in `round-0`. **Show them and wait for approval.** Then copy the approved sprites into `W` (`idle.png` and `ko.png`, or the four `_left` / `_right` files).
 3. `bc-hero-art` (portrait and VFX), then `bc-hero-code` (wiring), on `round-0`.
 4. `bc-hero-evaluator` scores `round-n` into `round-n/eval.md`.
 5. `VERDICT: ACCEPTED`: stop. If n = 3, stop and report what still fails.

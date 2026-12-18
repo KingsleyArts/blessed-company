@@ -29,4 +29,6 @@ Stop there. No sprites: the director approves the sheet first.
 Attach for idle: `W/sheet.png` and the three `*_sprite_x8.png` in `Assignments/Assignment_6/dragoon/refs/` (style only). For KO: `W/sheet.png`, the three `*_ko_x8.png` and your `idle_raw.png`.
 Then from the project root: `python A/tools/make_sprite.py R/idle_raw.png R/idle.png height 72` and `python A/tools/make_sprite.py R/ko_raw.png R/ko.png width 74`.
 
+**Asymmetrical designs** (a half-cape, one wrapped arm, a pouch on one hip, a weapon in one hand) must not be mirrored by the game. Make both directions as separate images, `idle_left`, `idle_right`, `ko_left`, `ko_right`, instead of one idle and one KO. In each prompt say which side of the body faces the viewer and which details are therefore visible, keep every item on the same side of her body and the weapon in the same hand, and never produce one direction by flipping the other. A fighting class stands in its combat pose turned in profile (three-quarter) toward that side with the main weapon forward. Say in the report whether the design is asymmetrical.
+
 Report the files written and any script output. Do not score your own work.

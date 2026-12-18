@@ -28,7 +28,7 @@ A generator returns a large picture. It must be asked for a flat, single-colour 
 | L2 | Chibi proportions: the head with hair or headgear is about 40-50% of the height; short body and limbs, small feet and hands. |
 | L3 | A dark outline, tinted toward the neighbouring colour, separates the figure from a dark cave floor. |
 | L4 | Soft light from above; darker undersides. Muted, warm colours with one or two accent colours. No neon. |
-| L5 | Standing pose seen from the front or three-quarters, turned slightly to the right, feet on one baseline. |
+| L5 | Standing pose seen from the front or three-quarters, turned slightly to the right, feet on one baseline. An asymmetrical design has a separate left-facing and right-facing sprite, each in its combat pose with the main weapon forward; neither is a mirror of the other. |
 | L6 | No baked ground shadow or glow (spirits are the exception). |
 | L7 | Readable at game size: the weapon or role object and the headgear or hair make a distinct silhouette. |
 

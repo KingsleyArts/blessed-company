@@ -8,6 +8,7 @@ You are given a class name, the id `H` and a round folder `R`. `H` = the id you 
 Read `S` (Parts 4 and 5), `docs/gdd.md`, the design sheet `W/design.md` and `R/audit.md`, `R/vfx-strips.md`. Read every file before you change it.
 
 Goal: the hero is selectable and plays as the GDD describes, with the art the art agent installed. Work directly in the project checkout the game is built from; the result must run in the game with no copying afterwards. The working tree holds the director's own uncommitted work, listed in `W/run/baseline.txt`. Where you must change one of those files, make a small `Edit` that only adds the hero; never revert, reformat, stash or commit anything.
+- If `W` holds `idle_left.png` and `idle_right.png`, the design is asymmetrical: load both (and both KOs), pick the texture by the way the hero faces and never flip it (`setFlipX` in `src/game/unitView.ts`, `kSpriteFacesLeft` in `heroMotion.ts`); other heroes keep mirroring.
 - Use only what the audit says is missing. Do not redo work that exists.
 - Data goes in `data/*.csv` rows exactly as the design sheet gives them, then `npm run data`. Rules go in `src/core/` (no Phaser). Scenes and effects go in `src/game/`, menus in `src/ui/`.
 - Add each VFX strip to a `ExecuteStrip` list in `src/game/executeFxAssets.ts` with the line from `R/vfx-strips.md`, load it in `BootScene.ts` with NEAREST filtering, and play it at the moment the ability acts.
