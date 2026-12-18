@@ -440,3 +440,24 @@ describe('older class Essences retuned Dec 17', () => {
     expect(cardText('blood_price', 1)).toContain('0.5%');
   });
 });
+
+describe('Shadow Dance arms only when Momentum leaves Shadowstep ready (Dec 17 review)', () => {
+  const kill = (timer: number) => {
+    const sim = new CombatSim(data, 2, hexCfg([]));
+    const r = sim.addPartyUnit('BasicRogue'), g = sim.addEnemy('Grunt', 1), other = sim.addEnemy('Brute', 1);
+    at(sim, r, 0, 0); at(sim, g, 1, 0); at(sim, other, 6, 0);
+    Freeze(sim, other);
+    give(sim, r, 'r_shadow_dance');
+    sim.startFight();
+    sim.step();
+    sim.mutableUnit(r)!.abilityTimer = timer;
+    sim.mutableUnit(g)!.hp = 1;
+    sim.dealDamage(r, g, 1, DamageTag.Auto);
+    return sim.getUnit(r)!.ess.danceArmed;
+  };
+  it('arms when the 3 s cut makes it ready, not when it is still on cooldown', () => {
+    const cd = data.findAbility('Backstab')!.Cooldown;
+    expect(kill(cd - 1)).toBe(true);
+    expect(kill(0)).toBe(false);
+  });
+});

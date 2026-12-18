@@ -103,7 +103,9 @@ describe('combat: damage pipeline', () => {
     const f = Math.pow(s.config().floorScaling, 2);
     NEAR(s.maxHp(s.getUnit(g1)!), Enemy('Grunt').BaseStats.HP, 1e-9);
     NEAR(s.maxHp(s.getUnit(g3)!), Enemy('Grunt').BaseStats.HP * f, 1e-6);
-    NEAR(s.getUnit(g3)!.stats.get(StatId.Damage), Enemy('Grunt').BaseStats.Damage * f, 1e-6);
+    // Damage grows faster than health (DamageGrowth, pacing trial Dec 17).
+    const fd = Math.pow(s.config().floorDamageScaling, 2);
+    NEAR(s.getUnit(g3)!.stats.get(StatId.Damage), Enemy('Grunt').BaseStats.Damage * fd, 1e-6);
     NEAR(s.getUnit(g3)!.hp, s.maxHp(s.getUnit(g3)!), 1e-9);
   });
 });
@@ -310,10 +312,10 @@ describe('combat: abilities as data', () => {
     Place(s, a, 0, 0);
     Place(s, g1, 100, 0);
     Place(s, g2, 100, 100);
-    s.mutableUnit(g2)!.hp = 100;
+    s.mutableUnit(g2)!.hp = 20;   // Grunt health is 55 since the pacing trial (Dec 17)
     s.startFight();
     CHECK(s.forceCastAbility(a));
-    CHECK(s.getUnit(g2)!.hp < 100);
+    CHECK(s.getUnit(g2)!.hp < 20);
     NEAR(s.getUnit(g1)!.hp, s.maxHp(s.getUnit(g1)!), 1e-9);
   });
   it('GroupHealHealsEveryLivingAlly', () => {
@@ -413,7 +415,7 @@ describe('combat: lifecycle', () => {
     CHECK(r.logText.includes('WIN'));
   });
   it('FightEndsInWipeWhenPartyDiesAndNamesCauseOfDeath', () => {
-    const r = runFightHeadless(data, 3, ['Mage'], ['Grunt', 'Grunt', 'Grunt']);
+    const r = runFightHeadless(data, 3, ['Mage'], ['Brute', 'Brute', 'Grunt', 'Grunt', 'Grunt']);   // more enemies since health was halved (pacing trial Dec 17)
     CHECK(r.state === FightState.Wiped);
     CHECK(r.partyAlive === 0);
     CHECK(r.firstDeath.valid && r.firstDeath.victim === 0);
@@ -701,6 +703,7 @@ describe('combat: percentage Crushing Blow', () => {
     const cfg = defaultCombatConfig();
     installShippedCastTimes(cfg);
     cfg.vowHeavyBlows = heavyBlows;
+    cfg.enemyStatMult = 4;   // enemy health was halved in the pacing trial (Dec 17); keep the Brute alive until its cast lands
     cfg.swingAbilities = ['CrushingBlow'];
     cfg.percentBlows = new Map([['CrushingBlow', 0.25]]);
     const s = new CombatSim(data, 1, cfg);

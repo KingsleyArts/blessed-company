@@ -441,16 +441,24 @@ def read_csv(name):
     return lines[0].split(','), [l for l in lines[1:]]
 
 def naive_table(name, key_col, owned, new_rows):
-    """Rewrite a naive-comma table: keep unowned lines verbatim, drop owned ones, append the workbook's rows in order."""
+    """Rewrite a naive-comma table: keep unowned lines verbatim and in place; the workbook's rows replace the owned lines where the first
+    owned line was (appended if there was none), so rows the workbook does not own (the Dec 16 advanced-class rows) survive and a second
+    import changes nothing."""
     head, lines = read_csv(name)
     k = head.index(key_col)
-    kept = [l for l in lines if l.startswith('#') or l.split(',')[k] not in owned]
-    out = [','.join(head)] + kept
+    built = []
     for r in new_rows:
         cells = [str(r.get(h, '')) for h in head]
         bad = [c for c in cells if ',' in c or '\n' in c]
         if bad: raise ValueError(f'{name}: a cell for {r.get(key_col)} contains a comma or line break: {bad}')
-        out.append(','.join(cells))
+        built.append(','.join(cells))
+    out, placed = [','.join(head)], False
+    for l in lines:
+        if not l.startswith('#') and l.split(',')[k] in owned:
+            if not placed: out += built; placed = True
+        else:
+            out.append(l)
+    if not placed: out += built
     return '\n'.join(out) + '\n'
 
 def quoted_table(head, rows):
@@ -458,6 +466,20 @@ def quoted_table(head, rows):
     w.writerow(head)
     for r in rows: w.writerow([r.get(h, '') for h in head])
     return buf.getvalue()
+
+def merged_quoted(name, head, owner_col, owned_owners, new_rows):
+    """Like quoted_table, but rows whose owner the workbook does not own stay (verbatim, in place); owned rows are replaced at the first owned position."""
+    p = os.path.join(DATA, name)
+    old = list(csv.DictReader(open(p, encoding='utf-8', newline=''))) if os.path.exists(p) else []
+    built = [{h: r.get(h, '') for h in head} for r in new_rows]
+    rows, placed = [], False
+    for r in old:
+        if r.get(owner_col, '') in owned_owners:
+            if not placed: rows += built; placed = True
+        else:
+            rows.append({h: r.get(h, '') for h in head})
+    if not placed: rows += built
+    return quoted_table(head, rows)
 
 def effects_of(owner_id, r, slots):
     out = []
@@ -481,7 +503,7 @@ def outputs(b):
     kit_ids = {a['Id'] for a in b['Basic Attacks']} | {a['Id'] for a in b['Active Abilities']} | {p['Id'] for p in b['Class Passives']} | {p['Id'] for p in b['Personal Passives']}
     _, ab_lines = read_csv('AbilityData.csv'); _, ef_lines = read_csv('AbilityEffectData.csv')
     prev_pass = {r['Id'] for r in csv.DictReader(open(os.path.join(DATA, 'PassiveData.csv'), encoding='utf-8'))} if os.path.exists(os.path.join(DATA, 'PassiveData.csv')) else set()
-    prev_skill = {r['Id'] for r in csv.DictReader(open(os.path.join(DATA, 'SkillText.csv'), encoding='utf-8'))} if os.path.exists(os.path.join(DATA, 'SkillText.csv')) else set()
+    prev_skill = {r['Id'] for r in csv.DictReader(open(os.path.join(DATA, 'SkillText.csv'), encoding='utf-8')) if r['Owner'] in owned_classes} if os.path.exists(os.path.join(DATA, 'SkillText.csv')) else set()   # advanced-class rows (other owners) are not the workbook's
     owned_fx = kit_ids | prev_pass | prev_skill
     ab_rows = [dict(Name=a['Id'], Cooldown=num(a['Cooldown']), EffectIds='|'.join(f'{a["Id"]}_{n}' for n in (1, 2) if a[f'Effect{n}Type'] != ''),
                     AllowedTriggerModes=a['AllowedTriggerModes'], Notes=(a['Notes'] or 'roster workbook')) for a in b['Active Abilities']]
@@ -506,9 +528,9 @@ def outputs(b):
                                         [dict(Id=p['Id'], Name=p['Name'], Kind=k, Owner=p['Owner'], Trigger=p['Trigger'], TriggerValue=num(p['TriggerValue'] or 0),
                                               InternalCooldown=num(p['InternalCooldown'] or 0), Text=p['Text'])
                                          for k, rows in (('Class', b['Class Passives']), ('Personal', b['Personal Passives'])) for p in rows]),
-        'SkillText.csv': quoted_table(['Id', 'Name', 'Text', 'Kind', 'Owner'],
-                                      [dict(Id=a['Id'], Name=a['Name'], Text=a['Text'], Kind='attack', Owner=a['Class']) for a in b['Basic Attacks']] +
-                                      [dict(Id=a['Id'], Name=a['Name'], Text=a['Text'], Kind='ability', Owner=a['Class']) for a in b['Active Abilities']]),
+        'SkillText.csv': merged_quoted('SkillText.csv', ['Id', 'Name', 'Text', 'Kind', 'Owner'], 'Owner', owned_classes,
+                                       [dict(Id=a['Id'], Name=a['Name'], Text=a['Text'], Kind='attack', Owner=a['Class']) for a in b['Basic Attacks']] +
+                                       [dict(Id=a['Id'], Name=a['Name'], Text=a['Text'], Kind='ability', Owner=a['Class']) for a in b['Active Abilities']]),
         'ProgressionData.csv': quoted_table(['Key', 'Value', 'Notes'], [dict(Key=r['Key'], Value=(str(r['Value']) if r['Key'] in PROGRESSION_TEXT else num(r['Value'])), Notes=r['Notes'])
                                                                         for r in b['Progression']]),
         'TutorialData.csv': quoted_table(SHEETS['Tutorial'], [{**{k: t[k] for k in SHEETS['Tutorial']}, 'Stage': num(t['Stage']), 'Room': num(t['Room']), 'GaugeAfter': num(t['GaugeAfter'])}

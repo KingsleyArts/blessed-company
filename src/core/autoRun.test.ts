@@ -19,7 +19,7 @@ describe('autoRun soak bot', () => {
   it('nobuy_40_runs_floor_1_usually_fails', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, noBuy: true })).runAll();
     expect(rs.length).toBe(40);
-    expect(floors(rs)).toBe('F1 x16 F2 x17 F3 x7');
+    expect(floors(rs)).toBe('F1 x5 F2 x21 F3 x14');   // Dec 17 pacing trial: enemy health halved, damage +38% a floor (was F1 x16 F2 x17 F3 x7)
     for (const r of rs) expect(r.results.outcome).toBe(RunOutcome.Wiped);
     expect(rs.map((r) => r.seed)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
   });
@@ -56,7 +56,7 @@ describe('autoRun soak bot', () => {
 
   it('temple_soak_climbs', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, temple: true })).runAll();
-    expect(floors(rs)).toBe('F1 x16 F2 x14 F3 x10');
-    expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(16);   // 25 -> 16 with enemies x1.17 a floor (Dec 14). Dec 8: run 5 before the Warrior's damage rose (run 1), and run 3 once units walk hex to hex; 16 -> 25 with Cutthroats from floor 2 (Dec 13)
+    expect(floors(rs)).toBe('F1 x1 F2 x20 F3 x18 F4 x1');   // Dec 17 pacing trial (was F1 x16 F2 x14 F3 x10)
+    expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(15);   // Dec 17 pacing trial: 16 -> 15. 25 -> 16 with enemies x1.17 a floor (Dec 14). Dec 8: run 5 before the Warrior's damage rose (run 1), and run 3 once units walk hex to hex; 16 -> 25 with Cutthroats from floor 2 (Dec 13)
   });
 });

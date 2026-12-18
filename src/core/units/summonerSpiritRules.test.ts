@@ -72,7 +72,10 @@ describe('floor scaling', () => {
     NEAR(s.getUnit(e)!.stats.get(StatId.Damage), row.BaseStats.Damage * 1.1 * 1.1, 1e-6);
   });
   it('UnsetRatesFallBackToTheSharedFloorScaling', () => {
-    const s = new CombatSim(data, 1);
+    const cfg = defaultCombatConfig();
+    cfg.floorHealthScaling = -1;   // unset: fall back to the shared rate
+    cfg.floorDamageScaling = -1;
+    const s = new CombatSim(data, 1, cfg);
     const e = s.addEnemy('Grunt', 3);
     const row = data.findEnemy('Grunt')!;
     const f = Math.pow(s.config().floorScaling, 2);

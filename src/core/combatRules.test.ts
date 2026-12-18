@@ -65,7 +65,7 @@ describe('combat: shared-core pass', () => {
   it('RageLifestealIsSeparateFromTheLifestealStatField', () => {
     const s = new CombatSim(oldAbilityData, 1);
     const b = s.addPartyUnit('Barbarian');
-    s.addEnemy('Grunt', 1);
+    s.mutableUnit(s.addEnemy('Grunt', 1))!.hp = 1e6;   // outlasts the buff: Grunt health was halved (pacing trial Dec 17)
     s.startFight();
     CHECK(s.forceCastAbility(b));
     NEAR(s.getUnit(b)!.rageLifesteal, EffectValue('Rage_2'), 1e-9);

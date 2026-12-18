@@ -30,7 +30,8 @@ function makeScene(s: CombatSim, withEnemy = true) {
   Freeze(s, p); Freeze(s, w);
   Place(s, p, -800, 0); Place(s, w, -800, -200);
   let g = kNoUnit;
-  if (withEnemy) { g = s.addEnemy('Grunt', 1); Freeze(s, g); Place(s, g, -200, 0); }
+  if (withEnemy) { g = s.addEnemy('Grunt', 1); Freeze(s, g); s.mutableUnit(g)!.hp = 1e6;   // outlasts the test: enemy health was halved in the pacing trial (Dec 17)
+     Place(s, g, -200, 0); }
   return { p, w, g };
 }
 function countHealsAndSmites(s: CombatSim, priest: UnitId, ticks: number) {

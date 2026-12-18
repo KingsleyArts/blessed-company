@@ -73,7 +73,7 @@ describe('passive engine', () => {
       ['ftr_04', 'hlr_04', 'cst_04', 'arc_04'], ['rog_01', 'rog_02', 'rog_03', 'rog_04']];
     for (const party of parties) {
       for (const seed of [3, 7, 11]) {
-        for (const [enemies, floor] of [[['Grunt', 'Grunt', 'Brute', 'Archer', 'Grunt'], 2], [['Brute', 'Brute', 'Brute', 'Shaman', 'Archer', 'Archer'], 5], [['Brute', 'Brute', 'Brute', 'Brute', 'Shaman', 'Archer', 'Archer'], 8]] as const) {
+        for (const [enemies, floor] of [[['Grunt', 'Grunt', 'Brute', 'Archer', 'Grunt'], 2], [['Brute', 'Brute', 'Brute', 'Shaman', 'Archer', 'Archer'], 5], [['Brute', 'Brute', 'Brute', 'Brute', 'Shaman', 'Archer', 'Archer'], 8], [['Brute', 'Brute', 'Brute', 'Brute', 'Brute', 'Brute', 'Shaman', 'Archer', 'Archer'], 11]] as const) {
           const { text } = fightLog(party, [...enemies], seed, floor);   // the hard fight drops allies low enough for the low-health triggers
           for (const p of kPassives) if (text.includes(`passive ${p.Name}`)) seen.add(p.Id);
         }

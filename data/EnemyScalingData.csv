@@ -1,2 +1,3 @@
 Key,Value,Notes
 FloorGrowth,1.17,"Enemy Health and Damage multiply by this each floor (floor 10 = 1.17^9, about 4.1x floor 1). Director Dec 14 (was 1.25), tuned so a party mid-way through the dungeon gear band nears floor 10."
+DamageGrowth,1.38,"Enemy Damage growth per floor (health keeps FloorGrowth). Pacing trial Dec 17."
