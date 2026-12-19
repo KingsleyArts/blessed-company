@@ -7,8 +7,8 @@ import { kLabEncounters, normalizeLab, type LabConfig } from './labConfig';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { StatId } from './statResolver';
 
-export interface LabNumber { key: string; value: number; max?: number }
-export interface LabNumberRow { name: string; enemy: boolean; health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; cooldowns: (LabNumber & { ability: string })[] }
+export interface LabNumber { key: string; value: number; max?: number; whole?: boolean }
+export interface LabNumberRow { name: string; enemy: boolean; health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; cooldowns: (LabNumber & { ability: string })[] }
 
 /** One row per hero and per enemy type of the encounter, as shipped: the configuration's own number changes are left out. */
 export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: number): LabNumberRow[] {
@@ -33,6 +33,7 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
       name: characterById(u.name)?.Name ?? u.name, enemy: u.enemy, cooldowns,
       health: { key: `health:${u.name}`, value: sim.maxHp(u) },
       damage: { key: `damage:${u.name}`, value: u.stats.get(StatId.Damage) },
+      range: { key: `range:${u.name}`, value: sim.hexReachOf(u), max: 6, whole: true },   // 6 is as far as the hex distance holds exactly
       // A share of the ally's health, shown in percent. Party healers only.
       healBelow: u.healer && !u.enemy ? { key: `heal:${u.name}`, value: u.smiteThreshold * 100, max: 100 } : undefined,
     });

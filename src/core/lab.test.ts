@@ -146,6 +146,17 @@ describe('Gameplay Laboratory', () => {
     expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
   });
 
+  it('changes attack range in whole hexes, in a test fight only', () => {
+    const { rm } = make();
+    const rows = labNumberRows(data, combatOnly(), 1.1);
+    expect(rows.map((r) => [r.name, r.range!.value]).slice(0, 3)).toEqual([['Bram', 1], ['Elowen', 3], ['Liriel', 3]]);
+    const reach = (name: string) => { const sim = rm.getSim()!; return sim.hexReachOf(sim.getUnits().find((u) => u.name === name)!); };
+    rm.startLab(combatOnly({ numbers: { 'range:ftr_01': 3, 'range:Archer': 1 / 3, 'range:hlr_01': 5 / 3 } }));
+    expect([reach('ftr_01'), reach('Archer'), reach('hlr_01')]).toEqual([3, 1, 5]);
+    rm.startRunWithFights(3);
+    expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
+  });
+
   it('a normal run started afterwards is not a test fight', () => {
     const { rm } = make();
     rm.startLab(combatOnly());

@@ -123,7 +123,7 @@ export interface CombatConfig {
   autoSpeedMult: Map<string, number>;
   abilityPowerMult: Map<string, number>;
   abilityCooldownMult: Map<string, number>;
-  /** Gameplay Laboratory: extra multipliers on one unit's total, by "health:<unit name>" or "damage:<unit name>"; "heal:<hero>" scales the health share a healer heals below. Empty in the game. */
+  /** Gameplay Laboratory: extra multipliers on one unit's total, by "health:<unit name>" or "damage:<unit name>"; "heal:<hero>" scales the health share a healer heals below; "range:<unit name>" scales the reach in hexes. Empty in the game. */
   unitStatMult: Map<string, number>;
   /** Ability id -> multiplier on the caster's Range for finding its target (Execute reaches a little past melee). Empty = off. */
   abilityReachMult: Map<string, number>;
@@ -3051,6 +3051,12 @@ export class CombatSim {
   }
 
   // ------------------------------------------------------------------ hex movement (director Dec 8)
+  /** A unit's own reach in whole hexes, before Long Sight and High Ground. */
+  hexReachOf(u: Unit): number {
+    const k = this.kitKey(u);
+    const own = this.cfg.hexRange.get(k) ?? kDefaultHexRange[k] ?? basicClassById(k)?.HexReach ?? 1;
+    return Math.max(1, Math.round(own * (this.cfg.unitStatMult.get(`range:${u.name}`) ?? 1)));
+  }
   /** How far a unit reaches. Hex mode: a whole number of hexes (kDefaultHexRange, the testing menu's hexRange, else 1), as a distance a hair over that many hex spacings, which holds exactly for units standing on hex centres up to 6 hexes. Summons and the old mode use the Range stat. */
   /** The name CombatConfig maps are keyed by: a roster character uses its basic class's tuning. */
   private kitKey(u: Unit): string { return u.kit !== '' ? u.kit : u.name; }
@@ -3058,8 +3064,7 @@ export class CombatSim {
   private autoKey(u: Unit): string { return u.autoKit !== '' ? u.autoKit : this.kitKey(u); }
   private rangeOf(u: Unit): number {
     if (!this.cfg.hexMovement || u.summon) return u.stats.get(StatId.Range);
-    const k = this.kitKey(u);
-    let n = Math.max(1, Math.round(this.cfg.hexRange.get(k) ?? kDefaultHexRange[k] ?? basicClassById(k)?.HexReach ?? 1));
+    let n = this.hexReachOf(u);
     if (u.passiveId === 'LongSight') n += Math.max(0, Math.round(ADV.longSightHexes));   // Sharpshooter: Long Sight
     if (n >= 2 && this.terrain.size > 0 && this.terrainUnder(u) === Terrain.HighGround) n += Math.max(0, Math.round(kPlacement.highGroundRangeBonus));   // High Ground: a ranged unit reaches further
     return n * kHexSpacing * 1.001;

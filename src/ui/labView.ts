@@ -30,7 +30,7 @@ const kCss = `
 .lab label.sw{display:flex;justify-content:space-between;gap:8px;padding:6px 0}.lab label.off{opacity:.4}
 .lab select,.lab input[type=number]{font:inherit;color:#eee;background:#222;border:1px solid #444;border-radius:6px;padding:7px;max-width:100%}
 .lab .field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:12px;color:#bbb}
-.lab table{border-collapse:collapse;width:100%;max-width:760px}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
+.lab table{border-collapse:collapse;width:100%;max-width:880px}.lab td .lab-row{flex-wrap:nowrap}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
 .lab td input[type=number]{width:84px}.lab td input.changed{border-color:#e8b04a;background:#33280f}
 .lab .hint{font-size:12px;color:#bbb}
 .lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:178px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
@@ -144,10 +144,10 @@ export class LabView {
   private numbersSection(): HTMLElement {
     const box = el('div');
     const rows = this.actions.numbers(this.config);
-    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Heroes of one class share a cooldown. A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage).'));
+    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Heroes of one class share a cooldown. A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage). Range is the reach of the basic attack, and of a healer\'s Mend; 1 is adjacent, 6 the most. Most abilities follow it too (Pinning Shot, Mana Burst and enemy swings among them); Execute keeps its own reach.'));
     const table = el('table');
     const header = el('tr');
-    for (const t of ['', 'Health', 'Damage', 'Heals below (% health)', 'Cooldown (s)']) header.appendChild(el('th', '', t));
+    for (const t of ['', 'Health', 'Damage', 'Range (hexes)', 'Heals below (% health)', 'Cooldown (s)']) header.appendChild(el('th', '', t));
     table.appendChild(header);
     const round = (v: number): number => Math.round(v * 100) / 100;
     // Two heroes of one class show the same cooldown: every field of a number follows an edit to any of them.
@@ -166,7 +166,8 @@ export class LabView {
       show();
       // As for the other number fields: no rebuild while typing.
       i.addEventListener('input', () => {
-        const v = Math.min(Number(i.value), n.max ?? Infinity);
+        const typed = Math.min(Number(i.value), n.max ?? Infinity);
+        const v = n.whole && typed > 0 ? Math.max(1, Math.round(typed)) : typed;
         if (i.value === '' || !(v > 0) || !(n.value > 0)) return;
         this.config = normalizeLab({ ...this.config, numbers: { ...this.config.numbers, [n.key]: v / n.value } });
         save(this.config);
@@ -188,7 +189,7 @@ export class LabView {
     for (const r of rows) {
       const tr = el('tr');
       tr.appendChild(el('td', '', r.enemy ? `${r.name} (enemy)` : r.name));
-      for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage'], [r.healBelow, 'heals below']] as const) {
+      for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage'], [r.range, 'range'], [r.healBelow, 'heals below']] as const) {
         const td = el('td');
         if (n) td.appendChild(input(n, `${r.name} ${what}`));
         tr.appendChild(td);
@@ -207,7 +208,7 @@ export class LabView {
     const copy = button('Copy changes', () => {
       const lines: string[] = [];
       for (const r of this.actions.numbers(this.config)) {
-        const all: [string, LabNumber | undefined][] = [['health', r.health], ['damage', r.damage], ['heals below %', r.healBelow], ...r.cooldowns.map((c): [string, LabNumber] => [`${c.ability} cooldown`, c])];
+        const all: [string, LabNumber | undefined][] = [['health', r.health], ['damage', r.damage], ['range', r.range], ['heals below %', r.healBelow], ...r.cooldowns.map((c): [string, LabNumber] => [`${c.ability} cooldown`, c])];
         for (const [what, n] of all) {
           const mult = n && this.config.numbers[n.key];
           if (n && mult !== undefined) lines.push(`${r.name} ${what}: ${round(n.value)} -> ${round(n.value * mult)}`);
