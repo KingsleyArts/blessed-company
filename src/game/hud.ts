@@ -1724,7 +1724,9 @@ export class Hud {
 ${text}`);
       this.copiedLeft = 2;
     }
-    else if (which === 'ResetAll') {
+    else if ((which === 'ResetAll' || which === 'Floor10' || which === 'Shop') && this.rm.getLab()) {
+      return;
+    } else if (which === 'ResetAll') {
       if (this.resetArmedLeft <= 0) { this.resetArmedLeft = 4; return; }
       this.resetArmedLeft = 0;
       if (this.ui.paused) this.ui.togglePause();

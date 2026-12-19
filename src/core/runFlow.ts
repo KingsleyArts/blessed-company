@@ -1077,6 +1077,12 @@ export class RunFlow {
     }
     return e;
   }
+  /** Gameplay Laboratory: replaces whatever the room holds with a chosen fight. */
+  setLabFight(spec: FightSpec): void {
+    this.pending = spec;
+    this.pendingFight = true;
+  }
+
   private buildFight(node: Node, guards?: EnemyPack): void {
     const s = makeFightSpec();
     s.nodeId = node.id;

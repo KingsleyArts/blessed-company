@@ -1,0 +1,9 @@
+Id,Name,Floor,Enemies,WaveEnemies,WaveSeconds,Notes
+melee,Small melee pack,1,Grunt|Grunt|Grunt,,0,Basic positioning. Gameplay Laboratory only.
+swarm,Melee swarm,1,Grunt|Grunt|Grunt|Grunt|Grunt|Grunt,,0,Frontline durability.
+ranged,Ranged line,3,Archer|Archer|Archer|Grunt,,0,Engagement behaviour.
+mixed,Mixed goblin formation,3,Grunt|Grunt|Brute|Archer|Shaman,,0,Target priority.
+shaman,Shaman escort,3,Brute|Grunt|Grunt|Shaman,,0,Removing the healer.
+cutthroat,Cutthroat ambush,3,Cutthroat|Cutthroat|Grunt|Grunt,,0,Backline protection.
+reinforced,Reinforcements,3,Grunt|Grunt|Archer,Brute|Grunt,6,Second wave after 6 s.
+elite,Brute pair,5,Brute|Brute|Shaman|Archer,,0,A harder test.

@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { data } from './combatTestKit';
+import { defaultLabConfig, kLabEncounters, kLabPresets, normalizeLab, type LabConfig } from './labConfig';
+import { serializeMeta } from './metaSave';
+import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
+
+class CountingStore extends MemoryMetaStore {
+  saves = 0;
+  override save(text: string): void { ++this.saves; super.save(text); }
+}
+
+const make = (store = new CountingStore()) => ({ store, rm: new RunManager(data, store, liveRunManagerOptions(1.1)) });
+const cfg = (over: Partial<LabConfig> = {}): LabConfig => ({ ...defaultLabConfig(), ...over });
+const combatOnly = (over: Partial<LabConfig> = {}): LabConfig => cfg({ features: { ...kLabPresets[0].features }, ...over });
+const fight = (rm: RunManager) => {
+  if (rm.isPlacing()) rm.confirmPlacement();
+  for (let i = 0; i < 20000 && !rm.getLabResult(); ++i) rm.tick(0.1);
+  return rm.getLabResult()!;
+};
+
+describe('Gameplay Laboratory', () => {
+  it('has at least six encounters made of real enemies', () => {
+    expect(kLabEncounters.length).toBeGreaterThanOrEqual(6);
+    for (const e of kLabEncounters) for (const n of [...e.enemies, ...e.waveEnemies]) expect(data.findEnemy(n), `${e.id}: ${n}`).toBeTruthy();
+  });
+
+  it('repairs a bad configuration', () => {
+    const c = normalizeLab({ encounter: 'nope', seed: -4, level: 99, heroes: [{ id: 'ftr_01' }, { id: 'ftr_01' }, { id: 'x' }],
+      features: { positioning: false, intents: true, wagers: true, buffs: false } });
+    expect(c.encounter).toBe(defaultLabConfig().encounter);
+    expect([c.seed, c.level]).toEqual([1, 10]);
+    expect(new Set(c.heroes.map((h) => h.id)).size).toBe(3);
+    expect(c.features).toEqual({ positioning: false, intents: false, wagers: false, buffs: false });
+  });
+
+  it('replays the same fight from the same seed and settings, and never saves', () => {
+    const { rm, store } = make();
+    rm.startLab(combatOnly());
+    const first = fight(rm);
+    rm.startLab(combatOnly());
+    expect(fight(rm)).toEqual(first);
+    expect(store.saves).toBe(0);
+    expect(rm.getRunSave()).toBeUndefined();
+  });
+
+  it('pays nothing: no Faith, XP, gear or rewards after a won fight', () => {
+    const { rm } = make();
+    rm.startLab(combatOnly({ encounter: 'melee', level: 10 }));
+    const before = serializeMeta(rm.getMeta());
+    expect(fight(rm).won).toBe(true);
+    expect(serializeMeta(rm.getMeta())).toBe(before);
+    expect(rm.getPendingGear()).toEqual([]);
+    expect(rm.getCardOffer().ids).toEqual([]);
+  });
+
+  it('fields three or four heroes at the chosen level with no gear or Essences', () => {
+    const { rm } = make();
+    rm.startLab(combatOnly({ level: 1 }));
+    const hp = () => rm.getSim()!.getUnits().filter((u) => !u.enemy && !u.summon).map((u) => rm.getSim()!.maxHp(u));
+    const low = hp();
+    expect(low.length).toBe(3);
+    rm.startLab(combatOnly({ level: 10 }));
+    hp().forEach((v, i) => expect(v).toBeGreaterThan(low[i]));
+    rm.startLab(combatOnly({ heroes: [...defaultLabConfig().heroes, { id: 'ftr_02' }] }));
+    expect(hp().length).toBe(4);
+  });
+
+  it('switches placement, intent lines, wagers and buffs', () => {
+    const { rm } = make();
+    rm.startLab(combatOnly());
+    expect(rm.isPlacing()).toBe(false);
+    expect(rm.wagerOffer()).toBeUndefined();
+    expect(rm.buffSlots().every((s) => !s.offer)).toBe(true);
+
+    rm.startLab(cfg({ features: { positioning: true, intents: false, wagers: false, buffs: true } }));
+    expect(rm.isPlacing()).toBe(true);
+    expect(rm.placementIntents()).toEqual([]);
+    expect(rm.placementHeroIntents()).toEqual([]);
+    expect(rm.wagerOffer()).toBeUndefined();
+    expect(rm.buffSlots().every((s) => !!s.offer)).toBe(true);
+
+    rm.startLab(cfg({ features: { positioning: true, intents: true, wagers: true, buffs: false } }));
+    expect(rm.placementIntents().length).toBeGreaterThan(0);
+    expect(rm.wagerOffer()).toBeDefined();
+  });
+
+  it('the tuning menu cannot override the wager switch during a test fight', () => {
+    const { rm } = make();
+    rm.startLab(cfg());
+    rm.setWagerMode(true);
+    expect(rm.wagerOffer()).toBeUndefined();
+  });
+
+  it('keeps the placement when the fight is retried', () => {
+    const { rm } = make();
+    rm.startLab(cfg());
+    const hero = rm.placementHeroes()[0];
+    const free = rm.placementZone().find((h) => !rm.placementHeroes().some((p) => p.hex.q === h.q && p.hex.r === h.r))!;
+    expect(rm.placeHero(hero.name, free)).toBe(true);
+    rm.confirmPlacement();
+    rm.startLab(cfg());
+    expect(rm.placementHeroes().find((p) => p.name === hero.name)!.hex).toEqual(free);
+  });
+
+  it('a normal run started afterwards is not a test fight', () => {
+    const { rm } = make();
+    rm.startLab(combatOnly());
+    rm.startRunWithFights(3);
+    expect(rm.getLab()).toBeUndefined();
+  });
+});

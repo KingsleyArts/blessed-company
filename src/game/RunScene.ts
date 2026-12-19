@@ -2,7 +2,8 @@
 // floor modules and walks the party between rooms, the unit view draws bodies and bars, the HUD draws on top and takes input.
 import Phaser from 'phaser';
 import { loadCombatData } from '../core/combatData';
-import { RunChange, RunManager, liveRunManagerOptions } from '../core/runManager';
+import { MemoryMetaStore, RunChange, RunManager, liveRunManagerOptions } from '../core/runManager';
+import { LabView } from '../ui/labView';
 import { amountValue, formatResultLines, type ResultLine } from '../core/uiText';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../data/generated';
 import { Overlay } from '../ui/overlay';
@@ -46,6 +47,7 @@ export class RunScene extends Phaser.Scene {
   private unitTexts!: TextPool;
   private hudTexts!: TextPool;
   private overlay!: Overlay;
+  private lab: LabView | undefined;
   private tips!: HelpTipView;
   private coach!: CoachView;
   private readonly meter = new CombatMeter();
@@ -74,9 +76,9 @@ export class RunScene extends Phaser.Scene {
     const data = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv);
     if (!data) throw new Error('combat data failed to load');
     this.store = new SlotStore();
-    this.store.migrateLegacy();
-    if (this.params.reset) for (let i = 0; i < kSlotCount; ++i) this.store.erase(i);
-    this.rm = new RunManager(data, this.store, liveRunManagerOptions(this.params.enemyMult, this.params.castTimes));
+    if (!this.params.lab) this.store.migrateLegacy();
+    if (this.params.reset && !this.params.lab) for (let i = 0; i < kSlotCount; ++i) this.store.erase(i);
+    this.rm = new RunManager(data, this.params.lab ? new MemoryMetaStore() : this.store, liveRunManagerOptions(this.params.enemyMult, this.params.castTimes));
     this.rm.setPlacementMode(true);   // fight rooms pause on a hex grid so the party can be placed (director Dec 8)
     this.rm.setWagerMode(true);   // trial, Dec 18: one optional wager per fight; the tuning menu can turn it off
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());
@@ -91,7 +93,7 @@ export class RunScene extends Phaser.Scene {
     this.hud = new Hud(this, this.rm, this.room, this.units, this.hudTexts, {
       testing: this.params.testing,
       volume: { get: () => this.music.getVolume(), set: (v) => { this.music.setVolume(v); this.settings.volume = v; saveSettings(this.settings); } },
-      quit: () => { this.writeSlotInfo(); this.rm.leaveRun(); this.showTitle(); },   // the run save stays in its slot; Continue picks it up
+      quit: () => { this.writeSlotInfo(); this.rm.leaveRun(); if (this.params.lab) this.lab?.open(); else this.showTitle(); },   // the run save stays in its slot; Continue picks it up
     });
     this.overlay = new Overlay(document.getElementById('ui-root')!);
     this.coach = new CoachView(document.getElementById('ui-root')!, () => this.rm.tutorialRetry());
@@ -121,8 +123,10 @@ export class RunScene extends Phaser.Scene {
     this.overlay.onRerender = () => this.showTemple();
     this.rm.onChange((c) => {
       if (c === RunChange.RunStarted || c === RunChange.FloorChanged) this.room.rebuildForRun();
-      if (c === RunChange.RunEnded) { this.currentReport(); this.showResults(); }   // currentReport() keeps the finished run's report in the slot
+      if (c === RunChange.RunEnded && this.params.lab) this.lab?.open();   // giving up a test fight returns to the laboratory
+      else if (c === RunChange.RunEnded) { this.currentReport(); this.showResults(); }   // currentReport() keeps the finished run's report in the slot
       if (c === RunChange.RunStarted) this.overlay.hide();
+      if (c === RunChange.FightFinished && this.params.lab) this.lab?.showBar(this.rm.getLabResult());
       if (c === RunChange.MetaChanged && this.overlay.kind === 'temple') this.showTemple();
       // Save slots: the run save goes to the slot as soon as it is taken (or is removed when the run ends).
       if (c === RunChange.RunSaved && this.store.slot !== undefined) {
@@ -137,7 +141,24 @@ export class RunScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
     if (kDebugBuild) (window as unknown as { bc: unknown }).bc = { rm: this.rm, hud: this.hud, scene: this };   // console access while testing
     // The title screen comes first (director, Nov 19); New Game and Continue lead to the Temple, the home screen (Nov 14).
-    this.showTitle();
+    if (kDebugBuild) {
+      this.lab = new LabView(document.getElementById('ui-root')!, {
+        start: (config) => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.startLab(config); },
+        stop: () => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.leaveRun(); },
+        exit: () => this.reloadWith(false),
+      });
+    }
+    if (this.params.lab && this.lab) this.lab.open();
+    else this.showTitle();
+  }
+
+  /** The laboratory is its own page load, so nothing it does carries into the game or back. */
+  private reloadWith(lab: boolean): void {
+    this.writeSlotInfo();
+    const q = new URLSearchParams(window.location.search);
+    if (lab) q.set('lab', '1'); else q.delete('lab');
+    q.delete('reset');
+    window.location.search = q.toString();
   }
 
   /** The title screen: New Game (a fresh slot), Continue (the Load Save Data screen), Settings (music), Quit. */
@@ -367,7 +388,7 @@ export class RunScene extends Phaser.Scene {
 
   /** What the first-run tips can see: the party screen, or an unpaused expedition with nothing over it. */
   private tipContext(): TipContext {
-    if (this.rm.isTutorialRun() || this.rm.trainingStage() > 0) return { screen: 'other', essencePick: false, miracleReady: false };   // Training's coach teaches instead
+    if (this.params.lab || this.rm.isTutorialRun() || this.rm.trainingStage() > 0) return { screen: 'other', essencePick: false, miracleReady: false };   // Training's coach teaches instead
     const inRun = this.overlay.kind === 'none' && this.rm.getFlow().active() && !this.hud.ui.paused;
     return {
       screen: this.overlay.onHeroesTab() ? 'heroes' : inRun ? 'run' : 'other',
@@ -381,14 +402,16 @@ export class RunScene extends Phaser.Scene {
     const { w, h } = this.viewSize();
     this.unitTexts.begin();
     this.hudTexts.begin();
-    this.hud.overlayOpen = this.overlay.isOpen();
+    const labPage = this.lab?.isOpen() ?? false;
+    this.lab?.showEntry(this.overlay.kind === 'title', () => this.reloadWith(true));
+    this.hud.overlayOpen = this.overlay.isOpen() || labPage;
     const menu = this.overlay.kind === 'title' || this.overlay.kind === 'saves';
     // Battery: a full-screen DOM page (title, saves, Temple) hides the canvas, so nothing is drawn and the loop slows to a crawl; a paused,
     // untouched game drops to a few frames a second (see framePacer.ts). Any touch or key brings the full pace back at once.
-    const covered = menu || this.overlay.kind === 'temple';
+    const covered = menu || this.overlay.kind === 'temple' || labPage;
     this.sys.setVisible(!covered);
     this.pacer?.set(covered ? 'covered' : this.hud.ui.paused && this.pacer.sinceInput() > kIdleAfterMs ? 'idle' : 'active');
-    this.hud.preRun = (this.overlay.kind === 'temple' || menu) && !this.rm.getFlow().active();
+    this.hud.preRun = labPage || ((this.overlay.kind === 'temple' || menu) && !this.rm.getFlow().active());
     // Play time counts while a slot is being played (not on the title or Load screens); the card is updated every 15 s.
     if (this.store.slot !== undefined && !menu) {
       this.playPending += dt;
@@ -409,7 +432,7 @@ export class RunScene extends Phaser.Scene {
     this.coach.sync(this.rm.isTutorialRun() ? this.rm.tutorialView() : undefined, this.overlay.isOpen() || covered || this.hud.ui.paused, coachArea(this.hud.layout));
     this.meter.watch(this.rm.getSim());
     // The side tabs (Meter, then Heroes) sit on the room's right edge, or on the open side panel's left edge.
-    const sideTabs = !covered && !this.overlay.isOpen() && this.rm.getFlow().active();
+    const sideTabs = !covered && !this.overlay.isOpen() && this.rm.getFlow().active();   // covered includes the laboratory page
     const heroesOpen = this.hud.heroInfoShown();
     if (heroesOpen && !this.heroesWereOpen) this.meterView.setOpen(false);
     this.heroesWereOpen = heroesOpen;

@@ -17,6 +17,8 @@ export interface Params {
   testing: boolean;
   /** Wipe the saved progress on load. */
   reset: boolean;
+  /** Developer builds: the Gameplay Laboratory instead of the title screen; no save slot is read or written. */
+  lab: boolean;
   /** Frame-rate cap: -1 automatic (30 on touch devices, uncapped on desktop), 0 uncapped, N a cap. */
   fps: number;
   /** Pixel-ratio cap: 0 automatic (1.5 on touch devices, 2 on desktop). */
@@ -43,6 +45,7 @@ export function readParams(search: string, debug = kDebugBuild): Params {
     castTimes: flag('cast', true),
     testing: flag('test', debug),
     reset: flag('reset', false),
+    lab: flag('lab', false),
     fps: Math.trunc(num('fps', -1)),
     dpr: Math.max(0, num('dpr', 0)),
   };

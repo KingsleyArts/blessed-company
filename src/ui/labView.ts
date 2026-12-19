@@ -1,0 +1,251 @@
+// Gameplay Laboratory screen (developer builds only): the configuration page, the in-fight bar with retry and result, and the
+// title screen's way in. DOM only; the fight itself is the game's own (RunManager.startLab).
+import { kBasicClasses, kCharacters, characterById } from '../core/characters';
+import { kLevelCapBase } from '../core/heroLevel';
+import { defaultLabConfig, kLabEncounters, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabFeatures } from '../core/labConfig';
+import type { LabResult } from '../core/runManager';
+
+const kConfigKey = 'blessed-company.lab';   // not a save slot
+
+export interface LabActions {
+  start: (c: LabConfig) => void;
+  /** Ends the test fight and shows the configuration page again. */
+  stop: () => void;
+  /** Leaves the laboratory for the normal game. */
+  exit: () => void;
+}
+
+const kCss = `
+.lab{position:absolute;inset:0;z-index:60;overflow:auto;pointer-events:auto;background:#161616;color:#eee;font:14px system-ui,sans-serif;padding:16px;box-sizing:border-box}
+.lab h1{font-size:20px;margin:0}.lab h2{font-size:15px;margin:16px 0 8px}
+.lab-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lab-cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.lab-cols>div{flex:1 1 320px}
+.lab button,.lab-bar button{font:600 13px system-ui,sans-serif;color:#eee;background:#242424;border:1px solid #444;border-radius:6px;padding:9px 12px;cursor:pointer}
+.lab button.on{border-color:#4d8ef7;background:#1d2a40}.lab button.go{border-color:#4d8ef7;background:#1c3560}
+.lab button:disabled{opacity:.4;cursor:default}
+.lab fieldset{border:1px solid #333;border-radius:8px;margin:0 0 8px;padding:6px 10px}
+.lab legend{font-weight:700;padding:0 4px}
+.lab label.sw{display:flex;justify-content:space-between;gap:8px;padding:6px 0}.lab label.off{opacity:.4}
+.lab select,.lab input[type=number]{font:inherit;color:#eee;background:#222;border:1px solid #444;border-radius:6px;padding:7px;max-width:100%}
+.lab .field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:12px;color:#bbb}
+.lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:178px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
+.lab-result{background:rgba(20,20,20,.92);border:1px solid #444;border-radius:6px;padding:8px;line-height:1.5}
+.lab-enter{position:absolute;right:10px;bottom:10px;z-index:60;pointer-events:auto;font:600 13px system-ui,sans-serif;color:#eee;background:rgba(20,20,20,.85);border:1px solid #4d8ef7;border-radius:6px;padding:9px 14px;cursor:pointer}
+`;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text) n.textContent = text;
+  return n;
+}
+function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
+const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
+  ['Tactical preparation', [['positioning', 'Positioning'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Hero behaviour rules', 'Formation relationships', 'Encounter objectives']],
+  ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
+  ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
+  ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
+];
+
+export class LabView {
+  private config: LabConfig = load();
+  private page: HTMLDivElement | undefined;
+  private bar: HTMLDivElement | undefined;
+  private enter: HTMLButtonElement | undefined;
+
+  constructor(private readonly root: HTMLElement, private readonly actions: LabActions) {
+    const style = el('style');
+    style.textContent = kCss;
+    document.head.appendChild(style);
+  }
+
+  /** True while the configuration page covers the game. */
+  isOpen(): boolean { return !!this.page; }
+
+  /** The title screen's button into the laboratory. */
+  showEntry(on: boolean, onClick: () => void): void {
+    if (on && !this.enter) {
+      this.enter = button('Laboratory (dev)', onClick, 'lab-enter');
+      this.root.appendChild(this.enter);
+    } else if (!on && this.enter) {
+      this.enter.remove();
+      this.enter = undefined;
+    }
+  }
+
+  open(): void {
+    this.bar?.remove();
+    this.bar = undefined;
+    const scroll = this.page?.scrollTop ?? 0;
+    this.page?.remove();
+    this.page = this.build();
+    this.root.appendChild(this.page);
+    this.page.scrollTop = scroll;
+  }
+
+  /** The bar beside the fight; `result` adds how it ended. */
+  showBar(result?: LabResult): void {
+    this.page?.remove();
+    this.page = undefined;
+    this.bar?.remove();
+    const bar = el('div', 'lab-bar');
+    bar.append(
+      button('Retry same seed', () => this.run()),
+      button('New seed', () => { this.config.seed = 1 + Math.floor(Math.random() * 999999); this.run(); }),
+      button('Back to laboratory', () => { this.actions.stop(); this.open(); }),
+    );
+    const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
+    // The game's own banner still reads Floor 1: the test floor is shown here.
+    const info = el('div', 'lab-result', `${enc.name}, floor ${enc.floor}. Seed ${this.config.seed}`);
+    if (result) {
+      const line = (t: string): void => { info.appendChild(el('div', '', t)); };
+      line(`${result.won ? 'Won' : result.timedOut ? 'Timed out' : 'Lost'} in ${result.seconds.toFixed(1)} s`);
+      for (const h of result.heroes) line(`${characterById(h.name)?.Name ?? h.name}: ${h.hp} / ${h.maxHp}`);
+      if (!result.won) line(`Enemies left: ${result.enemiesLeft}`);
+    }
+    bar.appendChild(info);
+    this.bar = bar;
+    this.root.appendChild(bar);
+  }
+
+  private run(): void {
+    this.config = normalizeLab(this.config);
+    save(this.config);
+    this.actions.start(this.config);
+    this.showBar();
+  }
+
+  private change(over: Partial<LabConfig>): void {
+    this.config = normalizeLab({ ...this.config, ...over });
+    save(this.config);
+    this.open();
+  }
+
+  private build(): HTMLDivElement {
+    const c = this.config;
+    const page = el('div', 'lab');
+    page.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const head = el('div', 'lab-row');
+    head.style.justifyContent = 'space-between';
+    head.append(el('h1', '', 'Gameplay Laboratory'), button('Exit to the game', this.actions.exit));
+    const presets = el('div', 'lab-row');
+    presets.style.marginTop = '12px';
+    for (const p of kLabPresets) {
+      const on = (Object.keys(p.features) as (keyof LabFeatures)[]).every((k) => p.features[k] === c.features[k]);
+      presets.appendChild(button(p.name, () => this.change({ features: { ...p.features } }), on ? 'on' : ''));
+    }
+    for (const name of ['Build Laboratory', 'New Feature Test', 'Short Expedition', 'Full Game']) {
+      const b = button(name, () => undefined);
+      b.disabled = true;
+      b.title = 'Not built yet';
+      presets.appendChild(b);
+    }
+
+    const cols = el('div', 'lab-cols');
+    const left = el('div');
+    left.appendChild(el('h2', '', 'Gameplay building blocks'));
+    const core = el('fieldset');
+    core.append(el('legend', '', 'Combat foundation'), el('div', '', 'Hex grid, AI, automatic abilities (always on)'));
+    left.appendChild(core);
+    for (const [title, items] of kGroups) {
+      const set = el('fieldset');
+      set.appendChild(el('legend', '', title));
+      for (const item of items) {
+        const built = Array.isArray(item);
+        const row = el('label', built ? 'sw' : 'sw off', built ? item[1] : `${item} (later)`);
+        const box = el('input');
+        box.type = 'checkbox';
+        if (!built) box.disabled = true;
+        else {
+          const key = item[0];
+          box.checked = c.features[key];
+          // Intent lines and wagers show at the placement pause, so they need positioning.
+          box.disabled = (key === 'intents' || key === 'wagers') && !c.features.positioning;
+          box.addEventListener('change', () => this.change({ features: { ...c.features, [key]: box.checked } }));
+        }
+        row.appendChild(box);
+        set.appendChild(row);
+      }
+      left.appendChild(set);
+    }
+
+    const right = el('div');
+    right.appendChild(el('h2', '', 'Test fight'));
+    const field = (label: string, control: HTMLElement): void => {
+      const f = el('label', 'field', label);
+      f.appendChild(control);
+      right.appendChild(f);
+    };
+    const select = (options: [string, string][], value: string, onPick: (v: string) => void): HTMLSelectElement => {
+      const s = el('select');
+      for (const [v, t] of options) s.appendChild(new Option(t, v, false, v === value));
+      s.addEventListener('change', () => onPick(s.value));
+      return s;
+    };
+    const number = (key: 'seed' | 'level' | 'gauge', min: number, max: number): HTMLInputElement => {
+      const shown = (): number => this.config[key];
+      const onSet = (v: number): void => { this.config = normalizeLab({ ...this.config, [key]: v }); save(this.config); };
+      const i = el('input');
+      i.type = 'number';
+      i.min = String(min);
+      i.max = String(max);
+      i.value = String(shown());
+      // No page rebuild here: it would swallow the click that took the focus away (Start playtest after typing).
+      i.addEventListener('input', () => { if (i.value !== '') onSet(Number(i.value)); });
+      i.addEventListener('blur', () => { i.value = String(shown()); });
+      return i;
+    };
+    field('Encounter', select(kLabEncounters.map((e) => [e.id, e.name]), c.encounter, (v) => this.change({ encounter: v })));
+    const enc = kLabEncounters.find((e) => e.id === c.encounter)!;
+    const wave = enc.waveEnemies.length ? `, then ${enc.waveEnemies.join(', ')} after ${enc.waveSeconds} s` : '';
+    right.appendChild(el('div', 'field', `Floor ${enc.floor}: ${enc.enemies.join(', ')}${wave}`));
+    field('Random seed', number('seed', 1, 2147483646));
+    field(`Hero level (1-${kLevelCapBase})`, number('level', 1, kLevelCapBase));
+    field('Starting buff gauge (0-100)', number('gauge', 0, 100));
+
+    const classOf = (id: string): string => kBasicClasses.find((k) => k.Class === characterById(id)!.Class)!.DisplayName;
+    const options: [string, string][] = kCharacters.map((h) => [h.Id, `${classOf(h.Id)}: ${h.Name}`]);
+    c.heroes.forEach((hero, i) => {
+      const taken = new Set(c.heroes.map((h) => h.id));
+      field(`Hero ${i + 1}`, select(options.filter(([id]) => id === hero.id || !taken.has(id)), hero.id,
+        (v) => this.change({ heroes: c.heroes.map((h, k) => (k === i ? { ...h, id: v } : h)) })));
+    });
+    const size = c.heroes.length > kLabMinHeroes
+      ? button('Remove fourth hero', () => this.change({ heroes: c.heroes.slice(0, kLabMinHeroes) }))
+      : button('Add fourth hero', () => this.change({ heroes: [...c.heroes, { id: kCharacters.find((h) => !c.heroes.some((x) => x.id === h.Id))!.Id }] }));
+    right.appendChild(size);
+
+    cols.append(left, right);
+    const foot = el('div', 'lab-row');
+    foot.style.marginTop = '12px';
+    foot.append(
+      button('Reset configuration', () => this.change(defaultLabConfig())),
+      button('Start playtest', () => this.run(), 'go'),
+      el('span', '', 'Your save slots are not touched. No Essences, gear, Sigils, Sanctum, Vows or rewards.'),
+    );
+    page.append(head, presets, cols, foot);
+    return page;
+  }
+}
+
+function load(): LabConfig {
+  try {
+    const raw = window.localStorage.getItem(kConfigKey);
+    return raw ? normalizeLab(JSON.parse(raw)) : defaultLabConfig();
+  } catch {
+    return defaultLabConfig();
+  }
+}
+function save(c: LabConfig): void {
+  try {
+    window.localStorage.setItem(kConfigKey, JSON.stringify(c));
+  } catch {
+    /* kept for this session only */
+  }
+}

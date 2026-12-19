@@ -37,6 +37,8 @@ import { parseRunSave, serializeRunSave } from './runSave';
 import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, kCharacterIds, passiveById, pronounOf } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
+import { kLabEncounters, normalizeLab, type LabConfig } from './labConfig';
+import { rollSpawnPattern } from './placement';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, fallenHeroes, partyHpFraction, recoveryRoom } from './runSim';
 import { ModKind, ModSource } from './statResolver';
@@ -281,6 +283,9 @@ const kTempleClasses = ['Warrior', 'Mage'];   // the classes the Temple sells ge
 /** The Heroes screen note for a recruit that is not in the company yet. */
 const recruitNote = (id: string): string => { const c = characterById(id); return !c ? 'Not owned yet' : c.Starter ? 'Joins the company after Training' : recruitLockText(id) || 'Recruit with permits (Recruit tab)'; };
 
+/** How a Gameplay Laboratory fight ended. */
+export interface LabResult { won: boolean; timedOut: boolean; seconds: number; heroes: { name: string; hp: number; maxHp: number }[]; enemiesLeft: number }
+
 interface Timer { at: number; fn: () => void }
 
 export class RunManager {
@@ -382,6 +387,56 @@ export class RunManager {
   /** Testing builds: the next run skips the first fight and starts inside a Shop room with gems and gold (never saved). */
   armShopRoom(): void { this.armedShop = true; this.nextRun = { startFloor: 1, priest: false }; }
   private armedShop = false;
+  /** Gameplay Laboratory: the test fight in progress (undefined in the game). Such a fight pays, saves and unlocks nothing. */
+  private lab: LabConfig | undefined;
+  private labResult: LabResult | undefined;
+  getLab(): LabConfig | undefined { return this.lab; }
+  getLabResult(): LabResult | undefined { return this.labResult; }
+
+  /** Starts (or restarts) one test fight on fresh progress. The company in memory is REPLACED, so only call this on a manager whose store
+   *  is not a save slot. The same configuration and the same placement replay the same fight. */
+  startLab(config: LabConfig): void {
+    const lab = normalizeLab(config);
+    const formations = this.lab ? this.formations : new Map<number, Map<string, Hex>>();   // a retry keeps the placement
+    this.stopTimers();
+    this.cancelTransition();
+    const m = makeMeta();
+    m.companyRoster = true;
+    m.tutorialDone = m.training2Done = true;
+    m.slot4 = lab.heroes.length > 3;
+    m.recruits = lab.heroes.map((h) => h.id).filter((id) => !characterById(id)!.Starter);
+    m.activeParty = lab.heroes.map((h) => h.id);
+    for (const h of lab.heroes) m.heroXp.set(h.id, xpForLevel(lab.level));
+    this.meta = m;
+    this.metaLoaded = true;
+    this.lab = lab;
+    this.labResult = undefined;
+    this.placementOn = lab.features.positioning;
+    this.wagersOn = lab.features.wagers;
+    this.flowStart(lab.seed, false);
+    this.flow.setShopMode(false);
+    this.formations = formations;
+    const enc = kLabEncounters.find((e) => e.id === lab.encounter)!;
+    const seed = BigInt(lab.seed);
+    this.flow.setLabFight({
+      nodeId: this.flow.getRun().currentNode, floor: enc.floor, room: RoomType.Combat, enemies: [...enc.enemies],
+      hasWave: enc.waveEnemies.length > 0, waveAtSeconds: enc.waveSeconds, waveEnemies: [...enc.waveEnemies], seed,
+      spawn: rollSpawnPattern(enc.floor, seed, false),
+    });
+    this.sim = undefined;
+    this.bot = new RunBot(lab.seed);
+    this.inFirstFight = true;
+    this.auto = false;
+    this.paused = false;
+    this.despawnedParty.clear();
+    this.resetBuffs(lab.seed);
+    if (!lab.features.buffs) this.buffOffers = [];
+    this.notify(RunChange.RunStarted);
+    this.notify(RunChange.MapChanged);
+    this.startPendingFight();
+    const g = (this.sim as CombatSim | undefined)?.getGauge();
+    if (g && lab.gauge > 0) g.restore(Math.min(g.capacity(), lab.gauge));
+  }
   private shopDebugRun = false;
   /** The run in progress is the Training expedition (company roster, Training not done yet). */
   private tutorial = false;
@@ -396,7 +451,7 @@ export class RunManager {
   private slotJustUnlocked = false;
   consumeSlotUnlock(): boolean { const v = this.slotJustUnlocked; this.slotJustUnlocked = false; return v; }
   /** Nothing of this run is paid into the save (a debug run, the shop test room, or Training until it is finished). */
-  private noPayout(): boolean { return !!this.debugRun || this.shopDebugRun || this.tutorial; }
+  private noPayout(): boolean { return !!this.debugRun || this.shopDebugRun || this.tutorial || !!this.lab; }
   private newFlow(): RunFlow {
     const f = new RunFlow();
     f.config().championBoss = true;   // floor 10's boss room holds the Goblin Champion
@@ -913,7 +968,7 @@ export class RunManager {
 
   // ------------------------------------------------------------------------------------------ hex placement (director Dec 8)
   setPlacementMode(on: boolean): void { this.placementOn = on; }
-  setWagerMode(on: boolean): void { this.wagersOn = on; }
+  setWagerMode(on: boolean): void { if (!this.lab) this.wagersOn = on; }   // a test fight's switch wins over the tuning menu
   /** The wager on offer at this placement pause (none in Training or boss rooms). */
   wagerOffer(): { wager: Wager; taken: boolean } | undefined {
     return this.placing && this.wagersOn && this.wager ? { wager: this.wager, taken: this.wagerTaken } : undefined;
@@ -940,6 +995,7 @@ export class RunManager {
 
   /** Intent lines (director Dec 8): from each enemy to the hero it would attack first, in world units, from where everyone stands now. */
   placementIntents(): { from: { x: number; y: number }; to: { x: number; y: number }; hero: string }[] {
+    if (this.lab && !this.lab.features.intents) return [];
     const sim = this.sim;
     if (!sim || !this.placing) return [];
     const out: { from: { x: number; y: number }; to: { x: number; y: number }; hero: string }[] = [];
@@ -951,6 +1007,7 @@ export class RunManager {
   }
   /** Hero intent lines (director Dec 8): from each hero to the enemy it would attack first, in world units. */
   placementHeroIntents(): { from: { x: number; y: number }; to: { x: number; y: number } }[] {
+    if (this.lab && !this.lab.features.intents) return [];
     const sim = this.sim;
     if (!sim || !this.placing) return [];
     const out: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
@@ -1333,6 +1390,7 @@ export class RunManager {
   /** StartRunWithFights: a fresh run with the active party from the meta; the start room's fight begins at once. Auto off. */
   startRunWithFights(seed = 0): boolean {
     this.stopTimers();
+    this.lab = undefined;
     this.ensureMetaLoaded();
     this.playSpeed = Math.max(1, this.meta.defaultSpeed);
     if (seed === 0) seed = randomSeed();
@@ -1380,7 +1438,7 @@ export class RunManager {
 
   /** Saves the run as it stands. Only called at safe moments: run or floor start, a room entered without a fight, a fight won. */
   private takeRunSave(withUnits: boolean): void {
-    if (!this.flow.active() || this.debugRun || this.shopDebugRun || this.tutorial) return;   // a debug run is never saved; Training starts over
+    if (!this.flow.active() || this.debugRun || this.shopDebugRun || this.tutorial || this.lab) return;   // a debug run is never saved; Training starts over
     const units = [];
     if (withUnits && this.sim) {
       for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) units.push({ name: u.name, hp: u.hp, alive: u.alive });
@@ -1398,6 +1456,7 @@ export class RunManager {
     if (!cp) return false;
     this.stopTimers();
     this.cancelTransition();
+    this.lab = undefined;
     this.ensureMetaLoaded();
     this.playSpeed = Math.max(1, this.meta.defaultSpeed);
     this.debugRun = undefined;   // a saved run is always a normal one
@@ -1773,6 +1832,17 @@ export class RunManager {
     if (!sim || !this.flow.active() || !this.flow.fightPending()) return;
     const spec = this.flow.pendingFightSpec();
     const won = result === FightResult.Won;
+    if (this.lab) {   // a test fight ends here: no rewards, no progress, no next room
+      this.wager = undefined;
+      const units = sim.getUnits().filter((u) => !u.summon && !u.removed);
+      this.labResult = {
+        won, timedOut: result === FightResult.TimedOut, seconds: sim.getTime(),
+        heroes: units.filter((u) => !u.enemy).map((u) => ({ name: u.name, hp: u.alive ? Math.ceil(u.hp) : 0, maxHp: Math.round(sim.maxHp(u)) })),
+        enemiesLeft: units.filter((u) => u.enemy && u.alive).length,
+      };
+      this.notify(RunChange.FightFinished);
+      return;
+    }
     let cause = '';
     let killer = '';
     if (won) {

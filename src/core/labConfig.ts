@@ -1,0 +1,70 @@
+// Gameplay Laboratory (developer builds only): what one test fight is made of. Encounters live in data/LabData.csv. Pure rules code.
+import { LabData } from '../data/generated';
+import { kCharacters } from './characters';
+import { kLevelCapBase } from './heroLevel';
+
+export interface LabEncounter { id: string; name: string; floor: number; enemies: string[]; waveEnemies: string[]; waveSeconds: number }
+
+const list = (v: unknown): string[] => String(v ?? '').split('|').filter((x) => x !== '');
+
+export const kLabEncounters: readonly LabEncounter[] = (LabData as readonly Record<string, unknown>[]).map((r) => ({
+  id: String(r.Id), name: String(r.Name), floor: Number(r.Floor) || 1,
+  enemies: list(r.Enemies), waveEnemies: list(r.WaveEnemies), waveSeconds: Number(r.WaveSeconds) || 0,
+}));
+
+export interface LabFeatures { positioning: boolean; intents: boolean; wagers: boolean; buffs: boolean }
+/** A test hero. An object so that settings (behaviour rules) can be added without breaking saved configurations. */
+export interface LabHero { id: string }
+
+export interface LabConfig {
+  encounter: string;
+  seed: number;
+  level: number;
+  /** 3 or 4 different characters. */
+  heroes: LabHero[];
+  features: LabFeatures;
+  /** Buff gauge at the start of the fight. */
+  gauge: number;
+}
+
+export const kLabMinHeroes = 3;
+export const kLabMaxHeroes = 4;
+
+export type LabPresetId = 'combat' | 'tactical';
+export const kLabPresets: readonly { id: LabPresetId; name: string; features: LabFeatures }[] = [
+  { id: 'combat', name: 'Combat Only', features: { positioning: false, intents: false, wagers: false, buffs: false } },
+  { id: 'tactical', name: 'Tactical Sandbox', features: { positioning: true, intents: true, wagers: false, buffs: false } },
+];
+
+export const defaultLabConfig = (): LabConfig => ({
+  encounter: 'mixed', seed: 42, level: 5, gauge: 0,
+  heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
+  features: { ...kLabPresets[1].features },
+});
+
+/** Any input (a saved or hand-edited configuration) turned into a valid one. Intent lines and wagers need positioning: without the
+ *  placement pause there is nowhere to show them. */
+export function normalizeLab(raw: unknown): LabConfig {
+  const d = defaultLabConfig();
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<LabConfig>;
+  const int = (v: unknown, def: number, lo: number, hi: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.trunc(v))) : def);
+  const known = new Set(kCharacters.map((c) => c.Id));
+  const heroes: LabHero[] = [];
+  for (const h of Array.isArray(o.heroes) ? o.heroes : []) {
+    if (h && known.has(h.id) && !heroes.some((x) => x.id === h.id) && heroes.length < kLabMaxHeroes) heroes.push({ id: h.id });
+  }
+  for (const c of [...d.heroes, ...kCharacters.map((x) => ({ id: x.Id }))]) {
+    if (heroes.length >= kLabMinHeroes) break;
+    if (!heroes.some((x) => x.id === c.id)) heroes.push({ id: c.id });
+  }
+  const f = (o.features ?? d.features) as Partial<LabFeatures>;
+  const positioning = f.positioning === true;
+  return {
+    encounter: kLabEncounters.some((e) => e.id === o.encounter) ? o.encounter! : d.encounter,
+    seed: int(o.seed, d.seed, 1, 2147483646),
+    level: int(o.level, d.level, 1, kLevelCapBase),
+    gauge: int(o.gauge, d.gauge, 0, 100),
+    heroes,
+    features: { positioning, intents: positioning && f.intents === true, wagers: positioning && f.wagers === true, buffs: f.buffs === true },
+  };
+}
