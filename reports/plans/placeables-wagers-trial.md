@@ -13,7 +13,7 @@ One offer on the placement screen. Take it or ignore it; Start Fight works eithe
 | Hardened | Enemies have 25% more health | +8 gold |
 | Reinforced | One more Goblin Grunt | +8 gold |
 | Dry Belt | Potions do not fire | +6 gold |
-| Against the Clock | Nothing; pays only if won within 25 s | +10 gold |
+| Against the Clock | Nothing; pays only if won within 15 s | +10 gold |
 
 For scale: a combat room pays 10 gold, an Elite 25, and a shop gear upgrade costs 40.
 

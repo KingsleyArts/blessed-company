@@ -2,4 +2,4 @@ Id,Name,Text,Amount,Gold,Notes
 hardened,Hardened,Enemies have {pct}% more health,0.25,8,DRAFT Dec 18 (trial). Amount: share of extra enemy health.
 reinforced,Reinforced,Another Goblin Grunt joins {amount} s in,3,8,DRAFT Dec 18 (trial). Amount: seconds into the fight.
 dry_belt,Dry Belt,Potions do not fire,0,6,DRAFT Dec 18 (trial). Offered only while the party holds a potion.
-clock,Against the Clock,Win within {amount} s. Nothing lost if you do not,25,10,DRAFT Dec 18 (trial). Amount: the time limit in seconds.
+clock,Against the Clock,Win within {amount} s. Nothing lost if you do not,15,10,DRAFT Dec 18 (trial). Amount: the time limit in seconds.
