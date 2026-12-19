@@ -1485,7 +1485,7 @@ export class Hud {
     // The banner: what a hovered terrain hex does, else the room's spawn pattern (if not the usual), then the legend.
     const sim = this.sim();
     const underMouse = hover && sim ? sim.getTerrain().get(hexKey(hover)) : undefined;
-    const pattern = sim ? spawnPatternHint(sim.getSpawnPattern()) : '';
+    const pattern = sim && explain ? spawnPatternHint(sim.getSpawnPattern()) : '';   // the flank warning is for learning too (director, Dec 19)
     const legend = 'Place heroes on green hexes. Red arrows: enemy targets. Blue arrows: hero targets.\nLight-blue ring: Shield Wall (faint ring: Wide Wall)';
     const hint = underMouse !== undefined ? terrainHint(underMouse) : pattern;
     if (hint !== '') {   // its own line under the banner, so the legend keeps its size
