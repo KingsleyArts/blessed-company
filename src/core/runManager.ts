@@ -941,6 +941,7 @@ export class RunManager {
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;
+    cfg.fizzleOnTargetDeath = true;   // director Dec 19: a basic cast on a target that dies stops at once and the next one starts
     cfg.lastHealerAttacks = true;   // a lone Shaman attacks instead of healing itself
     cfg.healerSmitesWhenIdle = true;   // a Priest with nobody to heal closes in and casts Searing Light
     cfg.greaterSpiritPersists = true;   // a Greater Spirit waits out the gap between fights

@@ -134,6 +134,8 @@ export interface CombatConfig {
   autoHealSpeedMult: Map<string, number>;
   /** Laboratory: a healer's heal cast (or windup) in seconds, apart from its attack's, by the same key. Empty in the game. */
   autoHealCastTimes: Map<string, number>;
+  /** A basic cast or windup (damage or heal) stops the moment its target dies, instead of running to the end (director Dec 19). */
+  fizzleOnTargetDeath: boolean;
   eliteWindupFactor: number;
   tankMeleeFirstRange: number;
   /** Enemy targeting (director Dec 7, closer to an auto-battler): an enemy picks the hero with the best pull, which is a type weight over the distance: a ranged enemy pulls toward heroes who are not frontline by this factor, and a flanker (the Cutthroat) is pulled less by frontline heroes. */
@@ -303,6 +305,7 @@ export function defaultCombatConfig(): CombatConfig {
     autoHealMult: new Map(),
     autoHealSpeedMult: new Map(),
     autoHealCastTimes: new Map(),
+    fizzleOnTargetDeath: false,
     eliteWindupFactor: 1.5,
     tankMeleeFirstRange: 300.0,
     rangedBacklinePull: 1.0,
@@ -3703,6 +3706,17 @@ export class CombatSim {
   }
   /** Counts the cast down; at zero the action lands against whatever is true NOW (a target that died meanwhile fizzles it). */
   private advanceCast(u: Unit): void {
+    if (this.cfg.fizzleOnTargetDeath && (u.castKind === CastKind.Auto || u.castKind === CastKind.AutoHeal)) {
+      const aim = this.getUnit(u.castTarget);
+      if (!aim || !aim.alive || aim.removed) {   // fizzles now, so the next one can start on a new target
+        const interval = 1.0 / this.speedOf(u);
+        u.castKind = CastKind.None;
+        u.castLeft = 0.0;
+        ++u.fizzles;
+        u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt);   // refunded
+        return;
+      }
+    }
     u.castLeft -= this.cfg.dt;
     if (u.castLeft > 1e-9) return;
     const kind = u.castKind;

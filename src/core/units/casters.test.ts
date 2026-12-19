@@ -117,6 +117,19 @@ describe('cast-bound casters', () => {
     for (let i = 0; i < 600 && s.getUnit(m)!.fizzles === 0; ++i) s.step();
     CHECK(s.getUnit(m)!.fizzles === 1);
   });
+  it('WithTheLiveRuleACastStopsWhenItsTargetDiesAndTheNextStartsAtOnce', () => {
+    const cfg = shipped();
+    cfg.fizzleOnTargetDeath = true;
+    const { s, m, g } = mageScene(cfg);
+    for (let i = 0; i < 600 && s.getUnit(m)!.castKind !== CastKind.Auto; ++i) s.step();
+    const next = s.addEnemy('Grunt', 1);
+    s.step();
+    s.dealDamage(m, g, 1e9, DamageTag.Ability);
+    s.step();
+    const u = s.getUnit(m)!;
+    CHECK(u.fizzles === 1 && u.castKind === CastKind.Auto && u.castTarget === next);
+    NEAR(u.castLeft, u.castTotal, 1e-9, 'a fresh cast');
+  });
   it('NoProjectilesWithoutFlightTimeAndNoneWithTheDefaultConfig', () => {
     const plain = mageScene(defaultCombatConfig());
     for (let i = 0; i < 300; ++i) { plain.s.step(); CHECK(plain.s.getProjectiles().length === 0); }
