@@ -103,9 +103,19 @@ describe('cast-bound casters', () => {
     for (let i = 0; i < 600 && s.getProjectiles().length === 0; ++i) s.step();
     CHECK(s.getProjectiles().length === 1);
     s.dealDamage(m, g, 1e9, DamageTag.Ability); // the target dies while the bolt is in the air
+    s.step();
+    CHECK(s.getUnit(m)!.lostBolts === 1 && s.getUnit(m)!.fizzles === 0);
     const before = hits.length;
     s.step();
     CHECK(s.getProjectiles().length === 0 && hits.length === before);
+  });
+  it('ACastWhoseTargetDiesBeforeItFinishesCountsAsFizzled', () => {
+    const { s, m, g } = mageScene();
+    for (let i = 0; i < 600 && s.getUnit(m)!.castKind !== CastKind.Auto; ++i) s.step();
+    s.addEnemy('Grunt', 1);   // keeps the fight going
+    s.dealDamage(m, g, 1e9, DamageTag.Ability);
+    for (let i = 0; i < 600 && s.getUnit(m)!.fizzles === 0; ++i) s.step();
+    CHECK(s.getUnit(m)!.fizzles === 1);
   });
   it('NoProjectilesWithoutFlightTimeAndNoneWithTheDefaultConfig', () => {
     const plain = mageScene(defaultCombatConfig());

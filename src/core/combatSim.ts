@@ -488,6 +488,9 @@ export class Unit {
   castSlot = -1;
   /** The boss that called this enemy (Call Reinforcements); kNoUnit for ordinary enemies. */
   callerId: UnitId = kNoUnit;
+  /** Debug counts for the laboratory, over this sim: casts whose bar filled with nothing left to land on, and cast bolts whose target died in flight. */
+  fizzles = 0;
+  lostBolts = 0;
   /** Boss: how many reinforcement calls it has made, the sim time of the last one (for the HUD flash), the next interval call, the floor it spawned on. */
   callCount = 0;
   lastCallAt = -1;
@@ -1631,6 +1634,10 @@ export class CombatSim {
     this.state = result;
     for (const u of this.units) {
       if (u.summon && u.alive && !(result === FightState.Won && this.cfg.greaterSpiritPersists && u.greater && !u.weapon)) { u.alive = false; u.removed = true; }   // a greater spirit waits for the next fight
+    }
+    for (const p of this.projectiles) {   // the killing blow's step can leave bolts already aimed at the dead
+      const src = this.getUnit(p.source);
+      if (src && !this.getUnit(p.target)?.alive) ++src.lostBolts;
     }
     this.projectiles = [];
     this.fields = [];
@@ -3650,7 +3657,7 @@ export class CombatSim {
     const kept: Projectile[] = [];
     for (const p of this.projectiles) {
       const tgt = this.getUnit(p.target);
-      if (!tgt || !tgt.alive || tgt.removed) continue; // the target died in flight: the bolt is lost
+      if (!tgt || !tgt.alive || tgt.removed) { const src = this.getUnit(p.source); if (src) ++src.lostBolts; continue; } // the target died in flight: the bolt is lost
       const dx = tgt.x - p.x, dy = tgt.y - p.y;
       const d = hypot(dx, dy);
       if (d <= step) { this.dealDamage(p.source, p.target, p.scale, p.tags); continue; }
@@ -3693,10 +3700,10 @@ export class CombatSim {
     const t = this.getUnit(u.castTarget);
     const targetOk = !!t && t.alive && !t.removed;
     if (kind === CastKind.Auto) {
-      if (!targetOk) { u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt); return; } // fizzle: refunded
+      if (!targetOk) { ++u.fizzles; u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt); return; } // fizzle: refunded
       this.launchAuto(u, t!.id, u.castScale, u.castTags);
     } else if (kind === CastKind.AutoHeal) {
-      if (!targetOk || t!.hp >= this.maxHp(t!) - 1e-9) { u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt); return; }
+      if (!targetOk || t!.hp >= this.maxHp(t!) - 1e-9) { ++u.fizzles; u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt); return; }
       const hb = this.cardsOn ? this.essMendBase(u, t!, u.castHeal) : u.castHeal;
       this.applyHeal(u.id, t!.id, hb);
       if (this.cardsOn) { this.cardAutoHeal(u, t!.id); this.essAfterMend(u, t!, hb); }
@@ -3977,8 +3984,8 @@ export class CombatSim {
     const effects = this.sortedEffects(u.castAbility);
     if (effects.length === 0 || !ab) return;
     this.forcingCast = false;
-    if (u.castAbility === 'GreaterSpirit' && u.spiritHeals && !this.someoneNeedsHealing(u)) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility, u)); return; } // everyone healed meanwhile: fizzles, refunded
-    if (this.effectTargets(u, effects[0]).length === 0) { this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility, u)); return; }
+    if (u.castAbility === 'GreaterSpirit' && u.spiritHeals && !this.someoneNeedsHealing(u)) { ++u.fizzles; this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility, u)); return; } // everyone healed meanwhile: fizzles, refunded
+    if (this.effectTargets(u, effects[0]).length === 0) { ++u.fizzles; this.setTimer(u, u.castSlot, this.cooldownOf(u.castAbility, u)); return; }
     this.raiseAbilityCast(u, ab.Name, effects[0]);
     for (const eff of effects) this.applyEffect(u, eff);
     if (this.cardsOn) this.essAfterCast(u, ab.Name);

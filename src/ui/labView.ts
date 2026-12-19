@@ -5,7 +5,7 @@ import { kLevelCapBase } from '../core/heroLevel';
 import { defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
-import type { LabResult } from '../core/runManager';
+import type { LabFizzles, LabResult } from '../core/runManager';
 
 const kConfigKey = 'blessed-company.lab';   // not a save slot
 
@@ -70,6 +70,8 @@ export class LabView {
   private config: LabConfig = load();
   private page: HTMLDivElement | undefined;
   private bar: HTMLDivElement | undefined;
+  private fizzleBox: HTMLDivElement | undefined;
+  private fizzleText = '';
   private enter: HTMLButtonElement | undefined;
   /** The numbers table: replaced on its own when the level changes, so a click elsewhere on the page is not lost. */
   private numberBox: HTMLElement | undefined;
@@ -124,8 +126,26 @@ export class LabView {
       if (!result.won) line(`Enemies left: ${result.enemiesLeft}`);
     }
     bar.appendChild(info);
+    this.fizzleBox = el('div', 'lab-result');
+    this.fizzleBox.style.whiteSpace = 'pre-line';
+    this.fizzleBox.hidden = true;
+    this.fizzleText = '';
+    bar.appendChild(this.fizzleBox);
     this.bar = bar;
     this.root.appendChild(bar);
+  }
+
+  /** Called every frame while a test fight is on screen; writes only when a count changed. */
+  showFizzles(rows: LabFizzles[]): void {
+    const box = this.fizzleBox;
+    if (!box || !this.bar) return;
+    const lines = rows.map((r) => `${r.name}${r.enemy ? ' (enemy)' : ''}: ${r.fizzled} fizzled, ${r.lost} lost`);
+    const text = lines.length ? `Wasted casts\n${lines.join('\n')}` : '';
+    if (text === this.fizzleText) return;
+    this.fizzleText = text;
+    box.textContent = text;
+    box.hidden = text === '';
+    box.title = 'Fizzled: the cast finished with nothing left to hit or heal. Lost: the target died while the bolt was flying.';
   }
 
   private run(): void {

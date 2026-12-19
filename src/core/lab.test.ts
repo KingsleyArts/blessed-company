@@ -193,6 +193,14 @@ describe('Gameplay Laboratory', () => {
     expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
   });
 
+  it('lists wasted casts for the casters and healers of a test fight only', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1));
+    expect(rm.labFizzles()).toEqual([]);
+    rm.startLab(defaultLabConfig());
+    fight(rm);
+    expect(rm.labFizzles().map((r) => r.name)).toEqual(['Elowen', 'Liriel', 'Shaman']);
+  });
+
   it('a normal run started afterwards is not a test fight', () => {
     const { rm } = make();
     rm.startLab(combatOnly());

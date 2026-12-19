@@ -283,6 +283,8 @@ const kTempleClasses = ['Warrior', 'Mage'];   // the classes the Temple sells ge
 /** The Heroes screen note for a recruit that is not in the company yet. */
 const recruitNote = (id: string): string => { const c = characterById(id); return !c ? 'Not owned yet' : c.Starter ? 'Joins the company after Training' : recruitLockText(id) || 'Recruit with permits (Recruit tab)'; };
 
+export interface LabFizzles { name: string; enemy: boolean; fizzled: number; lost: number }
+
 /** How a Gameplay Laboratory fight ended. */
 export interface LabResult { won: boolean; timedOut: boolean; seconds: number; heroes: { name: string; hp: number; maxHp: number }[]; enemiesLeft: number }
 
@@ -392,6 +394,21 @@ export class RunManager {
   private labResult: LabResult | undefined;
   getLab(): LabConfig | undefined { return this.lab; }
   getLabResult(): LabResult | undefined { return this.labResult; }
+  /** Casters and healers of the test fight with their wasted casts so far (enemies of one type added together). */
+  labFizzles(): LabFizzles[] {
+    if (!this.lab || !this.sim) return [];
+    const rows = new Map<string, LabFizzles>();
+    for (const u of this.sim.getUnits()) {
+      const who = characterById(u.name);
+      if (u.summon || !(u.healer || who?.Class === 'BasicCaster')) continue;
+      const name = who?.Name ?? u.name;
+      const row = rows.get(name) ?? { name, enemy: u.enemy, fizzled: 0, lost: 0 };
+      row.fizzled += u.fizzles;
+      row.lost += u.lostBolts;
+      rows.set(name, row);
+    }
+    return [...rows.values()];
+  }
 
   /** Starts (or restarts) one test fight on fresh progress. The company in memory is REPLACED, so only call this on a manager whose store
    *  is not a save slot. The same configuration and the same placement replay the same fight. */
