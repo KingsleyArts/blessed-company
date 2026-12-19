@@ -8,6 +8,7 @@ import { Terrain, kPlacement, spawnPatternHint, terrainHint, terrainName } from 
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
 import { trainingStage } from '../core/roster';
+import { arcBends, arcPoints, type IntentLine } from './intentArcs';
 import { buffDef, buffLine, buffTierName, kBuffMaxActive } from '../core/buffs';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
@@ -1468,26 +1469,24 @@ export class Hud {
       this.texts.centered(`pa${ai++}`, au.label, new Rect(p.x - tw / 2, p.y - th / 2, tw, th), kBaseFontPx * 0.95 * S, au.on ? lin(0.6, 1, 0.65) : lin(0.7, 0.7, 0.7));
     }
     if (hover && inZone.has(hexKey(hover)) && this.placeSel && !taken.has(hexKey(hover))) outline(hover, lin(0.6, 1, 0.7), 0.4, lin(0.8, 1, 0.85), 1, 3);
-    // Intent lines: each enemy's first target, an arrow from its feet to the hero's.
-    const arrow = (it: { from: { x: number; y: number }; to: { x: number; y: number } }, col: number): void => {
-      const a = this.room.project(it.from.x, it.from.y, 6), b = this.room.project(it.to.x, it.to.y, 6);
-      const dx = b.x - a.x, dy = b.y - a.y, len = Math.max(1, Math.hypot(dx, dy)), ux = dx / len, uy = dy / len;
-      const ex = b.x - ux * 18 * S, ey = b.y - uy * 18 * S, sx = a.x + ux * 18 * S, sy = a.y + uy * 18 * S;
-      if (len < 40 * S) return;
+    // Intent lines: an arc from each unit's feet to its first target's (director, Dec 19). Enemy intents red, hero intents blue.
+    const screen = (it: { from: { x: number; y: number }; to: { x: number; y: number } }): IntentLine => ({ from: this.room.project(it.from.x, it.from.y, 6), to: this.room.project(it.to.x, it.to.y, 6) });
+    const enemyLines = this.rm.placementIntents().map(screen), lines = [...enemyLines, ...this.rm.placementHeroIntents().map(screen)];
+    const bends = arcBends(lines);
+    lines.forEach((line, i) => {
+      const path = arcPoints(line, bends[i], 18 * S);
+      if (path.length === 0) return;
+      const col = i < enemyLines.length ? lin(1, 0.35, 0.3) : lin(0.4, 0.7, 1);
       this.gGridHi.lineStyle(2.5 * S, col, 0.85);
       this.gGridHi.beginPath();
-      this.gGridHi.moveTo(sx, sy);
-      this.gGridHi.lineTo(ex, ey);
+      this.gGridHi.moveTo(path[0].x, path[0].y);
+      for (const p of path.slice(1)) this.gGridHi.lineTo(p.x, p.y);
       this.gGridHi.strokePath();
+      const end = path[path.length - 1], before = path[path.length - 2];
+      const len = Math.max(1e-6, Math.hypot(end.x - before.x, end.y - before.y)), ux = (end.x - before.x) / len, uy = (end.y - before.y) / len;
       this.gGridHi.fillStyle(col, 0.9);
-      this.gGridHi.fillTriangle(ex, ey, ex - ux * 11 * S - uy * 6 * S, ey - uy * 11 * S + ux * 6 * S, ex - ux * 11 * S + uy * 6 * S, ey - uy * 11 * S - ux * 6 * S);
-    };
-    // Enemy intents red, hero intents blue; where a hero and an enemy aim at each other the two lines overlap and both turn purple.
-    const enemyLines = this.rm.placementIntents(), heroLines = this.rm.placementHeroIntents();
-    const near = (p: { x: number; y: number }, q: { x: number; y: number }): boolean => Math.hypot(p.x - q.x, p.y - q.y) < 1;
-    const mutual = (e: { from: { x: number; y: number }; to: { x: number; y: number } }, h: { from: { x: number; y: number }; to: { x: number; y: number } }): boolean => near(e.from, h.to) && near(e.to, h.from);
-    for (const it of enemyLines) arrow(it, heroLines.some((h) => mutual(it, h)) ? lin(0.75, 0.4, 0.95) : lin(1, 0.35, 0.3));
-    for (const it of heroLines) arrow(it, enemyLines.some((e) => mutual(e, it)) ? lin(0.75, 0.4, 0.95) : lin(0.4, 0.7, 1));
+      this.gGridHi.fillTriangle(end.x, end.y, end.x - ux * 11 * S - uy * 6 * S, end.y - uy * 11 * S + ux * 6 * S, end.x - ux * 11 * S + uy * 6 * S, end.y - uy * 11 * S - ux * 6 * S);
+    });
     const w = Math.min(0.9 * L.roomArea.w, 820 * S), h = 58 * S;
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
     // The legend is for learning: once Training is done, Start Fight stands alone (director, Dec 19).
