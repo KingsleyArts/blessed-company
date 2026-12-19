@@ -904,7 +904,7 @@ export class RunManager {
     for (const [key, mult] of Object.entries(this.lab?.numbers ?? {})) {
       const [kind, name] = key.split(':');
       if (kind === 'cooldown') cfg.abilityCooldownMult.set(name, (cfg.abilityCooldownMult.get(name) ?? 1) * mult);
-      else cfg.unitStatMult.set(key, mult);
+      else if (kind !== 'size') cfg.unitStatMult.set(key, mult);   // sprite size is drawing only (unitView)
     }
     if (this.lab?.healthPerFloor !== undefined) cfg.floorHealthScaling = 1 + this.lab.healthPerFloor / 100;
     if (this.lab?.damagePerFloor !== undefined) cfg.floorDamageScaling = 1 + this.lab.damagePerFloor / 100;

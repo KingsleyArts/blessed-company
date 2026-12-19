@@ -31,7 +31,7 @@ const kCss = `
 .lab label.sw{display:flex;justify-content:space-between;gap:8px;padding:6px 0}.lab label.off{opacity:.4}
 .lab select,.lab input[type=number]{font:inherit;color:#eee;background:#222;border:1px solid #444;border-radius:6px;padding:7px;max-width:100%}
 .lab .field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:12px;color:#bbb}
-.lab table{border-collapse:collapse;width:100%;max-width:880px}.lab td .lab-row{flex-wrap:nowrap}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
+.lab table{border-collapse:collapse;width:100%;max-width:980px}.lab td .lab-row{flex-wrap:nowrap}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
 .lab td input[type=number]{width:84px}.lab input.changed{border-color:#e8b04a;background:#33280f}
 .lab .hint{font-size:12px;color:#bbb}
 .lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:178px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
@@ -150,10 +150,12 @@ export class LabView {
   private numbersSection(): HTMLElement {
     const box = el('div');
     const rows = this.actions.numbers(this.config);
-    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Heroes of one class share a cooldown. A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage). Range is the reach of the basic attack, and of a healer\'s Mend; 1 is adjacent, 6 the most. Most abilities follow it too (Pinning Shot, Mana Burst and enemy swings among them); Execute keeps its own reach.'));
+    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Heroes of one class share a cooldown. A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage). Range is the reach of the basic attack, and of a healer\'s Mend; 1 is adjacent, 6 the most. Most abilities follow it too (Pinning Shot, Mana Burst and enemy swings among them); Execute keeps its own reach. Sprite size only changes how large a unit is drawn; a unit is drawn at its own size times the "all sprites" size.'));
+    const allSizes = el('div', 'lab-row');
+    box.appendChild(allSizes);
     const table = el('table');
     const header = el('tr');
-    for (const t of ['', 'Health', 'Damage', 'Range (hexes)', 'Heals below (% health)', 'Cooldown (s)']) header.appendChild(el('th', '', t));
+    for (const t of ['', 'Health', 'Damage', 'Range (hexes)', 'Heals below (% health)', 'Sprite size', 'Cooldown (s)']) header.appendChild(el('th', '', t));
     table.appendChild(header);
     const round = (v: number): number => Math.round(v * 100) / 100;
     // Two heroes of one class show the same cooldown: every field of a number follows an edit to any of them.
@@ -192,10 +194,11 @@ export class LabView {
       fields.set(n.key, [...(fields.get(n.key) ?? []), { field: i, show }]);
       return i;
     };
+    allSizes.append(el('span', '', 'All sprites size'), input({ key: 'size:all', value: 1 }, 'All sprites size'));
     for (const r of rows) {
       const tr = el('tr');
       tr.appendChild(el('td', '', r.enemy ? `${r.name} (enemy)` : r.name));
-      for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage'], [r.range, 'range'], [r.healBelow, 'heals below']] as const) {
+      for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage'], [r.range, 'range'], [r.healBelow, 'heals below'], [r.size, 'sprite size']] as const) {
         const td = el('td');
         if (n) td.appendChild(input(n, `${r.name} ${what}`));
         tr.appendChild(td);
@@ -214,12 +217,14 @@ export class LabView {
     const copy = button('Copy changes', () => {
       const lines: string[] = [];
       for (const r of this.actions.numbers(this.config)) {
-        const all: [string, LabNumber | undefined][] = [['health', r.health], ['damage', r.damage], ['range', r.range], ['heals below %', r.healBelow], ...r.cooldowns.map((c): [string, LabNumber] => [`${c.ability} cooldown`, c])];
+        const all: [string, LabNumber | undefined][] = [['health', r.health], ['damage', r.damage], ['range', r.range], ['heals below %', r.healBelow], ['sprite size', r.size], ...r.cooldowns.map((c): [string, LabNumber] => [`${c.ability} cooldown`, c])];
         for (const [what, n] of all) {
           const mult = n && this.config.numbers[n.key];
           if (n && mult !== undefined) lines.push(`${r.name} ${what}: ${round(n.value)} -> ${round(n.value * mult)}`);
         }
       }
+      const all = this.config.numbers['size:all'];
+      if (all !== undefined) lines.push(`All sprites size: 1 -> ${round(all)}`);
       const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
       const text = `Laboratory numbers (${enc.name}, floor ${labFloor(this.config)}, hero level ${this.config.level}, enemies per floor: health ${growthOf(this.config, 'healthPerFloor')}%, damage ${growthOf(this.config, 'damagePerFloor')}%):\n${lines.join('\n') || 'no changes'}`;
       const fallback = (): void => { window.prompt('Copy these changes', text); };

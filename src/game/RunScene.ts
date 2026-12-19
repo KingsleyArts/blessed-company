@@ -17,7 +17,7 @@ import { classColor, hex } from './draw';
 import { heroLabel } from '../core/heroSheet';
 import { parseMeta } from '../core/metaSave';
 import { heroPath } from '../core/promotion';
-import { heroArtId } from './heroMotion';
+import { heroArtId, unitSpriteSize } from './heroMotion';
 import type { FloorSizeDebug } from '../ui/debugMenu';
 import { parseReport, serializeReport, type ExpeditionReport } from '../core/expeditionReport';
 import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
@@ -147,7 +147,7 @@ export class RunScene extends Phaser.Scene {
         start: (config) => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.startLab(config); },
         stop: () => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.leaveRun(); },
         exit: () => this.reloadWith(false),
-        numbers: (config) => labNumberRows(data, config, this.params.enemyMult),
+        numbers: (config) => labNumberRows(data, config, this.params.enemyMult).map((r) => ({ ...r, size: { key: `size:${r.id}`, value: unitSpriteSize(r.id) } })),
       });
     }
     if (this.params.lab && this.lab) this.lab.open();

@@ -845,7 +845,7 @@ export class UnitView {
         v.sprite.play(`gob_${full}`);
       }
       if (u.flanker) v.sprite.setTint(0xb79cff);
-      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
+      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
       return;
     }
     if (v.hero) {
@@ -889,6 +889,12 @@ export class UnitView {
     g.fillPoints([corner(-r, -r, hUu), corner(r, -r, hUu), corner(r, r, hUu), corner(-r, r, hUu)], true);
   }
 
+  /** The laboratory's sprite size change for this unit; 1 outside a test fight. */
+  private labSize(name: string): number {
+    const n = this.rm.getLab()?.numbers;
+    return n ? (n['size:all'] ?? 1) * (n[`size:${name}`] ?? 1) : 1;
+  }
+
   /** A hero (chibi) or a still enemy sprite, moved by heroMotion: bob, hop, lunge, flash, knock-back, cast glow, weak pulse, lying down when out. */
   private drawHero(sim: CombatSim, u: Unit, v: Visual, img: Phaser.GameObjects.Image, p: { x: number; y: number }, fill: number,
     pxPerUu: number, depth: number): void {
@@ -901,7 +907,7 @@ export class UnitView {
     }, fx);
     const foot = this.room.project(p.x + pose.dx, p.y, 0);
     const lifted = this.room.project(p.x + pose.dx, p.y, pose.lift);
-    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
+    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
     // Shadow stays on the floor and shrinks a little as the hero rises.
     const g = v.gfx;
     const rx = 50 * kBodyXY * pxPerUu * (1 - Math.min(0.4, pose.lift / 120));

@@ -27,7 +27,8 @@ export interface LabConfig {
   gauge: number;
   /** Changed numbers, as multipliers of the shipped value: "health:<unit>", "damage:<unit>", "cooldown:<ability>",
    *  "heal:<hero>" (the health share below which a healer heals instead of attacking),
-   *  "range:<unit>" (attack reach in hexes). A multiplier, so a
+   *  "range:<unit>" (attack reach in hexes),
+   *  "size:<unit>" and "size:all" (how large the sprite is drawn; looks only). A multiplier, so a
    *  change still holds when the hero level or the encounter's floor moves. */
   numbers: Record<string, number>;
   /** The floor the fight is on (enemy scaling and spawn pattern); 0 = the encounter's own. */
@@ -76,7 +77,7 @@ export function normalizeLab(raw: unknown): LabConfig {
   const positioning = f.positioning === true;
   const numbers: Record<string, number> = {};
   for (const [k, v] of Object.entries(o.numbers ?? {})) {
-    if (/^(health|damage|cooldown|heal|range):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) numbers[k] = Math.min(20, Math.max(0.05, v));
+    if (/^(health|damage|cooldown|heal|range|size):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) numbers[k] = Math.min(20, Math.max(0.05, v));
   }
   const growth: Pick<LabConfig, 'healthPerFloor' | 'damagePerFloor'> = {};
   for (const k of ['healthPerFloor', 'damagePerFloor'] as const) {

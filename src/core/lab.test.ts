@@ -185,6 +185,14 @@ describe('Gameplay Laboratory', () => {
     expect(read()[0][0]).toBeLessThan(placing[0][0]);
   });
 
+  it('keeps sprite sizes, which only change drawing and never reach the combat rules', () => {
+    const config = normalizeLab({ ...defaultLabConfig(), numbers: { 'size:all': 1.2, 'size:Grunt': 0.5 } });
+    expect(config.numbers).toEqual({ 'size:all': 1.2, 'size:Grunt': 0.5 });
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1));
+    rm.startLab(config);
+    expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
+  });
+
   it('a normal run started afterwards is not a test fight', () => {
     const { rm } = make();
     rm.startLab(combatOnly());

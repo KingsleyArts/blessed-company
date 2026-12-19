@@ -8,7 +8,8 @@ import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager
 import { StatId } from './statResolver';
 
 export interface LabNumber { key: string; value: number; max?: number; whole?: boolean }
-export interface LabNumberRow { name: string; enemy: boolean; health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; cooldowns: (LabNumber & { ability: string })[] }
+export interface LabNumberRow { id: string; name: string; enemy: boolean; size?: LabNumber;   // size is filled in by the game, which owns the sprites
+   health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; cooldowns: (LabNumber & { ability: string })[] }
 
 /** One row per hero and per enemy type of the encounter, as shipped: the configuration's own number changes are left out. */
 export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: number): LabNumberRow[] {
@@ -30,7 +31,7 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
       if (id !== '' && seconds > 0) cooldowns.push({ key: `cooldown:${id}`, ability: skillOf(id, 'ability').name.replace(/([a-z])([A-Z])/g, '$1 $2'), value: seconds });
     }
     rows.push({
-      name: characterById(u.name)?.Name ?? u.name, enemy: u.enemy, cooldowns,
+      id: u.name, name: characterById(u.name)?.Name ?? u.name, enemy: u.enemy, cooldowns,
       health: { key: `health:${u.name}`, value: sim.maxHp(u) },
       damage: { key: `damage:${u.name}`, value: u.stats.get(StatId.Damage) },
       range: { key: `range:${u.name}`, value: sim.hexReachOf(u), max: 6, whole: true },   // 6 is as far as the hex distance holds exactly
