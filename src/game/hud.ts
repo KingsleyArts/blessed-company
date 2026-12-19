@@ -7,6 +7,7 @@ import { CastKind, FightState, defaultCombatConfig, kDefaultAbilityHexRadius, kD
 import { Terrain, kPlacement, spawnPatternHint, terrainHint, terrainName } from '../core/placement';
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
+import { trainingStage } from '../core/roster';
 import { buffDef, buffLine, buffTierName, kBuffMaxActive } from '../core/buffs';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
@@ -583,7 +584,7 @@ export class Hud {
     }
     poly(g, hexPts(0), kHud.gold);
     poly(g, hexPts(Math.max(1.5, 2 * S)), kHud.banner);
-    this.texts.centered('tb.plaque', this.rm.getLab() ? `Floor ${labFloor(this.rm.getLab()!)}` : run.floorNumber > 0 ? `Floor ${run.floorNumber}` : 'Expedition', new Rect(fx + n, fy, fw - 2 * n, fh), kBaseFontPx * 1.6 * S, kTextLight);
+    this.texts.centered('tb.plaque', this.rm.getLab() ? `Test - Floor ${labFloor(this.rm.getLab()!)}` : run.floorNumber > 0 ? `Floor ${run.floorNumber}` : 'Expedition', new Rect(fx + n, fy, fw - 2 * n, fh), kBaseFontPx * 1.6 * S, kTextLight);
     const pill = (key: string, right: number, label: string, value: number, blue: boolean, shown?: string): number => {
       const text = `${label}  ${shown ?? formatCount(value)}`;
       const h = 0.68 * B.h;
@@ -838,10 +839,10 @@ export class Hud {
 
   /** Beta: the Rooms panel is gone. A small plate under the top bar says which room of the floor the party is in ("Room 3/8"). */
   private drawRoomIndicator(L: Layout, S: number): void {
-    if (!this.snap.runActive) return;
+    if (!this.snap.runActive || this.rm.getLab()) return;   // a test fight says "Test" in the floor plaque instead
     const R = L.roomIndicator;
     plate(this.g, R, S, kHud.well, { edge: kHud.steel, radius: 5 * S, sheen: 0 });
-    const text = this.rm.getLab() ? 'Test fight' : this.snap.boss ? 'Boss floor' : this.snap.roomsRequired > 0 ? `Room ${Math.max(1, this.snap.roomNumber)}/${this.snap.roomsRequired}` : 'Floor';
+    const text = this.snap.boss ? 'Boss floor' : this.snap.roomsRequired > 0 ? `Room ${Math.max(1, this.snap.roomNumber)}/${this.snap.roomsRequired}` : 'Floor';
     this.texts.fit('rm.ind', text, new Rect(R.x + 6 * S, R.y, R.w - 12 * S, R.h), kBaseFontPx * 1.3 * S, lin(0.95, 0.85, 0.6));
   }
 
@@ -1470,9 +1471,13 @@ export class Hud {
     for (const it of heroLines) arrow(it, enemyLines.some((e) => mutual(e, it)) ? lin(0.75, 0.4, 0.95) : lin(0.4, 0.7, 1));
     const w = Math.min(0.9 * L.roomArea.w, 820 * S), h = 58 * S;
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
-    plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
-    this.hit(r, 2, () => undefined);
-    const bw = 150 * S, b = new Rect(r.right() - bw - 6 * S, r.y + 6 * S, bw, r.h - 12 * S);
+    // The legend is for learning: once Training is done, Start Fight stands alone (director, Dec 19).
+    const explain = trainingStage(this.rm.getMeta()) !== 0;
+    const bw = 150 * S, b = new Rect(explain ? r.right() - bw - 6 * S : r.x + (r.w - bw) / 2, r.y + 6 * S, bw, r.h - 12 * S);
+    if (explain) {
+      plate(g, r, S, kHud.panel, { edge: kHud.goldLit, sheen: 0.05 });
+      this.hit(r, 2, () => undefined);
+    }
     // The banner: what a hovered terrain hex does, else the room's spawn pattern (if not the usual), then the legend.
     const sim = this.sim();
     const underMouse = hover && sim ? sim.getTerrain().get(hexKey(hover)) : undefined;
@@ -1484,7 +1489,8 @@ export class Hud {
       plate(g, hr, S, kHud.panel, { edge: underMouse !== undefined ? kHud.goldLit : lin(1, 0.45, 0.35), sheen: 0.04 });
       this.texts.centered('pl.h', hint, hr, kBaseFontPx * 1.2 * S, underMouse !== undefined ? kTextLight : lin(1, 0.75, 0.65));
     } else this.hideText('pl.h');
-    this.texts.fit('pl.t', legend, new Rect(r.x + 12 * S, r.y, r.w - bw - 28 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    if (explain) this.texts.fit('pl.t', legend, new Rect(r.x + 12 * S, r.y, r.w - bw - 28 * S, r.h), kBaseFontPx * 1.25 * S, kTextLight);
+    else this.hideText('pl.t');
     this.frame(b, lin(0.18, 0.4, 0.2), 1, b.contains(this.mouse.x, this.mouse.y), false);
     this.texts.centered('pl.go', 'Start Fight', b, kBaseFontPx * 1.4 * S, kTextLight);
     this.hit(b, 3, () => { this.placeSel = undefined; this.rm.confirmPlacement(); this.sideDirty = true; });
