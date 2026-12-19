@@ -22,7 +22,7 @@ import { themeById } from '../ui/roomTheme';
 import { kThemeId, roomHaze, type RoomView } from './roomView';
 import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
 import { cardDef, cardKindLabel, cardRankLabel, cardRanked, cardRarityLabel, cardText, kMaxRank, type CardRarity } from '../core/cards';
-import { heroLabel, skillOf, type HeroSkill } from '../core/heroSheet';
+import { heroLabel, type HeroSkill } from '../core/heroSheet';
 import { basicClassLabel } from '../core/characters';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
@@ -244,8 +244,6 @@ export class Hud {
   private essPress: { stat: string | undefined; y0: number; scroll0: number; moved: boolean } | undefined;
   private flashAge = 9;
   private flashRefused = false;
-  /** The hero whose ground-aimed ability (Arcane Bloom) is armed: the next click in the room aims it (director Nov 23). */
-  private armedGround: number | undefined;
   private tuneTab = 0;
   /** The unit shown on the Heroes and Enemies tabs (an index into kTuneUnits). */
   private tuneUnit = [0, 0];
@@ -319,19 +317,12 @@ export class Hud {
     if (this.opts.testing && !this.tuneInit) this.tuneClick('init');
     this.flashAge += dt;
     this.refreshSidebar(dt);
-    if (this.armedGround !== undefined && !this.rm.groundAbilityReady(this.armedGround)) this.armedGround = undefined;
     // The HUD owns the combat speed (0 while paused).
     this.rm.setCombatSpeed(this.ui.effectiveSpeed());
     this.rm.setPaused(this.ui.paused);
     this.tunePush();
     // Smite aim ring follows the pointer over the room.
     this.units.smiteAim = undefined;
-    this.units.groundAim = undefined;
-    if (this.armedGround !== undefined && this.layout.roomArea.contains(this.mouse.x, this.mouse.y)) {
-      const gp = this.room.groundAt(this.mouse.x, this.mouse.y, 100);
-      const ab = this.rm.groundAbilityOf(this.armedGround);
-      if (gp && ab) this.units.groundAim = { x: gp.x, y: gp.y, radius: this.rm.areaRadiusOf(ab) };
-    }
   }
 
   draw(): void {
@@ -465,16 +456,6 @@ export class Hud {
       }
     }
     if (this.placementDown(x, y)) return true;
-    // A hero's armed ground ability (Arcane Bloom): a click anywhere in the room aims it there.
-    if (!this.overlayOpen && this.armedGround !== undefined && this.layout.roomArea.contains(x, y)) {
-      const gp = this.room.groundAt(x, y, 100);
-      const id = this.armedGround;
-      if (gp) {
-        if (this.rm.castGround(id, gp.x, gp.y)) this.armedGround = undefined;
-        else this.units.addLabel(id, 'No enemy there', lin(0.75, 0.75, 0.8), 1.0);
-      }
-      return true;
-    }
     return false;
   }
 
@@ -486,7 +467,6 @@ export class Hud {
   private runPauseAction(a: PauseAction): void {
     if (this.menu.go(a)) return;
     if (this.ui.paused) this.ui.togglePause();
-    this.armedGround = undefined;
     if (a === 'giveUp') this.rm.abandonRun();
     else if (a === 'quit') this.opts.quit?.();
   }
@@ -505,12 +485,8 @@ export class Hud {
     if (code === 'Escape' && this.heroInfoOpen) { this.closeHeroInfo(); return; }
     if (code === 'Escape' && this.snap.runActive && !this.snap.runEnded && !this.overlayOpen && !this.preRun) { this.ui.togglePause(); return; }
     if (this.overlayOpen) return;
-    // 1-4 press the hero ability buttons, left to right (director, Nov 28); the three group buffs are on Q, E and R.
-    const slot = /^(?:Digit|Numpad)([1-4])$/.exec(code);
-    if (slot) {
-      const u = this.party()[Number(slot[1]) - 1];
-      if (u && u.alive && this.snap.runActive && !this.snap.runEnded) this.castHeroActives(u.id);
-    } else if (code === 'KeyQ') this.useBuff(0);
+    // The three group buffs are on Q, E and R.
+    if (code === 'KeyQ') this.useBuff(0);
     else if (code === 'KeyE') this.useBuff(1);
     else if (code === 'KeyR') this.useBuff(2);
     const dirs: Record<string, number> = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
@@ -719,11 +695,6 @@ export class Hud {
       this.frame(r, 0x2d5a35, 1, false, true);
       this.texts.fit(`bc.${k}`, `${d.name}: ${b.left} room${b.left === 1 ? '' : 's'} left`, new Rect(r.x + r.w * 0.05, r.y, r.w * 0.9, r.h), kBaseFontPx * 1.1 * S, kTextLight);
     }
-    if (this.armedGround !== undefined) {
-      const ab = this.rm.groundAbilityOf(this.armedGround);
-      const banner = new Rect(L.roomArea.x, L.roomArea.y, L.roomArea.w, L.roomArea.h * 0.06);
-      this.texts.centered('b.banner', `${ab ? skillOf(ab, 'ability').name : 'Ability'}: click the ground to aim it (press the button again to cancel)`, banner, kBaseFontPx * 1.4 * S, lin(0.8, 0.65, 1));
-    }
     // The vertical gauge beside the miracle column: winged top, fills from the bottom; under it, the current gauge value.
     const G = L.gauge;
     const wingS = G.w * 0.9;
@@ -763,23 +734,6 @@ export class Hud {
     const d = buffDef(sl.offer.id);
     const hero = this.party().find((u) => u.alive);
     if (hero && d) this.units.addLabel(hero.id, d.name, lin(1, 0.9, 0.4), 1.5);
-  }
-
-  private castHeroActives(unitId: number): void {
-    if (this.rm.groundAbilityOf(unitId) !== undefined) {   // Arcane Bloom: the button arms it, the next click in the room aims it
-      if (this.armedGround === unitId) this.armedGround = undefined;   // pressing it again cancels
-      else if (this.rm.groundAbilityReady(unitId)) { this.armedGround = unitId; }
-      else this.units.addLabel(unitId, 'Recharging', lin(0.75, 0.75, 0.8), 1.0);
-      return;
-    }
-    const cast = this.rm.castActives(unitId);
-    if (cast.length === 0) {
-      const sim = this.sim();
-      const recharging = sim !== undefined && [0, 1].some((k) => { const c = sim.abilityCooldown(unitId, k); return c.valid && c.remaining > 0.05; });
-      this.units.addLabel(unitId, recharging ? 'Recharging' : 'No target in reach', lin(0.75, 0.75, 0.8), 1.0);
-      return;
-    }
-    this.units.addLabel(unitId, cast.map((x) => skillOf(x, 'ability').name).join(' + '), lin(1, 0.9, 0.4), 1.5);
   }
 
   // ------------------------------------------------------------------------------------------ rooms panel
@@ -1295,22 +1249,17 @@ export class Hud {
       const whole = s.whole;
       if (u.shieldLeft > 0) outline(this.gTop, whole, lin(0.45, 0.8, 1), 3, 0.95);
       else if (u.mercyShield > 0) outline(this.gTop, whole, lin(0.95, 0.9, 0.6), 2, 0.8);   // Priest Mercy shield
-      const id = u.id;
       this.hit(whole, 1, () => {
         // Tapping the hero already open closes the info; tapping another switches to it.
         if (this.heroInfoOpen && this.ui.selected === i) this.heroInfoOpen = false;
         else { this.ui.select(i, party.length); this.heroInfoOpen = true; }
         this.sideDirty = true;
       });
-      // The ability button (director Nov 23): tapping it casts the hero's active once its bar is full; the portrait itself only opens the Essence menu.
-      this.hit(s.ability, 2, () => {
-        if (!dead) this.castHeroActives(id);
-      });
     }
   }
 
-  /** The ability button beside a portrait (director Nov 23): the hero's active ability as an icon over a progress bar that fills while it recharges.
-   *  A full bar with a lit frame means a tap casts it. The primary ability is shown; a hero with none shows its first extra ability. */
+  /** The ability cooldown display beside a portrait (director Nov 23): the hero's active ability as an icon over a progress bar that fills while it recharges.
+   *  A full bar with a lit frame means it is ready; it casts by itself. The primary ability is shown; a hero with none shows its first extra ability. */
   private drawAbilityTiles(sim: CombatSim, u: Unit, s: Layout['slots'][number], i: number, S: number, dead: boolean): void {
     const r = s.ability;
     const k = u.abilityId !== '' ? 0 : 1;
@@ -1319,10 +1268,8 @@ export class Hud {
     const casting = !dead && u.castKind === CastKind.Ability && id !== '' && u.castAbility === id;
     const f = cd.valid ? cooldownFraction(cd.remaining, cd.total) : 1;
     const ready = id !== '' && !dead && f >= 1;
-    const hover = ready && r.contains(this.mouse.x, this.mouse.y);
     if (ready) this.g.fillStyle(kHud.goldLit, 0.28).fillRoundedRect(r.x - 3 * S, r.y - 3 * S, r.w + 6 * S, r.h + 6 * S, 8 * S);
-    plate(this.g, r, S, id === '' ? lin(0.05, 0.05, 0.07) : kHud.ink, { edge: casting ? lin(1, 0.8, 0.2) : hover ? 0xffffff : ready ? kHud.goldLit : kHud.bronze, radius: 6 * S, sheen: 0 });
-    this.texts.at(`pt.n${i}`, String(i + 1), r.right() - 3 * S, r.y + 2 * S, Math.max(9, r.h * 0.26), dead ? lin(0.5, 0.5, 0.55) : lin(1, 0.92, 0.6), 1, 0, 1, true);
+    plate(this.g, r, S, id === '' ? lin(0.05, 0.05, 0.07) : kHud.ink, { edge: casting ? lin(1, 0.8, 0.2) : ready ? kHud.goldLit : kHud.bronze, radius: 6 * S, sheen: 0 });
     if (id === '') {
       this.texts.centered(`pt.ab${i}`, '?', r, r.h * 0.5, lin(0.4, 0.38, 0.45), 1, true);
       return;

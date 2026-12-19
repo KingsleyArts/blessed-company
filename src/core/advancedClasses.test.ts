@@ -277,7 +277,6 @@ describe('Sharpshooter', () => {
   it('with cast times on, Aimed Shot takes its aim time', () => {
     const cfg = hexCfg([['arc_01', 'Sharpshooter']]);
     installShippedCastTimes(cfg);
-    cfg.autoActives = true;
     const sim = new CombatSim(data, 2, cfg);
     const a = sim.addPartyUnit('arc_01'), b = sim.addEnemy('Brute', 6);
     at(sim, a, 0, 0); at(sim, b, 3, 0);

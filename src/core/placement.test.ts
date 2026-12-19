@@ -12,7 +12,6 @@ function cfg(): CombatConfig {
   installShippedCastTimes(c);
   c.hexMovement = true;
   c.randomEnemySpawn = true;
-  c.autoActives = true;
   return c;
 }
 const at = (q: number, r: number): { x: number; y: number } => hexCenter({ q, r });

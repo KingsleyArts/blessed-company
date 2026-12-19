@@ -109,7 +109,7 @@ const kSkillText: Record<string, [string, string]> = {
   Flanker: ['Flanker', 'Deals extra damage to an enemy that is attacking a different hero.'],
   StandingSpirit: ['Standing Spirit', 'A small spirit is always at her side, healing the most hurt ally.'],
   ArcaneMomentum: ['Arcane Momentum', 'Each Arcane Shot at the same target as the last deals more damage, up to a limit; a new target starts over.'],
-  ArcaneBloom: ['Arcane Bloom', 'Aim at the ground: a bloom of arcane force strikes every enemy in the area.'],
+  ArcaneBloom: ['Arcane Bloom', 'A bloom of arcane force strikes the thickest cluster of enemies in range.'],
 };
 
 export function skillOf(id: string, kind: HeroSkill['kind']): HeroSkill {

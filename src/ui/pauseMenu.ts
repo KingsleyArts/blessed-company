@@ -17,10 +17,9 @@ const kItems: PauseItem[] = [
 const kTuningItem: PauseItem = { action: 'tuning', label: 'Tuning', help: 'Testing build: change balance, sizes and the screen darkening.' };
 
 export const kControlLines: [string, string][] = [
-  ['1 - 4', 'Use the hero abilities, left to right'],
-  ['Q, E, R', 'Divine Healing, Shield and Smite'],
+  ['Q, E, R', 'Use the three buffs on offer'],
   ['W A S D or arrows', 'Move to the next room through a door'],
-  ['Click or tap', 'Pick a hero, press a button, aim an armed miracle'],
+  ['Click or tap', 'Pick a hero or press a button'],
   ['Esc', 'Open or close this menu'],
   ['Up, Down, Enter', 'Move through this menu and run the selected option'],
 ];

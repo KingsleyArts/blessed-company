@@ -6,14 +6,14 @@ Branch: `experiment/gameplay-laboratory`, taken from `room-wagers` (beta plus ro
 
 - Build the lab as a developer-only screen that runs the real game on a throwaway save. No architecture rewrite.
 - Most feature switches already exist inside the code. A few need adding.
-- Hero behaviour presets (the first experiment) are largely in the engine already, with no screen to set them.
+- Hero gambits (the first experiment) have a starting point in the engine, with no screen to set them.
 - The lab needs editable numbers as well as on/off switches, or balance changes still have to come through me.
 
 ## Where the Codex plan does not match the game
 
 | Plan says | Actual |
 |---|---|
-| No manual ability activation | Abilities cast automatically, but the player can still tap a hero's button (keys 1-4), and aim the Mage's Arcane Bloom |
+| No manual ability activation | Now true on this branch: tapping, keys 1-4 and Arcane Bloom aiming are removed (director, Dec 18). The buttons remain as cooldown displays |
 | Behaviour presets are new | Target priority (Closest, Weakest, Strongest, Healer first, Archer first) and ability timing (On cooldown, Save for boss or elite, Pack is large, Ally is low) exist and have unit tests. No screen uses them. Not tried in a live fight |
 | Healer thresholds are new | Each healer already has a "heals below this health" value, editable in the tuning menu |
 | Feature flags need inventing | Several exist: Essences, shop, chests, permanent gear, roster, placement, wagers, recovery |
@@ -45,7 +45,7 @@ Branch: `experiment/gameplay-laboratory`, taken from `room-wagers` (beta plus ro
 | Intent lines, buffs, potions, Sigils, Sanctum, Vows, levels, enemy scaling, held cooldowns | Applied in one or two places | Add a switch |
 | Persistent health | Built into moving between fights | Small change: restore before each fight |
 | Branching rooms | Training already plays a fixed room list | Reuse it for gauntlets |
-| Behaviour presets | Engine hooks exist | Screen, plus a check in real fights |
+| Hero gambits (behaviour rules) | Engine has single settings, not rule lists | Small rule system and a screen (see below) |
 | Temporary equipment, reserve heroes, encounter objectives, Essence loadouts, formation relationships | Do not exist | Each is a new feature |
 | Recurring shop | Shop exists, every other floor | Change how often, and what it stocks |
 
@@ -63,7 +63,7 @@ Each ends with a playable build and your approval.
 |---|---|---|---|---|
 | 1 | Minimum lab (section G) | New `src/ui/lab.ts`, `src/core/labConfig.ts`; small additions to `runManager.ts` | A switch hides a feature but it still applies | A test per switch; code review |
 | 2 | Encounter list and editable numbers (health, damage, cooldowns, hero and enemy stats), saved configurations | Lab, reusing the tuning menu's values | Lab values leaking into the normal game | Test that normal runs ignore lab settings |
-| 3 | Behaviour presets (experiment A) | Lab and placement screen | No preset changes anything noticeable | Headless comparison, then your playtest |
+| 3 | Hero gambits (experiment A) | Lab and placement screen | No preset changes anything noticeable | Headless comparison, then your playtest |
 | 4 | Temporary equipment, then recurring shop | New rules in `src/core/` | Management becomes busywork | Tests, review, playtest |
 | 5 | The other experiments you pick | | | |
 | 6 | Combine approved ones, add back expedition then progression systems | | Features that work alone clash together | Full test suite, short expeditions |
@@ -93,7 +93,28 @@ Your mockup works as drawn: presets across the top, switches in layer groups on 
 9. Your save slots are byte-for-byte unchanged after a lab session (tested).
 10. The normal game plays as before and the test suite passes.
 
+## Experiment A as hero gambits (director, Dec 18)
+
+A simplified version of the Final Fantasy XII gambit system. Enemies keep choosing targets by proximity; only heroes get rules.
+
+Each hero has a short ordered list of rules, "if this, then do that". The first rule whose condition is true wins. Examples:
+
+- If an ally is under half health, use the ability.
+- If an enemy healer is alive, target it.
+- If three or more enemies are alive, use the ability; otherwise hold it.
+
+What the combat code already supports, and what it lacks:
+
+| Need | Today |
+|---|---|
+| Hold an ability until a condition is true | Yes: one condition per hero (boss or elite alive, 3+ enemies, ally low) |
+| Target preference | Yes: an ordered list (closest, weakest, strongest, healer, archer) |
+| Several rules per hero, in order | No |
+| A separate condition for each ability (some heroes have two) | No |
+| Conditions on self or on a specific ally | No |
+
+So the experiment needs a small rule list in `src/core/` that replaces the single setting, with today's behaviour as the default when a hero has no rules. Removing manual casting left the hold-until-true check in place. Phases 1 and 2 should keep hero settings as a list in the lab's configuration, so rules can be added without changing saved configurations.
+
 ## Decisions for later
 
-- Whether tapping hero abilities stays. The Codex plan assumes it does not exist. It stays as it is unless you say otherwise.
 - Which of your own planned changes go in, and where they fall in the phase order.

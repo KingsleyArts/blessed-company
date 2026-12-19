@@ -1,6 +1,6 @@
-// Director Nov 23: Barbarian Primal Fury, Assassin Flanker, Mage Arcane Momentum and Arcane Bloom (ground-aimed active).
+// Director Nov 23: Barbarian Primal Fury, Assassin Flanker, Mage Arcane Momentum and Arcane Bloom (area strike active).
 import { describe, it } from 'vitest';
-import { CombatSim, defaultCombatConfig, CastKind } from '../combatSim';
+import { CombatSim, defaultCombatConfig } from '../combatSim';
 import { StatId } from '../statResolver';
 import { CHECK, Dummy, Freeze, NEAR, Place, StepSeconds, data } from '../combatTestKit';
 import { installShippedCastTimes } from '../castTimes';
@@ -11,7 +11,6 @@ function cfgWith(f: (c: ReturnType<typeof defaultCombatConfig>) => void) {
   c.lowHealthPassives = new Map([['PrimalFury', 0.5]]);
   c.flankerBonus = 0.3;
   c.momentum = { perStack: 0.05, max: 5 };
-  c.autoActives = true;
   f(c);
   return c;
 }
@@ -84,8 +83,8 @@ describe('Arcane Momentum', () => {
 });
 
 describe('Arcane Bloom', () => {
-  const scene = (autoActives: boolean) => {
-    const cfg = cfgWith((c) => { c.autoActives = autoActives; c.readyAtStartAbilities = ['ArcaneBloom']; installShippedCastTimes(c); });
+  const scene = () => {
+    const cfg = cfgWith((c) => { c.readyAtStartAbilities = ['ArcaneBloom']; installShippedCastTimes(c); });
     const s = new CombatSim(data, 1, cfg);
     const m = s.addPartyUnit('Mage');
     const a = Dummy(s, 'Grunt', 500, 0);
@@ -98,45 +97,16 @@ describe('Arcane Bloom', () => {
     s.startFight();
     return { s, m, a, b, far };
   };
-  it('is the Mage active and a ground-aimed ability', () => {
+  it('is the Mage active', () => {
     CHECK(data.findClassRow('Mage')!.AbilityId === 'ArcaneBloom' && data.findClassRow('Mage')!.PassiveId === 'ArcaneMomentum');
-    const { s, m } = scene(false);
-    CHECK(s.groundAbilityOf(m) === 'ArcaneBloom');
-    CHECK(s.castActives(m).length === 0);   // a plain tap list never casts it: it needs a point
   });
-  it('strikes every enemy around the aimed point and nothing outside it', () => {
-    const { s, m, a, b, far } = scene(false);
-    const hp = (id: number) => s.getUnit(id)!.hp;
-    const before = [hp(a), hp(b), hp(far)];
+  it('fires by itself at the thickest cluster and hits nothing outside its radius', () => {
+    const { s, a, b, far } = scene();
     let ev: { x?: number; y?: number; radius?: number } | undefined;
     s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'ArcaneBloom') ev = e; });
-    CHECK(s.castGround(m, 530, 20));
-    CHECK(hp(a) < before[0] && hp(b) < before[1] && hp(far) === before[2]);
-    CHECK(ev !== undefined && ev.x === 530 && ev.y === 20 && ev.radius === 300);
-    CHECK(!s.castGround(m, 530, 20), 'on cooldown');
-  });
-  it('does nothing and keeps the cooldown when no enemy is near the point', () => {
-    const { s, m } = scene(false);
-    CHECK(!s.castGround(m, -1500, -900));
-    CHECK(s.groundAbilityReady(m));
-  });
-  it('interrupts the basic bolt wind-up and refunds it', () => {
-    const { s, m } = scene(false);
-    s.mutableUnit(m)!.stats.setBase(StatId.AttackSpeed, 1);
-    let guard = 0;
-    while (s.getUnit(m)!.castKind === CastKind.None && guard++ < 600) s.step();
-    CHECK(s.getUnit(m)!.castKind !== CastKind.None);
-    CHECK(s.castGround(m, 520, 20));
-    CHECK(s.getUnit(m)!.castKind === CastKind.None);
-  });
-  it('fires by itself on Auto at the thickest cluster, and not with Auto off', () => {
-    const on = scene(true);
-    StepSeconds(on.s, 3);
-    CHECK(on.s.getUnit(on.a)!.hp < 1e6 && on.s.getUnit(on.far)!.hp === 1e6);
-    const off = scene(false);
-    let casts = 0;
-    off.s.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'ArcaneBloom') ++casts; });
-    StepSeconds(off.s, 3);
-    CHECK(casts === 0);
+    StepSeconds(s, 3);
+    CHECK(s.getUnit(a)!.hp < 1e6 && s.getUnit(b)!.hp < 1e6 && s.getUnit(far)!.hp === 1e6);
+    CHECK(ev !== undefined && ev.radius === 300);
+    CHECK(ev!.x! >= 500 && ev!.x! <= 560 && ev!.y! >= 0 && ev!.y! <= 40);   // the strike point is on the cluster
   });
 });

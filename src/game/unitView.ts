@@ -102,8 +102,6 @@ export class UnitView {
   smiteAim: { x: number; y: number } | undefined;
   /** Set by the HUD while a hero is picked up for hex placement: that hero is drawn above the grid, the rest below it. */
   raisedHero: string | undefined;
-  /** Set by the HUD while a hero's ground ability (Arcane Bloom) is armed and the pointer is over the room: the point and radius to ring. */
-  groundAim: { x: number; y: number; radius: number } | undefined;
   /** Arcane Bloom strikes still blooming (violet petals, unlike Smite's golden ring). */
   private blooms: { x: number; y: number; radius: number; age: number; img?: Phaser.GameObjects.Image }[] = [];
   /** Healing Chorus bursts (director Nov 29): one over the party, 8 frames of art played over kGroupHealSeconds. */
@@ -1090,7 +1088,6 @@ export class UnitView {
       }
       g.lineStyle(thick, color, alpha).strokePoints(pts, false);
     };
-    if (this.groundAim && sim.getState() === FightState.Running) circle(this.groundAim.x, this.groundAim.y, this.groundAim.radius, lin(0.78, 0.6, 1), 0.95, 3);
     for (const s of this.slashes) {
       const p = Math.min(1, s.age / kSlashSeconds);
       const fade = 1 - p * p;

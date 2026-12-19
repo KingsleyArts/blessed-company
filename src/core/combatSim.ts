@@ -38,7 +38,6 @@ export const kEnemyDamageGrowth = ((): number => {
 })();
 
 /** DESIGN-DECISIONS 3: the Priest's heal is 8 per cast; also the unit of Group Heal and the Shaman heal. DRAFT, no CSV home yet. */
-/** How long a tapped active waits for the hero to finish its current swing or cast. */
 export const kHealBase = 8.0;
 
 const DBL_MAX = Number.MAX_VALUE;
@@ -203,8 +202,6 @@ export interface CombatConfig {
   holdCooldowns: boolean;
   /** Mage Arcane Momentum: each auto bolt on the same target as the last adds perStack damage, up to max stacks; a new target resets it. Undefined = off. */
   momentum?: { perStack: number; max: number };
-  /** False: party heroes never cast their active abilities on their own (the player taps them, castActives); RunManager turns it off while Auto is off. True keeps the C++ parity behaviour. */
-  autoActives: boolean;
   /** Promoted roster heroes (promotion.ts): hero id -> the advanced class it took. addPartyUnit builds such a hero from both class rows. */
   heroPaths: Map<string, string>;
   /** Priest Mercy: healing beyond what an ally is missing becomes a damage-absorbing shield. fraction of the overheal, capped at capFraction of the ally's max HP, lasting seconds. Undefined = off. */
@@ -348,7 +345,6 @@ export function defaultCombatConfig(): CombatConfig {
     lowHealthPassives: new Map(),
     flankerBonus: 0,
     holdCooldowns: false,
-    autoActives: true,
     heroPaths: new Map(),
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
@@ -716,7 +712,7 @@ export class CombatSim {
   /** True while a Damage row marked IgnoreDefense lands (Aimed Shot): the target's Defense does not reduce it. */
   private ignoreDefense = false;
   private nextProjectileId = 1;
-  /** The point the player aimed a ground ability at (castGround); undefined on Auto. lastGround: the point the latest AreaAtPoint effect struck, for the AbilityCast event. */
+  /** The point a repeated ground strike (Twin Bloom) lands on; undefined picks the thickest cluster. lastGround: the point the latest AreaAtPoint effect struck, for the AbilityCast event. */
   private groundPoint: { x: number; y: number } | undefined;
   /** Roguelite cards: party-wide card ids, whether any card is in play (the fast path), ground fields, delayed effects, and the Fury value multiplier. */
   private partyCards = new Set<string>();
@@ -734,8 +730,6 @@ export class CombatSim {
   private essCentre: { x: number; y: number } | undefined;
   private essPinned: UnitId = kNoUnit;
   private forcingCast = false;
-  /** True while castActives runs: the trigger mode (the Auto rules) does not gate a hand cast, the cooldown still does. */
-  private manualCast = false;
   private partyCount = 0;
   private enemySpawnCount = 0;
   /** Where the next fight's opening pack stands (placement pass, Dec 13); Scattered is the old random spot. */
@@ -3699,7 +3693,6 @@ export class CombatSim {
 
   // ------------------------------------------------------------------ abilities (effects as data)
   private triggerAllows(u: Unit): boolean {
-    if (this.manualCast) return true;
     switch (u.trigger) {
       case 'OnCooldown': return true;
       case 'SaveForBossOrElite':
@@ -3774,7 +3767,7 @@ export class CombatSim {
     if (sel === 'Self') return [u];
     if (sel === 'SelfIfEnemyInRange') {
       // In OnCooldown mode only cast with an enemy inside the caster's Range; other trigger modes and forced casts skip it.
-      if (this.forcingCast || (u.trigger !== 'OnCooldown' && !this.manualCast)) return [u];
+      if (this.forcingCast || (u.trigger !== 'OnCooldown')) return [u];
       const reach = Math.max(range, this.cfg.selfCastRange);
       for (const f of this.foes(u)) if (dist(u, f) <= reach) return [u];
       return [];
@@ -3822,7 +3815,7 @@ export class CombatSim {
     const foes = this.foes(u);
     if (sel === 'AllEnemies') return foes;
     if (sel === 'AreaAtPoint') {
-      // Arcane Bloom: every enemy within the radius (Duration column) of a point on the ground. The player picks the point (groundPoint); on Auto the caster
+      // Arcane Bloom: every enemy within the radius (Duration column) of a point on the ground. The caster
       // aims at the enemy in Range that has the most enemies around it.
       const radius = this.scaledRadius(eff.AbilityId, eff, this.areaMult(u, eff.AbilityId));
       let p = this.groundPoint;
@@ -3896,80 +3889,7 @@ export class CombatSim {
     }
   }
 
-  /** The player taps a hero's ability button (director Nov 23): casts every active ability of that party hero that is off cooldown and has something to act on;
-   *  the Auto trigger modes do not apply. It interrupts a basic swing or heal wind-up (refunded, as a fizzled one is; if nothing can cast, the swing carries on)
-   *  but never an ability already being cast. Returns the ids cast; empty: on cooldown, nothing in reach, or mid-ability. */
-  castActives(id: UnitId): string[] {
-    const u = this.getUnit(id);
-    if (!u || !u.alive || u.enemy || u.summon || this.state !== FightState.Running) return [];
-    return this.interruptingCast(u, () => this.manualCastAll(u));
-  }
-
-  /** Runs a hand cast: a basic swing or heal wind-up in progress is set aside first and, if the cast went off, refunded; if nothing cast, it carries on. An ability in mid-cast is never interrupted. */
-  private interruptingCast(u: Unit, cast: () => string[]): string[] {
-    if (u.castKind === CastKind.None) return cast();
-    if (u.castKind !== CastKind.Auto && u.castKind !== CastKind.AutoHeal) return [];
-    const keep = { kind: u.castKind, left: u.castLeft, total: u.castTotal, target: u.castTarget, tags: u.castTags, heal: u.castHeal, scale: u.castScale };
-    u.castKind = CastKind.None;
-    u.castLeft = 0.0;
-    const done = cast();
-    if (done.length > 0) {
-      const interval = 1.0 / this.speedOf(u);
-      u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt);
-    } else if (u.alive && u.castKind === CastKind.None) {
-      u.castKind = keep.kind; u.castLeft = keep.left; u.castTotal = keep.total; u.castTarget = keep.target; u.castTags = keep.tags; u.castHeal = keep.heal; u.castScale = keep.scale;
-    }
-    return done;
-  }
-
-  /** True for an ability whose first effect strikes a point on the ground (Arcane Bloom): the player aims it, castGround. */
-  isGroundAbility(abilityId: string): boolean {
-    return abilityId !== '' && this.sortedEffects(abilityId)[0]?.TargetSelector === 'AreaAtPoint';
-  }
-  /** The ground-aimed ability this party hero has (primary or extra), if any. */
-  groundAbilityOf(id: UnitId): string | undefined {
-    const u = this.getUnit(id);
-    if (!u || u.enemy || u.summon) return undefined;
-    if (this.isGroundAbility(u.abilityId)) return u.abilityId;
-    return u.extraAbilities.map((x) => x.id).find((x) => this.isGroundAbility(x));
-  }
-  /** True when the hero's ground ability is off cooldown (the HUD arms it only then). */
-  groundAbilityReady(id: UnitId): boolean {
-    const u = this.getUnit(id);
-    const ab = this.groundAbilityOf(id);
-    if (!u || !u.alive || !ab || this.state !== FightState.Running) return false;
-    const slot = ab === u.abilityId ? -1 : u.extraAbilities.findIndex((x) => x.id === ab);
-    return this.getTimer(u, slot) >= this.cooldownOf(ab, u) - 1e-9;
-  }
-  /** The player aims a hero's ground ability at (x, y): it strikes at once, interrupting the hero's basic swing. False when it is on cooldown or no enemy is within the radius. */
-  castGround(id: UnitId, x: number, y: number): boolean {
-    const u = this.getUnit(id);
-    const ab = this.groundAbilityOf(id);
-    if (!u || !u.alive || !ab || this.state !== FightState.Running) return false;
-    const slot = ab === u.abilityId ? -1 : u.extraAbilities.findIndex((c) => c.id === ab);
-    this.groundPoint = { x, y };
-    this.manualCast = true;
-    try {
-      return this.interruptingCast(u, () => (this.castAbility(u, ab, slot, false) ? [ab] : [])).length > 0;
-    } finally { this.groundPoint = undefined; this.manualCast = false; }
-  }
-
-  private manualCastAll(u: Unit): string[] {
-    const cast: string[] = [];
-    this.manualCast = true;
-    try {
-      if (!this.isGroundAbility(u.abilityId) && this.castAbility(u, u.abilityId, -1, false)) cast.push(u.abilityId);
-      for (let i = 0; i < u.extraAbilities.length && u.alive; i++) {
-        const x = u.extraAbilities[i].id;
-        if (this.cfg.swingAbilities.includes(x) || this.isGroundAbility(x)) continue;
-        if (this.castAbility(u, x, i, false)) cast.push(x);
-      }
-    } finally { this.manualCast = false; }
-    return cast;
-  }
-
   private tryAbility(u: Unit): void {
-    if (!u.enemy && !this.cfg.autoActives) return;   // the player casts these by hand
     this.castAbility(u, u.abilityId, -1, false);
     for (let i = 0; i < u.extraAbilities.length && u.alive; i++) {
       if (this.cfg.swingAbilities.includes(u.extraAbilities[i].id)) continue;   // it waits for the swing (tryAuto)

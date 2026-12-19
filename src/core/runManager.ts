@@ -835,7 +835,6 @@ export class RunManager {
     // Dec 8: no bodyguard in the live game: a Crushing Blow lands on the hero it was aimed at (CombatConfig.swingBodyguard stays off).
     cfg.passiveSwingEvery = new Map([['Cleave', 3]]);   // director Nov 23, Warrior passive Steel Arc: every 3rd swing also hits every enemy close by (DRAFT: 3)
     cfg.abilityReachMult = new Map([['Execute', 1.6]]);   // director Nov 28: Execute reaches 40% past melee (DRAFT) so an Assassin chasing a target just out of reach still casts
-    cfg.autoActives = true;   // director Dec 8: abilities are automatic by default (the player can still tap one: castActives)
     cfg.lowHealthPassives = new Map([['PrimalFury', 0.5]]);   // director Nov 23, Barbarian passive Primal Fury: +30% attack speed and 20% lifesteal below half health (effect rows PrimalFury_1/2)
     cfg.selfCastRange = 450;   // a self-cast that waits for an enemy (Shield Brace) fires when one is within 450 (draft), not only in melee reach
     cfg.holdCooldowns = true;   // director Nov 23: cooldown timers hold between rooms; abilities keep their timers between rooms
@@ -2060,17 +2059,6 @@ export class RunManager {
     this.buffActive = this.buffActive.filter((b) => b.left > 0);
     this.refillBuffSlots();
     this.pushBuffsToSim();
-  }
-
-  /** The player's second tap on a hero: casts that hero's ready active abilities (sim castActives); the ids cast. */
-  /** The ground-aimed ability (Arcane Bloom) a party hero has, whether it is off cooldown, the aimed cast, and the radius it covers (for the HUD's aim ring). */
-  groundAbilityOf(unitId: UnitId): string | undefined { return this.sim?.groundAbilityOf(unitId); }
-  groundAbilityReady(unitId: UnitId): boolean { return this.sim?.groundAbilityReady(unitId) ?? false; }
-  castGround(unitId: UnitId, x: number, y: number): boolean { return this.sim?.castGround(unitId, x, y) ?? false; }
-  areaRadiusOf(abilityId: string): number { return this.sim?.areaRadiusOf(abilityId) ?? 0; }
-
-  castActives(unitId: UnitId): string[] {
-    return this.sim ? this.sim.castActives(unitId) : [];
   }
 
   // ------------------------------------------------------------------------------------------ Temple and party picker

@@ -20,7 +20,6 @@ function cfg(): CombatConfig {
   installShippedCastTimes(c);
   c.hexMovement = true;
   c.randomEnemySpawn = true;
-  c.autoActives = true;
   c.healerSmitesWhenIdle = true;
   return c;
 }

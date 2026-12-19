@@ -14,7 +14,7 @@ export const kMaxPortraits = 6;
 /** The strip is sized for at least this many heroes so a fourth joining later does not shrink or move the others. */
 export const kReservedPortraits = 4;
 
-/** One party slot (director Nov 23): the face, one ability button to its right (its progress bar is the cooldown and the tap casts), then the health bar and text under both. */
+/** One party slot (director Nov 23): the face, the ability cooldown display to its right, then the health bar and text under both. */
 export interface PortraitSlot { portrait: Rect; ability: Rect; whole: Rect; hp: Rect; hpText: Rect }
 
 export interface Layout {

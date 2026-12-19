@@ -179,7 +179,7 @@ describe('Sharpshooter Essences', () => {
   const setup = (card: string, rank = 3, castTimes = false) => {
     const cfg = hexCfg([['arc_01', 'Sharpshooter']]);
     cfg.swingAbilities = ['CrushingBlow'];   // the Brute's swing ability, as in the game
-    if (castTimes) { installShippedCastTimes(cfg); cfg.autoActives = true; }
+    if (castTimes) { installShippedCastTimes(cfg); }
     const sim = new CombatSim(data, 2, cfg);
     const a = sim.addPartyUnit('arc_01'), b = sim.addEnemy('Brute', 6), g = sim.addEnemy('Grunt', 1);
     at(sim, a, 0, 0); at(sim, b, 3, 0); at(sim, g, 9, 3);

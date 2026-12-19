@@ -15,7 +15,6 @@ import { parseRunSave, serializeRunSave } from './runSave';
 function runConfig(): CombatConfig {
   const cfg = defaultCombatConfig();
   cfg.randomEnemySpawn = true;
-  cfg.autoActives = true;
   cfg.holdCooldowns = true;
   cfg.selfCastRange = 450;
   cfg.passiveSwingEvery = new Map([['Cleave', 3]]);
