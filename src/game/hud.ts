@@ -666,6 +666,7 @@ export class Hud {
     this.triangle(L.speed.x + L.speed.w * 0.79, L.speed.y + L.speed.h / 2, L.speed.h * 0.11, 2, kTextLight);
     this.hit(L.pause, 1, () => this.ui.togglePause());
     this.hit(L.speed, 1, () => this.ui.cycleSpeed(this.opts.testing ? 4 : 3));
+    if (this.buffsOff()) return;   // a test fight without buffs shows no buff buttons, chips or gauge at all (director, Dec 19)
     // Miracles and the gauge.
     const sim = this.sim();
     const gv = sim ? sim.getGauge().value() : 0;
@@ -723,8 +724,11 @@ export class Hud {
     this.texts.centered('b.gauge', `${Math.trunc(gv)}`, L.gaugeCount, kBaseFontPx * 1.5 * S, kTextLight);
   }
 
+  private buffsOff(): boolean { return this.rm.getLab()?.features.buffs === false; }
+
   /** Tap or key on a buff card: use it, or say why not on the card's first line is not shown, so a short label over the party explains it. */
   private useBuff(slot: number): void {
+    if (this.buffsOff()) return;
     const sl = this.rm.buffSlots()[slot];
     if (!sl || !sl.offer) return;
     if (!this.rm.useBuff(slot)) {
