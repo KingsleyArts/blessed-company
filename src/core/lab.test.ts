@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultCombatConfig } from './combatSim';
+import { CastKind, defaultCombatConfig } from './combatSim';
 import { data } from './combatTestKit';
 import { defaultLabConfig, kLabEncounters, kLabPresets, normalizeLab, type LabConfig } from './labConfig';
 import { labNumberRows } from './labNumbers';
@@ -199,6 +199,39 @@ describe('Gameplay Laboratory', () => {
     rm.startLab(defaultLabConfig());
     fight(rm);
     expect(rm.labFizzles().map((r) => r.name)).toEqual(['Elowen', 'Liriel', 'Shaman']);
+  });
+
+  it('changes cast times in seconds, instant abilities included, in a test fight only', () => {
+    const rows = labNumberRows(data, defaultLabConfig(), 1);
+    const liriel = rows.find((r) => r.name === 'Liriel')!;
+    const attack = liriel.attackCast!, ability = liriel.cooldowns[0].cast!;
+    expect(attack.value).toBeGreaterThan(0);
+    expect(ability.value).toBe(0);
+    const config = normalizeLab({ ...defaultLabConfig(), castTimes: { [attack.key]: 0.5, [ability.key]: 1.5, all: 2, bad: 3 } });
+    expect(config.castTimes).toEqual({ [attack.key]: 0.5, [ability.key]: 1.5, all: 2 });
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1));
+    rm.startLab(config);
+    const cfg = rm.getSim()!.config();
+    expect(cfg.autoCastTimes.get(attack.key.split(':')[1])).toBe(0.5);
+    expect(cfg.abilityCastTimes.get(ability.key.split(':')[1])).toBe(1.5);
+    expect(cfg.castTimeScale).toBe(2);
+    rm.startLab(defaultLabConfig());
+    expect(rm.getSim()!.config().castTimeScale).toBe(1);
+  });
+
+  it("makes an enemy's swing ability instant at 0 instead of falling back to the attack windup", () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1));
+    rm.startLab(normalizeLab({ ...defaultLabConfig(), castTimes: { 'ability:CrushingBlow': 0 } }));
+    const casts: string[] = [];
+    rm.getSim()!.getBus().subscribe('AbilityCast', (e) => { if (e.abilityId === 'Crushing Blow' || e.abilityId === 'CrushingBlow') casts.push(e.abilityId); });
+    let telegraphed = false;
+    if (rm.isPlacing()) rm.confirmPlacement();
+    for (let i = 0; i < 20000 && !rm.getLabResult(); ++i) {
+      rm.tick(0.05);
+      if (rm.getSim()!.getUnits().some((u) => u.castKind === CastKind.Ability && u.castAbility === 'CrushingBlow')) telegraphed = true;
+    }
+    expect(casts.length).toBeGreaterThan(0);
+    expect(telegraphed).toBe(false);
   });
 
   it('a normal run started afterwards is not a test fight', () => {

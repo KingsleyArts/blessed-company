@@ -923,6 +923,12 @@ export class RunManager {
       if (kind === 'cooldown') cfg.abilityCooldownMult.set(name, (cfg.abilityCooldownMult.get(name) ?? 1) * mult);
       else if (kind !== 'size') cfg.unitStatMult.set(key, mult);   // sprite size is drawing only (unitView)
     }
+    for (const [key, v] of Object.entries(this.lab?.castTimes ?? {})) {
+      const [kind, name] = key.split(':');
+      if (kind === 'all') cfg.castTimeScale = v;
+      else if (kind === 'ability') cfg.abilityCastTimes.set(name, v);
+      else (cfg.autoCastTimes.has(name) ? cfg.autoCastTimes : cfg.autoWindups).set(name, v);
+    }
     if (this.lab?.healthPerFloor !== undefined) cfg.floorHealthScaling = 1 + this.lab.healthPerFloor / 100;
     if (this.lab?.damagePerFloor !== undefined) cfg.floorDamageScaling = 1 + this.lab.damagePerFloor / 100;
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
@@ -949,7 +955,10 @@ export class RunManager {
    *  before enemy defense): per hero its auto damage, swing or cast seconds and heal amount; per ability its cooldown, cast seconds and strength
    *  (damage per target, heal per ally, Rage's attack-speed bonus, a spirit's heal). */
   tuneBases(): TuneBases {
+    const lab = this.lab;
+    this.lab = undefined;   // the shipped numbers, even while a test fight is on
     const cfg = this.combatConfig();
+    this.lab = lab;
     const sim = new CombatSim(this.data, 1, cfg);
     const heroes: TuneBases['heroes'] = {};
     for (const cls of [...kHeroOrder, ...kBasicClassIds]) {   // the roster characters tune under their basic class

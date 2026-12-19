@@ -7,16 +7,17 @@ import { kLabEncounters, labFloor, normalizeLab, type LabConfig } from './labCon
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { StatId } from './statResolver';
 
-export interface LabNumber { key: string; value: number; max?: number; whole?: boolean }
+/** `seconds`: a cast time, stored as typed (LabConfig.castTimes) and not as a multiplier, so an instant ability can be given one. */
+export interface LabNumber { key: string; value: number; max?: number; whole?: boolean; seconds?: boolean }
 export interface LabNumberRow { id: string; name: string; enemy: boolean; size?: LabNumber;   // size is filled in by the game, which owns the sprites
-   health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; cooldowns: (LabNumber & { ability: string })[] }
+   health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; attackCast?: LabNumber; cooldowns: (LabNumber & { ability: string; cast?: LabNumber })[] }
 
 /** One row per hero and per enemy type of the encounter, as shipped: the configuration's own number changes are left out. */
 export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: number): LabNumberRow[] {
   const base = normalizeLab(config);
   const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(enemyMult));
   // No placement pause: the fight begins at once, with levels applied, and is read before it takes a step.
-  rm.startLab({ ...base, numbers: {}, features: { positioning: false, intents: false, wagers: false, buffs: false } });
+  rm.startLab({ ...base, numbers: {}, castTimes: {}, features: { positioning: false, intents: false, wagers: false, buffs: false } });
   const sim = rm.getSim()!;
   const enc = kLabEncounters.find((e) => e.id === base.encounter)!;
   for (const n of enc.waveEnemies) if (!enc.enemies.includes(n)) sim.addEnemy(n, labFloor(base));   // the wave has not arrived yet
@@ -28,9 +29,15 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
     const cooldowns: LabNumberRow['cooldowns'] = [];
     for (const id of [u.abilityId, ...u.extraAbilities.map((x) => x.id)]) {
       const seconds = (data.findAbility(id)?.Cooldown ?? 0) * (sim.config().abilityCooldownMult.get(id) ?? 1);
-      if (id !== '' && seconds > 0) cooldowns.push({ key: `cooldown:${id}`, ability: skillOf(id, 'ability').name.replace(/([a-z])([A-Z])/g, '$1 $2'), value: seconds });
+      const name = data.findAbility(id)?.Name;
+      // A hero's swing ability uses the attack's windup, so it has no cast time of its own.
+      const swing = !u.enemy && sim.config().swingAbilities.includes(id);
+      const cast = name && !swing ? { key: `ability:${name}`, value: sim.config().abilityCastTimes.get(name) ?? 0, seconds: true } : undefined;
+      if (id !== '' && seconds > 0) cooldowns.push({ key: `cooldown:${id}`, ability: skillOf(id, 'ability').name.replace(/([a-z])([A-Z])/g, '$1 $2'), value: seconds, cast });
     }
+    const attack = sim.attackCastOf(u);
     rows.push({
+      attackCast: { key: `attack:${attack.key}`, value: attack.seconds, seconds: true },
       id: u.name, name: characterById(u.name)?.Name ?? u.name, enemy: u.enemy, cooldowns,
       health: { key: `health:${u.name}`, value: sim.maxHp(u) },
       damage: { key: `damage:${u.name}`, value: u.stats.get(StatId.Damage) },

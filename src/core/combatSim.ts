@@ -3470,6 +3470,11 @@ export class CombatSim {
   }
   private cooldownBase(name: string, u?: Unit): number { return (u && u.activeCooldown > 0.0 && name === u.abilityId ? u.activeCooldown : this.data.findAbility(name)?.Cooldown ?? 0.0) * (this.cfg.abilityCooldownMult.get(name) ?? 1.0) * (this.phaseCooldown.get(name) ?? 1.0) + (u && this.cardsOn && name === 'ArcaneBloom' && u.cards.has('wide_bloom') ? N.wideCooldown * this.rk(u, 'wide_bloom') : 0.0); }
 
+  /** The unit's basic attack timing as the tables hold it, for the laboratory: a cast time (casters) or a windup, in seconds. */
+  attackCastOf(u: Unit): { key: string; cast: boolean; seconds: number } {
+    const key = this.autoKey(u), cast = this.cfg.autoCastTimes.has(key);
+    return { key, cast, seconds: (cast ? this.cfg.autoCastTimes : this.cfg.autoWindups).get(key) ?? 0 };
+  }
   /** The unit's base auto cast time when it is cast-bound right now (listed in autoCastTimes and the time scale is on), else 0. */
   private autoCastBase(u: Unit): number {
     if (u.summon || this.cfg.castTimeScale <= 0.0) return 0.0;
@@ -3954,7 +3959,7 @@ export class CombatSim {
     this.setTimer(u, slot, 0.0);
     // A party swing ability (Cleave) uses the weapon's windup; an enemy's (Crushing Blow) is a telegraph with its own cast time from the table.
     const own = this.abilityCastTime(u, ab.Name);
-    const w = force ? 0.0 : asSwing ? (u.enemy && own > 0.0 ? own : this.autoWindup(u)) : own;
+    const w = force ? 0.0 : asSwing ? (u.enemy && this.cfg.abilityCastTimes.has(ab.Name) ? own : this.autoWindup(u)) : own;
     if (w > 0.0) {
       // A cast time: the cooldown starts now, the effects land when the bar fills (resolveAbilityCast).
       this.forcingCast = false;

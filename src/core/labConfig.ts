@@ -31,6 +31,8 @@ export interface LabConfig {
    *  "size:<unit>" and "size:all" (how large the sprite is drawn; looks only). A multiplier, so a
    *  change still holds when the hero level or the encounter's floor moves. */
   numbers: Record<string, number>;
+  /** Changed cast times. "attack:<kit>" and "ability:<name>" are seconds (0 = instant); "all" multiplies every cast and windup. */
+  castTimes: Record<string, number>;
   /** The floor the fight is on (enemy scaling and spawn pattern); 0 = the encounter's own. */
   floor: number;
   /** Enemy growth per floor above the first, in percent. Left out = the shipped growth. */
@@ -53,7 +55,7 @@ export const kLabPresets: readonly { id: LabPresetId; name: string; features: La
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, gauge: 0, numbers: {}, floor: 0,
+  encounter: 'mixed', seed: 42, level: 5, gauge: 0, numbers: {}, castTimes: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
 });
@@ -79,6 +81,10 @@ export function normalizeLab(raw: unknown): LabConfig {
   for (const [k, v] of Object.entries(o.numbers ?? {})) {
     if (/^(health|damage|cooldown|heal|range|size):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) numbers[k] = Math.min(20, Math.max(0.05, v));
   }
+  const castTimes: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o.castTimes ?? {})) {
+    if (/^(all$|(attack|ability):.)/.test(k) && typeof v === 'number' && Number.isFinite(v)) castTimes[k] = Math.min(10, Math.max(0, v));
+  }
   const growth: Pick<LabConfig, 'healthPerFloor' | 'damagePerFloor'> = {};
   for (const k of ['healthPerFloor', 'damagePerFloor'] as const) {
     const v = o[k];
@@ -88,6 +94,7 @@ export function normalizeLab(raw: unknown): LabConfig {
     ...growth,
     floor: int(o.floor, 0, 0, kLabMaxFloor),
     numbers,
+    castTimes,
     encounter: kLabEncounters.some((e) => e.id === o.encounter) ? o.encounter! : d.encounter,
     seed: int(o.seed, d.seed, 1, 2147483646),
     level: int(o.level, d.level, 1, kLevelCapBase),
