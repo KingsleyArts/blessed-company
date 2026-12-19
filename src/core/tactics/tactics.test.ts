@@ -17,7 +17,8 @@ const row = (id: string, over: Record<string, string> = {}): Record<string, stri
   ({ Id: id, Channels: 'target', Side: 'both', Trigger: 'Always', Selector: 'LowestHp', ...over });
 const book = (...rows: Record<string, string>[]) => loadTactics(rows);
 const unit = (id: number, hp: number, over: Partial<TacticUnit> = {}): TacticUnit => ({ id, enemy: false, hp, x: 0, y: 0, healer: false, archer: false, ...over });
-const ctx = (...foes: TacticUnit[]) => ({ self: unit(9, 100), foes, allies: [], maxHp: () => 100 });
+const ctx = (...foes: TacticUnit[]) => ({ self: unit(9, 100), foes, allies: [], maxHp: () => 100,
+  distance: (u: TacticUnit) => Math.abs(u.x), ranged: (u: TacticUnit) => u.archer, alone: (u: TacticUnit) => u.healer });
 
 describe('behavior resolver', () => {
   it('ships only behaviors whose condition and selector exist', () => {
@@ -32,6 +33,43 @@ describe('behavior resolver', () => {
     expect(pickByTactics(list('off', 'cast', 'foe', 'heal', 'low'), 'target', ctx(...foes), rules)).toMatchObject({ tactic: 'heal', unit: { id: 2 } });
     expect(pickByTactics(list('low', 'heal'), 'target', ctx(...foes), rules)).toMatchObject({ tactic: 'low', unit: { id: 1 } });
     expect(pickByTactics(list('heal'), 'target', ctx(foes[0]), rules)).toBeUndefined();
+  });
+});
+
+describe('enemy behaviors', () => {
+  const pick = (selector: string, ...foes: TacticUnit[]) => kRules.selectors[selector](ctx(...foes))?.id;
+
+  it('Hunter takes the nearest ranged hero, and none when there is none', () => {
+    expect(pick('NearestRanged', unit(1, 50, { x: 10 }), unit(2, 50, { x: 90, archer: true }), unit(3, 50, { x: 40, archer: true }))).toBe(3);
+    expect(pick('NearestRanged', unit(1, 50))).toBeUndefined();
+  });
+
+  it('Executioner takes the lowest share of health, and the frailest when the shares are equal', () => {
+    expect(pick('LowestHealth', unit(1, 90), unit(2, 40), unit(3, 60))).toBe(2);
+    const full = { ...ctx(unit(1, 280), unit(2, 129)), maxHp: (u: TacticUnit) => u.hp };
+    expect(kRules.selectors.LowestHealth(full)?.id).toBe(2);
+  });
+
+  it('Opportunist takes a hero standing alone', () => {
+    expect(pick('NearestAlone', unit(1, 50, { x: 5 }), unit(2, 50, { x: 20, healer: true }))).toBe(2);
+    expect(pick('NearestAlone', unit(1, 50))).toBeUndefined();
+  });
+});
+
+describe('wager enemies', () => {
+  it('take no behavior and leave the numbering of the others alone', () => {
+    const cfg = defaultCombatConfig();
+    cfg.hexMovement = true;
+    cfg.tactics = new Map([['Grunt#2', ['hunter']]]);
+    const sim = new CombatSim(data, 1, cfg);
+    sim.addPartyUnit('Warrior');
+    sim.addEnemy('Grunt', 1);
+    sim.scheduleWave(0.1, ['Grunt'], 1, true);
+    sim.scheduleWave(0.2, ['Grunt'], 1);
+    sim.startFight();
+    while (!sim.finished() && sim.getTime() < 0.5) sim.step();
+    const grunts = sim.getUnits().filter((u) => u.name === 'Grunt');
+    expect(grunts.map((u) => sim.equippedTactics(u.id).map((t) => t.id))).toEqual([[], [], ['hunter']]);
   });
 });
 

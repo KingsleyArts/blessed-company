@@ -7,6 +7,7 @@ import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
 import type { LabReport } from '../core/labMetrics';
+import { kTactics } from '../core/tactics/data';
 
 const kConfigKey = 'blessed-company.lab';   // not a save slot
 
@@ -57,7 +58,7 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Tactical preparation', [['positioning', 'Positioning'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
-  ['Behaviors (none to pick yet)', [['heroTactics', 'Hero behaviors'], ['enemyTactics', 'Enemy behaviors']]],
+  ['Behaviors', [['heroTactics', 'Hero behaviors (none to pick yet)'], ['enemyTactics', 'Enemy behaviors']]],
   ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
   ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
@@ -73,6 +74,13 @@ function measurements(m: LabReport): HTMLElement {
   box.style.whiteSpace = 'pre-line';
   box.title = 'Target changes: times a unit left a target that was still alive. Walking: share of its time alive spent moving.';
   return box;
+}
+
+function select(options: [string, string][], value: string, onPick: (v: string) => void): HTMLSelectElement {
+  const s = el('select');
+  for (const [v, t] of options) s.appendChild(new Option(t, v, false, v === value));
+  s.addEventListener('change', () => onPick(s.value));
+  return s;
 }
 
 /** The game's currencies (director, Dec 19): a switch each for the top bar of a test fight. Every system that spends one is off. */
@@ -300,6 +308,31 @@ export class LabView {
     return box;
   }
 
+  /** A behavior for each enemy of the chosen encounter, its late wave included. */
+  private enemyBehaviors(): HTMLElement {
+    const c = this.config;
+    const set = el('fieldset');
+    set.appendChild(el('legend', '', 'Enemy behaviors'));
+    const enc = kLabEncounters.find((e) => e.id === c.encounter)!;
+    const enemyTactics = [...kTactics.values()].filter((t) => t.side !== 'hero');
+    const seen = new Map<string, number>();
+    for (const name of [...enc.enemies, ...enc.waveEnemies]) {
+      const n = (seen.get(name) ?? 0) + 1;
+      seen.set(name, n);
+      const key = `${name}#${n}`;
+      const row = el('label', 'sw', `${name} ${n}`);
+      row.appendChild(select([['', 'Default (nearest hero)'], ...enemyTactics.map((t): [string, string] => [t.id, t.name])], c.tactics[key]?.[0] ?? '', (id) => {
+        const tactics = { ...c.tactics };
+        if (id) tactics[key] = [id];
+        else delete tactics[key];
+        this.change({ tactics });
+      }));
+      set.appendChild(row);
+    }
+    for (const t of enemyTactics) set.appendChild(el('div', 'hint', `${t.name}: ${t.text}`));
+    return set;
+  }
+
   private build(): HTMLDivElement {
     const c = this.config;
     const page = el('div', 'lab');
@@ -346,6 +379,7 @@ export class LabView {
         set.appendChild(row);
       }
       left.appendChild(set);
+      if (title === 'Behaviors' && c.features.enemyTactics) left.appendChild(this.enemyBehaviors());
     }
     const money = el('fieldset');
     money.append(el('legend', '', 'Currencies'), el('div', 'hint', 'Tick one to show it in the top bar of a test fight. Nothing that spends them is switched on.'));
@@ -366,12 +400,6 @@ export class LabView {
       const f = el('label', 'field', label);
       f.appendChild(control);
       right.appendChild(f);
-    };
-    const select = (options: [string, string][], value: string, onPick: (v: string) => void): HTMLSelectElement => {
-      const s = el('select');
-      for (const [v, t] of options) s.appendChild(new Option(t, v, false, v === value));
-      s.addEventListener('change', () => onPick(s.value));
-      return s;
     };
     const number = (key: 'seed' | 'level' | 'gauge', min: number, max: number): HTMLInputElement => {
       const shown = (): number => this.config[key];

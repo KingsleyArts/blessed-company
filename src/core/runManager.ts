@@ -1201,7 +1201,7 @@ export class RunManager {
     sim.potionHeal = this.flow.config().potionHeal;
     const w = this.wager;
     if (w?.id === 'hardened') sim.raiseEnemyHealth(1 + w.amount);
-    else if (w?.id === 'reinforced') sim.scheduleWave(w.amount, ['Grunt'], this.flow.pendingFightSpec().floor);
+    else if (w?.id === 'reinforced') sim.scheduleWave(w.amount, ['Grunt'], this.flow.pendingFightSpec().floor, true);
     else if (w?.id === 'dry_belt') sim.potionBelow = 0;   // the belt is kept, nothing in it fires
     sim.startFight();
     this.trackStats(sim);

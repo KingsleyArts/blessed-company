@@ -9,6 +9,12 @@ export interface TacticContext<U extends TacticUnit = TacticUnit> {
   foes: readonly U[];
   allies: readonly U[];
   maxHp(u: U): number;
+  /** Distance from `self`. */
+  distance(u: U): number;
+  /** Whether `u` attacks from range. */
+  ranged(u: U): boolean;
+  /** Whether `u` has none of its own side on a neighbouring hex. */
+  alone(u: U): boolean;
 }
 
 export type Condition = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => boolean;
@@ -17,8 +23,23 @@ export type Selector = <U extends TacticUnit>(ctx: TacticContext<U>) => U | unde
 
 export interface TacticRules { conditions: Readonly<Record<string, Condition>>; selectors: Readonly<Record<string, Selector>> }
 
-/** The selectors arrive with the behaviors that use them (behavior plan, step 2). */
+/** The lowest by `score`, then by `tie`, then the lower id. */
+function lowest<U extends TacticUnit>(units: readonly U[], score: (u: U) => number, tie: (u: U) => number = () => 0): U | undefined {
+  let best: U | undefined;
+  for (const u of units) {
+    if (!best) { best = u; continue; }
+    const by = score(u) - score(best) || tie(u) - tie(best) || u.id - best.id;
+    if (by < 0) best = u;
+  }
+  return best;
+}
+
 export const kRules: TacticRules = {
   conditions: { Always: () => true },
-  selectors: {},
+  selectors: {
+    NearestRanged: (ctx) => lowest(ctx.foes.filter((f) => ctx.ranged(f)), (f) => ctx.distance(f)),
+    NearestAlone: (ctx) => lowest(ctx.foes.filter((f) => ctx.alone(f)), (f) => ctx.distance(f)),
+    // At full health every share is equal, so the frailest is the one to go for.
+    LowestHealth: (ctx) => lowest(ctx.foes, (f) => Math.round((1000 * f.hp) / Math.max(1, ctx.maxHp(f))), (f) => f.hp),
+  },
 };

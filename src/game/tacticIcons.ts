@@ -1,0 +1,26 @@
+// Placeholder behavior icons, drawn in code (behavior plan, step 2a): each a different silhouette, readable without colour.
+import type Phaser from 'phaser';
+
+export function tacticIcon(g: Phaser.GameObjects.Graphics, icon: string, x: number, y: number, r: number): void {
+  g.fillStyle(0x000000, 0.8).fillCircle(x, y, r);
+  g.lineStyle(Math.max(1, r * 0.1), 0xffffff, 0.9).strokeCircle(x, y, r);
+  const w = Math.max(1.5, r * 0.16);
+  g.lineStyle(w, 0xffffff, 1).fillStyle(0xffffff, 1);
+  if (icon === 'bow') {   // a bow with its arrow
+    g.beginPath();
+    g.arc(x - r * 0.3, y, r * 0.68, -Math.PI * 0.45, Math.PI * 0.45);
+    g.strokePath();
+    g.lineBetween(x - r * 0.2, y - r * 0.66, x - r * 0.2, y + r * 0.66);   // the string
+    g.lineBetween(x - r * 0.55, y, x + r * 0.55, y);
+    g.fillTriangle(x + r * 0.72, y, x + r * 0.35, y - r * 0.24, x + r * 0.35, y + r * 0.24);
+  } else if (icon === 'skull') {
+    g.fillCircle(x, y - r * 0.12, r * 0.48);
+    g.fillRect(x - r * 0.26, y + r * 0.2, r * 0.52, r * 0.36);
+    g.fillStyle(0x000000, 1).fillCircle(x - r * 0.19, y - r * 0.12, r * 0.14).fillCircle(x + r * 0.19, y - r * 0.12, r * 0.14);
+  } else if (icon === 'lone') {   // one figure, apart from the rest
+    g.fillCircle(x, y - r * 0.3, r * 0.22);
+    g.fillTriangle(x, y - r * 0.08, x - r * 0.34, y + r * 0.55, x + r * 0.34, y + r * 0.55);
+    g.lineBetween(x - r * 0.68, y - r * 0.3, x - r * 0.68, y + r * 0.3);
+    g.lineBetween(x + r * 0.68, y - r * 0.3, x + r * 0.68, y + r * 0.3);
+  } else g.fillCircle(x, y, r * 0.3);
+}

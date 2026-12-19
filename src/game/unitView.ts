@@ -19,6 +19,7 @@ import { barVisible, kHealOffsetPx, kHealSize, pushFloat, readability, type Floa
 import { TextPool, classColor, lin } from './draw';
 import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, kHeroFootDropPx, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, kHeroKoFacesLeft, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, promotedLook, sideArt, spriteSizes, unitSpriteSize, kBossSpriteScale, type HeroFx } from './heroMotion';
 import type { RoomView } from './roomView';
+import { tacticIcon } from './tacticIcons';
 
 const kBodyXY = 1.7;
 const kBodyZ = 2.2;
@@ -37,6 +38,7 @@ const kJitterPx = 14;
 const kBarWidthPx = 92;
 const kBarHeightPx = 12;
 const kBarLiftPx = 60;
+const kTacticLiftPx = 92;   // clear of the health and cast bars, so the icon never moves when they appear
 const kTextScaleBase = 1.15;
 
 export const goblinFrames: Record<string, string[]> = {
@@ -986,6 +988,11 @@ export class UnitView {
       const p = this.worldPos(u);
       const s = this.room.project(p.x, p.y, 100);
       if (s.depth <= 0) continue;
+      // Behavior icons (the laboratory): an enemy with none keeps the default AI and shows nothing.
+      if (u.enemy) sim.equippedTactics(u.id).forEach((t, i, all) => {
+        const r = 19 * scale;
+        tacticIcon(g, t.icon, s.x + (i - (all.length - 1) / 2) * 2.3 * r, s.y - kTacticLiftPx * scale, r);
+      });
       // Health bar: only on a damaged unit (Nov 14); with fewer bars, an enemy hit in the last few seconds or a hero low on health.
       if (barVisible(u.enemy, fillFraction(u.hp, sim.maxHp(u)), this.clock - (this.lastHit.get(u.id) ?? -99), thin)) {
         const left = s.x - barW / 2;

@@ -10,7 +10,7 @@ import { DamageTag, EventBus, kNoUnit, type UnitId, type HealKind } from './even
 import { MiracleGauge, defaultMiracleConfig, type MiracleConfig } from './miracleGauge';
 import { noBuffEffects, kShieldSeconds, type BuffEffects, type BuffKind } from './buffs';
 import { hypot } from './fmath';
-import { hexCenter, hexKey, hexNeighbours, kHexSize, roomHexes, worldToHex, type Hex } from './hexGrid';
+import { hexCenter, hexDistance, hexKey, hexNeighbours, kHexSize, roomHexes, worldToHex, type Hex } from './hexGrid';
 import { pierceVictim } from './lineBehind';
 import { ADVE, CARD_NUM as N, ESS, cardRankFactor } from './cards';
 import { kExecuteBase, kExecuteCombo, distributeStrikes, type ExecuteSeqConfig } from './executeSeq';
@@ -504,6 +504,8 @@ export class Unit {
   castScale = 1;
   castAbility = '';
   castSlot = -1;
+  /** An enemy a wager added: it takes no behavior and no number among its kind. */
+  wagerExtra = false;
   /** The boss that called this enemy (Call Reinforcements); kNoUnit for ordinary enemies. */
   callerId: UnitId = kNoUnit;
   /** Debug counts for the laboratory, over this sim: casts whose bar filled with nothing left to land on, and cast bolts whose target died in flight. */
@@ -704,6 +706,8 @@ export interface CauseOfDeath {
 const noDeath = (): CauseOfDeath => ({ valid: false, victim: kNoUnit, killer: kNoUnit, topSource: kNoUnit, topAmount: 0, time: 0, text: '' });
 
 export interface WaveSpec {
+  /** Added by a wager, not part of the encounter. */
+  extra?: boolean;
   atSeconds: number;
   enemies: string[];
   floorNumber: number;
@@ -962,8 +966,8 @@ export class CombatSim {
   }
 
   /** A staggered wave: enemies appear at atSeconds into the fight. */
-  scheduleWave(atSeconds: number, enemies: string[], floorNumber: number): void {
-    this.waves.push({ atSeconds, enemies: [...enemies], floorNumber });
+  scheduleWave(atSeconds: number, enemies: string[], floorNumber: number, extra = false): void {
+    this.waves.push({ atSeconds, enemies: [...enemies], floorNumber, extra });
   }
 
   startFight(): void {
@@ -1696,7 +1700,9 @@ export class CombatSim {
         this.waves.splice(i, 1);
         this.note(`Reinforcement wave arrives (${w.enemies.length} enemies)`);
         for (const n of w.enemies) {
-          if (this.addEnemy(n, w.floorNumber, true) === kNoUnit) this.note(`WARNING: unknown enemy '${n}' in a reinforcement wave was skipped`);
+          const id = this.addEnemy(n, w.floorNumber, true);
+          if (id === kNoUnit) this.note(`WARNING: unknown enemy '${n}' in a reinforcement wave was skipped`);
+          else if (w.extra) this.getUnit(id)!.wagerExtra = true;
         }
       } else {
         ++i;
@@ -2959,9 +2965,9 @@ export class CombatSim {
 
   /** The behaviors this unit has equipped, in priority order. */
   private tacticsOf(u: Unit): Tactic[] {
-    if (this.cfg.tactics.size === 0 || u.summon) return [];
+    if (this.cfg.tactics.size === 0 || u.summon || u.wagerExtra) return [];
     let n = 0;
-    for (const o of this.units) if (o.name === u.name && o.enemy === u.enemy && !o.summon && o.id <= u.id) ++n;
+    for (const o of this.units) if (o.name === u.name && o.enemy === u.enemy && !o.summon && !o.wagerExtra && o.id <= u.id) ++n;
     const ids = this.cfg.tactics.get(`${u.name}#${n}`) ?? this.cfg.tactics.get(u.name) ?? [];
     return ids.flatMap((id) => this.cfg.tacticBook.tactics.get(id) ?? []);
   }
@@ -2970,8 +2976,21 @@ export class CombatSim {
     const equipped = this.tacticsOf(u);
     if (equipped.length === 0) return undefined;
     const allies = this.units.filter((o) => o.enemy === u.enemy && o.alive && !o.removed && o !== u);
-    const hit = pickByTactics(equipped, 'target', { self: u, foes, allies, maxHp: (o: Unit) => this.maxHp(o) }, this.cfg.tacticBook.rules);
+    const beside = (a: Unit, b: Unit): boolean => hexDistance(worldToHex(a.x, a.y), worldToHex(b.x, b.y)) <= 1;
+    const hit = pickByTactics(equipped, 'target', {
+      self: u, foes, allies,
+      maxHp: (o: Unit) => this.maxHp(o),
+      distance: (o: Unit) => dist(u, o),
+      ranged: (o: Unit) => this.rangeOf(o) > this.cfg.tankMeleeFirstRange,
+      alone: (o: Unit) => !this.units.some((a) => a !== o && a.enemy === o.enemy && !a.summon && a.alive && !a.removed && beside(a, o)),   // a summon is not company
+    }, this.cfg.tacticBook.rules);
     return hit && { id: hit.unit.id, tactic: hit.tactic };
+  }
+
+  /** The behaviors a unit has equipped, for the view's icons. */
+  equippedTactics(id: UnitId): readonly Tactic[] {
+    const u = this.getUnit(id);
+    return u ? this.tacticsOf(u) : [];
   }
 
   /** The one place a target is chosen, for the fight and for the preparation preview alike. Changes nothing. `current` is the target held
