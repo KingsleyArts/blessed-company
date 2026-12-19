@@ -132,6 +132,20 @@ describe('Gameplay Laboratory', () => {
     expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
   });
 
+  it('changes the health share below which a healer heals, in a test fight only', () => {
+    const { rm } = make();
+    const rows = labNumberRows(data, combatOnly(), 1.1);
+    expect(rows.filter((r) => r.healBelow).map((r) => r.name)).toEqual(['Elowen']);
+    expect(rows[1].healBelow!.value).toBeCloseTo(60, 3);
+    const threshold = () => rm.getSim()!.getUnits().find((u) => u.name === 'hlr_01')!.smiteThreshold;
+    rm.startLab(combatOnly({ numbers: { 'heal:hlr_01': 90 / 60 } }));
+    expect(threshold()).toBeCloseTo(0.9, 6);
+    rm.startLab(combatOnly({ numbers: { 'heal:hlr_01': 5 } }));   // never past the whole health bar
+    expect(threshold()).toBe(1);
+    rm.startRunWithFights(3);
+    expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
+  });
+
   it('a normal run started afterwards is not a test fight', () => {
     const { rm } = make();
     rm.startLab(combatOnly());

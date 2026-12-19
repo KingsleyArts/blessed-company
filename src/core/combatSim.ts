@@ -123,7 +123,7 @@ export interface CombatConfig {
   autoSpeedMult: Map<string, number>;
   abilityPowerMult: Map<string, number>;
   abilityCooldownMult: Map<string, number>;
-  /** Gameplay Laboratory: extra multipliers on one unit's total, by "health:<unit name>" or "damage:<unit name>". Empty in the game. */
+  /** Gameplay Laboratory: extra multipliers on one unit's total, by "health:<unit name>" or "damage:<unit name>"; "heal:<hero>" scales the health share a healer heals below. Empty in the game. */
   unitStatMult: Map<string, number>;
   /** Ability id -> multiplier on the caster's Range for finding its target (Execute reaches a little past melee). Empty = off. */
   abilityReachMult: Map<string, number>;
@@ -825,6 +825,7 @@ export class CombatSim {
     u.spiritHeals = u.hasWeaponSpirit && row.AutoActionId === 'SpiritBolt';
     if (row.SmiteThreshold > 0) u.smiteThreshold = Math.round(row.SmiteThreshold * 1e6) / 1e6; // float 0.85f -> 0.85
     else u.smiteThreshold = this.cfg.smiteThreshold;
+    u.smiteThreshold = Math.min(1, u.smiteThreshold * (this.cfg.unitStatMult.get(`heal:${u.name}`) ?? 1));
     // A party healer's own heal scale from data (Heal effect on its AutoActionId; none = x1).
     for (const fx of this.data.effects) if (fx.Type === 'Heal' && row.AutoActionId !== '' && fx.AbilityId === row.AutoActionId && fx.Value >= 0) { u.autoHealScale = fx.Value; break; }
     u.allowedTargets = [...row.AllowedTargetTypes];

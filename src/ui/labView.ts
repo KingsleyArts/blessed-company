@@ -144,10 +144,10 @@ export class LabView {
   private numbersSection(): HTMLElement {
     const box = el('div');
     const rows = this.actions.numbers(this.config);
-    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Heroes of one class share a cooldown.'));
+    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Heroes of one class share a cooldown. A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage).'));
     const table = el('table');
     const header = el('tr');
-    for (const t of ['', 'Health', 'Damage', 'Cooldown (s)']) header.appendChild(el('th', '', t));
+    for (const t of ['', 'Health', 'Damage', 'Heals below (% health)', 'Cooldown (s)']) header.appendChild(el('th', '', t));
     table.appendChild(header);
     const round = (v: number): number => Math.round(v * 100) / 100;
     // Two heroes of one class show the same cooldown: every field of a number follows an edit to any of them.
@@ -166,7 +166,7 @@ export class LabView {
       show();
       // As for the other number fields: no rebuild while typing.
       i.addEventListener('input', () => {
-        const v = Number(i.value);
+        const v = Math.min(Number(i.value), n.max ?? Infinity);
         if (i.value === '' || !(v > 0) || !(n.value > 0)) return;
         this.config = normalizeLab({ ...this.config, numbers: { ...this.config.numbers, [n.key]: v / n.value } });
         save(this.config);
@@ -188,7 +188,7 @@ export class LabView {
     for (const r of rows) {
       const tr = el('tr');
       tr.appendChild(el('td', '', r.enemy ? `${r.name} (enemy)` : r.name));
-      for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage']] as const) {
+      for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage'], [r.healBelow, 'heals below']] as const) {
         const td = el('td');
         if (n) td.appendChild(input(n, `${r.name} ${what}`));
         tr.appendChild(td);
@@ -207,7 +207,7 @@ export class LabView {
     const copy = button('Copy changes', () => {
       const lines: string[] = [];
       for (const r of this.actions.numbers(this.config)) {
-        const all: [string, LabNumber | undefined][] = [['health', r.health], ['damage', r.damage], ...r.cooldowns.map((c): [string, LabNumber] => [`${c.ability} cooldown`, c])];
+        const all: [string, LabNumber | undefined][] = [['health', r.health], ['damage', r.damage], ['heals below %', r.healBelow], ...r.cooldowns.map((c): [string, LabNumber] => [`${c.ability} cooldown`, c])];
         for (const [what, n] of all) {
           const mult = n && this.config.numbers[n.key];
           if (n && mult !== undefined) lines.push(`${r.name} ${what}: ${round(n.value)} -> ${round(n.value * mult)}`);

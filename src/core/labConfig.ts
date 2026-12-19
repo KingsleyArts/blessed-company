@@ -25,7 +25,8 @@ export interface LabConfig {
   features: LabFeatures;
   /** Buff gauge at the start of the fight. */
   gauge: number;
-  /** Changed numbers, as multipliers of the shipped value: "health:<unit>", "damage:<unit>", "cooldown:<ability>". A multiplier, so a
+  /** Changed numbers, as multipliers of the shipped value: "health:<unit>", "damage:<unit>", "cooldown:<ability>",
+   *  "heal:<hero>" (the health share below which a healer heals instead of attacking). A multiplier, so a
    *  change still holds when the hero level or the encounter's floor moves. */
   numbers: Record<string, number>;
 }
@@ -64,7 +65,7 @@ export function normalizeLab(raw: unknown): LabConfig {
   const positioning = f.positioning === true;
   const numbers: Record<string, number> = {};
   for (const [k, v] of Object.entries(o.numbers ?? {})) {
-    if (/^(health|damage|cooldown):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) numbers[k] = Math.min(20, Math.max(0.05, v));
+    if (/^(health|damage|cooldown|heal):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) numbers[k] = Math.min(20, Math.max(0.05, v));
   }
   return {
     numbers,
