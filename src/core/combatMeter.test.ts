@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { data, Place } from './combatTestKit';
 import { CombatSim, FightState, defaultCombatConfig } from './combatSim';
-import { CombatMeter } from './combatMeter';
+import { DamageTag, kNoUnit } from './eventBus';
+import { CombatMeter, damageSource } from './combatMeter';
 
 const setup = () => {
   const sim = new CombatSim(data, 3, defaultCombatConfig());
@@ -22,7 +23,9 @@ describe('combat meter', () => {
     let dealt = 0, taken = 0, healed = 0, kills = 0;
     sim.getBus().subscribe('DamageDealt', (ev) => { if (!sim.getUnit(ev.source)!.enemy) dealt += ev.amount; });
     sim.getBus().subscribe('DamageTaken', (ev) => { if (!sim.getUnit(ev.target)!.enemy) taken += ev.amount; });
-    sim.getBus().subscribe('HealApplied', (ev) => { if (ev.source >= 0) healed += ev.effectiveAmount; });
+    sim.getBus().subscribe('HealApplied', (ev) => { healed += ev.effectiveAmount; });
+    sim.getBus().subscribe('Restored', (ev) => { const t = sim.getUnit(ev.target)!; if (!t.enemy && !t.summon) healed += ev.amount; });
+    sim.getBus().subscribe('Absorbed', (ev) => { if (!sim.getUnit(ev.target)!.enemy) healed += ev.amount; });
     sim.getBus().subscribe('EnemyKilled', () => { kills++; });
     sim.startFight();
     expect(m.isLive()).toBe(true);
@@ -35,6 +38,10 @@ describe('combat meter', () => {
     expect(sum('dealt')).toBeCloseTo(dealt, 6);
     expect(sum('taken')).toBeCloseTo(taken, 6);
     expect(sum('healing')).toBeCloseTo(healed, 6);
+    for (const r of rows) {   // the segments of a bar add up to its number
+      expect(Object.values(r.dealtParts).reduce((a, b) => a + b, 0)).toBeCloseTo(r.dealt, 6);
+      expect(Object.values(r.healingParts).reduce((a, b) => a + b, 0)).toBeCloseTo(r.healing, 6);
+    }
     expect(sum('kills')).toBe(kills);
     expect(kills).toBe(2);
     expect(rows[0].dealt).toBeGreaterThanOrEqual(rows[1].dealt);
@@ -67,5 +74,34 @@ describe('combat meter', () => {
     b.sim.getBus().raise('FightStarted', { fightIndex: 10 });
     a.sim.getBus().raise('DamageDealt', { source: a.f, target: 3, amount: 50, crit: false, tags: 0 });
     expect(m.rowsBy('dealt').every((r) => r.dealt === 0)).toBe(true);   // the old sim no longer counts
+  });
+});
+
+describe('combat meter sources', () => {
+  it('names the segment of a hit', () => {
+    expect(damageSource({ tags: DamageTag.Auto }, false)).toBe('basic');
+    expect(damageSource({ tags: DamageTag.Ability, ability: 'AimedShot' }, false)).toBe('ability');
+    expect(damageSource({ tags: DamageTag.Ability, ability: 'Riposte' }, false)).toBe('passive');
+    expect(damageSource({ tags: DamageTag.Ability | DamageTag.Card }, false)).toBe('essence');
+    expect(damageSource({ tags: DamageTag.Thorns }, false)).toBe('thorns');
+    expect(damageSource({ tags: DamageTag.Auto }, true)).toBe('summon');
+  });
+
+  it('counts a soaked hit as healing for whoever gave the shield, and a potion for the drinker', () => {
+    const { sim, f } = setup();
+    const m = new CombatMeter();
+    m.watch(sim);
+    sim.startFight();
+    const other = sim.getUnits().find((u) => !u.enemy && u.id !== f)!.id;
+    const foe = sim.getUnits().find((u) => u.enemy)!.id;
+    const t = sim.mutableUnit(f)!;
+    t.mercyShield = 1000;
+    t.shieldBy = other;
+    sim.dealDamage(foe, f, 1, DamageTag.Auto);
+    const giver = m.rowsBy('healing').find((r) => r.unit === other)!;
+    expect(giver.healingParts.shield).toBeGreaterThan(0);
+    expect(m.rowsBy('healing').find((r) => r.unit === f)!.taken).toBe(0);
+    sim.getBus().raise('HealApplied', { source: kNoUnit, target: f, effectiveAmount: 7, kind: 'potion' });
+    expect(m.rowsBy('healing').find((r) => r.unit === f)!.healingParts.potion).toBe(7);
   });
 });

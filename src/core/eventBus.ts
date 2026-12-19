@@ -21,7 +21,13 @@ export interface AttackStarted { attacker: UnitId; target: UnitId }
 /** `ability`: the AbilityData id when an ability's effect or Bloodrush's landing dealt it (reports name sources by it); '' for autos and the rest. */
 export interface DamageDealt { source: UnitId; target: UnitId; amount: number; crit: boolean; tags: number; ability?: string }
 export interface DamageTaken { target: UnitId; source: UnitId; amount: number; crit: boolean; tags: number }
-export interface HealApplied { source: UnitId; target: UnitId; effectiveAmount: number }
+/** What restored the health (the combat meter's segments). 'potion' and 'blessing' have no source unit: they count for the hero healed. */
+export type HealKind = 'basic' | 'ability' | 'passive' | 'essence' | 'summon' | 'lifesteal' | 'regen' | 'potion' | 'blessing';
+export interface HealApplied { source: UnitId; target: UnitId; effectiveAmount: number; kind?: HealKind }
+/** A shield soaked `amount` of a hit on `target`; `source` gave the shield (kNoUnit: a blessing or a party-wide Essence). */
+/** Health restored outside the heal pipeline (regeneration, a blessing on a kill): for the meter only, so it sets off nothing. */
+export interface Restored { source: UnitId; target: UnitId; amount: number; kind: HealKind }
+export interface Absorbed { source: UnitId; target: UnitId; amount: number }
 /** x, y and radius are set when the ability strikes a point on the ground (Arcane Bloom), for the view's effect. */
 export interface AbilityCast { caster: UnitId; abilityId: string; x?: number; y?: number; radius?: number }
 /** One Execute sequence (Assassin), announced by the sim for the view. 'start': the cast landed, `plan` is the enemy for each strike; 'slash': strike `index` begins on `target`;
@@ -46,6 +52,8 @@ export interface EventMap {
   DamageDealt: DamageDealt;
   DamageTaken: DamageTaken;
   HealApplied: HealApplied;
+  Absorbed: Absorbed;
+  Restored: Restored;
   AbilityCast: AbilityCast;
   ExecuteFx: ExecuteFx;
   LeapFx: LeapFx;
@@ -66,6 +74,8 @@ export const eventDefaults: { [K in EventName]: EventMap[K] } = {
   DamageDealt: { source: kNoUnit, target: kNoUnit, amount: 0, crit: false, tags: DamageTag.None },
   DamageTaken: { target: kNoUnit, source: kNoUnit, amount: 0, crit: false, tags: DamageTag.None },
   HealApplied: { source: kNoUnit, target: kNoUnit, effectiveAmount: 0 },
+  Absorbed: { source: kNoUnit, target: kNoUnit, amount: 0 },
+  Restored: { source: kNoUnit, target: kNoUnit, amount: 0, kind: 'regen' },
   AbilityCast: { caster: kNoUnit, abilityId: '' },
   ExecuteFx: { caster: kNoUnit, phase: 'start', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: false, duration: 0 },
   LeapFx: { caster: kNoUnit, fromX: 0, fromY: 0, x: 0, y: 0, target: kNoUnit },

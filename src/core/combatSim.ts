@@ -6,7 +6,7 @@ import { applyClassBase } from './classData';
 import type { CombatData } from './combatData';
 import { CombatLog, LogKind, logEntry, type LogEntry } from './combatSupport';
 import type { AbilityEffectRow, TargetType, TriggerMode } from './dataTypes';
-import { DamageTag, EventBus, kNoUnit, type UnitId } from './eventBus';
+import { DamageTag, EventBus, kNoUnit, type UnitId, type HealKind } from './eventBus';
 import { MiracleGauge, defaultMiracleConfig, type MiracleConfig } from './miracleGauge';
 import { noBuffEffects, kShieldSeconds, type BuffEffects, type BuffKind } from './buffs';
 import { hypot } from './fmath';
@@ -541,6 +541,8 @@ export class Unit {
   momentumStacks = 0;
   /** Priest Mercy shield: damage it absorbs before health, and the seconds it has left. */
   mercyShield = 0;
+  /** Who gave the running shield, for the combat meter only (no rule reads it). */
+  shieldBy: UnitId = kNoUnit;
   mercyLeft = 0;
   trigger: TriggerMode = 'OnCooldown';
   targetTypes: TargetType[] = ['Closest'];
@@ -1262,12 +1264,12 @@ export class CombatSim {
         const heal = Math.min(amount * this.maxHp(u), this.maxHp(u) - u.hp);
         if (heal <= 0.0) continue;
         u.hp += heal;
-        this.bus.raise('HealApplied', { source: kNoUnit, target: u.id, effectiveAmount: heal });
+        this.bus.raise('HealApplied', { source: kNoUnit, target: u.id, effectiveAmount: heal, kind: 'blessing' });
         if (this.state === FightState.Running) this.lifeward(u, heal);   // a heal between fights leaves no shield for the next one
       }
     } else if (kind === 'Shield') {
       if (party.length === 0) return false;
-      for (const u of party) { u.mercyShield = Math.max(u.mercyShield, amount * this.maxHp(u)); u.mercyLeft = Math.max(u.mercyLeft, kShieldSeconds); }
+      for (const u of party) { if (amount * this.maxHp(u) >= u.mercyShield) u.shieldBy = kNoUnit; u.mercyShield = Math.max(u.mercyShield, amount * this.maxHp(u)); u.mercyLeft = Math.max(u.mercyLeft, kShieldSeconds); }
     } else if (kind === 'Smite') {
       const foes = this.units.filter((u) => u.enemy && !u.summon && !u.removed && u.alive);
       if (foes.length === 0 || this.state !== FightState.Running) return false;
@@ -1369,11 +1371,13 @@ export class CombatSim {
       const soak = Math.min(dmg, tgt.ess.ward);
       tgt.ess.ward -= soak;
       dmg -= soak;
+      if (soak > 0.0) this.bus.raise('Absorbed', { source: kNoUnit, target: tgt.id, amount: soak });
     }
     if (tgt.mercyShield > 0.0) {   // Priest Mercy: the shield soaks damage before health
       const soak = Math.min(dmg, tgt.mercyShield);
       tgt.mercyShield -= soak;
       dmg -= soak;
+      this.bus.raise('Absorbed', { source: tgt.shieldBy, target: tgt.id, amount: soak });
       if (this.cardsOn && tgt.mercyShield <= 1e-9 && tgt.ess.remedyOwner !== kNoUnit) this.essShieldBroke(tgt, src);
     }
     let applied = Math.min(dmg, tgt.hp);
@@ -1421,9 +1425,9 @@ export class CombatSim {
     if (u.cards.has('h_close_care') && t.id !== u.id && this.adjacent(u, t)) base *= 1.0 + ESS.closeCare * this.rk(u, 'h_close_care');
     const missing = this.maxHp(t) - t.hp, amount = this.healAmount(u, t, base);
     this.applyHeal(u.id, t.id, base);
-    if (u.cards.has('h_brimming_wave') && amount > missing) this.essShield(t, Math.min(amount - missing, ESS.brimmingCap * this.rk(u, 'h_brimming_wave') * this.maxHp(t)) / this.maxHp(t), ESS.brimmingSeconds);
+    if (u.cards.has('h_brimming_wave') && amount > missing) this.essShield(t, Math.min(amount - missing, ESS.brimmingCap * this.rk(u, 'h_brimming_wave') * this.maxHp(t)) / this.maxHp(t), ESS.brimmingSeconds, u.id);
   }
-  applyHeal(sourceId: UnitId, targetId: UnitId, baseHeal: number): number {
+  applyHeal(sourceId: UnitId, targetId: UnitId, baseHeal: number, kind: HealKind = this.inPassive ? 'passive' : 'ability'): number {
     const src = this.getUnit(sourceId);
     const tgt = this.getUnit(targetId);
     if (!src || !tgt || !tgt.alive) return 0.0;
@@ -1436,11 +1440,12 @@ export class CombatSim {
       tgt.mercyShield = Math.min(cap, tgt.mercyShield + (amount - Math.max(0.0, effective)) * m.fraction);
       tgt.mercyLeft = m.seconds;
       tgt.mercyOwner = src.id;
+      tgt.shieldBy = src.id;
     }
     if (effective <= 0.0) return 0.0;
     if (this.cardsOn && tgt.cards.has('bonded_fury') && tgt.hp / this.maxHp(tgt) < 0.5) tgt.furyForce = N.furyExtend * this.rk(tgt, 'bonded_fury');
     tgt.hp += effective;
-    this.bus.raise('HealApplied', { source: sourceId, target: targetId, effectiveAmount: effective });
+    this.bus.raise('HealApplied', { source: sourceId, target: targetId, effectiveAmount: effective, kind });
     this.lifeward(tgt, effective);
     return effective;
   }
@@ -1553,7 +1558,7 @@ export class CombatSim {
       }
       const steal = src ? src.lifesteal + src.rageLifesteal + (!src.enemy && !src.summon ? this.buffFx.lifesteal : 0.0) : 0.0;
       if (src && src.alive && steal > 0.0) {
-        this.applyHeal(src.id, src.id, ev.amount * steal);
+        this.applyHeal(src.id, src.id, ev.amount * steal, 'lifesteal');
       }
     });
     bus.subscribe('HealApplied', (ev) => {
@@ -1595,7 +1600,7 @@ export class CombatSim {
     victim.alive = false;
     victim.hp = 0.0;
     this.sigilOnKill(victim, killer);
-    if (victim.enemy && this.buffFx.killHeal > 0.0) for (const a of this.units) if (!a.enemy && !a.summon && !a.removed && a.alive) a.hp = Math.min(this.maxHp(a), a.hp + this.buffFx.killHeal * this.maxHp(victim));
+    if (victim.enemy && this.buffFx.killHeal > 0.0) for (const a of this.units) if (!a.enemy && !a.summon && !a.removed && a.alive) this.restore(a, this.buffFx.killHeal * this.maxHp(victim), 'blessing');
     victim.castKind = CastKind.None;
     victim.target = kNoUnit;
     if (!victim.enemy) this.retireSpiritsOf(victim.id, 'vanishes (its Summoner died)');
@@ -1736,17 +1741,17 @@ export class CombatSim {
     if (u.passiveId !== '' && u.alive && !u.summon) this.updateLowHealthPassive(u, dt);
     if (u.passives.length > 0 && u.alive && !u.summon && this.state === FightState.Running) this.tickPassives(u, dt);
     const regen = u.stats.get(StatId.HealthRegen);
-    if (regen > 0.0) u.hp = Math.min(this.maxHp(u), u.hp + regen * dt);
+    if (regen > 0.0) this.restore(u, regen * dt, 'regen');
     if (this.potions > 0 && !u.enemy && !u.summon && !u.removed && u.alive && this.state === FightState.Running && u.hp < this.potionBelow * this.maxHp(u)) {
       const heal = Math.min(this.potionHeal * this.maxHp(u), this.maxHp(u) - u.hp);
       --this.potions;
       ++this.potionsUsed;
       u.hp += heal;
-      this.bus.raise('HealApplied', { source: kNoUnit, target: u.id, effectiveAmount: heal });
+      this.bus.raise('HealApplied', { source: kNoUnit, target: u.id, effectiveAmount: heal, kind: 'potion' });
       this.lifeward(u, heal);
       this.note(`A potion steadies ${u.name}`);
     }
-    if (this.buffFx.regen > 0.0 && !u.enemy && !u.summon && u.alive) u.hp = Math.min(this.maxHp(u), u.hp + this.buffFx.regen * this.maxHp(u) * dt);
+    if (this.buffFx.regen > 0.0 && !u.enemy && !u.summon && u.alive) this.restore(u, this.buffFx.regen * this.maxHp(u) * dt, 'blessing');
     const interval = 1.0 / this.speedOf(u);
     // The timer may hold up to one tick beyond the interval so the remainder of a shot is carried; no burst.
     u.attackTimer = Math.min(u.attackTimer + dt, interval + dt);
@@ -1982,7 +1987,7 @@ export class CombatSim {
       if (b && b.alive && b.cards.has('chain_rush')) { const cd = this.cooldownOf(b.abilityId, b), left = Math.max(N.chainRushLeft, Math.max(0.0, cd - b.abilityTimer) * (1.0 - this.rk(b, 'chain_rush'))); b.abilityTimer = Math.max(b.abilityTimer, cd - left); }
     }
     if (victim.enemy && o && !o.enemy && o.cards.size > 0) {
-      if (o.cards.has('soul_siphon') && o.alive) { const hurt = this.lowestHpAlly(o, true); if (hurt) hurt.hp = Math.min(this.maxHp(hurt), hurt.hp + N.siphonFraction * this.rk(o, 'soul_siphon') * this.maxHp(hurt)); }   // the most hurt hero; a plain amount, no Heal Power
+      if (o.cards.has('soul_siphon') && o.alive) { const hurt = this.lowestHpAlly(o, true); if (hurt) this.restore(hurt, N.siphonFraction * this.rk(o, 'soul_siphon') * this.maxHp(hurt), 'essence', o.id); }   // the most hurt hero; a plain amount, no Heal Power
       if (o.cards.has('ghost')) {
         for (const e of this.units) if (e.enemy && e.alive && e.target === o.id) e.ghostFrom = o.id;   // they come back when the hide ends
         o.hideLeft = Math.max(o.hideLeft, N.ghostSeconds * this.rk(o, 'ghost'));
@@ -2002,8 +2007,8 @@ export class CombatSim {
       const eff = this.sortedEffects('GroupHeal')[0];
       const base = (eff ? eff.Value : 1.0) * kHealBase * this.abilityPower('GroupHeal');
       const allies = this.allies(u).filter((a) => !a.summon);
-      if (c.has('echoing_chorus')) this.later(N.echoDelay, () => { if (u.alive) for (const a of allies) this.applyHeal(u.id, a.id, base * N.echoFraction * this.rk(u, 'echoing_chorus')); });
-      if (c.has('radiant_ward')) for (const a of allies) { a.mercyShield = Math.max(a.mercyShield, N.wardShield * this.rk(u, 'radiant_ward') * this.maxHp(a)); a.mercyLeft = N.wardSeconds; a.mercyOwner = u.id; }
+      if (c.has('echoing_chorus')) this.later(N.echoDelay, () => { if (u.alive) for (const a of allies) this.applyHeal(u.id, a.id, base * N.echoFraction * this.rk(u, 'echoing_chorus'), 'essence'); });
+      if (c.has('radiant_ward')) for (const a of allies) { const ward = N.wardShield * this.rk(u, 'radiant_ward') * this.maxHp(a); if (ward >= a.mercyShield) a.shieldBy = u.id; a.mercyShield = Math.max(a.mercyShield, ward); a.mercyLeft = N.wardSeconds; a.mercyOwner = u.id; }
       if (c.has('litany')) { const n = allies.filter((a) => a.hp / this.maxHp(a) < 0.5).length; u.abilityTimer += n * N.litanySeconds * this.rk(u, 'litany'); }
       if (c.has('sanctified_steel')) for (const a of allies) if (a.behavior === Behavior.Melee || a.behavior === Behavior.Frontline) a.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, N.steelSpeed * this.rk(u, 'sanctified_steel'), ModSource.Buff, N.steelSeconds);
     } else if (id === 'ArcaneBloom') {
@@ -2092,6 +2097,7 @@ export class CombatSim {
     const seconds = lw.v2 * (lw.top ? lw.t : 1.0);
     near.mercyLeft = near.mercyShield > 0.0 ? Math.max(near.mercyLeft, seconds) : seconds;   // a running shield never gets shorter
     near.mercyShield = size;
+    near.shieldBy = t.id;
     near.mercyOwner = kNoUnit;
     near.ess.remedyOwner = kNoUnit;
   }
@@ -2186,7 +2192,7 @@ export class CombatSim {
       u.sg.windUsed = true;
       u.sg.regenLeft = sw.v2;
       u.sg.regenPerSec = sw.v * this.maxHp(u) / Math.max(0.1, sw.v2);
-      if (sw.top) this.essShield(u, sw.t, sw.t2);
+      if (sw.top) this.essShield(u, sw.t, sw.t2, u.id);
     }
     if (u.sg.regenLeft > 0.0) { this.rawHeal(u, u, u.sg.regenPerSec * Math.min(dt, u.sg.regenLeft)); u.sg.regenLeft -= dt; }
     const r = this.sig(u, 'Rooted');
@@ -2207,7 +2213,14 @@ export class CombatSim {
       u.sg.vanguardOn = on;
     }
   }
-  private essShield(t: Unit, fraction: number, seconds: number): void {
+  /** Health put back outside the heal pipeline: clamped to max health, told only to the meter. */
+  private restore(t: Unit, amount: number, kind: HealKind, by: UnitId = kNoUnit): void {
+    const before = t.hp;
+    t.hp = Math.min(this.maxHp(t), t.hp + amount);
+    if (t.hp > before) this.bus.raise('Restored', { source: by, target: t.id, amount: t.hp - before, kind });
+  }
+  private essShield(t: Unit, fraction: number, seconds: number, by: UnitId): void {
+    if (fraction * this.maxHp(t) >= t.mercyShield) t.shieldBy = by;
     t.mercyShield = Math.max(t.mercyShield, fraction * this.maxHp(t));
     t.mercyLeft = Math.max(t.mercyLeft, seconds);
   }
@@ -2217,7 +2230,7 @@ export class CombatSim {
     const eff = Math.min(amount, this.maxHp(t) - t.hp);
     if (eff <= 0.0) return;
     t.hp += eff;
-    this.bus.raise('HealApplied', { source: src.id, target: t.id, effectiveAmount: eff });
+    this.bus.raise('HealApplied', { source: src.id, target: t.id, effectiveAmount: eff, kind: 'essence' });
     this.lifeward(t, eff);
   }
   private speedUp(t: Unit, fraction: number, seconds: number): void { t.stats.addModifier(StatId.AttackSpeed, ModKind.Percent, fraction, ModSource.Buff, seconds); }
@@ -2344,7 +2357,7 @@ export class CombatSim {
       if (c.has('r_blood_thief')) this.rawHeal(o, o, applied * ESS.bloodThief * R('r_blood_thief'));
     } else if (this.damageAbility === 'Overcharge') {
       if (c.has('c_grounding_charge')) this.essSlow(tgt, ESS.groundSlow, ESS.groundSeconds * R('c_grounding_charge'));
-      if (c.has('s_grounded_shield')) for (const f of this.heroesOf('BasicFighter')) if (this.adjacent(f, tgt)) this.essShield(f, ESS.groundedShield * R('s_grounded_shield'), ESS.groundedSeconds);
+      if (c.has('s_grounded_shield')) for (const f of this.heroesOf('BasicFighter')) if (this.adjacent(f, tgt)) this.essShield(f, ESS.groundedShield * R('s_grounded_shield'), ESS.groundedSeconds, o.id);
     }
   }
 
@@ -2384,7 +2397,7 @@ export class CombatSim {
     if (id === 'ShieldBrace') {
       const row = this.sortedEffects('ShieldBrace')[0];
       u.ess.braceLeft = (row ? row.Duration : 4.0) + (c.has('f_long_brace') ? ESS.longBrace * R('f_long_brace') : 0.0);
-      if (c.has('f_unbreakable')) { this.essShield(u, ESS.unbreakableShield * R('f_unbreakable'), u.ess.braceLeft); u.ess.braceShield = true; }
+      if (c.has('f_unbreakable')) { this.essShield(u, ESS.unbreakableShield * R('f_unbreakable'), u.ess.braceLeft, u.id); u.ess.braceShield = true; }
       if (c.has('f_shield_slam')) {
         const outer = this.damageAbility;
         this.damageAbility = 'ShieldBrace';
@@ -2399,7 +2412,7 @@ export class CombatSim {
       if (c.has('h_calming_tide')) for (const f of this.foes(u)) if (!f.removed && heroes.some((h) => this.adjacent(h, f))) this.essSlow(f, ESS.calmingSlow * R('h_calming_tide'), ESS.calmingSeconds);
       if (c.has('h_second_tide')) {
         const base = this.rowValue('SoothingWave', 'Heal') * kHealBase * ESS.tideFraction * R('h_second_tide');
-        this.later(ESS.tideDelay, () => { if (u.alive) for (const a of this.allies(u)) this.applyHeal(u.id, a.id, base); });
+        this.later(ESS.tideDelay, () => { if (u.alive) for (const a of this.allies(u)) this.applyHeal(u.id, a.id, base, 'essence'); });
       }
       if (c.has('h_tidal_surge')) for (const a of heroes) this.speedUp(a, ESS.tidalSpeed * R('h_tidal_surge'), ESS.tidalSeconds);
       if (c.has('s_mana_tide')) for (const k of this.heroesOf('BasicCaster')) this.nearer(k, ESS.manaTide * R('s_mana_tide'));
@@ -2546,12 +2559,12 @@ export class CombatSim {
     if (c.has('h_splash_mend')) {
       let best: Unit | undefined;
       for (const a of this.allies(u)) if (a.id !== t.id && this.adjacent(a, t) && a.hp < this.maxHp(a) - 1e-9 && (!best || a.hp / this.maxHp(a) < best.hp / this.maxHp(best))) best = a;
-      if (best) this.applyHeal(u.id, best.id, base * ESS.splashFraction * this.rk(u, 'h_splash_mend'));
+      if (best) this.applyHeal(u.id, best.id, base * ESS.splashFraction * this.rk(u, 'h_splash_mend'), 'essence');
     }
     if (c.has('h_renewal')) { t.ess.hotLeft = ESS.renewalSeconds; t.ess.hotPerSec = (base * ESS.renewalFraction * this.rk(u, 'h_renewal')) / ESS.renewalSeconds; t.ess.hotSrc = u.id; t.ess.hotAcc = 0.0; }
     if (c.has('h_remedy_touch') && this.time - t.ess.touchAt >= ESS.touchEvery - 1e-9) {
       t.ess.touchAt = this.time;
-      this.essShield(t, ESS.touchShield * this.rk(u, 'h_remedy_touch'), ESS.touchSeconds);
+      this.essShield(t, ESS.touchShield * this.rk(u, 'h_remedy_touch'), ESS.touchSeconds, u.id);
       t.ess.remedyOwner = u.id;
       t.ess.remedySize = t.mercyShield;
     }
@@ -2603,7 +2616,7 @@ export class CombatSim {
       const step = Math.min(dt, e.hotLeft);
       e.hotLeft -= step;
       e.hotAcc += step;
-      if (e.hotAcc >= 1.0 - 1e-9 || e.hotLeft <= 1e-9) { const src = this.getUnit(e.hotSrc); if (src && u.alive) this.applyHeal(src.id, u.id, e.hotPerSec * e.hotAcc); e.hotAcc = 0.0; }
+      if (e.hotAcc >= 1.0 - 1e-9 || e.hotLeft <= 1e-9) { const src = this.getUnit(e.hotSrc); if (src && u.alive) this.applyHeal(src.id, u.id, e.hotPerSec * e.hotAcc, 'essence'); e.hotAcc = 0.0; }
     }
     if (u.enemy || u.summon || !u.alive || u.cards.size === 0) return;
     if (e.braceLeft > 0.0) {
@@ -2789,7 +2802,7 @@ export class CombatSim {
       const src = this.getUnit(f.src);
       if (!src || !src.alive) continue;
       if (f.heal) {
-        for (const a of this.units) if (!a.enemy && !a.summon && a.alive && hypot(a.x - f.x, a.y - f.y) <= f.r) this.applyHeal(f.src, a.id, f.scale * this.maxHp(a));
+        for (const a of this.units) if (!a.enemy && !a.summon && a.alive && hypot(a.x - f.x, a.y - f.y) <= f.r) this.applyHeal(f.src, a.id, f.scale * this.maxHp(a), 'essence');
       } else {
         this.damageAbility = f.ability ?? 'ArcaneBloom';
         for (const e of this.units) if (e.enemy && e.alive && !e.removed && hypot(e.x - f.x, e.y - f.y) <= f.r) this.dealDamage(f.src, e.id, f.scale, DamageTag.Ability | DamageTag.Card);
@@ -3326,7 +3339,7 @@ export class CombatSim {
           : own === undefined ? this.autoWindup(u) : Math.max(0.0, this.cfg.castTimeScale) * own * (u.elite || u.boss ? this.cfg.eliteWindupFactor : 1.0);
         if (w > 0.0) { this.startCast(u, CastKind.AutoHeal, w, hurt.id, 0, healBase); return; }
         const hb = this.cardsOn ? this.essMendBase(u, hurt, healBase) : healBase;
-        this.applyHeal(u.id, hurt.id, hb);
+        this.applyHeal(u.id, hurt.id, hb, 'basic');
         if (this.cardsOn) { this.cardAutoHeal(u, hurt.id); this.essAfterMend(u, hurt, hb); }
         return;
       }
@@ -3367,7 +3380,7 @@ export class CombatSim {
     if (dist(owner, hurt) > this.rangeOf(owner)) return;
     u.attackTimer -= interval;
     const scale = (u.greater ? this.cfg.greaterSpiritHealScale * this.abilityPower('GreaterSpirit') : this.cfg.spiritHealScale * this.abilityPower('SpiritHeal'));
-    this.applyHeal(owner.id, hurt.id, (kHealBase * scale + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * u.spiritPower);
+    this.applyHeal(owner.id, hurt.id, (kHealBase * scale + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * u.spiritPower, 'summon');
     if (this.cardsOn && owner.cards.has('healing_wisp')) this.cardWisp(u, owner);
   }
 
@@ -3731,7 +3744,7 @@ export class CombatSim {
     } else if (kind === CastKind.AutoHeal) {
       if (!targetOk || t!.hp >= this.maxHp(t!) - 1e-9) { ++u.fizzles; u.attackTimer = Math.min(u.attackTimer + interval, interval + this.cfg.dt); return; }
       const hb = this.cardsOn ? this.essMendBase(u, t!, u.castHeal) : u.castHeal;
-      this.applyHeal(u.id, t!.id, hb);
+      this.applyHeal(u.id, t!.id, hb, 'basic');
       if (this.cardsOn) { this.cardAutoHeal(u, t!.id); this.essAfterMend(u, t!, hb); }
     } else if (kind === CastKind.Ability) {
       this.resolveAbilityCast(u);
@@ -4262,6 +4275,7 @@ export class CombatSim {
         for (const id of ids) {
           const t = this.getUnit(id);
           if (!t) continue;
+          if (value * this.maxHp(t) >= t.mercyShield) t.shieldBy = u.id;
           t.mercyShield = Math.max(t.mercyShield, value * this.maxHp(t));
           t.mercyLeft = Math.max(t.mercyLeft, duration);
           if (this.cardsOn && eff.AbilityId === 'LingeringRemedy' && !u.enemy) { t.ess.remedyOwner = u.id; t.ess.remedySize = t.mercyShield; }
