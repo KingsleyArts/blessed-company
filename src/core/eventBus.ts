@@ -46,6 +46,10 @@ export interface ParryFx { unit: UnitId; attacker: UnitId }
 export interface UnitDied { unit: UnitId; killer: UnitId; wasEnemy: boolean }
 export interface EnemyKilled { enemy: UnitId; killer: UnitId }
 export interface EnrageTick { step: number; damageBonus: number }
+/** A unit took up a new target; `cause` is the behavior that chose it, '' for the default AI. */
+export interface TargetChanged { unit: UnitId; from: UnitId; to: UnitId; cause: string }
+/** A behavior gave `unit` a new target (raised on the change, not while it goes on holding it). */
+export interface TacticFired { unit: UnitId; tactic: string }
 
 export interface EventMap {
   FightStarted: FightStarted;
@@ -66,6 +70,8 @@ export interface EventMap {
   UnitDied: UnitDied;
   EnemyKilled: EnemyKilled;
   EnrageTick: EnrageTick;
+  TargetChanged: TargetChanged;
+  TacticFired: TacticFired;
 }
 export type EventName = keyof EventMap;
 
@@ -89,6 +95,8 @@ export const eventDefaults: { [K in EventName]: EventMap[K] } = {
   UnitDied: { unit: kNoUnit, killer: kNoUnit, wasEnemy: false },
   EnemyKilled: { enemy: kNoUnit, killer: kNoUnit },
   EnrageTick: { step: 0, damageBonus: 0 },
+  TargetChanged: { unit: kNoUnit, from: kNoUnit, to: kNoUnit, cause: '' },
+  TacticFired: { unit: kNoUnit, tactic: '' },
 };
 
 export type ListenerHandle = number;

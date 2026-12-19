@@ -22,6 +22,9 @@ import { ADV } from './advancedTune';
 import { Terrain, SpawnPattern, kPlacement, patternSpot } from './placement';
 import { ModKind, ModSource, StatId, StatResolver, kInvalidModifier, type ModifierId } from './statResolver';
 import { EnemyScalingData } from '../data/generated';
+import { kTactics, type Tactic } from './tactics/data';
+import { pickByTactics } from './tactics/resolve';
+import { kRules, type TacticRules } from './tactics/rules';
 
 /** data/EnemyScalingData.csv FloorGrowth: enemy Health and Damage growth per floor (director Dec 14: 1.17, was 1.25). */
 export const kEnemyFloorGrowth = ((): number => {
@@ -125,6 +128,10 @@ export interface CombatConfig {
   abilityCooldownMult: Map<string, number>;
   /** Gameplay Laboratory: extra multipliers on one unit's total, by "health:<unit name>" or "damage:<unit name>"; "heal:<hero>" scales the health share a healer heals below; "range:<unit name>" scales the reach in hexes. Empty in the game. */
   unitStatMult: Map<string, number>;
+  /** Equipped behaviors by unit, in priority order: "<name>#<n>" for the n-th unit of that name, else "<name>". Empty = none, the default AI. */
+  tactics: Map<string, readonly string[]>;
+  /** The behaviors that exist and the rules they are built from. */
+  tacticBook: { tactics: ReadonlyMap<string, Tactic>; rules: TacticRules };
   /** Ability id -> multiplier on the caster's Range for finding its target (Execute reaches a little past melee). Empty = off. */
   abilityReachMult: Map<string, number>;
   /** Testing menu: ability cast time x, by ability name (only abilities with a cast time in abilityCastTimes). */
@@ -300,6 +307,8 @@ export function defaultCombatConfig(): CombatConfig {
     abilityPowerMult: new Map(),
     abilityCooldownMult: new Map(),
     unitStatMult: new Map(),
+    tactics: new Map(),
+    tacticBook: { tactics: kTactics, rules: kRules },
     abilityReachMult: new Map(),
     abilityCastMult: new Map(),
     autoHealMult: new Map(),
@@ -400,6 +409,8 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     abilityPowerMult: new Map(c.abilityPowerMult),
     abilityCooldownMult: new Map(c.abilityCooldownMult),
     unitStatMult: new Map(c.unitStatMult),
+    tactics: new Map(c.tactics),
+    tacticBook: c.tacticBook,
     abilityReachMult: new Map(c.abilityReachMult),
     abilityCastMult: new Map(c.abilityCastMult),
     autoHealMult: new Map(c.autoHealMult),
@@ -1033,11 +1044,13 @@ export class CombatSim {
       if (u.weapon) this.syncWeaponSpirit(u);
       if (u.stunLeft > 0.0) continue;   // stunned: no moving, attacking or casting
       if (u.boss) this.updatePhase(u);
-      this.updateTarget(u);
+      const held = u.target;
+      let cause = this.updateTarget(u);
       // An enemy swing ability (Crushing Blow) fixates its locked target for the whole cast: nothing can retarget or walk it away.
       this.redirectSwing(u);
       const fixated = this.fixatedOn(u);
-      if (fixated) u.target = fixated.id;
+      if (fixated) { u.target = fixated.id; cause = ''; }
+      if (u.target !== held) this.announceTarget(u, held, cause);
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
       else if ((!fixated || (u.swingRedirected && dist(u, fixated) > this.rangeOf(u))) && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
@@ -2915,9 +2928,8 @@ export class CombatSim {
     const out: { enemy: UnitId; target: UnitId }[] = [];
     for (const u of this.units) {
       if (!u.enemy || !u.alive || u.removed || u.objective) continue;
-      const foes = this.foes(u).filter((f) => !f.summon);
-      if (foes.length === 0) continue;
-      out.push({ enemy: u.id, target: this.bestPull(u, foes).id });
+      const t = this.pickTarget(u, kNoUnit).id;
+      if (t !== kNoUnit) out.push({ enemy: u.id, target: t });
     }
     return out;
   }
@@ -2926,19 +2938,48 @@ export class CombatSim {
     const out: { hero: UnitId; target: UnitId }[] = [];
     for (const u of this.units) {
       if (u.enemy || !u.alive || u.removed || u.summon) continue;
-      if (this.foes(u).length === 0) continue;
-      const saved = u.target;
-      u.target = kNoUnit;
-      this.updateTarget(u);
-      const t = u.target;
-      u.target = saved;
+      const t = this.pickTarget(u, kNoUnit).id;
       if (t !== kNoUnit) out.push({ hero: u.id, target: t });
     }
     return out;
   }
-  private updateTarget(u: Unit): void {
+  /** Takes up the target pickTarget chooses; returns the behavior that chose it, '' for the default AI. */
+  private updateTarget(u: Unit): string {
+    const pick = this.pickTarget(u, u.target);
+    u.target = pick.id;
+    return pick.tactic;
+  }
+
+  /** Says a unit holds a new target, once it is settled for this step (leaps and taunts also move targets, without saying so). */
+  private announceTarget(u: Unit, from: UnitId, cause: string): void {
+    if (u.target === kNoUnit) return;
+    this.bus.raise('TargetChanged', { unit: u.id, from, to: u.target, cause });
+    if (cause) this.bus.raise('TacticFired', { unit: u.id, tactic: cause });
+  }
+
+  /** The behaviors this unit has equipped, in priority order. */
+  private tacticsOf(u: Unit): Tactic[] {
+    if (this.cfg.tactics.size === 0 || u.summon) return [];
+    let n = 0;
+    for (const o of this.units) if (o.name === u.name && o.enemy === u.enemy && !o.summon && o.id <= u.id) ++n;
+    const ids = this.cfg.tactics.get(`${u.name}#${n}`) ?? this.cfg.tactics.get(u.name) ?? [];
+    return ids.flatMap((id) => this.cfg.tacticBook.tactics.get(id) ?? []);
+  }
+
+  private tacticTarget(u: Unit, foes: Unit[]): { id: UnitId; tactic: string } | undefined {
+    const equipped = this.tacticsOf(u);
+    if (equipped.length === 0) return undefined;
+    const allies = this.units.filter((o) => o.enemy === u.enemy && o.alive && !o.removed && o !== u);
+    const hit = pickByTactics(equipped, 'target', { self: u, foes, allies, maxHp: (o: Unit) => this.maxHp(o) }, this.cfg.tacticBook.rules);
+    return hit && { id: hit.unit.id, tactic: hit.tactic };
+  }
+
+  /** The one place a target is chosen, for the fight and for the preparation preview alike. Changes nothing. `current` is the target held
+   *  now (kNoUnit for a fresh choice); `tactic` names the behavior that decided, '' for the default AI. */
+  private pickTarget(u: Unit, current: UnitId): { id: UnitId; tactic: string } {
+    const by = (f: Unit): { id: UnitId; tactic: string } => ({ id: f.id, tactic: '' });
     let foes = this.foes(u);
-    if (foes.length === 0) { u.target = kNoUnit; return; }
+    if (foes.length === 0) return { id: kNoUnit, tactic: '' };
     if (u.blockedTarget !== kNoUnit && this.time < u.blockedUntil) {   // a target it could not reach: skip it for a while unless it is the only one
       const rest = foes.filter((f) => f.id !== u.blockedTarget);
       if (rest.length) foes = rest;
@@ -2948,20 +2989,23 @@ export class CombatSim {
       const pull = (f: Unit): number => this.targetPull(u, f) / Math.max(1.0, dist(u, f));
       let best = -1.0;
       for (const f of foes) best = Math.max(best, pull(f));
-      const cur = foes.find((f) => f.id === u.target);
-      if (cur && this.cfg.hexMovement) return;   // hex mode: stick with the target until it dies
-      if (cur && pull(cur) * this.cfg.retargetMargin >= best - 1e-12) return;
-      u.target = this.bestPull(u, foes).id;
-      return;
+      const cur = foes.find((f) => f.id === current);
+      if (cur && this.cfg.hexMovement) return by(cur);   // hex mode: stick with the target until it dies
+      const chosen = this.tacticTarget(u, foes);
+      if (chosen) return chosen;
+      if (cur && pull(cur) * this.cfg.retargetMargin >= best - 1e-12) return by(cur);
+      return by(this.bestPull(u, foes));
     }
     if (!u.summon) {   // an objective (the War Banner) comes first for everyone
       const goals = foes.filter((f) => f.objective);
-      if (goals.length) { u.target = this.closestOf(u, goals)!.id; return; }
+      if (goals.length) return by(this.closestOf(u, goals)!);
     }
     if (this.cfg.hexMovement && !u.summon) {   // hex mode: stick with the target until it dies
-      const cur = foes.find((f) => f.id === u.target);
-      if (cur) return;
+      const cur = foes.find((f) => f.id === current);
+      if (cur) return by(cur);
     }
+    const chosen = this.tacticTarget(u, foes);
+    if (chosen) return chosen;
     // Party priority list: first type with a valid enemy; remaining ties go to the closest.
     for (const tt of u.targetTypes) {
       let pool: Unit[] = [];
@@ -2982,9 +3026,9 @@ export class CombatSim {
         case 'HealerFirst': pool = foes.filter((f) => f.healer); break;
         case 'ArcherFirst': pool = foes.filter((f) => f.archer); break;
       }
-      if (pool.length) { u.target = this.closestOf(u, pool)!.id; return; }
+      if (pool.length) return by(this.closestOf(u, pool)!);
     }
-    u.target = this.closestOf(u, foes)!.id;
+    return by(this.closestOf(u, foes)!);
   }
 
   // ------------------------------------------------------------------ movement

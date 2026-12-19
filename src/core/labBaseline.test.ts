@@ -79,6 +79,23 @@ describe('lab control record', () => {
     });
   }, 120_000);
 
+  it('fights the same with the behavior switches on and nothing equipped', () => {
+    const features = { ...defaultLabConfig().features, heroTactics: true, enemyTactics: true };
+    for (const e of kLabEncounters) expect(labFights({ encounter: e.id, features }).hash, e.id).toBe(labFights({ encounter: e.id }).hash);
+  }, 120_000);
+
+  it('equips behaviors by class and enemy name, each side only with its switch on', () => {
+    const tactics = { BasicFighter: ['a'], 'Grunt#2': ['b'] };
+    const equipped = (heroTactics: boolean, enemyTactics: boolean): [string, readonly string[]][] => {
+      const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+      rm.startLab({ ...defaultLabConfig(), tactics, features: { ...defaultLabConfig().features, heroTactics, enemyTactics } });
+      return [...rm.getSim()!.config().tactics];
+    };
+    expect(equipped(false, false)).toEqual([]);
+    expect(equipped(true, false)).toEqual([['ftr_01', ['a']]]);
+    expect(equipped(false, true)).toEqual([['Grunt#2', ['b']]]);
+  });
+
   it('measures each hero and the enemies, the same on a replay', () => {
     const a = labFights({ encounter: 'mixed' }).reports;
     expect(labFights({ encounter: 'mixed' }).reports).toEqual(a);

@@ -944,6 +944,11 @@ export class RunManager {
     }
     if (this.lab?.healthPerFloor !== undefined) cfg.floorHealthScaling = 1 + this.lab.healthPerFloor / 100;
     if (this.lab?.damagePerFloor !== undefined) cfg.floorDamageScaling = 1 + this.lab.damagePerFloor / 100;
+    for (const [key, ids] of Object.entries(this.lab?.tactics ?? {})) {   // behaviors: the laboratory only, each side by its own switch
+      const heroes = this.lab!.heroes.filter((h) => characterById(h.id)?.Class === key).map((h) => h.id);
+      if (heroes.length ? !this.lab!.features.heroTactics : !this.lab!.features.enemyTactics) continue;
+      for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, ids);
+    }
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;

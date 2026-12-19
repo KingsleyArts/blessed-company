@@ -1,0 +1,41 @@
+// Behaviors ("tactics" in code; `Behavior` already means a unit's role). One row of data/TacticData.csv each. No Phaser.
+import { TacticData } from '../../data/generated';
+
+/** What a behavior decides. Priority only counts between behaviors on the same channel. */
+export type TacticChannel = 'target' | 'position' | 'ability' | 'healing';
+export type TacticSide = 'hero' | 'enemy' | 'both';
+
+export interface Tactic {
+  id: string; name: string; text: string; icon: string;
+  channels: TacticChannel[];
+  side: TacticSide;
+  /** Classes that may equip it; empty = any. */
+  classes: string[];
+  minRank: string;
+  /** A condition and a selector by name (rules.ts). */
+  trigger: string; triggerValue: number; selector: string;
+  /** May break a target lock when its trigger turns true (not acted on yet). */
+  reassess: boolean;
+}
+
+const list = (cell: string): string[] => cell.split('|').map((s) => s.trim()).filter((s) => s !== '');
+
+export function loadTactics(rows: readonly Record<string, unknown>[]): Map<string, Tactic> {
+  const out = new Map<string, Tactic>();
+  for (const r of rows) {
+    const cell = (k: string): string => String(r[k] ?? '').trim();
+    const id = cell('Id');
+    if (!id) continue;
+    out.set(id, {
+      id, name: cell('Name'), text: cell('Text'), icon: cell('Icon'),
+      channels: list(cell('Channels')) as TacticChannel[],
+      side: (cell('Side') || 'both') as TacticSide,
+      classes: list(cell('Classes')), minRank: cell('MinRank'),
+      trigger: cell('Trigger') || 'Always', triggerValue: Number(cell('TriggerValue')) || 0, selector: cell('Selector'),
+      reassess: cell('Reassess').toLowerCase() === 'true',
+    });
+  }
+  return out;
+}
+
+export const kTactics: ReadonlyMap<string, Tactic> = loadTactics(TacticData as readonly Record<string, unknown>[]);

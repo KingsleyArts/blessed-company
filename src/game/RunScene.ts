@@ -405,7 +405,7 @@ export class RunScene extends Phaser.Scene {
     this.unitTexts.begin();
     this.hudTexts.begin();
     const labPage = this.lab?.isOpen() ?? false;
-    this.lab?.showFizzles(this.rm.labFizzles());
+    this.lab?.showFizzles(this.rm.isPlacing() ? [] : this.rm.labFizzles());   // nothing to count yet, and the box would cover the hexes
     this.lab?.showEntry(this.overlay.kind === 'title', () => this.reloadWith(true));
     this.hud.overlayOpen = this.overlay.isOpen() || labPage;
     const menu = this.overlay.kind === 'title' || this.overlay.kind === 'saves';

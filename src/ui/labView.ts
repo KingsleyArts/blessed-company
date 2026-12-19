@@ -35,7 +35,8 @@ const kCss = `
 .lab table{border-collapse:collapse;width:100%;max-width:1200px}.lab td .lab-row{flex-wrap:nowrap}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
 .lab td input[type=number]{width:64px}.lab input.changed{border-color:#e8b04a;background:#33280f}
 .lab .hint{font-size:12px;color:#bbb}
-.lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:178px;max-height:calc(100% - 230px);overflow-y:auto;color-scheme:dark;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
+.lab-row{display:flex;gap:6px}.lab-bar .lab-row button{flex:auto;padding:8px 4px;white-space:nowrap}
+.lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:356px;max-height:calc(100% - 230px);overflow-y:auto;color-scheme:dark;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
 .lab-result{background:rgba(20,20,20,.92);border:1px solid #444;border-radius:6px;padding:8px;line-height:1.5}
 .lab-enter{position:absolute;right:10px;bottom:10px;z-index:60;pointer-events:auto;font:600 13px system-ui,sans-serif;color:#eee;background:rgba(20,20,20,.85);border:1px solid #4d8ef7;border-radius:6px;padding:9px 14px;cursor:pointer}
 `;
@@ -55,7 +56,8 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
-  ['Tactical preparation', [['positioning', 'Positioning'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Hero behaviour rules', 'Formation relationships', 'Encounter objectives']],
+  ['Tactical preparation', [['positioning', 'Positioning'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
+  ['Behaviors (none to pick yet)', [['heroTactics', 'Hero behaviors'], ['enemyTactics', 'Enemy behaviors']]],
   ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
   ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
@@ -134,11 +136,13 @@ export class LabView {
     this.page = undefined;
     this.bar?.remove();
     const bar = el('div', 'lab-bar');
-    bar.append(
+    const row = el('div', 'lab-row');   // one row, so the wide panel stays above the placement hexes
+    row.append(
       button('Retry same seed', () => this.run()),
       button('New seed', () => { this.config.seed = 1 + Math.floor(Math.random() * 999999); this.run(); }),
       button('Back to laboratory', () => { this.actions.stop(); this.open(); }),
     );
+    bar.appendChild(row);
     const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
     const info = el('div', 'lab-result', `${enc.name}, floor ${labFloor(this.config)}. Seed ${this.config.seed}`);
     if (result) {
