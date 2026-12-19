@@ -155,7 +155,7 @@ export class MeterView {
     if (!this.meter.hasData()) {
       const empty = document.createElement('div');
       empty.className = 'mv-empty';
-      empty.textContent = 'Numbers appear when a fight starts.';
+      empty.textContent = 'Do combat things and get combat numbers here.';
       panel.appendChild(empty);
     } else {
       const list = document.createElement('div');
