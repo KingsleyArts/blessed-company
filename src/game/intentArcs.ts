@@ -2,9 +2,9 @@
 export interface Point { x: number; y: number }
 export interface IntentLine { from: Point; to: Point }
 
-const kBend = 0.12;       // how far an arc bows, as a share of its length
-const kBendStep = 0.09;   // added for each further line at the same target
-const kBendMost = 0.42;
+const kBend = 0.05;       // how far an arc bows, as a share of its length
+const kBendStep = 0.05;    // added for each further line at the same target
+const kBendMost = 0.22;
 const kSteps = 24;
 
 /** Each line's bow. Lines at one target bow more the farther they start, so lines from units in a row come apart. */
@@ -24,9 +24,10 @@ export function arcBends(lines: readonly IntentLine[]): number[] {
 /** The arc from `from` to `to`, leaving out `trim` around both ends. Every arc bows to the same side of its own direction of travel, so
  *  two units aiming at each other get one arc each, on opposite sides. Empty when the ends are too close to draw. */
 export function arcPoints({ from, to }: IntentLine, bend: number, trim: number): Point[] {
-  const dx = to.x - from.x, dy = to.y - from.y;
-  if (Math.hypot(dx, dy) < trim * 2.2) return [];
-  const c = { x: (from.x + to.x) / 2 + dy * bend * 2, y: (from.y + to.y) / 2 - dx * bend * 2 };   // twice: a curve reaches half way to its control point
+  const dx = to.x - from.x, dy = to.y - from.y, length = Math.hypot(dx, dy);
+  if (length < trim * 2.2) return [];
+  const bow = Math.max(bend, trim * 0.5 / length);   // a short line still bows enough to part from its opposite
+  const c = { x: (from.x + to.x) / 2 + dy * bow * 2, y: (from.y + to.y) / 2 - dx * bow * 2 };   // twice: a curve reaches half way to its control point
   const out: Point[] = [];
   for (let i = 0; i <= kSteps; ++i) {
     const t = i / kSteps, s = 1 - t;
