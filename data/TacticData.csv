@@ -1,4 +1,4 @@
 Id,Name,Text,Icon,Channels,Side,Classes,MinRank,Trigger,TriggerValue,Selector,Reassess,Notes
 hunter,Hunter,Goes for heroes who fight from range first.,bow,target,enemy,,,Always,0,NearestRanged,false,The healer counts as ranged. DRAFT Dec 19
 executioner,Executioner,Goes for the hero with the lowest share of health; if equal the one with the least health.,skull,target,enemy,,,Always,0,LowestHealth,false,Re-checking when a hero drops low comes in step 4. DRAFT Dec 19
-opportunist,Opportunist,Goes for a hero with no ally beside them first.,lone,target,enemy,,,Always,0,NearestAlone,false,DRAFT Dec 19
+opportunist,Opportunist,Goes for a hero with no ally within 2 hexes first.,lone,target,enemy,,,Always,2,NearestAlone,false,TriggerValue is how many hexes of space count as alone (director Dec 19)

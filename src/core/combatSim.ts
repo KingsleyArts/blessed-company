@@ -2976,13 +2976,13 @@ export class CombatSim {
     const equipped = this.tacticsOf(u);
     if (equipped.length === 0) return undefined;
     const allies = this.units.filter((o) => o.enemy === u.enemy && o.alive && !o.removed && o !== u);
-    const beside = (a: Unit, b: Unit): boolean => hexDistance(worldToHex(a.x, a.y), worldToHex(b.x, b.y)) <= 1;
+    const apart = (a: Unit, b: Unit): number => hexDistance(worldToHex(a.x, a.y), worldToHex(b.x, b.y));
     const hit = pickByTactics(equipped, 'target', {
       self: u, foes, allies,
       maxHp: (o: Unit) => this.maxHp(o),
       distance: (o: Unit) => dist(u, o),
       ranged: (o: Unit) => this.rangeOf(o) > this.cfg.tankMeleeFirstRange,
-      alone: (o: Unit) => !this.units.some((a) => a !== o && a.enemy === o.enemy && !a.summon && a.alive && !a.removed && beside(a, o)),   // a summon is not company
+      alone: (o: Unit, hexes: number) => !this.units.some((a) => a !== o && a.enemy === o.enemy && !a.summon && a.alive && !a.removed && apart(a, o) <= hexes),   // a summon is not company
     }, this.cfg.tacticBook.rules);
     return hit && { id: hit.unit.id, tactic: hit.tactic };
   }

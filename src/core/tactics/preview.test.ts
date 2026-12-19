@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { data } from '../combatTestKit';
+import { hexCenter, hexDistance } from '../hexGrid';
 import { defaultLabConfig } from '../labConfig';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from '../runManager';
 import { kTactics } from './data';
@@ -33,13 +34,21 @@ describe('enemy behaviors in the lab', () => {
   }, 120_000);
 
   it('gives each behavior its own picture of the same room', () => {
-    const picture = (id: string | undefined): string => {
+    const picture = (id: string | undefined, apart: boolean): string => {
       const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
       const base = defaultLabConfig();
       rm.startLab({ ...base, features: { ...base.features, enemyTactics: true }, tactics: id ? Object.fromEntries(lineup.map((k) => [k, [id]])) : {} });
+      if (apart) {   // one hero goes to the rearmost hex more than 2 from the others: farther from the enemies, but alone
+        const hero = rm.placementHeroes()[0];
+        const others = rm.placementHeroes().slice(1);
+        const zone = rm.placementZone().filter((h) => others.every((o) => hexDistance(h, o.hex) > 2)).sort((a, b) => hexCenter(a).x - hexCenter(b).x || a.r - b.r);
+        expect(rm.placeHero(hero.name, zone[0])).toBe(true);
+      }
       return JSON.stringify(rm.getSim()!.enemyIntents());
     };
-    const plain = picture(undefined);
-    for (const id of enemies) expect(picture(id), id).not.toBe(plain);
+    for (const id of ['hunter', 'executioner']) expect(picture(id, false), id).not.toBe(picture(undefined, false));
+    // The starting hexes are all within 2 of each other, so nobody is alone and the Opportunist picks as usual.
+    expect(picture('opportunist', false)).toBe(picture(undefined, false));
+    expect(picture('opportunist', true)).not.toBe(picture(undefined, true));
   });
 });

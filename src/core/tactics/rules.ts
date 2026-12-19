@@ -13,13 +13,14 @@ export interface TacticContext<U extends TacticUnit = TacticUnit> {
   distance(u: U): number;
   /** Whether `u` attacks from range. */
   ranged(u: U): boolean;
-  /** Whether `u` has none of its own side on a neighbouring hex. */
-  alone(u: U): boolean;
+  /** Whether `u` has none of its own side within `hexes`. */
+  alone(u: U, hexes: number): boolean;
 }
 
 export type Condition = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => boolean;
 /** The foe to go for, or undefined to leave the choice to the next behavior. No randomness: the preparation preview must agree. */
-export type Selector = <U extends TacticUnit>(ctx: TacticContext<U>) => U | undefined;
+/** `value` is the behavior's TriggerValue, for a selector with a number of its own. */
+export type Selector = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => U | undefined;
 
 export interface TacticRules { conditions: Readonly<Record<string, Condition>>; selectors: Readonly<Record<string, Selector>> }
 
@@ -38,7 +39,7 @@ export const kRules: TacticRules = {
   conditions: { Always: () => true },
   selectors: {
     NearestRanged: (ctx) => lowest(ctx.foes.filter((f) => ctx.ranged(f)), (f) => ctx.distance(f)),
-    NearestAlone: (ctx) => lowest(ctx.foes.filter((f) => ctx.alone(f)), (f) => ctx.distance(f)),
+    NearestAlone: (ctx, hexes) => lowest(ctx.foes.filter((f) => ctx.alone(f, hexes)), (f) => ctx.distance(f)),
     // At full health every share is equal, so the frailest is the one to go for.
     LowestHealth: (ctx) => lowest(ctx.foes, (f) => Math.round((1000 * f.hp) / Math.max(1, ctx.maxHp(f))), (f) => f.hp),
   },

@@ -9,7 +9,7 @@ export function pickByTactics<U extends TacticUnit>(equipped: readonly Tactic[],
     if (!t.channels.includes(channel)) continue;
     if (t.side !== 'both' && (t.side === 'enemy') !== ctx.self.enemy) continue;
     if (!rules.conditions[t.trigger]?.(ctx, t.triggerValue)) continue;
-    const unit = rules.selectors[t.selector]?.(ctx);
+    const unit = rules.selectors[t.selector]?.(ctx, t.triggerValue);
     if (unit) return { unit, tactic: t.id };
   }
   return undefined;

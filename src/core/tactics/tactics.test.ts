@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CombatSim, defaultCombatConfig } from '../combatSim';
+import { hexCenter } from '../hexGrid';
 import { data } from '../combatTestKit';
 import { kTactics, loadTactics, type Tactic } from './data';
 import { pickByTactics } from './resolve';
@@ -37,7 +38,7 @@ describe('behavior resolver', () => {
 });
 
 describe('enemy behaviors', () => {
-  const pick = (selector: string, ...foes: TacticUnit[]) => kRules.selectors[selector](ctx(...foes))?.id;
+  const pick = (selector: string, ...foes: TacticUnit[]) => kRules.selectors[selector](ctx(...foes), 0)?.id;
 
   it('Hunter takes the nearest ranged hero, and none when there is none', () => {
     expect(pick('NearestRanged', unit(1, 50, { x: 10 }), unit(2, 50, { x: 90, archer: true }), unit(3, 50, { x: 40, archer: true }))).toBe(3);
@@ -47,12 +48,35 @@ describe('enemy behaviors', () => {
   it('Executioner takes the lowest share of health, and the frailest when the shares are equal', () => {
     expect(pick('LowestHealth', unit(1, 90), unit(2, 40), unit(3, 60))).toBe(2);
     const full = { ...ctx(unit(1, 280), unit(2, 129)), maxHp: (u: TacticUnit) => u.hp };
-    expect(kRules.selectors.LowestHealth(full)?.id).toBe(2);
+    expect(kRules.selectors.LowestHealth(full, 0)?.id).toBe(2);
   });
 
   it('Opportunist takes a hero standing alone', () => {
     expect(pick('NearestAlone', unit(1, 50, { x: 5 }), unit(2, 50, { x: 20, healer: true }))).toBe(2);
     expect(pick('NearestAlone', unit(1, 50))).toBeUndefined();
+  });
+});
+
+describe('Opportunist in a fight', () => {
+  it('counts a hero as alone only with no ally within 2 hexes', () => {
+    const cfg = defaultCombatConfig();
+    cfg.hexMovement = true;
+    cfg.tactics = new Map([['Grunt', ['opportunist']]]);
+    const sim = new CombatSim(data, 1, cfg);
+    const near = sim.getUnit(sim.addPartyUnit('Warrior'))!, other = sim.getUnit(sim.addPartyUnit('Mage'))!;
+    const grunt = sim.getUnit(sim.addEnemy('Grunt', 1))!;
+    const put = (u: { x: number; y: number }, q: number, r: number): void => { Object.assign(u, hexCenter({ q, r })); };
+    const target = (): number => sim.enemyIntents()[0].target;
+    put(grunt, 8, 0);
+    put(near, 3, 0);
+    put(other, 1, 0);   // 2 hexes apart: company, so the nearest
+    expect(target()).toBe(near.id);
+    put(near, 4, 0);    // 3 hexes apart: both alone, the nearest of them
+    put(other, 1, 0);
+    expect(target()).toBe(near.id);
+    const third = sim.getUnit(sim.addPartyUnit('Priest'))!;
+    put(third, 6, 0);   // closest to the grunt and 2 from the first: only the far one is alone
+    expect(target()).toBe(other.id);
   });
 });
 
