@@ -2,7 +2,7 @@
 // title screen's way in. DOM only; the fight itself is the game's own (RunManager.startLab).
 import { kBasicClasses, kCharacters, characterById } from '../core/characters';
 import { kLevelCapBase } from '../core/heroLevel';
-import { defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabFeatures } from '../core/labConfig';
+import { defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
@@ -60,13 +60,13 @@ const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
 ];
 
-/** The game's currencies, listed so they can be seen (director, Dec 19): test fights pay none and every system that spends one is off. */
-const kCurrencies: [string, string][] = [
-  ['Gold', 'This expedition only. From rooms with a gold reward; the gold goblin sells weapon and armor upgrades and Sigils for it. Gold kept becomes Faith.'],
-  ['Gems', 'This expedition only. From won fights and chests; the gold goblin sells Essences, rank ups, perks and potions for them.'],
-  ['Faith', 'Kept between expeditions. Spent in the Office on the Sanctum and on promotions.'],
-  ['Renown', 'Earned from rooms, Elites, floors and bosses. Turns into permits.'],
-  ['Permits', 'Spent in the Office to recruit heroes.'],
+/** The game's currencies (director, Dec 19): a switch each for the top bar of a test fight. Every system that spends one is off. */
+const kCurrencies: [LabCurrency, string, string][] = [
+  ['gold', 'Gold', 'This expedition only. From rooms with a gold reward; the gold goblin sells weapon and armor upgrades and Sigils for it. Gold kept becomes Faith.'],
+  ['gems', 'Gems', 'This expedition only. From won fights and chests; the gold goblin sells Essences, rank ups, perks and potions for them.'],
+  ['faith', 'Faith', 'Kept between expeditions. Spent in the Office on the Sanctum and on promotions.'],
+  ['renown', 'Renown', 'Earned from rooms, Elites, floors and bosses. Turns into permits.'],
+  ['permits', 'Permits', 'Spent in the Office to recruit heroes.'],
 ];
 
 /** Enemy growth per floor in percent, as this configuration fights it. */
@@ -330,12 +330,15 @@ export class LabView {
       left.appendChild(set);
     }
     const money = el('fieldset');
-    money.append(el('legend', '', 'Currencies'), el('div', 'hint', 'For reference. Test fights pay none, and nothing that spends them is switched on.'));
-    for (const [name, what] of kCurrencies) {
-      const row = el('div');
-      row.style.padding = '6px 0';
-      row.append(el('div', '', name), el('div', 'hint', what));
-      money.appendChild(row);
+    money.append(el('legend', '', 'Currencies'), el('div', 'hint', 'Tick one to show it in the top bar of a test fight. Nothing that spends them is switched on.'));
+    for (const [key, name, what] of kCurrencies) {
+      const row = el('label', 'sw', name);
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = c.currencies[key];
+      box.addEventListener('change', () => this.change({ currencies: { ...c.currencies, [key]: box.checked } }));
+      row.appendChild(box);
+      money.append(row, el('div', 'hint', what));
     }
     left.appendChild(money);
 

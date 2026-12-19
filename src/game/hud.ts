@@ -585,13 +585,15 @@ export class Hud {
     poly(g, hexPts(0), kHud.gold);
     poly(g, hexPts(Math.max(1.5, 2 * S)), kHud.banner);
     this.texts.centered('tb.plaque', this.rm.getLab() ? `Test - Floor ${labFloor(this.rm.getLab()!)}` : run.floorNumber > 0 ? `Floor ${run.floorNumber}` : 'Expedition', new Rect(fx + n, fy, fw - 2 * n, fh), kBaseFontPx * 1.6 * S, kTextLight);
+    let drop = 0;   // how far below the bar a pill sits (a test fight's second row)
     const pill = (key: string, right: number, label: string, value: number, blue: boolean, shown?: string): number => {
       const text = `${label}  ${shown ?? formatCount(value)}`;
       const h = 0.68 * B.h;
       const t = this.texts.at(key, text, 0, 0, Math.min(kBaseFontPx * 1.4 * S, 0.74 * h), kTextLight, 0, 0.5);
       const w = t.width + h + 20 * S;
-      if (key === 'tb.faith' && this.snap.runActive && right - w < fx + fw + 4 * S) { t.setVisible(false); return right; }   // a phone has no room for it beside the Floor plate; Faith is spent in the Office, not in a run
-      const q = new Rect(right - w, (B.h - h) / 2 - rule * 0.3, w, h);
+      if (this.rm.getLab() && right - w < fx + fw + 4 * S) { right = B.w - pad; drop += B.h; }   // no room beside the Floor plate: start a second row
+      else if (key === 'tb.faith' && this.snap.runActive && right - w < fx + fw + 4 * S) { t.setVisible(false); return right; }   // a phone has no room for it beside the Floor plate; Faith is spent in the Office, not in a run
+      const q = new Rect(right - w, drop + (B.h - h) / 2 - rule * 0.3, w, h);
       plate(g, q, S, kHud.well, { edge: kHud.gold, radius: h / 2, sheen: 0.05 });
       const gx = q.x + h * 0.56, gy = q.y + h / 2;
       if (key === 'tb.faith') faithStar(g, gx, gy, h * 0.42); else if (blue) blueGem(g, gx, gy, h * 0.27, h * 0.38); else goldGem(g, gx, gy, h * 0.27, h * 0.38);
@@ -599,6 +601,19 @@ export class Hud {
       return q.x;
     };
     let edge = B.w - pad;
+    const lab = this.rm.getLab();
+    if (lab) {   // a test fight shows only the currencies ticked in the laboratory
+      const m = this.rm.getMeta(), on = lab.currencies;
+      if (on.permits) edge = pill('tb.permits', edge, 'Permits', m.permits, false) - 10 * S;
+      if (on.renown) edge = pill('tb.renown', edge, 'Renown', m.renown, false) - 10 * S;
+      if (on.gems) edge = pill('tb.gems', edge, 'Gems', this.snap.gems, true) - 10 * S;
+      if (on.gold) edge = pill('tb.gold', edge, 'Gold', run.gold, false) - 10 * S;
+      if (on.faith) pill('tb.faith', edge, 'Faith', m.gold, true);
+      for (const [key, shown] of [['tb.permits', on.permits], ['tb.renown', on.renown], ['tb.gems', on.gems], ['tb.gold', on.gold], ['tb.faith', on.faith], ['tb.pot', false], ['tb.ess', false]] as const) if (!shown) this.hideText(key);
+      return;
+    }
+    this.hideText('tb.permits');
+    this.hideText('tb.renown');
     if (this.rm.shopEnabled()) edge = pill('tb.gems', edge, 'Gems', this.snap.runActive ? this.snap.gems : 0, true) - 10 * S;
     if (this.rm.shopEnabled() && this.snap.runActive) edge = pill('tb.pot', edge, 'Potions', this.rm.getFlow().getPotions(), false, `${this.rm.getFlow().getPotions()}/${this.rm.getFlow().config().potionMax}`) - 10 * S;
     if (!this.rm.cardsEnabled()) edge = pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false) - 10 * S;

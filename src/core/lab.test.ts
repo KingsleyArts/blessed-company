@@ -269,3 +269,12 @@ describe('Gameplay Laboratory', () => {
     expect(rm.getLab()).toBeUndefined();
   });
 });
+
+describe('lab currency switches', () => {
+  it('are off for an older saved configuration and for anything but true', () => {
+    const off = { gold: false, gems: false, faith: false, renown: false, permits: false };
+    expect(normalizeLab({}).currencies).toEqual(off);
+    expect(normalizeLab({ currencies: { gold: 'yes', gems: 1 } }).currencies).toEqual(off);
+    expect(normalizeLab({ currencies: { faith: true } }).currencies).toEqual({ ...off, faith: true });
+  });
+});

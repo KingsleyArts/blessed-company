@@ -13,6 +13,13 @@ export const kLabEncounters: readonly LabEncounter[] = (LabData as readonly Reco
 }));
 
 export interface LabFeatures { positioning: boolean; intents: boolean; wagers: boolean; buffs: boolean }
+/** Which currencies a test fight shows in the top bar (director, Dec 19); all off unless switched on. */
+export const kLabCurrencies = ['gold', 'gems', 'faith', 'renown', 'permits'] as const;
+export type LabCurrency = typeof kLabCurrencies[number];
+const labCurrencies = (on: unknown): Record<LabCurrency, boolean> => {
+  const o = (on && typeof on === 'object' ? on : {}) as Partial<Record<LabCurrency, unknown>>;
+  return { gold: o.gold === true, gems: o.gems === true, faith: o.faith === true, renown: o.renown === true, permits: o.permits === true };
+};
 /** A test hero. An object so that settings (behaviour rules) can be added without breaking saved configurations. */
 export interface LabHero { id: string }
 
@@ -23,6 +30,7 @@ export interface LabConfig {
   /** 3 or 4 different characters. */
   heroes: LabHero[];
   features: LabFeatures;
+  currencies: Record<LabCurrency, boolean>;
   /** Buff gauge at the start of the fight. */
   gauge: number;
   /** Changed numbers, as multipliers of the shipped value: "health:<unit>", "damage:<unit>", "cooldown:<ability>",
@@ -58,6 +66,7 @@ export const defaultLabConfig = (): LabConfig => ({
   encounter: 'mixed', seed: 42, level: 5, gauge: 0, numbers: {}, castTimes: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
+  currencies: labCurrencies(undefined),
 });
 
 /** Any input (a saved or hand-edited configuration) turned into a valid one. Intent lines and wagers need positioning: without the
@@ -100,6 +109,7 @@ export function normalizeLab(raw: unknown): LabConfig {
     level: int(o.level, d.level, 1, kLevelCapBase),
     gauge: int(o.gauge, d.gauge, 0, 100),
     heroes,
+    currencies: labCurrencies(o.currencies),
     features: { positioning, intents: positioning && f.intents === true, wagers: positioning && f.wagers === true, buffs: f.buffs === true },
   };
 }
