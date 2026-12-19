@@ -60,6 +60,15 @@ const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
 ];
 
+/** The game's currencies, listed so they can be seen (director, Dec 19): test fights pay none and every system that spends one is off. */
+const kCurrencies: [string, string][] = [
+  ['Gold', 'This expedition only. From rooms with a gold reward; the gold goblin sells weapon and armor upgrades and Sigils for it. Gold kept becomes Faith.'],
+  ['Gems', 'This expedition only. From won fights and chests; the gold goblin sells Essences, rank ups, perks and potions for them.'],
+  ['Faith', 'Kept between expeditions. Spent in the Office on the Sanctum and on promotions.'],
+  ['Renown', 'Earned from rooms, Elites, floors and bosses. Turns into permits.'],
+  ['Permits', 'Spent in the Office to recruit heroes.'],
+];
+
 /** Enemy growth per floor in percent, as this configuration fights it. */
 function growthOf(c: LabConfig, key: 'healthPerFloor' | 'damagePerFloor'): number {
   const shipped = key === 'healthPerFloor' ? kEnemyFloorGrowth : kEnemyDamageGrowth;
@@ -320,6 +329,15 @@ export class LabView {
       }
       left.appendChild(set);
     }
+    const money = el('fieldset');
+    money.append(el('legend', '', 'Currencies'), el('div', 'hint', 'For reference. Test fights pay none, and nothing that spends them is switched on.'));
+    for (const [name, what] of kCurrencies) {
+      const row = el('div');
+      row.style.padding = '6px 0';
+      row.append(el('div', '', name), el('div', 'hint', what));
+      money.appendChild(row);
+    }
+    left.appendChild(money);
 
     const right = el('div');
     right.appendChild(el('h2', '', 'Test fight'));
