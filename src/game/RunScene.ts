@@ -443,6 +443,7 @@ export class RunScene extends Phaser.Scene {
     // Both tabs stay together on the left of whichever side panel is open: with the meter open, the Heroes tab lines up under the Meter tab.
     const heroTabRight = this.meterView.isOpen() ? this.meterView.handleRight() ?? tabRight : tabRight;
     this.heroTab.sync(sideTabs, heroTabRight, (this.meterView.handleBottom() ?? area.y + area.h * 0.12) + 8, heroesOpen);
+    this.meterView.reachDownTo(this.heroTab.bottom() ?? 0);   // the lowest tab: a tab added under Heroes passes its own bottom here
     const run = this.rm.getFlow().getRun();
     this.music.update(this.rm.getFlow().active(), run.floorNumber);
     this.unitTexts.end();

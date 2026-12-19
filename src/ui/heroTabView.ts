@@ -12,6 +12,9 @@ export class HeroTabView {
 
   constructor(private readonly root: HTMLElement, private readonly toggle: () => void) {}
 
+  /** Screen y of the tab's bottom edge, or undefined while it is not shown. */
+  bottom(): number | undefined { return this.handle?.getBoundingClientRect().bottom; }
+
   /** Called every frame: the handle's right edge sits at `rightX`, its top at `top` (screen px). */
   sync(visible: boolean, rightX: number, top: number, open: boolean): void {
     if (!visible) { this.box?.remove(); this.box = undefined; this.handle = undefined; this.shownOpen = undefined; return; }

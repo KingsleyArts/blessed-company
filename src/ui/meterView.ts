@@ -11,7 +11,7 @@ const kCss = `
   box-shadow: -2px 3px 10px rgba(0, 0, 0, 0.45); font-size: clamp(10px, 1.6vh, 13px); touch-action: manipulation; }
 .mv-handle span { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.08em; }
 .mv-handle svg { width: 1.5em; height: 1.5em; }
-.mv-panel { pointer-events: auto; width: clamp(180px, 22vw, 240px); background: #3a3247; border: 2px solid #6d6180; border-right: 0;
+.mv-panel { pointer-events: auto; display: flex; flex-direction: column; box-sizing: border-box; width: clamp(180px, 22vw, 240px); background: #3a3247; border: 2px solid #6d6180; border-right: 0;
   border-radius: 8px 0 0 8px; box-shadow: -3px 4px 14px rgba(0, 0, 0, 0.5); color: #f4efe4; font-size: clamp(11px, 1.8vh, 14px); }
 .mv-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0.45em 0.6em 0.2em; color: #e8c877; }
 .mv-head small { color: #b9aec8; font-size: 0.8em; }
@@ -23,6 +23,7 @@ const kCss = `
 .mv-fill { position: absolute; left: 0; top: 0; bottom: 0; }
 .mv-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #fff;
   text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; font-variant-numeric: tabular-nums; }
+.mv-list, .mv-empty { flex: 1 0 auto; }
 .mv-empty { padding: 0.8em 0.6em; color: #b9aec8; font-style: italic; text-align: center; }
 .mv-tabs { display: flex; border-top: 2px solid #6d6180; }
 .mv-tab { flex: 1; display: flex; justify-content: center; padding: 0.35em 0; cursor: pointer; background: #2e2839; border: 0;
@@ -193,6 +194,15 @@ export class MeterView {
     }
     panel.appendChild(tabs);
     box.appendChild(panel);
+  }
+
+  /** The open panel is never shorter than the side tabs: `bottom` is the screen y of the lowest tab's bottom edge. The stat buttons stay at
+   *  the foot of the panel. */
+  reachDownTo(bottom: number): void {
+    const panel = this.box?.querySelector<HTMLElement>('.mv-panel');
+    if (!panel) return;
+    const h = `${Math.max(0, Math.ceil(bottom - panel.getBoundingClientRect().top))}px`;
+    if (panel.style.minHeight !== h) panel.style.minHeight = h;
   }
 
   isOpen(): boolean { return this.open; }
