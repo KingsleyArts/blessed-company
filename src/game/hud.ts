@@ -848,18 +848,22 @@ export class Hud {
 
   // ------------------------------------------------------------------------------------------ arrows and Teleport
   private drawRoomControls(L: Layout, S: number): void {
-    if (!this.snap.runActive) return;
-    // Moving between rooms is by the doorway markers or the arrow keys / WASD; only Ascend is a button here.
-    const T = L.ascend;
-    const tp = this.teleportOk();
-    const hover = tp && T.contains(this.mouse.x, this.mouse.y);
-    plate(this.g, T, S, tp ? kHud.banner : kHud.well, { edge: tp ? (hover ? kHud.goldLit : kHud.gold) : kHud.steel, inner: tp ? kHud.gold : undefined, radius: T.h * 0.3, sheen: tp ? 0.1 : 0.03 });
+    // Moving between rooms is by the doorway markers or the arrow keys / WASD; only Ascend is a button here. It shows under the crystal
+    // once the floor can be left, and not before (director, Dec 19).
+    if (!this.teleportOk() || this.snap.runEnded || this.overlayOpen || this.rm.shopOpen()) return;
+    const crystal = this.rm.crystalInfo();
+    const foot = crystal ? this.room.project(crystal.x, crystal.y, 0) : undefined;
+    const w = 170 * S, h = 38 * S;
+    const x = foot && foot.depth > 0 ? foot.x - w / 2 : L.roomArea.x + 0.5 * (L.roomArea.w - w);
+    const y = foot && foot.depth > 0 ? foot.y + 14 * S : L.roomArea.bottom() - 54 * S;
+    const T = new Rect(Math.min(Math.max(x, L.roomArea.x + 4 * S), L.roomArea.right() - w - 4 * S), Math.min(y, L.roomArea.bottom() - h - 4 * S), w, h);
+    const hover = T.contains(this.mouse.x, this.mouse.y);
+    plate(this.g, T, S, kHud.banner, { edge: hover ? kHud.goldLit : kHud.gold, inner: kHud.gold, radius: T.h * 0.3, sheen: 0.1 });
     const gx = T.x + 0.58 * T.h, gy = T.y + 0.5 * T.h;
-    if (tp) this.g.fillStyle(0x9d6bff, 0.3).fillCircle(gx, gy, 0.42 * T.h);
-    if (tp) blueGem(this.g, gx, gy, 0.23 * T.h, 0.33 * T.h);
-    else poly(this.g, [[gx, gy - 0.33 * T.h], [gx + 0.23 * T.h, gy], [gx, gy + 0.33 * T.h], [gx - 0.23 * T.h, gy]], kHud.steel);
-    this.texts.centered('rc.tp', 'Ascend', new Rect(T.x + T.h, T.y, T.w - 1.2 * T.h, T.h), kBaseFontPx * 1.4 * S, tp ? kTextLight : kTextDim);
-    if (tp) this.hit(T, 1, () => { if (this.teleportOk()) this.rm.teleportUp(); });
+    this.g.fillStyle(0x9d6bff, 0.3).fillCircle(gx, gy, 0.42 * T.h);
+    blueGem(this.g, gx, gy, 0.23 * T.h, 0.33 * T.h);
+    this.texts.centered('rc.tp', 'Ascend', new Rect(T.x + T.h, T.y, T.w - 1.2 * T.h, T.h), kBaseFontPx * 1.4 * S, kTextLight);
+    this.hit(T, 3, () => { if (this.teleportOk()) this.rm.teleportUp(); });
   }
 
   // ------------------------------------------------------------------------------------------ hero info pop-up
