@@ -68,6 +68,8 @@ const kSources: Record<MeterSource, { label: string; color: string }> = {
 /** Healing reads green where damage reads orange: a healer's own heals get their own shades. */
 const kHealColors: Partial<Record<MeterSource, string>> = { basic: '#4fae5a', ability: '#8fcf5f' };
 
+const kHealLabels: Partial<Record<MeterSource, string>> = { basic: 'Basic heal' };
+
 const kSvg = 'http://www.w3.org/2000/svg';
 function icon(paths: string[], color: string): SVGSVGElement {
   const s = document.createElementNS(kSvg, 'svg');
@@ -179,7 +181,7 @@ export class MeterView {
     if (!h || !h.seg.isConnected || !(Number(h.seg.dataset.value) > 0)) { this.hovered = undefined; this.tip?.remove(); this.tip = undefined; return; }
     if (!this.tip) { this.tip = document.createElement('div'); this.tip.className = 'mv-tip'; this.root.appendChild(this.tip); }
     const id = h.seg.dataset.source as MeterSource;
-    this.tip.textContent = `${kSources[id].label}: ${fmt(Number(h.seg.dataset.value), this.stat)}`;
+    this.tip.textContent = `${(this.stat === 'healing' ? kHealLabels[id] : undefined) ?? kSources[id].label}: ${fmt(Number(h.seg.dataset.value), this.stat)}`;
     this.tip.style.left = `${Math.max(0, h.x - this.tip.offsetWidth - 12)}px`;
     this.tip.style.top = `${Math.max(0, h.y - this.tip.offsetHeight - 6)}px`;
   }

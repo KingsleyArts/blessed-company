@@ -27,6 +27,8 @@ export interface HealApplied { source: UnitId; target: UnitId; effectiveAmount: 
 /** A shield soaked `amount` of a hit on `target`; `source` gave the shield (kNoUnit: a blessing or a party-wide Essence). */
 /** Health restored outside the heal pipeline (regeneration, a blessing on a kill): for the meter only, so it sets off nothing. */
 export interface Restored { source: UnitId; target: UnitId; amount: number; kind: HealKind }
+/** Damage outside the hit pipeline (bleed, venom, poison, Embers, Essence bursts): for the meter only, so it sets off nothing. */
+export interface RawDamage { source: UnitId; target: UnitId; amount: number }
 export interface Absorbed { source: UnitId; target: UnitId; amount: number }
 /** x, y and radius are set when the ability strikes a point on the ground (Arcane Bloom), for the view's effect. */
 export interface AbilityCast { caster: UnitId; abilityId: string; x?: number; y?: number; radius?: number }
@@ -54,6 +56,7 @@ export interface EventMap {
   HealApplied: HealApplied;
   Absorbed: Absorbed;
   Restored: Restored;
+  RawDamage: RawDamage;
   AbilityCast: AbilityCast;
   ExecuteFx: ExecuteFx;
   LeapFx: LeapFx;
@@ -76,6 +79,7 @@ export const eventDefaults: { [K in EventName]: EventMap[K] } = {
   HealApplied: { source: kNoUnit, target: kNoUnit, effectiveAmount: 0 },
   Absorbed: { source: kNoUnit, target: kNoUnit, amount: 0 },
   Restored: { source: kNoUnit, target: kNoUnit, amount: 0, kind: 'regen' },
+  RawDamage: { source: kNoUnit, target: kNoUnit, amount: 0 },
   AbilityCast: { caster: kNoUnit, abilityId: '' },
   ExecuteFx: { caster: kNoUnit, phase: 'start', combo: false, index: 0, target: kNoUnit, plan: [], cancelled: false, duration: 0 },
   LeapFx: { caster: kNoUnit, fromX: 0, fromY: 0, x: 0, y: 0, target: kNoUnit },

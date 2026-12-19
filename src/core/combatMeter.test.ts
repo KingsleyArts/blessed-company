@@ -104,4 +104,17 @@ describe('combat meter sources', () => {
     sim.getBus().raise('HealApplied', { source: kNoUnit, target: f, effectiveAmount: 7, kind: 'potion' });
     expect(m.rowsBy('healing').find((r) => r.unit === f)!.healingParts.potion).toBe(7);
   });
+
+  it('counts bleed and poison for the hero who caused them, and Embers as damage taken', () => {
+    const { sim, f } = setup();
+    const m = new CombatMeter();
+    m.watch(sim);
+    sim.startFight();
+    const foe = sim.getUnits().find((u) => u.enemy)!.id;
+    sim.getBus().raise('RawDamage', { source: f, target: foe, amount: 12 });
+    sim.getBus().raise('RawDamage', { source: kNoUnit, target: f, amount: 5 });
+    const row = m.rowsBy('dealt').find((r) => r.unit === f)!;
+    expect(row.dealtParts.essence).toBe(12);
+    expect(row.taken).toBe(5);
+  });
 });

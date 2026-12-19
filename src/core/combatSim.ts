@@ -1888,6 +1888,7 @@ export class CombatSim {
     tgt.damageTaken += applied;
     const s = this.getUnit(srcId);
     if (s) s.damageDone += applied;
+    if (applied > 0.0) this.bus.raise('RawDamage', { source: srcId, target: tgt.id, amount: applied });
     if (tgt.hp <= 1e-9) this.kill(tgt, srcId);
   }
   private cardOut(src: Unit, tgt: Unit, dmg: number, tags: number): number {

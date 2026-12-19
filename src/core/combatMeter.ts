@@ -56,6 +56,12 @@ export class CombatMeter {
       if (t && !t.enemy && !t.summon) this.add(sim, ev.target, 'taken', ev.amount);
     });
     bus.subscribe('HealApplied', (ev) => { if (mine()) this.add(sim, ev.source === kNoUnit ? ev.target : ev.source, 'healing', ev.effectiveAmount, ev.kind ?? 'ability'); });
+    bus.subscribe('RawDamage', (ev) => {
+      const t = mine() ? sim.getUnit(ev.target) : undefined;
+      if (!t) return;
+      if (t.enemy) this.add(sim, ev.source, 'dealt', ev.amount, sim.getUnit(ev.source)?.summon ? 'summon' : 'essence');
+      else if (!t.summon) this.add(sim, t.id, 'taken', ev.amount);
+    });
     bus.subscribe('Restored', (ev) => {
       const t = mine() ? sim.getUnit(ev.target) : undefined;
       if (t && !t.enemy && !t.summon) this.add(sim, ev.source === kNoUnit ? ev.target : ev.source, 'healing', ev.amount, ev.kind);
