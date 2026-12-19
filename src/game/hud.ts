@@ -10,6 +10,7 @@ import { StatId } from '../core/statResolver';
 import { buffDef, buffLine, buffTierName, kBuffMaxActive } from '../core/buffs';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
+import { labFloor } from '../core/labConfig';
 import { amountLabel, amountValue, formatBonusChange, formatBuyButton, formatCount, formatValueChange, roomLabel, statDisplayName } from '../core/uiText';
 import {
   type EssenceLayout, kVisibleEssenceRows, Rect, UiState, computeEssenceLayout, computeLayout, cooldownFraction,
@@ -582,7 +583,7 @@ export class Hud {
     }
     poly(g, hexPts(0), kHud.gold);
     poly(g, hexPts(Math.max(1.5, 2 * S)), kHud.banner);
-    this.texts.centered('tb.plaque', run.floorNumber > 0 ? `Floor ${run.floorNumber}` : 'Expedition', new Rect(fx + n, fy, fw - 2 * n, fh), kBaseFontPx * 1.6 * S, kTextLight);
+    this.texts.centered('tb.plaque', this.rm.getLab() ? `Floor ${labFloor(this.rm.getLab()!)}` : run.floorNumber > 0 ? `Floor ${run.floorNumber}` : 'Expedition', new Rect(fx + n, fy, fw - 2 * n, fh), kBaseFontPx * 1.6 * S, kTextLight);
     const pill = (key: string, right: number, label: string, value: number, blue: boolean, shown?: string): number => {
       const text = `${label}  ${shown ?? formatCount(value)}`;
       const h = 0.68 * B.h;
@@ -836,7 +837,7 @@ export class Hud {
     if (!this.snap.runActive) return;
     const R = L.roomIndicator;
     plate(this.g, R, S, kHud.well, { edge: kHud.steel, radius: 5 * S, sheen: 0 });
-    const text = this.snap.boss ? 'Boss floor' : this.snap.roomsRequired > 0 ? `Room ${Math.max(1, this.snap.roomNumber)}/${this.snap.roomsRequired}` : 'Floor';
+    const text = this.rm.getLab() ? 'Test fight' : this.snap.boss ? 'Boss floor' : this.snap.roomsRequired > 0 ? `Room ${Math.max(1, this.snap.roomNumber)}/${this.snap.roomsRequired}` : 'Floor';
     this.texts.fit('rm.ind', text, new Rect(R.x + 6 * S, R.y, R.w - 12 * S, R.h), kBaseFontPx * 1.3 * S, lin(0.95, 0.85, 0.6));
   }
 

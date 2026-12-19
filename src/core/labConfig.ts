@@ -30,6 +30,16 @@ export interface LabConfig {
    *  "range:<unit>" (attack reach in hexes). A multiplier, so a
    *  change still holds when the hero level or the encounter's floor moves. */
   numbers: Record<string, number>;
+  /** The floor the fight is on (enemy scaling and spawn pattern); 0 = the encounter's own. */
+  floor: number;
+  /** Enemy growth per floor above the first, in percent. Left out = the shipped growth. */
+  healthPerFloor?: number;
+  damagePerFloor?: number;
+}
+
+export const kLabMaxFloor = 10;
+export function labFloor(config: LabConfig): number {
+  return config.floor || kLabEncounters.find((e) => e.id === config.encounter)!.floor;
 }
 
 export const kLabMinHeroes = 3;
@@ -42,7 +52,7 @@ export const kLabPresets: readonly { id: LabPresetId; name: string; features: La
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, gauge: 0, numbers: {},
+  encounter: 'mixed', seed: 42, level: 5, gauge: 0, numbers: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
 });
@@ -68,7 +78,14 @@ export function normalizeLab(raw: unknown): LabConfig {
   for (const [k, v] of Object.entries(o.numbers ?? {})) {
     if (/^(health|damage|cooldown|heal|range):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) numbers[k] = Math.min(20, Math.max(0.05, v));
   }
+  const growth: Pick<LabConfig, 'healthPerFloor' | 'damagePerFloor'> = {};
+  for (const k of ['healthPerFloor', 'damagePerFloor'] as const) {
+    const v = o[k];
+    if (typeof v === 'number' && Number.isFinite(v)) growth[k] = Math.min(200, Math.max(-50, v));
+  }
   return {
+    ...growth,
+    floor: int(o.floor, 0, 0, kLabMaxFloor),
     numbers,
     encounter: kLabEncounters.some((e) => e.id === o.encounter) ? o.encounter! : d.encounter,
     seed: int(o.seed, d.seed, 1, 2147483646),

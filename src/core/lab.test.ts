@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { defaultCombatConfig } from './combatSim';
 import { data } from './combatTestKit';
 import { defaultLabConfig, kLabEncounters, kLabPresets, normalizeLab, type LabConfig } from './labConfig';
 import { labNumberRows } from './labNumbers';
@@ -155,6 +156,20 @@ describe('Gameplay Laboratory', () => {
     expect([reach('ftr_01'), reach('Archer'), reach('hlr_01')]).toEqual([3, 1, 5]);
     rm.startRunWithFights(3);
     expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
+  });
+
+  it('fights on a chosen floor with chosen floor scaling, in a test fight only', () => {
+    const { rm } = make();
+    const grunt = () => { const sim = rm.getSim()!; const u = sim.getUnits().find((x) => x.name === 'Grunt')!; return [sim.maxHp(u), u.stats.get(StatId.Damage)]; };
+    rm.startLab(combatOnly({ floor: 1 }));
+    const [hp, bite] = grunt();
+    rm.startLab(combatOnly({ floor: 4, healthPerFloor: 50, damagePerFloor: 0 }));
+    expect(grunt()[0]).toBeCloseTo(hp * 1.5 ** 3, 3);
+    expect(grunt()[1]).toBeCloseTo(bite, 3);
+    expect(labNumberRows(data, combatOnly({ floor: 4, healthPerFloor: 50 }), 1.1).find((r) => r.name === 'Grunt')!.health!.value).toBeCloseTo(hp * 1.5 ** 3, 3);
+    rm.startRunWithFights(3);
+    expect(rm.getSim()!.config().floorHealthScaling).toBe(defaultCombatConfig().floorHealthScaling);
+    expect(rm.getSim()!.config().floorDamageScaling).toBe(defaultCombatConfig().floorDamageScaling);
   });
 
   it('a normal run started afterwards is not a test fight', () => {

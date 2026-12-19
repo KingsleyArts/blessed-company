@@ -3,7 +3,7 @@
 import type { CombatData } from './combatData';
 import { characterById } from './characters';
 import { skillOf } from './heroSheet';
-import { kLabEncounters, normalizeLab, type LabConfig } from './labConfig';
+import { kLabEncounters, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { StatId } from './statResolver';
 
@@ -18,7 +18,7 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
   rm.startLab({ ...base, numbers: {}, features: { positioning: false, intents: false, wagers: false, buffs: false } });
   const sim = rm.getSim()!;
   const enc = kLabEncounters.find((e) => e.id === base.encounter)!;
-  for (const n of enc.waveEnemies) if (!enc.enemies.includes(n)) sim.addEnemy(n, enc.floor);   // the wave has not arrived yet
+  for (const n of enc.waveEnemies) if (!enc.enemies.includes(n)) sim.addEnemy(n, labFloor(base));   // the wave has not arrived yet
   const rows: LabNumberRow[] = [];
   const seen = new Set<string>();
   for (const u of sim.getUnits()) {

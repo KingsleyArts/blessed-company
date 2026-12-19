@@ -2,7 +2,8 @@
 // title screen's way in. DOM only; the fight itself is the game's own (RunManager.startLab).
 import { kBasicClasses, kCharacters, characterById } from '../core/characters';
 import { kLevelCapBase } from '../core/heroLevel';
-import { defaultLabConfig, kLabEncounters, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabFeatures } from '../core/labConfig';
+import { defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabFeatures } from '../core/labConfig';
+import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabResult } from '../core/runManager';
 
@@ -31,7 +32,7 @@ const kCss = `
 .lab select,.lab input[type=number]{font:inherit;color:#eee;background:#222;border:1px solid #444;border-radius:6px;padding:7px;max-width:100%}
 .lab .field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:12px;color:#bbb}
 .lab table{border-collapse:collapse;width:100%;max-width:880px}.lab td .lab-row{flex-wrap:nowrap}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
-.lab td input[type=number]{width:84px}.lab td input.changed{border-color:#e8b04a;background:#33280f}
+.lab td input[type=number]{width:84px}.lab input.changed{border-color:#e8b04a;background:#33280f}
 .lab .hint{font-size:12px;color:#bbb}
 .lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:178px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
 .lab-result{background:rgba(20,20,20,.92);border:1px solid #444;border-radius:6px;padding:8px;line-height:1.5}
@@ -58,6 +59,12 @@ const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
   ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
 ];
+
+/** Enemy growth per floor in percent, as this configuration fights it. */
+function growthOf(c: LabConfig, key: 'healthPerFloor' | 'damagePerFloor'): number {
+  const shipped = key === 'healthPerFloor' ? kEnemyFloorGrowth : kEnemyDamageGrowth;
+  return c[key] ?? Math.round((shipped - 1) * 10000) / 100;
+}
 
 export class LabView {
   private config: LabConfig = load();
@@ -109,8 +116,7 @@ export class LabView {
       button('Back to laboratory', () => { this.actions.stop(); this.open(); }),
     );
     const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
-    // The game's own banner still reads Floor 1: the test floor is shown here.
-    const info = el('div', 'lab-result', `${enc.name}, floor ${enc.floor}. Seed ${this.config.seed}`);
+    const info = el('div', 'lab-result', `${enc.name}, floor ${labFloor(this.config)}. Seed ${this.config.seed}`);
     if (result) {
       const line = (t: string): void => { info.appendChild(el('div', '', t)); };
       line(`${result.won ? 'Won' : result.timedOut ? 'Timed out' : 'Lost'} in ${result.seconds.toFixed(1)} s`);
@@ -215,7 +221,7 @@ export class LabView {
         }
       }
       const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
-      const text = `Laboratory numbers (${enc.name}, floor ${enc.floor}, hero level ${this.config.level}):\n${lines.join('\n') || 'no changes'}`;
+      const text = `Laboratory numbers (${enc.name}, floor ${labFloor(this.config)}, hero level ${this.config.level}, enemies per floor: health ${growthOf(this.config, 'healthPerFloor')}%, damage ${growthOf(this.config, 'damagePerFloor')}%):\n${lines.join('\n') || 'no changes'}`;
       const fallback = (): void => { window.prompt('Copy these changes', text); };
       if (navigator.clipboard) void navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied'; }, fallback);
       else fallback();   // no clipboard over plain http (a phone on the local network)
@@ -303,10 +309,41 @@ export class LabView {
       i.addEventListener('blur', () => { i.value = String(shown()); });
       return i;
     };
-    field('Encounter', select(kLabEncounters.map((e) => [e.id, e.name]), c.encounter, (v) => this.change({ encounter: v })));
+    field('Encounter', select(kLabEncounters.map((e) => [e.id, e.name]), c.encounter, (v) => this.change({ encounter: v, floor: 0 })));
     const enc = kLabEncounters.find((e) => e.id === c.encounter)!;
     const wave = enc.waveEnemies.length ? `, then ${enc.waveEnemies.join(', ')} after ${enc.waveSeconds} s` : '';
-    right.appendChild(el('div', 'field', `Floor ${enc.floor}: ${enc.enemies.join(', ')}${wave}`));
+    right.appendChild(el('div', 'field', `${enc.enemies.join(', ')}${wave}`));
+    const floors: [string, string][] = [['0', `Encounter's own (${enc.floor})`]];
+    for (let n = 1; n <= kLabMaxFloor; ++n) floors.push([String(n), String(n)]);
+    field('Floor', select(floors, String(c.floor), (v) => this.change({ floor: Number(v) })));
+    // Enemy growth: a percentage per floor above the first. No rebuild while typing, as for the other number fields.
+    for (const [key, label] of [['healthPerFloor', 'Enemy health per floor (%)'], ['damagePerFloor', 'Enemy damage and healing per floor (%)']] as const) {
+      const i = el('input');
+      i.type = 'number';
+      i.step = 'any';
+      const show = (): void => {
+        i.value = String(growthOf(this.config, key));
+        i.classList.toggle('changed', this.config[key] !== undefined);
+      };
+      show();
+      i.addEventListener('input', () => {
+        if (i.value === '') return;
+        this.config = normalizeLab({ ...this.config, [key]: Number(i.value) });
+        save(this.config);
+        i.classList.toggle('changed', true);
+        this.refreshNumbers();
+      });
+      i.addEventListener('blur', () => {
+        if (i.value === '') {
+          this.config = { ...this.config, [key]: undefined };
+          save(this.config);
+          this.refreshNumbers();
+        }
+        show();
+      });
+      field(label, i);
+    }
+    right.appendChild(el('div', 'hint', 'Scaling starts on floor 2. Clear a field to put it back.'));
     field('Random seed', number('seed', 1, 2147483646));
     field(`Hero level (1-${kLevelCapBase})`, number('level', 1, kLevelCapBase));
     field('Starting buff gauge (0-100)', number('gauge', 0, 100));
@@ -329,7 +366,8 @@ export class LabView {
     const foot = el('div', 'lab-row');
     foot.style.marginTop = '12px';
     foot.append(
-      button('Reset configuration', () => this.change(defaultLabConfig())),
+      // Replaced, not merged: the optional scaling overrides must go too.
+      button('Reset configuration', () => { this.config = defaultLabConfig(); save(this.config); this.open(); }),
       button('Start playtest', () => this.run(), 'go'),
       el('span', '', 'Your save slots are not touched. No Essences, gear, Sigils, Sanctum, Vows or rewards.'),
     );

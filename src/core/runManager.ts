@@ -37,7 +37,7 @@ import { parseRunSave, serializeRunSave } from './runSave';
 import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, kCharacterIds, passiveById, pronounOf } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
-import { kLabEncounters, normalizeLab, type LabConfig } from './labConfig';
+import { kLabEncounters, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { rollSpawnPattern } from './placement';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, fallenHeroes, partyHpFraction, recoveryRoom } from './runSim';
@@ -419,9 +419,9 @@ export class RunManager {
     const enc = kLabEncounters.find((e) => e.id === lab.encounter)!;
     const seed = BigInt(lab.seed);
     this.flow.setLabFight({
-      nodeId: this.flow.getRun().currentNode, floor: enc.floor, room: RoomType.Combat, enemies: [...enc.enemies],
+      nodeId: this.flow.getRun().currentNode, floor: labFloor(lab), room: RoomType.Combat, enemies: [...enc.enemies],
       hasWave: enc.waveEnemies.length > 0, waveAtSeconds: enc.waveSeconds, waveEnemies: [...enc.waveEnemies], seed,
-      spawn: rollSpawnPattern(enc.floor, seed, false),
+      spawn: rollSpawnPattern(labFloor(lab), seed, false),
     });
     this.sim = undefined;
     this.bot = new RunBot(lab.seed);
@@ -901,6 +901,8 @@ export class RunManager {
       if (kind === 'cooldown') cfg.abilityCooldownMult.set(name, (cfg.abilityCooldownMult.get(name) ?? 1) * mult);
       else cfg.unitStatMult.set(key, mult);
     }
+    if (this.lab?.healthPerFloor !== undefined) cfg.floorHealthScaling = 1 + this.lab.healthPerFloor / 100;
+    if (this.lab?.damagePerFloor !== undefined) cfg.floorDamageScaling = 1 + this.lab.damagePerFloor / 100;
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;
