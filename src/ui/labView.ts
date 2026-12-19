@@ -3,6 +3,7 @@
 import { kBasicClasses, kCharacters, characterById } from '../core/characters';
 import { kLevelCapBase } from '../core/heroLevel';
 import { defaultLabConfig, kLabEncounters, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabFeatures } from '../core/labConfig';
+import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabResult } from '../core/runManager';
 
 const kConfigKey = 'blessed-company.lab';   // not a save slot
@@ -13,6 +14,8 @@ export interface LabActions {
   stop: () => void;
   /** Leaves the laboratory for the normal game. */
   exit: () => void;
+  /** The shipped numbers of this configuration's heroes and enemies. */
+  numbers: (c: LabConfig) => LabNumberRow[];
 }
 
 const kCss = `
@@ -27,6 +30,9 @@ const kCss = `
 .lab label.sw{display:flex;justify-content:space-between;gap:8px;padding:6px 0}.lab label.off{opacity:.4}
 .lab select,.lab input[type=number]{font:inherit;color:#eee;background:#222;border:1px solid #444;border-radius:6px;padding:7px;max-width:100%}
 .lab .field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:12px;color:#bbb}
+.lab table{border-collapse:collapse;width:100%;max-width:760px}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
+.lab td input[type=number]{width:84px}.lab td input.changed{border-color:#e8b04a;background:#33280f}
+.lab .hint{font-size:12px;color:#bbb}
 .lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:178px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
 .lab-result{background:rgba(20,20,20,.92);border:1px solid #444;border-radius:6px;padding:8px;line-height:1.5}
 .lab-enter{position:absolute;right:10px;bottom:10px;z-index:60;pointer-events:auto;font:600 13px system-ui,sans-serif;color:#eee;background:rgba(20,20,20,.85);border:1px solid #4d8ef7;border-radius:6px;padding:9px 14px;cursor:pointer}
@@ -58,6 +64,8 @@ export class LabView {
   private page: HTMLDivElement | undefined;
   private bar: HTMLDivElement | undefined;
   private enter: HTMLButtonElement | undefined;
+  /** The numbers table: replaced on its own when the level changes, so a click elsewhere on the page is not lost. */
+  private numberBox: HTMLElement | undefined;
 
   constructor(private readonly root: HTMLElement, private readonly actions: LabActions) {
     const style = el('style');
@@ -127,6 +135,95 @@ export class LabView {
     this.open();
   }
 
+  private refreshNumbers(): void {
+    const next = this.numbersSection();
+    this.numberBox?.replaceWith(next);
+    this.numberBox = next;
+  }
+
+  private numbersSection(): HTMLElement {
+    const box = el('div');
+    const rows = this.actions.numbers(this.config);
+    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Heroes of one class share a cooldown.'));
+    const table = el('table');
+    const header = el('tr');
+    for (const t of ['', 'Health', 'Damage', 'Cooldown (s)']) header.appendChild(el('th', '', t));
+    table.appendChild(header);
+    const round = (v: number): number => Math.round(v * 100) / 100;
+    // Two heroes of one class show the same cooldown: every field of a number follows an edit to any of them.
+    const fields = new Map<string, { field: HTMLInputElement; show: () => void }[]>();
+    const input = (n: LabNumber, label: string): HTMLInputElement => {
+      const i = el('input');
+      i.type = 'number';
+      i.min = '0';
+      i.step = 'any';
+      i.setAttribute('aria-label', label);
+      const show = (): void => {
+        const mult = this.config.numbers[n.key];
+        i.value = String(round(n.value * (mult ?? 1)));
+        i.classList.toggle('changed', mult !== undefined);
+      };
+      show();
+      // As for the other number fields: no rebuild while typing.
+      i.addEventListener('input', () => {
+        const v = Number(i.value);
+        if (i.value === '' || !(v > 0) || !(n.value > 0)) return;
+        this.config = normalizeLab({ ...this.config, numbers: { ...this.config.numbers, [n.key]: v / n.value } });
+        save(this.config);
+        i.classList.toggle('changed', this.config.numbers[n.key] !== undefined);
+        for (const other of fields.get(n.key)!) if (other.field !== i) other.show();
+      });
+      i.addEventListener('blur', () => {
+        if (i.value === '') {
+          const rest = { ...this.config.numbers };
+          delete rest[n.key];
+          this.config = { ...this.config, numbers: rest };
+          save(this.config);
+        }
+        for (const other of fields.get(n.key)!) other.show();
+      });
+      fields.set(n.key, [...(fields.get(n.key) ?? []), { field: i, show }]);
+      return i;
+    };
+    for (const r of rows) {
+      const tr = el('tr');
+      tr.appendChild(el('td', '', r.enemy ? `${r.name} (enemy)` : r.name));
+      for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage']] as const) {
+        const td = el('td');
+        if (n) td.appendChild(input(n, `${r.name} ${what}`));
+        tr.appendChild(td);
+      }
+      const td = el('td');
+      for (const c of r.cooldowns) {
+        const line = el('div', 'lab-row');
+        line.append(input(c, `${r.name} ${c.ability} cooldown`), el('span', 'hint', c.ability));
+        td.appendChild(line);
+      }
+      tr.appendChild(td);
+      table.appendChild(tr);
+    }
+    const buttons = el('div', 'lab-row');
+    buttons.style.marginTop = '8px';
+    const copy = button('Copy changes', () => {
+      const lines: string[] = [];
+      for (const r of this.actions.numbers(this.config)) {
+        const all: [string, LabNumber | undefined][] = [['health', r.health], ['damage', r.damage], ...r.cooldowns.map((c): [string, LabNumber] => [`${c.ability} cooldown`, c])];
+        for (const [what, n] of all) {
+          const mult = n && this.config.numbers[n.key];
+          if (n && mult !== undefined) lines.push(`${r.name} ${what}: ${round(n.value)} -> ${round(n.value * mult)}`);
+        }
+      }
+      const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
+      const text = `Laboratory numbers (${enc.name}, floor ${enc.floor}, hero level ${this.config.level}):\n${lines.join('\n') || 'no changes'}`;
+      const fallback = (): void => { window.prompt('Copy these changes', text); };
+      if (navigator.clipboard) void navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied'; }, fallback);
+      else fallback();   // no clipboard over plain http (a phone on the local network)
+    });
+    buttons.append(copy, button('Reset numbers', () => this.change({ numbers: {} })));
+    box.append(table, buttons);
+    return box;
+  }
+
   private build(): HTMLDivElement {
     const c = this.config;
     const page = el('div', 'lab');
@@ -190,7 +287,11 @@ export class LabView {
     };
     const number = (key: 'seed' | 'level' | 'gauge', min: number, max: number): HTMLInputElement => {
       const shown = (): number => this.config[key];
-      const onSet = (v: number): void => { this.config = normalizeLab({ ...this.config, [key]: v }); save(this.config); };
+      const onSet = (v: number): void => {
+        this.config = normalizeLab({ ...this.config, [key]: v });
+        save(this.config);
+        if (key === 'level') this.refreshNumbers();   // the shipped values move with the level
+      };
       const i = el('input');
       i.type = 'number';
       i.min = String(min);
@@ -222,6 +323,8 @@ export class LabView {
     right.appendChild(size);
 
     cols.append(left, right);
+    const numbers = this.numbersSection();
+    this.numberBox = numbers;
     const foot = el('div', 'lab-row');
     foot.style.marginTop = '12px';
     foot.append(
@@ -229,7 +332,7 @@ export class LabView {
       button('Start playtest', () => this.run(), 'go'),
       el('span', '', 'Your save slots are not touched. No Essences, gear, Sigils, Sanctum, Vows or rewards.'),
     );
-    page.append(head, presets, cols, foot);
+    page.append(head, presets, cols, numbers, foot);
     return page;
   }
 }

@@ -25,6 +25,9 @@ export interface LabConfig {
   features: LabFeatures;
   /** Buff gauge at the start of the fight. */
   gauge: number;
+  /** Changed numbers, as multipliers of the shipped value: "health:<unit>", "damage:<unit>", "cooldown:<ability>". A multiplier, so a
+   *  change still holds when the hero level or the encounter's floor moves. */
+  numbers: Record<string, number>;
 }
 
 export const kLabMinHeroes = 3;
@@ -37,7 +40,7 @@ export const kLabPresets: readonly { id: LabPresetId; name: string; features: La
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, gauge: 0,
+  encounter: 'mixed', seed: 42, level: 5, gauge: 0, numbers: {},
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
 });
@@ -59,7 +62,12 @@ export function normalizeLab(raw: unknown): LabConfig {
   }
   const f = (o.features ?? d.features) as Partial<LabFeatures>;
   const positioning = f.positioning === true;
+  const numbers: Record<string, number> = {};
+  for (const [k, v] of Object.entries(o.numbers ?? {})) {
+    if (/^(health|damage|cooldown):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) numbers[k] = Math.min(20, Math.max(0.05, v));
+  }
   return {
+    numbers,
     encounter: kLabEncounters.some((e) => e.id === o.encounter) ? o.encounter! : d.encounter,
     seed: int(o.seed, d.seed, 1, 2147483646),
     level: int(o.level, d.level, 1, kLevelCapBase),

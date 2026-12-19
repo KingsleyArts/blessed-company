@@ -1,0 +1,39 @@
+// Gameplay Laboratory: the numbers a test fight can change, with the values the fight would otherwise have. The values are read off a real
+// test fight (hero level, floor and enemy multiplier applied), so nothing here repeats the stat maths.
+import type { CombatData } from './combatData';
+import { characterById } from './characters';
+import { skillOf } from './heroSheet';
+import { kLabEncounters, normalizeLab, type LabConfig } from './labConfig';
+import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
+import { StatId } from './statResolver';
+
+export interface LabNumber { key: string; value: number }
+export interface LabNumberRow { name: string; enemy: boolean; health?: LabNumber; damage?: LabNumber; cooldowns: (LabNumber & { ability: string })[] }
+
+/** One row per hero and per enemy type of the encounter, as shipped: the configuration's own number changes are left out. */
+export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: number): LabNumberRow[] {
+  const base = normalizeLab(config);
+  const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(enemyMult));
+  // No placement pause: the fight begins at once, with levels applied, and is read before it takes a step.
+  rm.startLab({ ...base, numbers: {}, features: { positioning: false, intents: false, wagers: false, buffs: false } });
+  const sim = rm.getSim()!;
+  const enc = kLabEncounters.find((e) => e.id === base.encounter)!;
+  for (const n of enc.waveEnemies) if (!enc.enemies.includes(n)) sim.addEnemy(n, enc.floor);   // the wave has not arrived yet
+  const rows: LabNumberRow[] = [];
+  const seen = new Set<string>();
+  for (const u of sim.getUnits()) {
+    if (u.summon || u.removed || seen.has(u.name)) continue;
+    seen.add(u.name);
+    const cooldowns: LabNumberRow['cooldowns'] = [];
+    for (const id of [u.abilityId, ...u.extraAbilities.map((x) => x.id)]) {
+      const seconds = (data.findAbility(id)?.Cooldown ?? 0) * (sim.config().abilityCooldownMult.get(id) ?? 1);
+      if (id !== '' && seconds > 0) cooldowns.push({ key: `cooldown:${id}`, ability: skillOf(id, 'ability').name.replace(/([a-z])([A-Z])/g, '$1 $2'), value: seconds });
+    }
+    rows.push({
+      name: characterById(u.name)?.Name ?? u.name, enemy: u.enemy, cooldowns,
+      health: { key: `health:${u.name}`, value: sim.maxHp(u) },
+      damage: { key: `damage:${u.name}`, value: u.stats.get(StatId.Damage) },
+    });
+  }
+  return rows.sort((a, b) => Number(a.enemy) - Number(b.enemy));
+}

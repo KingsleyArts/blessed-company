@@ -896,6 +896,11 @@ export class RunManager {
     cfg.flankerBonus = 0.3;   // director Nov 23, Assassin passive Flanker: +30% damage to an enemy attacking a different hero (DRAFT)
     cfg.momentum = { perStack: 0.05, max: 5 };   // director Nov 23, Mage passive Arcane Momentum: each bolt on the same target adds 5%, up to 5 stacks (DRAFT)
     cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };   // director Nov 23, Priest passive Mercy: overheal becomes a shield (DRAFT)
+    for (const [key, mult] of Object.entries(this.lab?.numbers ?? {})) {
+      const [kind, name] = key.split(':');
+      if (kind === 'cooldown') cfg.abilityCooldownMult.set(name, (cfg.abilityCooldownMult.get(name) ?? 1) * mult);
+      else cfg.unitStatMult.set(key, mult);
+    }
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;

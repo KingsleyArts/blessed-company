@@ -123,6 +123,8 @@ export interface CombatConfig {
   autoSpeedMult: Map<string, number>;
   abilityPowerMult: Map<string, number>;
   abilityCooldownMult: Map<string, number>;
+  /** Gameplay Laboratory: extra multipliers on one unit's total, by "health:<unit name>" or "damage:<unit name>". Empty in the game. */
+  unitStatMult: Map<string, number>;
   /** Ability id -> multiplier on the caster's Range for finding its target (Execute reaches a little past melee). Empty = off. */
   abilityReachMult: Map<string, number>;
   /** Testing menu: ability cast time x, by ability name (only abilities with a cast time in abilityCastTimes). */
@@ -293,6 +295,7 @@ export function defaultCombatConfig(): CombatConfig {
     autoSpeedMult: new Map(),
     abilityPowerMult: new Map(),
     abilityCooldownMult: new Map(),
+    unitStatMult: new Map(),
     abilityReachMult: new Map(),
     abilityCastMult: new Map(),
     autoHealMult: new Map(),
@@ -390,6 +393,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     autoSpeedMult: new Map(c.autoSpeedMult),
     abilityPowerMult: new Map(c.abilityPowerMult),
     abilityCooldownMult: new Map(c.abilityCooldownMult),
+    unitStatMult: new Map(c.unitStatMult),
     abilityReachMult: new Map(c.abilityReachMult),
     abilityCastMult: new Map(c.abilityCastMult),
     autoHealMult: new Map(c.autoHealMult),
@@ -1443,6 +1447,10 @@ export class CombatSim {
     u.stats.setLimits(StatId.AttackSpeed, 0.05, DBL_MAX);
     u.stats.setLimits(StatId.CritChance, 0.0, 1.0);
     u.stats.setBase(StatId.CritFactor, this.cfg.baseCritFactor);
+    for (const [kind, stat] of [['health', StatId.Health], ['damage', StatId.Damage]] as const) {
+      const mult = this.cfg.unitStatMult.get(`${kind}:${u.name}`);
+      if (mult !== undefined) u.stats.addModifier(stat, ModKind.Multiplier, mult, ModSource.FloorScaling);
+    }
   }
 
   private logSpawn(u: Unit): void {

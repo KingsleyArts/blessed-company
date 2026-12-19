@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { data } from './combatTestKit';
 import { defaultLabConfig, kLabEncounters, kLabPresets, normalizeLab, type LabConfig } from './labConfig';
+import { labNumberRows } from './labNumbers';
 import { serializeMeta } from './metaSave';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
+import { StatId } from './statResolver';
 
 class CountingStore extends MemoryMetaStore {
   saves = 0;
@@ -100,6 +102,34 @@ describe('Gameplay Laboratory', () => {
     rm.confirmPlacement();
     rm.startLab(cfg());
     expect(rm.placementHeroes().find((p) => p.name === hero.name)!.hex).toEqual(free);
+  });
+
+  it('lists the numbers of the heroes and every enemy type, the late wave included', () => {
+    const rows = labNumberRows(data, combatOnly({ encounter: 'reinforced' }), 1.1);
+    expect(rows.map((r) => r.name)).toEqual(['Bram', 'Elowen', 'Liriel', 'Grunt', 'Archer', 'Brute']);
+    for (const r of rows) expect(r.health!.value * r.damage!.value, r.name).toBeGreaterThan(0);
+    expect(rows[2].cooldowns.length).toBeGreaterThan(0);
+  });
+
+  it('changes health, damage and cooldowns in a test fight only', () => {
+    const { rm } = make();
+    const read = () => {
+      const sim = rm.getSim()!;
+      const u = (name: string) => sim.getUnits().find((x) => x.name === name)!;
+      return { hero: sim.maxHp(u('ftr_01')), grunt: sim.maxHp(u('Grunt')), bite: u('Grunt').stats.get(StatId.Damage) };
+    };
+    rm.startLab(combatOnly());
+    const before = read();
+    const cooldown = labNumberRows(data, combatOnly(), 1.1)[2].cooldowns[0];
+    rm.startLab(combatOnly({ numbers: { 'health:ftr_01': 2, 'health:Grunt': 0.5, 'damage:Grunt': 3, [cooldown.key]: 0.5 } }));
+    const after = read();
+    expect(after.hero).toBeCloseTo(before.hero * 2, 3);
+    expect(after.grunt).toBeCloseTo(before.grunt * 0.5, 3);
+    expect(after.bite).toBeCloseTo(before.bite * 3, 3);
+    expect(rm.getSim()!.config().abilityCooldownMult.get(cooldown.key.split(':')[1])).toBeCloseTo(0.5, 6);
+
+    rm.startRunWithFights(3);
+    expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
   });
 
   it('a normal run started afterwards is not a test fight', () => {

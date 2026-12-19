@@ -1601,7 +1601,7 @@ export class Hud {
     readability.fewerBars = this.tuneValue[tuneRow('show:bars')] > 0.5;
     readability.footRings = this.tuneValue[tuneRow('show:rings')] > 0.5;
     const sim = this.sim();
-    if (!sim) return;
+    if (!sim || this.rm.getLab()) return;   // a test fight uses the laboratory's own numbers, not the tuning menu's
     const c = sim.mutableConfig();
     c.enemyStatMult = this.tuneValue[0];
     c.floorHealthScaling = this.tuneValue[tuneRow('floorHealth')];

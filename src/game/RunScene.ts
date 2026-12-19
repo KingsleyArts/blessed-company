@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { loadCombatData } from '../core/combatData';
 import { MemoryMetaStore, RunChange, RunManager, liveRunManagerOptions } from '../core/runManager';
 import { LabView } from '../ui/labView';
+import { labNumberRows } from '../core/labNumbers';
 import { amountValue, formatResultLines, type ResultLine } from '../core/uiText';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../data/generated';
 import { Overlay } from '../ui/overlay';
@@ -146,6 +147,7 @@ export class RunScene extends Phaser.Scene {
         start: (config) => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.startLab(config); },
         stop: () => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.leaveRun(); },
         exit: () => this.reloadWith(false),
+        numbers: (config) => labNumberRows(data, config, this.params.enemyMult),
       });
     }
     if (this.params.lab && this.lab) this.lab.open();
