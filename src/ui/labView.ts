@@ -179,7 +179,7 @@ export class LabView {
   private numbersSection(): HTMLElement {
     const box = el('div');
     const rows = this.actions.numbers(this.config);
-    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Heroes of one class share a cooldown. A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage). Range is the reach of the basic attack, and of a healer\'s Mend; 1 is adjacent, 6 the most. Most abilities follow it too (Pinning Shot, Mana Burst and enemy swings among them); Execute keeps its own reach. Sprite size only changes how large a unit is drawn; a unit is drawn at its own size times the "all sprites" size. Cast times are seconds, 0 for instant. Damage cast and heal cast are a caster\'s basic attack and a healer\'s basic heal (a longer one hits or heals harder, so the amount per second stays about the same; these are at least 0.1). For the other units, the Shaman\'s heal included, they are the windup before the action: a longer one does not hit or heal harder, and one longer than the time between actions slows the unit down. Elites and bosses take longer than shown.'));
+    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Hero rows are classes: a change applies to every hero of that class. A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage). Range is the reach of the basic attack, and of a healer\'s Mend; 1 is adjacent, 6 the most. Most abilities follow it too (Pinning Shot, Mana Burst and enemy swings among them); Execute keeps its own reach. Sprite size only changes how large a unit is drawn; a unit is drawn at its own size times the "all sprites" size. Cast times are seconds, 0 for instant. Damage cast and heal cast are a caster\'s basic attack and a healer\'s basic heal (a longer one hits or heals harder, so the amount per second stays about the same; these are at least 0.1). For the other units, the Shaman\'s heal included, they are the windup before the action: a longer one does not hit or heal harder, and one longer than the time between actions slows the unit down. Elites and bosses take longer than shown.'));
     const allSizes = el('div', 'lab-row');
     box.appendChild(allSizes);
     const table = el('table');
@@ -187,7 +187,7 @@ export class LabView {
     for (const t of ['', 'Health', 'Damage', 'Range (hexes)', 'Heals below (% health)', 'Sprite size', 'Damage cast (s)', 'Heal cast (s)', 'Ability: cooldown, cast (s)']) header.appendChild(el('th', '', t));
     table.appendChild(header);
     const round = (v: number): number => Math.round(v * 100) / 100;
-    // Two heroes of one class show the same cooldown: every field of a number follows an edit to any of them.
+    // A number shown in two places (a shared cooldown or cast time): every field of it follows an edit to any of them.
     const fields = new Map<string, { field: HTMLInputElement; show: () => void }[]>();
     const store = (n: LabNumber): Record<string, number> => (n.seconds ? this.config.castTimes : this.config.numbers);
     const input = (n: LabNumber, label: string): HTMLInputElement => {

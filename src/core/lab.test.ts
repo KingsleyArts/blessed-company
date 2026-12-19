@@ -107,7 +107,7 @@ describe('Gameplay Laboratory', () => {
 
   it('lists the numbers of the heroes and every enemy type, the late wave included', () => {
     const rows = labNumberRows(data, combatOnly({ encounter: 'reinforced' }), 1.1);
-    expect(rows.map((r) => r.name)).toEqual(['Bram', 'Elowen', 'Liriel', 'Grunt', 'Archer', 'Brute']);
+    expect(rows.map((r) => r.name)).toEqual(['Fighter', 'Healer', 'Caster', 'Grunt', 'Archer', 'Brute']);
     for (const r of rows) expect(r.health!.value * r.damage!.value, r.name).toBeGreaterThan(0);
     expect(rows[2].cooldowns.length).toBeGreaterThan(0);
   });
@@ -136,7 +136,7 @@ describe('Gameplay Laboratory', () => {
   it('changes the health share below which a healer heals, in a test fight only', () => {
     const { rm } = make();
     const rows = labNumberRows(data, combatOnly(), 1.1);
-    expect(rows.filter((r) => r.healBelow).map((r) => r.name)).toEqual(['Elowen']);
+    expect(rows.filter((r) => r.healBelow).map((r) => r.name)).toEqual(['Healer']);
     expect(rows[1].healBelow!.value).toBeCloseTo(60, 3);
     const threshold = () => rm.getSim()!.getUnits().find((u) => u.name === 'hlr_01')!.smiteThreshold;
     rm.startLab(combatOnly({ numbers: { 'heal:hlr_01': 90 / 60 } }));
@@ -150,7 +150,7 @@ describe('Gameplay Laboratory', () => {
   it('changes attack range in whole hexes, in a test fight only', () => {
     const { rm } = make();
     const rows = labNumberRows(data, combatOnly(), 1.1);
-    expect(rows.map((r) => [r.name, r.range!.value]).slice(0, 3)).toEqual([['Bram', 1], ['Elowen', 3], ['Liriel', 3]]);
+    expect(rows.map((r) => [r.name, r.range!.value]).slice(0, 3)).toEqual([['Fighter', 1], ['Healer', 3], ['Caster', 3]]);
     const reach = (name: string) => { const sim = rm.getSim()!; return sim.hexReachOf(sim.getUnits().find((u) => u.name === name)!); };
     rm.startLab(combatOnly({ numbers: { 'range:ftr_01': 3, 'range:Archer': 1 / 3, 'range:hlr_01': 5 / 3 } }));
     expect([reach('ftr_01'), reach('Archer'), reach('hlr_01')]).toEqual([3, 1, 5]);
@@ -203,7 +203,7 @@ describe('Gameplay Laboratory', () => {
 
   it('changes cast times in seconds, instant abilities included, in a test fight only', () => {
     const rows = labNumberRows(data, defaultLabConfig(), 1);
-    const liriel = rows.find((r) => r.name === 'Liriel')!;
+    const liriel = rows.find((r) => r.name === 'Caster')!;
     const attack = liriel.attackCast!, ability = liriel.cooldowns[0].cast!;
     expect(attack.value).toBeGreaterThan(0);
     expect(ability.value).toBe(0);
@@ -235,7 +235,7 @@ describe('Gameplay Laboratory', () => {
   });
 
   it("times a healer's heal cast and damage cast apart", () => {
-    const elowen = labNumberRows(data, defaultLabConfig(), 1).find((r) => r.name === 'Elowen')!;
+    const elowen = labNumberRows(data, defaultLabConfig(), 1).find((r) => r.name === 'Healer')!;
     const damage = elowen.attackCast!, heal = elowen.healCast!;
     const castSeconds = (castTimes: Record<string, number>) => {
       const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1));
@@ -276,5 +276,12 @@ describe('lab currency switches', () => {
     expect(normalizeLab({}).currencies).toEqual(off);
     expect(normalizeLab({ currencies: { gold: 'yes', gems: 1 } }).currencies).toEqual(off);
     expect(normalizeLab({ currencies: { faith: true } }).currencies).toEqual({ ...off, faith: true });
+  });
+});
+
+describe('lab numbers per class', () => {
+  it('moves a per-character change to the class and leaves enemies and cooldowns alone', () => {
+    const c = normalizeLab({ numbers: { 'health:ftr_01': 2, 'size:hlr_01': 1.5, 'health:Grunt': 0.5, 'cooldown:ShieldBrace': 0.5 } });
+    expect(c.numbers).toEqual({ 'health:BasicFighter': 2, 'size:BasicHealer': 1.5, 'health:Grunt': 0.5, 'cooldown:ShieldBrace': 0.5 });
   });
 });

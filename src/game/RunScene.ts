@@ -147,7 +147,7 @@ export class RunScene extends Phaser.Scene {
         start: (config) => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.startLab(config); },
         stop: () => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.leaveRun(); },
         exit: () => this.reloadWith(false),
-        numbers: (config) => labNumberRows(data, config, this.params.enemyMult).map((r) => ({ ...r, size: { key: `size:${r.id}`, value: unitSpriteSize(r.id) } })),
+        numbers: (config) => labNumberRows(data, config, this.params.enemyMult).map((r) => ({ ...r, size: { key: `size:${r.id}`, value: unitSpriteSize(r.unit) } })),
       });
     }
     if (this.params.lab && this.lab) this.lab.open();

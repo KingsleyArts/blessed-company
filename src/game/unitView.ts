@@ -1,6 +1,7 @@
 // The units in the room (ATolUnit + ACombatManager::SyncActors): party members are spheres in their class colour, enemies and summons are
 // cubes, the Goblin Grunt is an animated sprite (idle / walk / attack / hurt / dead, facing its target; a corpse keeps its side). A body
 // shrinks a little with its HP, a dead one is a flat marker. Bars, cast bars, shield frames and floating numbers are drawn over them.
+import { characterById } from '../core/characters';
 import Phaser from 'phaser';
 import { CastKind, FightState, type CombatSim, type Unit } from '../core/combatSim';
 import { DamageTag, kNoUnit, type ExecuteFx } from '../core/eventBus';
@@ -892,7 +893,7 @@ export class UnitView {
   /** The laboratory's sprite size change for this unit; 1 outside a test fight. */
   private labSize(name: string): number {
     const n = this.rm.getLab()?.numbers;
-    return n ? (n['size:all'] ?? 1) * (n[`size:${name}`] ?? 1) : 1;
+    return n ? (n['size:all'] ?? 1) * (n[`size:${characterById(name)?.Class ?? name}`] ?? 1) : 1;
   }
 
   /** A hero (chibi) or a still enemy sprite, moved by heroMotion: bob, hop, lunge, flash, knock-back, cast glow, weak pulse, lying down when out. */

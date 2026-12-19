@@ -1,6 +1,6 @@
 // Gameplay Laboratory (developer builds only): what one test fight is made of. Encounters live in data/LabData.csv. Pure rules code.
 import { LabData } from '../data/generated';
-import { kCharacters } from './characters';
+import { characterById, kCharacters } from './characters';
 import { kLevelCapBase } from './heroLevel';
 
 export interface LabEncounter { id: string; name: string; floor: number; enemies: string[]; waveEnemies: string[]; waveSeconds: number }
@@ -33,7 +33,7 @@ export interface LabConfig {
   currencies: Record<LabCurrency, boolean>;
   /** Buff gauge at the start of the fight. */
   gauge: number;
-  /** Changed numbers, as multipliers of the shipped value: "health:<unit>", "damage:<unit>", "cooldown:<ability>",
+  /** Changed numbers, as multipliers of the shipped value (a hero's <unit> is its class): "health:<unit>", "damage:<unit>", "cooldown:<ability>",
    *  "heal:<hero>" (the health share below which a healer heals instead of attacking),
    *  "range:<unit>" (attack reach in hexes),
    *  "size:<unit>" and "size:all" (how large the sprite is drawn; looks only). A multiplier, so a
@@ -88,7 +88,11 @@ export function normalizeLab(raw: unknown): LabConfig {
   const positioning = f.positioning === true;
   const numbers: Record<string, number> = {};
   for (const [k, v] of Object.entries(o.numbers ?? {})) {
-    if (/^(health|damage|cooldown|heal|range|size):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) numbers[k] = Math.min(20, Math.max(0.05, v));
+    if (/^(health|damage|cooldown|heal|range|size):./.test(k) && typeof v === 'number' && Number.isFinite(v) && Math.abs(v - 1) > 1e-6) {
+      // Hero numbers are per class (director, Dec 19); an older configuration's per-character change moves to the class.
+      const [kind, name] = k.split(':');
+      numbers[kind === 'cooldown' ? k : `${kind}:${characterById(name)?.Class ?? name}`] = Math.min(20, Math.max(0.05, v));
+    }
   }
   const castTimes: Record<string, number> = {};
   for (const [k, v] of Object.entries(o.castTimes ?? {})) {

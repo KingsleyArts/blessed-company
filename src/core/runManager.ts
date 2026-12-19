@@ -921,7 +921,10 @@ export class RunManager {
     for (const [key, mult] of Object.entries(this.lab?.numbers ?? {})) {
       const [kind, name] = key.split(':');
       if (kind === 'cooldown') cfg.abilityCooldownMult.set(name, (cfg.abilityCooldownMult.get(name) ?? 1) * mult);
-      else if (kind !== 'size') cfg.unitStatMult.set(key, mult);   // sprite size is drawing only (unitView)
+      else if (kind !== 'size') {   // sprite size is drawing only (unitView); a class's number goes to each of its heroes
+        const heroes = this.lab!.heroes.filter((h) => characterById(h.id)?.Class === name);
+        for (const unit of heroes.length ? heroes.map((h) => h.id) : [name]) cfg.unitStatMult.set(`${kind}:${unit}`, mult);
+      }
     }
     for (const [key, v] of Object.entries(this.lab?.castTimes ?? {})) {
       const [kind, name] = key.split(':');
