@@ -6,6 +6,7 @@ import { defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
+import type { LabReport } from '../core/labMetrics';
 
 const kConfigKey = 'blessed-company.lab';   // not a save slot
 
@@ -34,7 +35,7 @@ const kCss = `
 .lab table{border-collapse:collapse;width:100%;max-width:1200px}.lab td .lab-row{flex-wrap:nowrap}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
 .lab td input[type=number]{width:64px}.lab input.changed{border-color:#e8b04a;background:#33280f}
 .lab .hint{font-size:12px;color:#bbb}
-.lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:178px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
+.lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:178px;max-height:calc(100% - 230px);overflow-y:auto;color-scheme:dark;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
 .lab-result{background:rgba(20,20,20,.92);border:1px solid #444;border-radius:6px;padding:8px;line-height:1.5}
 .lab-enter{position:absolute;right:10px;bottom:10px;z-index:60;pointer-events:auto;font:600 13px system-ui,sans-serif;color:#eee;background:rgba(20,20,20,.85);border:1px solid #4d8ef7;border-radius:6px;padding:9px 14px;cursor:pointer}
 `;
@@ -59,6 +60,18 @@ const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
   ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
 ];
+
+/** The measurements of the fight just ended: a few lines a hero, then the enemies together. */
+function measurements(m: LabReport): HTMLElement {
+  const n = (v: number): string => String(Math.round(v));
+  const pc = (v: number): string => `${Math.round(v * 100)}%`;
+  const lines = m.heroes.map((h) => `${characterById(h.name)?.Name ?? h.name}\ndealt ${n(h.dealt)}, taken ${n(h.taken)}, healed ${n(h.healing)}\nkills ${h.kills}, target changes ${h.switches}, walking ${pc(h.moving)}`);
+  lines.push(`Enemies\ntarget changes ${m.enemySwitches}, walking ${pc(m.enemyMoving)}`);
+  const box = el('div', 'lab-result', `Measurements\n${lines.join('\n')}`);
+  box.style.whiteSpace = 'pre-line';
+  box.title = 'Target changes: times a unit left a target that was still alive. Walking: share of its time alive spent moving.';
+  return box;
+}
 
 /** The game's currencies (director, Dec 19): a switch each for the top bar of a test fight. Every system that spends one is off. */
 const kCurrencies: [LabCurrency, string, string][] = [
@@ -135,6 +148,7 @@ export class LabView {
       if (!result.won) line(`Enemies left: ${result.enemiesLeft}`);
     }
     bar.appendChild(info);
+    if (result?.metrics) bar.appendChild(measurements(result.metrics));
     this.fizzleBox = el('div', 'lab-result');
     this.fizzleBox.style.whiteSpace = 'pre-line';
     this.fizzleBox.hidden = true;

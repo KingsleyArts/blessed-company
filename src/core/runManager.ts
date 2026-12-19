@@ -38,6 +38,7 @@ import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClas
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import { kLabEncounters, labFloor, normalizeLab, type LabConfig } from './labConfig';
+import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
 import { exitRoomRevive, fallenHeroes, partyHpFraction, recoveryRoom } from './runSim';
@@ -286,7 +287,7 @@ const recruitNote = (id: string): string => { const c = characterById(id); retur
 export interface LabFizzles { name: string; enemy: boolean; fizzled: number; lost: number }
 
 /** How a Gameplay Laboratory fight ended. */
-export interface LabResult { won: boolean; timedOut: boolean; seconds: number; heroes: { name: string; hp: number; maxHp: number }[]; enemiesLeft: number }
+export interface LabResult { won: boolean; timedOut: boolean; seconds: number; heroes: { name: string; hp: number; maxHp: number }[]; enemiesLeft: number; metrics?: LabReport }
 
 interface Timer { at: number; fn: () => void }
 
@@ -294,6 +295,8 @@ export class RunManager {
   // ---- run layer ----
   private flow = this.newFlow();
   private stats = new RunStats();
+  /** Measurements of the test fight on screen (the laboratory only). */
+  private labMetrics: LabMetrics | undefined;
   private floorSize: FloorSize | undefined;
   private meta: MetaSave = makeMeta();
   private metaLoaded = false;
@@ -1206,6 +1209,7 @@ export class RunManager {
 
   /** Feeds the Expedition Report: damage dealt and taken, filed under the room the party is in. */
   private trackStats(sim: CombatSim): void {
+    this.labMetrics = this.lab ? new LabMetrics(sim) : undefined;
     for (const u of sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) this.stats.noteHero(u.name);
     this.stats.attach(sim, this.data, () => {
       const run = this.flow.getRun();
@@ -1310,6 +1314,7 @@ export class RunManager {
     let steps = 0;
     while (this.accumulator >= step && steps < kMaxStepsPerFrame && !sim.finished()) {
       sim.step();
+      this.labMetrics?.sample();
       this.accumulator -= step;
       ++steps;
     }
@@ -1889,6 +1894,7 @@ export class RunManager {
         won, timedOut: result === FightResult.TimedOut, seconds: sim.getTime(),
         heroes: units.filter((u) => !u.enemy).map((u) => ({ name: u.name, hp: u.alive ? Math.ceil(u.hp) : 0, maxHp: Math.round(sim.maxHp(u)) })),
         enemiesLeft: units.filter((u) => u.enemy && u.alive).length,
+        metrics: this.labMetrics?.report(),
       };
       this.notify(RunChange.FightFinished);
       return;

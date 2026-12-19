@@ -13,6 +13,7 @@
     "lint": "eslint src scripts",
     "format": "prettier --write src scripts",
     "soak": "npm run data --silent && tsx scripts/soak.ts",
+    "lab-baseline": "npm run data --silent && tsx scripts/lab-baseline.ts",
     "fight": "npm run data && tsx scripts/fight.ts",
     "assets": "tsx scripts/copy-assets.ts"
   },
