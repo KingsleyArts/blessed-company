@@ -1472,7 +1472,7 @@ export class Hud {
     // Intent lines: an arc from each unit's feet to its first target's (director, Dec 19). Enemy intents red, hero intents blue.
     const screen = (it: { from: { x: number; y: number }; to: { x: number; y: number } }): IntentLine => ({ from: this.room.project(it.from.x, it.from.y, 6), to: this.room.project(it.to.x, it.to.y, 6) });
     const enemyLines = this.rm.placementIntents().map(screen), lines = [...enemyLines, ...this.rm.placementHeroIntents().map(screen)];
-    const bends = arcBends(lines);
+    const bends = arcBends(lines, 16 * S, 18 * S);
     lines.forEach((line, i) => {
       const path = arcPoints(line, bends[i], 18 * S);
       if (path.length === 0) return;
