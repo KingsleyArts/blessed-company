@@ -927,7 +927,14 @@ export class RunManager {
       const [kind, name] = key.split(':');
       if (kind === 'all') cfg.castTimeScale = v;
       else if (kind === 'ability') cfg.abilityCastTimes.set(name, v);
-      else (cfg.autoCastTimes.has(name) ? cfg.autoCastTimes : cfg.autoWindups).set(name, v);
+      else if (kind === 'healcast') cfg.autoHealCastTimes.set(name, v);
+      else {
+        const table = cfg.autoCastTimes.has(name) ? cfg.autoCastTimes : cfg.autoWindups;
+        // The damage cast alone: a healer's heal keeps its shipped time unless it was changed too.
+        if (this.lab!.castTimes[`healcast:${name}`] === undefined) cfg.autoHealCastTimes.set(name, table.get(name) ?? 0);
+        // A caster or healer stays cast-bound: at 0 a healer's heal would fall back to the swing timer too.
+        table.set(name, table === cfg.autoCastTimes ? Math.max(0.1, v) : v);
+      }
     }
     if (this.lab?.healthPerFloor !== undefined) cfg.floorHealthScaling = 1 + this.lab.healthPerFloor / 100;
     if (this.lab?.damagePerFloor !== undefined) cfg.floorDamageScaling = 1 + this.lab.damagePerFloor / 100;

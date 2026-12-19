@@ -132,6 +132,8 @@ export interface CombatConfig {
   /** Testing menu: a healer's Heal (not its Searing Light smite), by class name: heal amount x and cast speed x. The smite uses autoPowerMult and autoSpeedMult. */
   autoHealMult: Map<string, number>;
   autoHealSpeedMult: Map<string, number>;
+  /** Laboratory: a healer's heal cast (or windup) in seconds, apart from its attack's, by the same key. Empty in the game. */
+  autoHealCastTimes: Map<string, number>;
   eliteWindupFactor: number;
   tankMeleeFirstRange: number;
   /** Enemy targeting (director Dec 7, closer to an auto-battler): an enemy picks the hero with the best pull, which is a type weight over the distance: a ranged enemy pulls toward heroes who are not frontline by this factor, and a flanker (the Cutthroat) is pulled less by frontline heroes. */
@@ -300,6 +302,7 @@ export function defaultCombatConfig(): CombatConfig {
     abilityCastMult: new Map(),
     autoHealMult: new Map(),
     autoHealSpeedMult: new Map(),
+    autoHealCastTimes: new Map(),
     eliteWindupFactor: 1.5,
     tankMeleeFirstRange: 300.0,
     rangedBacklinePull: 1.0,
@@ -398,6 +401,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     abilityCastMult: new Map(c.abilityCastMult),
     autoHealMult: new Map(c.autoHealMult),
     autoHealSpeedMult: new Map(c.autoHealSpeedMult),
+    autoHealCastTimes: new Map(c.autoHealCastTimes),
     readyAtStartAbilities: [...c.readyAtStartAbilities],
   };
 }
@@ -3311,9 +3315,12 @@ export class CombatSim {
       if (hurt && hurt.hp / this.maxHp(hurt) < u.smiteThreshold) {
         if (dist(u, hurt) > range) return; // waiting to get the ally into Range
         if (!bound) u.attackTimer -= interval;
-        const power = (bound ? this.autoCastPower(u) : 1.0) * (this.cfg.autoHealMult.get(this.kitKey(u)) ?? 1.0);   // the Heal has its own tuning, apart from the smite's autoPower
+        const own = this.cfg.autoHealCastTimes.get(this.autoKey(u));
+        const healSeconds = own === undefined ? this.autoCastBase(u) : Math.max(0.1, own);   // a cast-bound heal needs a cast to pace it
+        const power = (bound ? this.autoCastPower(u, healSeconds) : 1.0) * (this.cfg.autoHealMult.get(this.kitKey(u)) ?? 1.0);   // the Heal has its own tuning, apart from the smite's autoPower
         const healBase = kHealBase * u.autoHealScale * u.healFloorMult * power;
-        const w = bound ? this.autoCastTime(u, true) : this.autoWindup(u);
+        const w = bound ? this.autoCastTime(u, healSeconds)
+          : own === undefined ? this.autoWindup(u) : Math.max(0.0, this.cfg.castTimeScale) * own * (u.elite || u.boss ? this.cfg.eliteWindupFactor : 1.0);
         if (w > 0.0) { this.startCast(u, CastKind.AutoHeal, w, hurt.id, 0, healBase); return; }
         const hb = this.cardsOn ? this.essMendBase(u, hurt, healBase) : healBase;
         this.applyHeal(u.id, hurt.id, hb);
@@ -3482,15 +3489,15 @@ export class CombatSim {
     return base !== undefined && base > 0.0 ? base : 0.0;
   }
   /** Seconds one auto cast takes now: base x (class base AttackSpeed / current AttackSpeed), so AttackSpeed upgrades act as cast speed. */
-  private autoCastTime(u: Unit, healing = false): number {
+  private autoCastTime(u: Unit, healSeconds?: number): number {
     const baseAs = Math.max(1e-6, u.stats.getBase(StatId.AttackSpeed));
-    const speed = healing ? u.stats.get(StatId.AttackSpeed) * (this.cfg.autoHealSpeedMult.get(this.kitKey(u)) ?? 1.0) : this.speedOf(u);
-    return this.cfg.castTimeScale * this.autoCastBase(u) * baseAs / speed;
+    const speed = healSeconds !== undefined ? u.stats.get(StatId.AttackSpeed) * (this.cfg.autoHealSpeedMult.get(this.kitKey(u)) ?? 1.0) : this.speedOf(u);
+    return this.cfg.castTimeScale * (healSeconds ?? this.autoCastBase(u)) * baseAs / speed;
   }
   /** Damage and heal multiplier of a cast-bound auto: base cast time x class base AttackSpeed, so a longer base cast hits harder and the
    *  class's DPS (and healing per second) stays what ClassData says. Not scaled by AttackSpeed or by the testing time scale. */
-  private autoCastPower(u: Unit): number {
-    return this.autoCastBase(u) * Math.max(1e-6, u.stats.getBase(StatId.AttackSpeed));
+  private autoCastPower(u: Unit, seconds = this.autoCastBase(u)): number {
+    return seconds * Math.max(1e-6, u.stats.getBase(StatId.AttackSpeed));
   }
   /** An auto hit: a projectile when the unit is a projectile caster and flight time is on, else damage right now. */
   // ------------------------------------------------------------------ roster passives (data/PassiveData.csv: a trigger, then effect rows)

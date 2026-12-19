@@ -10,7 +10,7 @@ import { StatId } from './statResolver';
 /** `seconds`: a cast time, stored as typed (LabConfig.castTimes) and not as a multiplier, so an instant ability can be given one. */
 export interface LabNumber { key: string; value: number; max?: number; whole?: boolean; seconds?: boolean }
 export interface LabNumberRow { id: string; name: string; enemy: boolean; size?: LabNumber;   // size is filled in by the game, which owns the sprites
-   health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; attackCast?: LabNumber; cooldowns: (LabNumber & { ability: string; cast?: LabNumber })[] }
+   health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; attackCast?: LabNumber; healCast?: LabNumber; cooldowns: (LabNumber & { ability: string; cast?: LabNumber })[] }
 
 /** One row per hero and per enemy type of the encounter, as shipped: the configuration's own number changes are left out. */
 export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: number): LabNumberRow[] {
@@ -38,6 +38,7 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
     const attack = sim.attackCastOf(u);
     rows.push({
       attackCast: { key: `attack:${attack.key}`, value: attack.seconds, seconds: true },
+      healCast: u.healer && !u.spiritHeals ? { key: `healcast:${attack.key}`, value: attack.seconds, seconds: true } : undefined,
       id: u.name, name: characterById(u.name)?.Name ?? u.name, enemy: u.enemy, cooldowns,
       health: { key: `health:${u.name}`, value: sim.maxHp(u) },
       damage: { key: `damage:${u.name}`, value: u.stats.get(StatId.Damage) },

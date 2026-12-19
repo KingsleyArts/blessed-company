@@ -234,6 +234,34 @@ describe('Gameplay Laboratory', () => {
     expect(telegraphed).toBe(false);
   });
 
+  it("times a healer's heal cast and damage cast apart", () => {
+    const elowen = labNumberRows(data, defaultLabConfig(), 1).find((r) => r.name === 'Elowen')!;
+    const damage = elowen.attackCast!, heal = elowen.healCast!;
+    const castSeconds = (castTimes: Record<string, number>) => {
+      const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1));
+      rm.startLab(normalizeLab({ ...defaultLabConfig(), castTimes }));
+      if (rm.isPlacing()) rm.confirmPlacement();
+      const seen = { heal: 0, damage: 0 };
+      const sim = rm.getSim()!;
+      const u = sim.getUnits().find((x) => x.healer && !x.enemy)!;
+      for (let i = 0; i < 20000 && !rm.getLabResult() && !(seen.heal && seen.damage); ++i) {
+        rm.tick(0.05);
+        if (u.castKind === CastKind.AutoHeal) seen.heal = u.castTotal;
+        if (u.castKind === CastKind.Auto) seen.damage = u.castTotal;
+      }
+      return seen;
+    };
+    const shipped = castSeconds({});
+    const slowHeal = castSeconds({ [heal.key]: heal.value * 2 });
+    expect(slowHeal.heal).toBeCloseTo(shipped.heal * 2, 6);
+    expect(slowHeal.damage).toBeCloseTo(shipped.damage, 6);
+    const slowDamage = castSeconds({ [damage.key]: damage.value * 2 });
+    expect(slowDamage.damage).toBeCloseTo(shipped.damage * 2, 6);
+    expect(slowDamage.heal).toBeCloseTo(shipped.heal, 6);
+    const noDamageCast = castSeconds({ [damage.key]: 0 });
+    expect(noDamageCast.heal).toBeCloseTo(shipped.heal, 6);
+  });
+
   it('a normal run started afterwards is not a test fight', () => {
     const { rm } = make();
     rm.startLab(combatOnly());

@@ -31,7 +31,7 @@ export interface LabConfig {
    *  "size:<unit>" and "size:all" (how large the sprite is drawn; looks only). A multiplier, so a
    *  change still holds when the hero level or the encounter's floor moves. */
   numbers: Record<string, number>;
-  /** Changed cast times. "attack:<kit>" and "ability:<name>" are seconds (0 = instant); "all" multiplies every cast and windup. */
+  /** Changed cast times. "attack:<kit>" (damage), "healcast:<kit>" and "ability:<name>" are seconds (0 = instant); "all" multiplies every cast and windup. */
   castTimes: Record<string, number>;
   /** The floor the fight is on (enemy scaling and spawn pattern); 0 = the encounter's own. */
   floor: number;
@@ -83,7 +83,7 @@ export function normalizeLab(raw: unknown): LabConfig {
   }
   const castTimes: Record<string, number> = {};
   for (const [k, v] of Object.entries(o.castTimes ?? {})) {
-    if (/^(all$|(attack|ability):.)/.test(k) && typeof v === 'number' && Number.isFinite(v)) castTimes[k] = Math.min(10, Math.max(0, v));
+    if (/^(all$|(attack|healcast|ability):.)/.test(k) && typeof v === 'number' && Number.isFinite(v)) castTimes[k] = Math.min(10, Math.max(0, v));
   }
   const growth: Pick<LabConfig, 'healthPerFloor' | 'damagePerFloor'> = {};
   for (const k of ['healthPerFloor', 'damagePerFloor'] as const) {
