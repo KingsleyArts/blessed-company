@@ -808,12 +808,17 @@ export class RunManager {
   }
 
   private pushEssenceToSim(): void {
+    this.pushStatsToSim();
+    this.applyCardsToSim();
+  }
+
+  /** Every stat bonus a hero carries into a fight (Essence, gear, Sigils, level). Safe to apply again. */
+  private pushStatsToSim(): void {
     if (!this.sim) return;
     applyEssenceToSim(this.sim, this.flow.getSidebar());
     applyGearToSim(this.sim, this.meta, this.flow.getDungeonGear(), this.gearConfig(), this.heroGear);
     if (this.opts.permanentGear) applySigilsToSim(this.sim, this.meta);
     applyLevelsToSim(this.sim, this.meta);
-    this.applyCardsToSim();
   }
 
   // ------------------------------------------------------------------------------------------ roguelite cards
@@ -1756,6 +1761,7 @@ export class RunManager {
 
   /** In the live game every fight room pauses first (director Dec 8: no Auto exception). True when it did. */
   private maybePlace(): boolean {
+    this.pushStatsToSim();   // on the heroes before the fight is shown: max Health must not jump when it starts (director, Dec 19)
     if (!this.placementOn) return false;
     this.beginPlacement();
     return true;

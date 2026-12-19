@@ -172,6 +172,19 @@ describe('Gameplay Laboratory', () => {
     expect(rm.getSim()!.config().floorDamageScaling).toBe(defaultCombatConfig().floorDamageScaling);
   });
 
+  it('shows each hero with their full max Health while being placed, unchanged when the fight starts', () => {
+    const { rm } = make();
+    rm.startLab(cfg({ level: 8 }));
+    const read = () => { const sim = rm.getSim()!; return sim.getUnits().filter((u) => !u.enemy).map((u) => [sim.maxHp(u), u.hp]); };
+    expect(rm.isPlacing()).toBe(true);
+    const placing = read();
+    rm.confirmPlacement();
+    expect(read()).toEqual(placing);
+    for (const [max, hp] of placing) expect(hp).toBeCloseTo(max, 6);
+    rm.startLab(cfg({ level: 1 }));
+    expect(read()[0][0]).toBeLessThan(placing[0][0]);
+  });
+
   it('a normal run started afterwards is not a test fight', () => {
     const { rm } = make();
     rm.startLab(combatOnly());
