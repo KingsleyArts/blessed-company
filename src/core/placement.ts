@@ -25,6 +25,9 @@ export const kPlacement = {
   flankerFrontlinePull: val('FlankerFrontlinePull', 0.25),
   spawnWeights: [val('SpawnFrontWeight', 50), val('SpawnPincerWeight', 30), val('SpawnScatterWeight', 20)] as const,   // Front, Pincer, Scattered
   pincerFromFloor: val('PincerFromFloor', 1),
+  /** The one Training room with enemies on both flanks, so the warning is seen there (director Dec 19); stage 0 = none. */
+  trainingPincerStage: val('TrainingPincerStage', 2),
+  trainingPincerRoom: val('TrainingPincerRoom', 2),
   terrainRoomChance: val('TerrainRoomChance', 0.6),
   coverHexes: val('CoverHexes', 2),
   highGroundHexes: val('HighGroundHexes', 1),
@@ -79,7 +82,7 @@ export function withFlankers(enemies: readonly string[], floor: number, fightSee
   });
 }
 
-/** The room's spawn pattern. Training and boss rooms (`plain`) keep the old spread, Scattered, so they play as they always have. */
+/** The room's spawn pattern. Training and boss rooms (`plain`) keep the old spread, Scattered (RunFlow makes one Training room a Pincer). */
 export function rollSpawnPattern(floor: number, fightSeed: bigint, plain: boolean): SpawnPattern {
   if (plain) return SpawnPattern.Scattered;
   const rng = layoutRng(fightSeed, 0x2b7e151628aed2a6n);

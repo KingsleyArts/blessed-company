@@ -5,6 +5,7 @@ import { data, Place } from './combatTestKit';
 import { CombatSim, FightState, defaultCombatConfig, kHexSpacing } from './combatSim';
 import { characterById, kCharacters, kStarterIds, passiveById } from './characters';
 import { cloneMeta, makeMeta, metaEquals, parseMeta, serializeMeta, type MetaSave } from './metaSave';
+import { SpawnPattern } from './placement';
 import { kProgression, kTraining2Rooms, kTutorialRooms, renownForPermit } from './progression';
 import {
   activeParty, addRenown, checkSlotUnlock, completeTraining2, completeTutorial, drawOffer, drawRefusal, eligibleRecruits, hireDirect, inTraining, partySlots,
@@ -449,12 +450,15 @@ describe('the Training expedition', () => {
   it('finishing both Trainings (Auto walk) completes each once: starters, then permits and recruitment, nothing else paid', () => {
     const store = new MemoryMetaStore();
     const rm = new RunManager(data, store, makeRunManagerOptions({ companyRoster: true, priestFromStart: true }));
+    const pincers = new Set<string>();
     const walk = (): void => {
       rm.setAuto(true);
       let guard = 0;
       while (rm.getFlow().active() && guard++ < 30 * 600) {
         rm.tick(1 / 30);
-        if (rm.tutorialView()?.phase === 'failed') rm.tutorialRetry();
+        const view = rm.tutorialView();
+        if (view && rm.getSim()?.getSpawnPattern() === SpawnPattern.Pincer) pincers.add(`${view.stage}:${view.room}`);
+        if (view?.phase === 'failed') rm.tutorialRetry();
       }
     };
     rm.startNewRun(11);
@@ -489,6 +493,7 @@ describe('the Training expedition', () => {
     expect(rm.inTraining()).toBe(false);
     expect(store.load()).toContain('tutorial=1');
     expect(store.load()).toContain('training2=1');
+    expect([...pincers]).toEqual(['2:2']);   // one pincer room, in Training 2
     expect(rm.getRecruitView().canDraw).toBe(true);
     rm.startNewRun(12);
     expect(rm.isTutorialRun()).toBe(false);   // the next expedition is a normal one

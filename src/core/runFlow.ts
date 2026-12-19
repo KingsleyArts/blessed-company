@@ -17,8 +17,8 @@ import { endRun, makeRunState, nextFloor, startRun, type RunState } from './runS
 import { kDefaultGearUpgrade, upgradeChance } from './gearUpgrade';
 import { kSocket } from './sigils';
 import { GearSlot, gearKey, gearOwner } from './temple';
-import type { TutorialRoom } from './progression';
-import { SpawnPattern, rollSpawnPattern, withFlankers } from './placement';
+import { trainingRooms, type TutorialRoom } from './progression';
+import { SpawnPattern, kPlacement, rollSpawnPattern, withFlankers } from './placement';
 
 export enum RunOutcome { InProgress, Wiped, Abandoned, Victory }
 export function runOutcomeName(o: RunOutcome): string {
@@ -1096,6 +1096,8 @@ export class RunFlow {
     const plain = this.tutorialRooms !== undefined || node.type === RoomType.Boss;
     s.enemies = withFlankers(s.enemies, s.floor, s.seed, plain);
     s.spawn = rollSpawnPattern(s.floor, s.seed, plain);
+    const stage = kPlacement.trainingPincerStage;   // 0 = no pincer room
+    if ((stage === 1 || stage === 2) && this.tutorialRooms === trainingRooms(stage) && node.depth === kPlacement.trainingPincerRoom) s.spawn = SpawnPattern.Pincer;
     if (node.hasReinforcements && node.reinforcements.size > 0) {
       s.hasWave = true;
       RunFlow.appendPack(s.waveEnemies, node.reinforcements);
