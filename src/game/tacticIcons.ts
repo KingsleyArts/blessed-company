@@ -35,5 +35,8 @@ export function tacticIcon(g: Phaser.GameObjects.Graphics, icon: string, x: numb
     g.fillRect(x - r * 0.1, y + r * 0.3, r * 0.2, r * 0.36);
   } else if (icon === 'shield') {
     g.fillPoints([{ x: x - r * 0.5, y: y - r * 0.55 }, { x: x + r * 0.5, y: y - r * 0.55 }, { x: x + r * 0.5, y: y + r * 0.05 }, { x, y: y + r * 0.66 }, { x: x - r * 0.5, y: y + r * 0.05 }] as Phaser.Math.Vector2[], true);
+  } else if (icon === 'alert') {   // an exclamation mark
+    g.fillTriangle(x - r * 0.22, y - r * 0.68, x + r * 0.22, y - r * 0.68, x, y + r * 0.2);
+    g.fillCircle(x, y + r * 0.5, r * 0.17);
   } else g.fillCircle(x, y, r * 0.3);
 }

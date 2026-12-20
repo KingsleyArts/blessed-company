@@ -69,7 +69,7 @@ describe('hero behaviors', () => {
     expect(pick('NearestHealer', 0, [], foes[0])).toBeUndefined();
   });
 
-  it('Guard an ally takes the nearest attacker of the most hurt ally below the line', () => {
+  it('Rescue takes the nearest attacker of the most hurt ally below the line', () => {
     const allies = [unit(7, 40), unit(8, 20)];
     const foes = [unit(1, 50, { x: 5, target: 7 }), unit(2, 50, { x: 90, target: 8 }), unit(3, 50, { x: 40, target: 8 })];
     expect(pick('AllyAttacker', 50, allies, ...foes)).toBe(3);

@@ -92,7 +92,7 @@ describe('reassessment', () => {
     f.expectSwitch((t) => t === low.id, low.id, 0.2);
   });
 
-  it('Guard an ally turns on whoever is attacking a hurt ally', () => {
+  it('Rescue turns on whoever is attacking a hurt ally', () => {
     const f = midFight('BasicCaster', 'guard_ally', 'heroTactics');
     const attacker = f.others(true).find((e) => e.target !== f.self.id && f.sim.getUnit(e.target)?.target !== undefined)!;
     const hurt = attacker.target;
@@ -123,5 +123,15 @@ describe('reassessment', () => {
     const from = f.sim.getTime();
     f.expectSwitch((t) => t === low.id, low.id, 0.2);
     expect(f.sim.getTime() - from).toBeGreaterThanOrEqual(2);
+  });
+
+  it('Bodyguard goes for whoever attacks an ally, however healthy', () => {
+    const f = midFight('BasicCaster', 'bodyguard', 'heroTactics');
+    const guarding = (): boolean => {
+      const ward = f.sim.getUnit(f.sim.getUnit(f.self.target)?.target ?? -1);
+      return !!ward && !ward.enemy && ward.id !== f.self.id;
+    };
+    for (let i = 0; i < Math.round(10 / f.sim.config().dt) && !guarding(); ++i) f.sim.step();
+    expect(guarding()).toBe(true);
   });
 });

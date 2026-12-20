@@ -5,4 +5,5 @@ opportunist,Opportunist,Goes for a hero with no ally within 2 hexes first.,lone,
 focus_ranged,Focus ranged,Goes for archers first.,crosshair,target,hero,,,Always,0,NearestArcher,false,,,,,,DRAFT Dec 20
 focus_healers,Focus healers,Goes for healers first.,cross,target,hero,,,Always,0,NearestHealer,false,,,,,,DRAFT Dec 20
 finish_wounded,Finish the wounded,Goes for the enemy with the lowest share of health; if equal the one with the least health.,blade,target,hero,,,Always,0,LowestHealth,true,FoeBelow,35,2,0.1,5,Switches when an enemy drops below 35%. DRAFT Dec 20
-guard_ally,Guard an ally,Goes for whoever is attacking an ally below half health.,shield,target,hero,,,Always,50,AllyAttacker,true,AllyBelow,50,2,0.1,5,TriggerValue is the health percentage. Breaks off when an ally drops below half. DRAFT Dec 20
+guard_ally,Rescue,Goes for whoever is attacking an ally below half health.,alert,target,hero,,,Always,50,AllyAttacker,true,AllyBelow,50,2,0.1,5,TriggerValue is the health percentage. Breaks off when an ally drops below half. Named Rescue Dec 20 (director); the id stays. DRAFT Dec 20
+bodyguard,Bodyguard,Goes for whoever is attacking an ally.,shield,target,hero,,,Always,101,AllyAttacker,true,AllyBelow,101,2,0.1,5,101 = any health (director Dec 20). DRAFT Dec 20
