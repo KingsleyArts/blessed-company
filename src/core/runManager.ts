@@ -286,6 +286,9 @@ const recruitNote = (id: string): string => { const c = characterById(id); retur
 
 export interface LabFizzles { name: string; enemy: boolean; fizzled: number; lost: number }
 
+/** The laboratory's room: its shape, its decoration and its terrain hexes come from this, not from the test's seed. */
+const kLabRoomSeed = 1;
+
 /** How a Gameplay Laboratory fight ended. */
 export interface LabResult { won: boolean; timedOut: boolean; seconds: number; heroes: { name: string; hp: number; maxHp: number }[]; enemiesLeft: number; metrics?: LabReport }
 
@@ -433,7 +436,7 @@ export class RunManager {
     this.labResult = undefined;
     this.placementOn = lab.features.positioning;
     this.wagersOn = lab.features.wagers;
-    this.flowStart(lab.seed, false);
+    this.flowStart(kLabRoomSeed, false);   // the room stays as it is from seed to seed (director, Dec 19)
     this.flow.setShopMode(false);
     this.formations = formations;
     const enc = kLabEncounters.find((e) => e.id === lab.encounter)!;
@@ -1122,7 +1125,7 @@ export class RunManager {
     // Terrain hexes (placement pass, Dec 13): rolled from the fight seed and the room alone (a resume gets the same ones); none in
     // Training or boss rooms. Units are snapped around Embers so no one starts the fight burning.
     const spec = this.flow.pendingFightSpec();
-    const terrain = rollTerrain(spec.seed, this.zone, this.grid, this.entryDoor, cfg.arenaW, cfg.arenaH,
+    const terrain = rollTerrain(this.lab ? BigInt(kLabRoomSeed) : spec.seed, this.zone, this.grid, this.entryDoor, cfg.arenaW, cfg.arenaH,
       !this.flow.isTutorial() && spec.room !== RoomType.Boss && this.flow.fightPending());
     sim.setTerrain(terrain);
     this.wagerTaken = false;
