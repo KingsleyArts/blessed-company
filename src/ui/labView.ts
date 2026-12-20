@@ -314,13 +314,11 @@ export class LabView {
     const set = el('fieldset');
     set.appendChild(el('legend', '', 'Enemy behaviors'));
     set.appendChild(el('div', 'hint', c.features.enemyTactics ? 'Pick one for each enemy here, or click an enemy during preparation.' : 'Switched off. Picking one switches them on.'));
-    const enc = kLabEncounters.find((e) => e.id === c.encounter)!;
     const enemyTactics = [...kTactics.values()].filter((t) => t.side !== 'hero');
-    const seen = new Map<string, number>();
-    for (const name of [...enc.enemies, ...enc.waveEnemies]) {
-      const n = (seen.get(name) ?? 0) + 1;
-      seen.set(name, n);
-      const key = `${name}#${n}`;
+    const random = el('button', '', 'Randomize enemy behaviors');
+    random.addEventListener('click', () => this.change(this.randomized()));
+    set.appendChild(random);
+    for (const [key, name, n] of this.enemyKeys()) {
       const row = el('label', 'sw', `${name} ${n}`);
       row.appendChild(select([['', 'Default (nearest hero)'], ...enemyTactics.map((t): [string, string] => [t.id, t.name])], c.tactics[key]?.[0] ?? '', (id) => {
         this.change(this.equip(key, id));
@@ -336,6 +334,35 @@ export class LabView {
     if (id) tactics[key] = [id];
     else delete tactics[key];
     return { tactics, features: { ...this.config.features, enemyTactics: this.config.features.enemyTactics || id !== '' } };
+  }
+
+  /** Each enemy of the encounter, waves included: its behavior key, name and number among its name. */
+  private enemyKeys(): [string, string, number][] {
+    const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
+    const seen = new Map<string, number>();
+    return [...enc.enemies, ...enc.waveEnemies].map((name) => {
+      const n = (seen.get(name) ?? 0) + 1;
+      seen.set(name, n);
+      return [`${name}#${n}`, name, n];
+    });
+  }
+
+  /** A random behavior, or the default, for every enemy of the encounter. */
+  private randomized(): Partial<LabConfig> {
+    const pool = ['', ...[...kTactics.values()].filter((t) => t.side !== 'hero').map((t) => t.id)];
+    const tactics = { ...this.config.tactics };
+    for (const [key] of this.enemyKeys()) {
+      const id = pool[Math.floor(Math.random() * pool.length)];
+      if (id) tactics[key] = [id];
+      else delete tactics[key];
+    }
+    return { tactics, features: { ...this.config.features, enemyTactics: true } };
+  }
+
+  /** From the side panel: randomizes them and restarts the preparation. */
+  randomizeTactics(): void {
+    this.config = { ...this.config, ...this.randomized() };
+    this.run();
   }
 
   /** From the inspection panel: equips an enemy's behavior and restarts the preparation, the heroes staying where they are. */

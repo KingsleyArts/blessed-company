@@ -100,6 +100,7 @@ export class RunScene extends Phaser.Scene {
         on: () => this.rm.getLab() !== undefined,
         sheet: (id) => { const sim = this.rm.getSim(), lab = this.rm.getLab(); return sim && lab ? unitSheet(sim, this.combatData, id, lab.level) : undefined; },
         pick: (key, tactic) => this.lab?.setTactic(key, tactic),
+        randomize: () => this.lab?.randomizeTactics(),
       },
       volume: { get: () => this.music.getVolume(), set: (v) => { this.music.setVolume(v); this.settings.volume = v; saveSettings(this.settings); } },
       quit: () => { this.writeSlotInfo(); this.rm.leaveRun(); if (this.params.lab) this.lab?.open(); else this.showTitle(); },   // the run save stays in its slot; Continue picks it up

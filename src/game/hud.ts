@@ -47,6 +47,8 @@ export interface HudOptions {
     sheet: (id: number) => UnitSheet | undefined;
     /** Equips a behavior ('' = default) on an enemy; the preparation restarts with it. */
     pick: (key: string, tactic: string) => void;
+    /** Gives every enemy a random behavior and restarts the preparation. */
+    randomize: () => void;
   };
 }
 /** How dark the pause menu makes the screen (0 to 1); the Tuning menu's "Pause screen darkening" row sets it. */
@@ -1230,7 +1232,7 @@ export class Hud {
     const canPick = this.rm.isPlacing();
     const choices: [string, string][] = [['', 'Default'], ...[...kTactics.values()].filter((t) => t.side !== 'hero').map((t): [string, string] => [t.id, t.name])];
     const bh = 30 * S, gap = 6 * S, rows = Math.ceil(choices.length / 2), bw = (w - gap) / 2;
-    const foot = P.bottom() - 12 * S - rows * (bh + gap);
+    const foot = P.bottom() - 12 * S - (rows + 1) * (bh + gap);
     const current = sheet.behaviors[0]?.id ?? '';
     choices.forEach(([id, label], i) => {
       const R = new Rect(x + (i % 2) * (bw + gap), foot + Math.floor(i / 2) * (bh + gap), bw, bh);
@@ -1239,6 +1241,10 @@ export class Hud {
       this.texts.centered(`en.b${i}`, label, R, kBaseFontPx * 1.15 * S, on ? kHud.gold : canPick ? kTextLight : kTextDim);
       if (canPick && !on) this.hit(R, 3, () => this.opts.inspect!.pick(sheet.key, id));
     });
+    const all = new Rect(x, foot + rows * (bh + gap), w, bh);
+    plate(this.g, all, S, kHud.well, { edge: canPick && all.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.gold, radius: 4 * S, sheen: 0.04 });
+    this.texts.centered('en.all', 'Randomize all enemies', all, kBaseFontPx * 1.15 * S, canPick ? kTextLight : kTextDim);
+    if (canPick) this.hit(all, 3, () => this.opts.inspect!.randomize());
     this.texts.fit('en.pick', canPick ? 'Set this enemy\'s behavior:' : 'Behaviors can be changed during preparation.', new Rect(x, foot - 22 * S, w, 18 * S), kBaseFontPx * 1.0 * S, kTextDim);
 
     const limit = foot - 28 * S;
