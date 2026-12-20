@@ -33,6 +33,25 @@ describe('enemy behaviors in the lab', () => {
     }
   }, 120_000);
 
+  it('previews each adventurer\'s first target too', () => {
+    for (const t of [...kTactics.values()].filter((x) => x.side === 'hero')) {
+      for (let seed = 1; seed <= kSeeds / 4; ++seed) {
+        const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+        const base = defaultLabConfig();
+        const classes = ['BasicFighter', 'BasicHealer', 'BasicCaster'];
+        rm.startLab({ ...base, seed, features: { ...base.features, heroTactics: true }, tactics: Object.fromEntries(classes.map((k) => [k, [t.id]])) });
+        const sim = rm.getSim()!;
+        expect(sim.getUnits().filter((u) => !u.enemy).map((u) => sim.equippedTactics(u.id).map((x) => x.id))).toEqual([[t.id], [t.id], [t.id]]);
+        const preview = new Map(sim.heroIntents().map((i) => [i.hero, i.target]));
+        const first = new Map<number, number>();
+        sim.getBus().subscribe('TargetChanged', (e) => { if (preview.has(e.unit) && !first.has(e.unit)) first.set(e.unit, e.to); });
+        rm.confirmPlacement();
+        rm.tick(sim.config().dt * 1.01);
+        expect([...first].sort((a, b) => a[0] - b[0]), `${t.id}, seed ${seed}`).toEqual([...preview].sort((a, b) => a[0] - b[0]));
+      }
+    }
+  }, 120_000);
+
   it('gives each behavior its own picture of the same room', () => {
     const picture = (id: string | undefined, apart: boolean): string => {
       const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));

@@ -1019,8 +1019,8 @@ export class UnitView {
       const p = this.worldPos(u);
       const s = this.room.project(p.x, p.y, 100);
       if (s.depth <= 0) continue;
-      // Behavior icons (the laboratory): an enemy with none keeps the default AI and shows nothing.
-      if (u.enemy) sim.equippedTactics(u.id).forEach((t, i, all) => {
+      // Behavior icons (the laboratory): a unit with none keeps the default AI and shows nothing.
+      sim.equippedTactics(u.id).forEach((t, i, all) => {
         const r = 19 * scale;
         tacticIcon(g, t.icon, s.x + (i - (all.length - 1) / 2) * 2.3 * r, s.y - kTacticLiftPx * scale, r);
       });

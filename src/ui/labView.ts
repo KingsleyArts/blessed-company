@@ -60,7 +60,7 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Tactical preparation', [['positioning', 'Positioning'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
-  ['Behaviors', [['heroTactics', 'Hero behaviors (none to pick yet)'], ['enemyTactics', 'Enemy behaviors']]],
+  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors']]],
   ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
   ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
@@ -149,12 +149,15 @@ export class LabView {
     const row = el('div', 'lab-row');
     row.append(
       button('Retry same seed', () => this.run()),
-      button('Random behaviors', () => this.randomizeTactics()),
       button('Back to laboratory', () => { this.actions.stop(); this.open(); }),
     );
     // New seed and the side the adventurers come in from (director, Dec 19): one box is ticked at a time.
     const seeds = el('div', 'lab-row lab-entry');
-    seeds.appendChild(button('New seed', () => { this.config = nextLabTest(this.config, Math.random); this.run(); }));
+    seeds.appendChild(button('New seed', () => {
+      this.config = nextLabTest(this.config, Math.random);
+      if (this.config.randomBehaviors) this.config = { ...this.config, ...this.randomized() };   // after the encounter, so it is the new enemies
+      this.run();
+    }));
     for (const side of kLabEntries) {
       const label = el('label', '', side[0].toUpperCase() + side.slice(1));
       const box = el('input');
@@ -171,14 +174,20 @@ export class LabView {
     bar.append(row, seeds);
     const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
     const info = el('div', 'lab-result');
-    const pick = el('label', '', 'Random encounter');
-    pick.title = 'New seed also picks a different encounter';
-    const check = el('input');
-    check.type = 'checkbox';
-    check.checked = this.config.randomEncounter;
-    check.addEventListener('change', () => { this.config.randomEncounter = check.checked; save(this.config); });
-    pick.prepend(check);
-    info.append(el('div', '', `${enc.name}, floor ${labFloor(this.config)}. Seed ${this.config.seed}`), pick);
+    const onNewSeed = (key: 'randomEncounter' | 'randomBehaviors', label: string, hint: string): HTMLElement => {
+      const row = el('label', '', label);
+      row.style.display = 'block';
+      row.title = hint;
+      const check = el('input');
+      check.type = 'checkbox';
+      check.checked = this.config[key];
+      check.addEventListener('change', () => { this.config[key] = check.checked; save(this.config); });
+      row.prepend(check);
+      return row;
+    };
+    info.append(el('div', '', `${enc.name}, floor ${labFloor(this.config)}. Seed ${this.config.seed}`),
+      onNewSeed('randomEncounter', 'Random encounter', 'New seed also picks a different encounter'),
+      onNewSeed('randomBehaviors', 'Random behaviors', 'New seed also gives every enemy a random behavior'));
     if (result) {
       const line = (t: string): void => { info.appendChild(el('div', '', t)); };
       line(`${result.won ? 'Won' : result.timedOut ? 'Timed out' : 'Lost'} in ${result.seconds.toFixed(1)} s`);
@@ -334,6 +343,28 @@ export class LabView {
     return box;
   }
 
+  /** A behavior for each adventurer. It is kept by class, so it stays when the character changes. */
+  private heroBehaviors(): HTMLElement {
+    const c = this.config;
+    const set = el('fieldset');
+    set.appendChild(el('legend', '', 'Adventurer behaviors'));
+    set.appendChild(el('div', 'hint', c.features.heroTactics ? 'Pick one for each adventurer here, or click one during preparation.' : 'Switched off. Picking one switches them on.'));
+    const heroTactics = [...kTactics.values()].filter((t) => t.side !== 'enemy');
+    const seen = new Set<string>();
+    for (const h of c.heroes) {
+      const cls = characterById(h.id)!.Class;
+      if (seen.has(cls)) continue;
+      seen.add(cls);
+      const row = el('label', 'sw', kBasicClasses.find((k) => k.Class === cls)!.DisplayName);
+      row.appendChild(select([['', 'Default'], ...heroTactics.map((t): [string, string] => [t.id, t.name])], c.tactics[cls]?.[0] ?? '', (id) => {
+        this.change(this.equip(cls, id));
+      }));
+      set.appendChild(row);
+    }
+    for (const t of heroTactics) set.appendChild(el('div', 'hint', `${t.name}: ${t.text}`));
+    return set;
+  }
+
   /** A behavior for each enemy of the chosen encounter, its late wave included. */
   private enemyBehaviors(): HTMLElement {
     const c = this.config;
@@ -359,7 +390,8 @@ export class LabView {
     const tactics = { ...this.config.tactics };
     if (id) tactics[key] = [id];
     else delete tactics[key];
-    return { tactics, features: { ...this.config.features, enemyTactics: this.config.features.enemyTactics || id !== '' } };
+    const side = kBasicClasses.some((k) => k.Class === key) ? 'heroTactics' : 'enemyTactics';
+    return { tactics, features: { ...this.config.features, [side]: this.config.features[side] || id !== '' } };
   }
 
   /** Each enemy of the encounter, waves included: its behavior key, name and number among its name. */
@@ -391,7 +423,7 @@ export class LabView {
     this.run();
   }
 
-  /** From the inspection panel: equips an enemy's behavior and restarts the preparation, the heroes staying where they are. */
+  /** From the inspection panel: equips a unit's behavior and restarts the preparation, the heroes staying where they are. */
   setTactic(key: string, id: string): void {
     this.config = { ...this.config, ...this.equip(key, id) };
     this.run();
@@ -443,7 +475,7 @@ export class LabView {
         set.appendChild(row);
       }
       left.appendChild(set);
-      if (title === 'Behaviors') left.appendChild(this.enemyBehaviors());
+      if (title === 'Behaviors') left.append(this.heroBehaviors(), this.enemyBehaviors());
     }
     const money = el('fieldset');
     money.append(el('legend', '', 'Currencies'), el('div', 'hint', 'Tick one to show it in the top bar of a test fight. Nothing that spends them is switched on.'));

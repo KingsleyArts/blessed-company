@@ -44,6 +44,8 @@ export interface LabConfig {
   entry: LabEntry;
   /** New seed also picks a different encounter. */
   randomEncounter: boolean;
+  /** New seed also gives every enemy a random behavior. */
+  randomBehaviors: boolean;
   /** Changed numbers, as multipliers of the shipped value (a hero's <unit> is its class): "health:<unit>", "damage:<unit>", "cooldown:<ability>",
    *  "heal:<hero>" (the health share below which a healer heals instead of attacking),
    *  "range:<unit>" (attack reach in hexes),
@@ -76,7 +78,7 @@ export const kLabPresets: readonly { id: LabPresetId; name: string; features: La
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, gauge: 0, entry: 'west', randomEncounter: false, numbers: {}, castTimes: {}, floor: 0,
+  encounter: 'mixed', seed: 42, level: 5, gauge: 0, entry: 'west', randomEncounter: false, randomBehaviors: false, numbers: {}, castTimes: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
   currencies: labCurrencies(undefined),
@@ -135,6 +137,7 @@ export function normalizeLab(raw: unknown): LabConfig {
     entry: kLabEntries.includes(o.entry as LabEntry) ? o.entry! : d.entry,
     heroes,
     randomEncounter: o.randomEncounter === true,
+    randomBehaviors: o.randomBehaviors === true,
     currencies: labCurrencies(o.currencies),
     features: { positioning, intents: positioning && f.intents === true, wagers: positioning && f.wagers === true, buffs: f.buffs === true,
       heroTactics: f.heroTactics === true, enemyTactics: f.enemyTactics === true },

@@ -1231,22 +1231,13 @@ export class Hud {
 
     // The behavior buttons sit at the foot, so they never scroll out of reach.
     const canPick = this.rm.isPlacing();
-    const choices: [string, string][] = [['', 'Default'], ...[...kTactics.values()].filter((t) => t.side !== 'hero').map((t): [string, string] => [t.id, t.name])];
-    const bh = 30 * S, gap = 6 * S, rows = Math.ceil(choices.length / 2), bw = (w - gap) / 2;
-    const foot = P.bottom() - 12 * S - (rows + 1) * (bh + gap);
-    const current = sheet.behaviors[0]?.id ?? '';
-    choices.forEach(([id, label], i) => {
-      const R = new Rect(x + (i % 2) * (bw + gap), foot + Math.floor(i / 2) * (bh + gap), bw, bh);
-      const on = id === current;
-      plate(this.g, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : canPick && R.contains(this.mouse.x, this.mouse.y) ? kHud.gold : kHud.steel, radius: 4 * S, sheen: on ? 0.1 : 0 });
-      this.texts.centered(`en.b${i}`, label, R, kBaseFontPx * 1.15 * S, on ? kHud.gold : canPick ? kTextLight : kTextDim);
-      if (canPick && !on) this.hit(R, 3, () => this.opts.inspect!.pick(sheet.key, id));
-    });
-    const all = new Rect(x, foot + rows * (bh + gap), w, bh);
+    const bh = 30 * S, gap = 6 * S;
+    const bottom = P.bottom() - 12 * S - (bh + gap);   // the "all enemies" button sits under the choices
+    const foot = this.behaviorButtons('en', sheet, x, bottom, w, S);
+    const all = new Rect(x, bottom, w, bh);
     plate(this.g, all, S, kHud.well, { edge: canPick && all.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.gold, radius: 4 * S, sheen: 0.04 });
     this.texts.centered('en.all', 'Randomize all enemies', all, kBaseFontPx * 1.15 * S, canPick ? kTextLight : kTextDim);
     if (canPick) this.hit(all, 3, () => this.opts.inspect!.randomize());
-    this.texts.fit('en.pick', canPick ? 'Set this enemy\'s behavior:' : 'Behaviors can be changed during preparation.', new Rect(x, foot - 22 * S, w, 18 * S), kBaseFontPx * 1.0 * S, kTextDim);
 
     const limit = foot - 28 * S;
     const px = kBaseFontPx * 1.0 * S, hpx = kBaseFontPx * 1.2 * S, hh = hpx * 1.5;
@@ -1266,6 +1257,27 @@ export class Hud {
       if (e.icon) tacticIcon(this.gTop, e.icon, x + 22 * S, y + 22 * S, 15 * S);
       y += total + 6 * S;
     }
+  }
+
+  /** One button per behavior a unit's side can have, two to a row and ending at `bottom`, under a line saying whether they can be
+   *  changed now; returns the top of the buttons. */
+  private behaviorButtons(key: 'en' | 'hp', sheet: UnitSheet, x: number, bottom: number, w: number, S: number): number {
+    const other = sheet.enemy ? 'hero' : 'enemy';
+    const choices: [string, string][] = [['', 'Default'], ...[...kTactics.values()].filter((t) => t.side !== other).map((t): [string, string] => [t.id, t.name])];
+    const bh = 30 * S, gap = 6 * S, bw = (w - gap) / 2;
+    const top = bottom - Math.ceil(choices.length / 2) * (bh + gap);
+    const canPick = this.rm.isPlacing();
+    const current = sheet.behaviors[0]?.id ?? '';
+    choices.forEach(([id, label], i) => {
+      const R = new Rect(x + (i % 2) * (bw + gap), top + Math.floor(i / 2) * (bh + gap), bw, bh);
+      const on = id === current;
+      plate(this.g, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : canPick && R.contains(this.mouse.x, this.mouse.y) ? kHud.gold : kHud.steel, radius: 4 * S, sheen: on ? 0.1 : 0 });
+      this.texts.centered(`${key}.b${i}`, label, R, kBaseFontPx * 1.15 * S, on ? kHud.gold : canPick ? kTextLight : kTextDim);
+      if (canPick && !on) this.hit(R, 3, () => this.opts.inspect!.pick(sheet.key, id));
+    });
+    const who = sheet.enemy ? 'enemy' : 'adventurer';
+    this.texts.fit(`${key}.pick`, canPick ? `Set this ${who}'s behavior:` : 'Behaviors can be changed during preparation.', new Rect(x, top - 22 * S, w, 18 * S), kBaseFontPx * 1.0 * S, kTextDim);
+    return top;
   }
 
   /** Card mode's replacement for the Essence menu: the selected hero's attack, ability and passive, each explained as it works with the cards taken. */
@@ -1306,17 +1318,23 @@ export class Hud {
     const party = this.rm.cardsOf('*');
     const key = `${cls}|${mine.map((id) => `${id}${this.rm.cardRank(id)}`).join(',')}`;
     if (this.skillCache.key !== key) this.skillCache = { key, list: this.rm.heroSkillsFor(cls) };
-    const entries: { name: string; tag: string; text: string; cards: string[]; extra: string[] }[] = this.skillCache.list.map((s) => ({
+    const entries: { name: string; tag: string; text: string; cards: string[]; extra: string[]; icon?: string }[] = this.skillCache.list.map((s) => ({
       name: s.name, tag: s.kind === 'attack' ? 'Attack' : s.kind === 'ability' ? 'Ability' : 'Passive', text: s.text, cards: s.cards ?? [], extra: s.extra ?? [],
     }));
     if (party.length > 0) entries.push({ name: 'Party cards', tag: 'Party', text: 'Taken by the whole party this run.', cards: party.map((id) => `${cardDef(id)?.name ?? id}${cardRanked(id) ? ' ' + cardRankLabel(this.rm.cardRank(id)) : ''}`), extra: party.map((id) => cardText(id, this.rm.cardRank(id))) });
-    this.skillFirst = Math.max(0, Math.min(this.skillFirst, Math.max(0, entries.length - 1)));
 
     let top = E.portrait.bottom() + 8 * S;
     const unit = this.opts.inspect?.on() ? this.sim()?.getUnits().find((u) => !u.enemy && !u.summon && u.name === cls) : undefined;
     const sheet = unit && this.opts.inspect!.sheet(unit.id);
-    if (sheet) top = this.drawStats(sheet, E.portrait.x, top, E.gearSlot.right() - E.portrait.x, S);
-    const vp = new Rect(E.portrait.x, top, E.gearSlot.right() - E.portrait.x, L.essence.bottom() - 12 * S - top);
+    let end = L.essence.bottom() - 12 * S;
+    if (sheet) {   // the laboratory: numbers on top, the behavior first in the list and its buttons at the foot
+      top = this.drawStats(sheet, E.portrait.x, top, E.gearSlot.right() - E.portrait.x, S);
+      end = this.behaviorButtons('hp', sheet, E.portrait.x, end, E.gearSlot.right() - E.portrait.x, S) - 28 * S;
+      const t = sheet.behaviors[0];
+      entries.unshift({ name: 'Behavior', tag: t?.name ?? 'Default', text: t ? `${t.text} It keeps that target until it dies.` : 'Picks targets as its class normally does, and keeps a target until it dies.', cards: [], extra: [], icon: t?.icon });
+    }
+    this.skillFirst = Math.max(0, Math.min(this.skillFirst, Math.max(0, entries.length - 1)));
+    const vp = new Rect(E.portrait.x, top, E.gearSlot.right() - E.portrait.x, end - top);
     const px = kBaseFontPx * 1.0 * S, hpx = kBaseFontPx * 1.3 * S;
     const ix = vp.x + 8 * S, iw = vp.w - 16 * S;
     let y = vp.y;
@@ -1325,8 +1343,9 @@ export class Hud {
       const e = entries[i];
       const head = `${e.name}  ·  ${e.tag}`;
       const hh = hpx * 1.5;
-      this.texts.fit(`hp.h${i}`, head, new Rect(ix, y + 4 * S, iw, hh), hpx, e.cards.length > 0 ? kHud.goldLit : kTextLight);
-      const bh = this.wrap(`hp.t${i}`, e.text, ix, y + 4 * S + hh, iw, px, kTextDim);
+      const lx = ix + (e.icon ? 34 * S : 0), lw = iw - (e.icon ? 34 * S : 0);
+      this.texts.fit(`hp.h${i}`, head, new Rect(lx, y + 4 * S, lw, hh), hpx, e.cards.length > 0 || e.icon ? kHud.goldLit : kTextLight);
+      const bh = this.wrap(`hp.t${i}`, e.text, lx, y + 4 * S + hh, lw, px, kTextDim);
       let eh = 0;
       if (e.cards.length > 0) eh = this.wrap(`hp.x${i}`, e.cards.map((n, j) => `▸ ${n}: ${e.extra[j]}`).join('\n'), ix, y + 4 * S + hh + bh + 3 * S, iw, px, lin(1, 0.86, 0.5));
       else this.hideText(`hp.x${i}`);
@@ -1336,6 +1355,7 @@ export class Hud {
         break;
       }
       plate(this.g, new Rect(vp.x, y, vp.w, total), S, kHud.well, { edge: e.cards.length > 0 ? kHud.gold : 0x5d4530, radius: 3 * S, sheen: 0.025 });
+      if (e.icon) tacticIcon(this.gTop, e.icon, vp.x + 22 * S, y + 22 * S, 15 * S);
       y += total + 6 * S;
       ++drawn;
     }

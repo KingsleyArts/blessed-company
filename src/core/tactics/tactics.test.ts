@@ -17,7 +17,7 @@ const rules: TacticRules = {
 const row = (id: string, over: Record<string, string> = {}): Record<string, string> =>
   ({ Id: id, Channels: 'target', Side: 'both', Trigger: 'Always', Selector: 'LowestHp', ...over });
 const book = (...rows: Record<string, string>[]) => loadTactics(rows);
-const unit = (id: number, hp: number, over: Partial<TacticUnit> = {}): TacticUnit => ({ id, enemy: false, hp, x: 0, y: 0, healer: false, archer: false, ...over });
+const unit = (id: number, hp: number, over: Partial<TacticUnit> = {}): TacticUnit => ({ id, enemy: false, hp, x: 0, y: 0, healer: false, archer: false, target: -1, ...over });
 const ctx = (...foes: TacticUnit[]) => ({ self: unit(9, 100), foes, allies: [], maxHp: () => 100,
   distance: (u: TacticUnit) => Math.abs(u.x), ranged: (u: TacticUnit) => u.archer, alone: (u: TacticUnit) => u.healer });
 
@@ -54,6 +54,27 @@ describe('enemy behaviors', () => {
   it('Opportunist takes a hero standing alone', () => {
     expect(pick('NearestAlone', unit(1, 50, { x: 5 }), unit(2, 50, { x: 20, healer: true }))).toBe(2);
     expect(pick('NearestAlone', unit(1, 50))).toBeUndefined();
+  });
+});
+
+describe('hero behaviors', () => {
+  const pick = (selector: string, value: number, allies: TacticUnit[], ...foes: TacticUnit[]) => kRules.selectors[selector]({ ...ctx(...foes), allies }, value)?.id;
+
+  it('takes the nearest archer or healer, and none when there is none', () => {
+    const foes = [unit(1, 50, { x: 5 }), unit(2, 50, { x: 90, archer: true }), unit(3, 50, { x: 40, archer: true }), unit(4, 50, { healer: true, x: 70 })];
+    expect(pick('NearestArcher', 0, [], ...foes)).toBe(3);
+    expect(pick('NearestHealer', 0, [], ...foes)).toBe(4);
+    expect(pick('NearestArcher', 0, [], foes[0])).toBeUndefined();
+    expect(pick('NearestHealer', 0, [], foes[0])).toBeUndefined();
+  });
+
+  it('Guard an ally takes the nearest attacker of the most hurt ally below the line', () => {
+    const allies = [unit(7, 40), unit(8, 20)];
+    const foes = [unit(1, 50, { x: 5, target: 7 }), unit(2, 50, { x: 90, target: 8 }), unit(3, 50, { x: 40, target: 8 })];
+    expect(pick('AllyAttacker', 50, allies, ...foes)).toBe(3);
+    expect(pick('AllyAttacker', 50, [unit(5, 10), ...allies], ...foes)).toBe(3);   // nobody attacks the worst hurt
+    expect(pick('AllyAttacker', 10, allies, ...foes)).toBeUndefined();
+    expect(pick('AllyAttacker', 50, [unit(7, 90), unit(8, 100)], ...foes)).toBeUndefined();
   });
 });
 

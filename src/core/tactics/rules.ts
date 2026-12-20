@@ -1,7 +1,9 @@
 // The conditions and selectors behaviors are built from. A new behavior made of existing ones is only a data row.
 
 /** What a rule may look at of a unit. */
-export interface TacticUnit { id: number; enemy: boolean; hp: number; x: number; y: number; healer: boolean; archer: boolean }
+export interface TacticUnit { id: number; enemy: boolean; hp: number; x: number; y: number; healer: boolean; archer: boolean;
+  /** The unit it is going for now. */
+  target: number }
 
 export interface TacticContext<U extends TacticUnit = TacticUnit> {
   self: U;
@@ -40,6 +42,14 @@ export const kRules: TacticRules = {
   selectors: {
     NearestRanged: (ctx) => lowest(ctx.foes.filter((f) => ctx.ranged(f)), (f) => ctx.distance(f)),
     NearestAlone: (ctx, hexes) => lowest(ctx.foes.filter((f) => ctx.alone(f, hexes)), (f) => ctx.distance(f)),
+    NearestArcher: (ctx) => lowest(ctx.foes.filter((f) => f.archer), (f) => ctx.distance(f)),
+    NearestHealer: (ctx) => lowest(ctx.foes.filter((f) => f.healer), (f) => ctx.distance(f)),
+    // The most hurt ally below `percent` health that something is attacking; the nearest of those attacking it.
+    AllyAttacker: (ctx, percent) => {
+      const share = (u: TacticUnit): number => u.hp / Math.max(1, ctx.maxHp(u as typeof ctx.self));
+      const hurt = lowest(ctx.allies.filter((a) => share(a) < percent / 100 && ctx.foes.some((f) => f.target === a.id)), share);
+      return hurt && lowest(ctx.foes.filter((f) => f.target === hurt.id), (f) => ctx.distance(f));
+    },
     // At full health every share is equal, so the frailest is the one to go for.
     LowestHealth: (ctx) => lowest(ctx.foes, (f) => Math.round((1000 * f.hp) / Math.max(1, ctx.maxHp(f))), (f) => f.hp),
   },

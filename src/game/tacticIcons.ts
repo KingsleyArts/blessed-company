@@ -22,5 +22,18 @@ export function tacticIcon(g: Phaser.GameObjects.Graphics, icon: string, x: numb
     g.fillTriangle(x, y - r * 0.08, x - r * 0.34, y + r * 0.55, x + r * 0.34, y + r * 0.55);
     g.lineBetween(x - r * 0.68, y - r * 0.3, x - r * 0.68, y + r * 0.3);
     g.lineBetween(x + r * 0.68, y - r * 0.3, x + r * 0.68, y + r * 0.3);
+  } else if (icon === 'crosshair') {
+    g.strokeCircle(x, y, r * 0.44);
+    g.lineBetween(x - r * 0.72, y, x - r * 0.2, y).lineBetween(x + r * 0.2, y, x + r * 0.72, y);
+    g.lineBetween(x, y - r * 0.72, x, y - r * 0.2).lineBetween(x, y + r * 0.2, x, y + r * 0.72);
+  } else if (icon === 'cross') {
+    g.fillRect(x - r * 0.18, y - r * 0.62, r * 0.36, r * 1.24);
+    g.fillRect(x - r * 0.62, y - r * 0.18, r * 1.24, r * 0.36);
+  } else if (icon === 'blade') {   // point up, with a guard and a grip
+    g.fillTriangle(x, y - r * 0.72, x - r * 0.18, y + r * 0.18, x + r * 0.18, y + r * 0.18);
+    g.fillRect(x - r * 0.45, y + r * 0.18, r * 0.9, r * 0.14);
+    g.fillRect(x - r * 0.1, y + r * 0.3, r * 0.2, r * 0.36);
+  } else if (icon === 'shield') {
+    g.fillPoints([{ x: x - r * 0.5, y: y - r * 0.55 }, { x: x + r * 0.5, y: y - r * 0.55 }, { x: x + r * 0.5, y: y + r * 0.05 }, { x, y: y + r * 0.66 }, { x: x - r * 0.5, y: y + r * 0.05 }] as Phaser.Math.Vector2[], true);
   } else g.fillCircle(x, y, r * 0.3);
 }
