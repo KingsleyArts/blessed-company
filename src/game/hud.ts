@@ -26,7 +26,7 @@ import { kThemeId, roomHaze, type RoomView } from './roomView';
 import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
 import { cardDef, cardKindLabel, cardRankLabel, cardRanked, cardRarityLabel, cardText, kMaxRank, type CardRarity } from '../core/cards';
 import { heroLabel, type HeroSkill } from '../core/heroSheet';
-import { basicClassLabel } from '../core/characters';
+import { basicClassLabel, characterById } from '../core/characters';
 import { GearSlot } from '../core/temple';
 import { readability } from './combatText';
 import { heroArtId, heroFaceKey, kShippedUnitSizes, spriteSizes } from './heroMotion';
@@ -40,6 +40,14 @@ export interface HudOptions {
   volume?: { get: () => number; set: (v: number) => void };
   /** The pause menu's Quit: the scene saves and goes back to the title screen. */
   quit?: () => void;
+  /** The laboratory: units can be clicked, and the side panel gets an Enemies tab. */
+  inspect?: {
+    /** True during a test fight. */
+    on: () => boolean;
+    sheet: (id: number) => UnitSheet | undefined;
+    /** Equips a behavior ('' = default) on an enemy; the preparation restarts with it. */
+    pick: (key: string, tactic: string) => void;
+  };
 }
 /** How dark the pause menu makes the screen (0 to 1); the Tuning menu's "Pause screen darkening" row sets it. */
 export const pauseDim = { alpha: 0.6 };
@@ -373,6 +381,7 @@ export class Hud {
     if (!picking) this.drawGearChoice(L, S);
     this.drawTerrain(S);
     if (!picking && this.rm.getPendingGear().length === 0) { this.drawShop(L, S); this.drawRecovery(L, S); this.drawPlacement(L, S); }
+    this.drawSelection(S);
     this.hideUnusedFaces();
   }
 
@@ -890,6 +899,9 @@ export class Hud {
    *  edge (RunScene's HeroTabView) or a tap on a portrait, and stays open while the room is played; the tab, its X or Escape closes it.
    *  Tabs along its bottom switch between the heroes. */
   private heroInfoOpen = false;
+  /** The side panel's tab, and the enemy shown on the Enemies one. */
+  private infoTab: 'adventurers' | 'enemies' = 'adventurers';
+  private infoEnemy = -1;
   private closeHeroInfo(): void { this.heroInfoOpen = false; }
   /** True while the hero panel is on screen. */
   heroInfoShown(): boolean { return this.heroInfoOpen && this.snap.runActive; }
@@ -911,8 +923,17 @@ export class Hud {
     const tabH = 60 * S, tabGap = 4 * S;
     const P = new Rect(L.essence.x, L.essence.y, L.essence.w, L.essence.h - tabH - tabGap);
     const LP: Layout = { ...L, essence: P };
-    if (this.rm.cardsEnabled()) this.drawHeroPanel(LP, S); else this.drawEssence(LP, S);
-    this.drawHeroTabs(new Rect(P.x, P.bottom() + tabGap, P.w, tabH), S);
+    const bottom = new Rect(P.x, P.bottom() + tabGap, P.w, tabH);
+    const inspecting = !!this.opts.inspect?.on();
+    if (!inspecting) this.infoTab = 'adventurers';
+    if (this.infoTab === 'enemies') {
+      this.drawEnemyPanel(P, S);
+      this.drawEnemyTabs(bottom, S);
+    } else {
+      if (this.rm.cardsEnabled()) this.drawHeroPanel(LP, S); else this.drawEssence(LP, S);
+      this.drawHeroTabs(bottom, S);
+    }
+    if (inspecting) this.drawSideSwitch(P, S);
     const R = new Rect(P.right() - 26 * S, P.y + 6 * S, 20 * S, 20 * S);
     const hover = R.contains(this.mouse.x, this.mouse.y);
     plate(this.gTop, R, S, kHud.well, { edge: hover ? kHud.goldLit : kHud.gold, radius: 5 * S, sheen: 0 });
@@ -991,7 +1012,8 @@ export class Hud {
       this.texts.centered('es.init', '', E.portrait, 1, kTextLight);
     } else this.texts.centered('es.init', cls.slice(0, 1).toUpperCase(), E.portrait, kBaseFontPx * 1.9 * S, lin(col[0], col[1], col[2]), 1, true);
     this.texts.fit('es.name', displayName(side.characterName), E.nameText, kBaseFontPx * 1.9 * S, kTextLight);
-    this.texts.fit('es.class', displayName(cls), E.classText, kBaseFontPx * 1.3 * S, lin(1, 0.55, 0.3));
+    const basic = characterById(cls)?.Class;   // a roster hero's unit is named by its id: show its class, not its name again
+    this.texts.fit('es.class', basic ? heroLabel(basic) : displayName(cls), E.classText, kBaseFontPx * 1.3 * S, lin(1, 0.55, 0.3));
     plate(this.g, E.gearSlot, S, kHud.well, { edge: kHud.steel, radius: 4 * S, sheen: 0 });
     const gearText = (n: string, lv: number, drops: number): string => (drops > 0 ? `${n} ${lv} (+${drops})` : `${n} ${lv}`);
     const gh = 0.5 * E.gearSlot.h, gi = Math.min(gh * 0.3, 10 * S), gx = E.gearSlot.x + 5 * S + gi;
@@ -1079,11 +1101,171 @@ export class Hud {
   }
   private hideText(key: string): void { this.texts.at(key, '', -9999, -9999, 1, 0); }
 
+  // ------------------------------------------------------------------------------------------ inspecting units (the laboratory)
+  /** Opens the side panel on a unit clicked in the room. */
+  inspectUnit(id: number): void {
+    const u = this.sim()?.getUnit(id);
+    if (!u || !this.opts.inspect?.on()) return;
+    if (u.enemy) {
+      this.infoTab = 'enemies';
+      this.infoEnemy = id;
+    } else {
+      const party = this.side?.party ?? [];
+      const i = party.findIndex((m) => m.className === u.name);
+      if (i < 0) return;
+      this.infoTab = 'adventurers';
+      this.ui.select(i, party.length);
+    }
+    this.heroInfoOpen = true;
+    this.sideDirty = true;
+  }
+
+  private enemyUnits(): { id: number; alive: boolean }[] {
+    return (this.sim()?.getUnits() ?? []).filter((u) => u.enemy && !u.removed && !u.summon);
+  }
+
+  /** The unit the side panel is showing, marked in the room; undefined when the panel is closed. */
+  private shownUnit(): number | undefined {
+    if (!this.opts.inspect?.on() || !this.heroInfoShown()) return undefined;
+    if (this.infoTab === 'enemies') return this.infoEnemy;
+    const name = this.side?.party[this.ui.selected]?.className;
+    return this.sim()?.getUnits().find((u) => !u.enemy && !u.summon && u.name === name)?.id;
+  }
+
+  /** A gold ring at the shown unit's feet and a marker over its head. */
+  private drawSelection(S: number): void {
+    const id = this.shownUnit(), sim = this.sim();
+    const u = id === undefined ? undefined : sim?.getUnit(id);
+    if (!sim || !u || !u.alive || u.removed) return;
+    const p = this.units.worldPos(u);
+    const pulse = 0.75 + 0.25 * Math.sin(performance.now() / 160);
+    const ring = (r: number): Phaser.Geom.Point[] => Array.from({ length: 33 }, (_, k) => {
+      const q = this.room.project(p.x + r * Math.cos((2 * Math.PI * k) / 32), p.y + r * Math.sin((2 * Math.PI * k) / 32), 1);
+      return new Phaser.Geom.Point(q.x, q.y);
+    });
+    this.gGridHi.fillStyle(0xffd84a, 0.22).fillPoints(ring(kHexSize * 0.95), true);
+    this.gGridHi.lineStyle(Math.max(3, 5 * S), 0xffd84a, pulse).strokePoints(ring(kHexSize * 0.95), false);
+    this.gGridHi.lineStyle(Math.max(1, 2 * S), 0xffffff, pulse).strokePoints(ring(kHexSize * 0.75), false);
+    const box = this.units.boundsOf(sim, u.id);
+    if (!box) return;
+    const x = box.x + box.width / 2, y = box.y + box.height * 0.04 - 4 * S + 3 * S * Math.sin(performance.now() / 220), w = 13 * S;
+    this.gTop.fillStyle(0xffd84a, 1).fillTriangle(x - w, y - w * 1.2, x + w, y - w * 1.2, x, y);
+    this.gTop.lineStyle(Math.max(1.5, 2 * S), 0x2a1a05, 1).strokeTriangle(x - w, y - w * 1.2, x + w, y - w * 1.2, x, y);
+  }
+
+  /** Adventurers or Enemies, over the panel's title bar. */
+  private drawSideSwitch(P: Rect, S: number): void {
+    const w = (P.w - 52 * S) / 2;
+    ([['adventurers', 'Adventurers'], ['enemies', 'Enemies']] as const).forEach(([tab, label], i) => {
+      const R = new Rect(P.x + 10 * S + i * (w + 4 * S), P.y + 6 * S, w, 24 * S);
+      const on = this.infoTab === tab;
+      plate(this.gTop, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : R.contains(this.mouse.x, this.mouse.y) ? kHud.gold : kHud.steel, radius: 5 * S, sheen: on ? 0.1 : 0 });
+      this.texts.centered(`side.${tab}`, label, R, kBaseFontPx * 1.2 * S, on ? kHud.gold : kTextDim);
+      this.hit(R, 4, () => { this.infoTab = tab; this.sideDirty = true; });
+    });
+  }
+
+  /** An enemy's still picture in `r`; false until its sprite is in the room. */
+  private enemyFace(slot: string, id: number, r: Rect, dead: boolean): boolean {
+    const sim = this.sim();
+    const f = sim ? this.units.frameOf(sim, id) : undefined;
+    if (!f) return false;
+    let im = this.faces.get(slot);
+    if (!im) {
+      im = this.scene.add.image(0, 0, f.key, f.frame).setDepth(510);
+      this.faces.set(slot, im);
+    }
+    const k = Math.min(r.w / f.width, r.h / f.height);
+    im.setTexture(f.key, f.frame).setOrigin(0.5, 0.5).setPosition(r.x + r.w / 2, r.y + r.h / 2).setDisplaySize(f.width * k, f.height * k).setVisible(true);
+    if (dead) im.setTint(0x55505c); else im.clearTint();
+    this.facesUsed.add(slot);
+    return true;
+  }
+
+  /** One square portrait per enemy along the bottom of the panel, gold-edged on the one shown, greyed when dead. */
+  private drawEnemyTabs(T: Rect, S: number): void {
+    const enemies = this.enemyUnits();
+    if (enemies.length === 0) return;
+    const gap = 4 * S, s = Math.min(T.h, (T.w - gap * (enemies.length - 1)) / enemies.length);
+    enemies.forEach((e, i) => {
+      const R = new Rect(T.x + i * (s + gap), T.y, s, s);
+      const on = e.id === this.infoEnemy;
+      plate(this.g, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : R.contains(this.mouse.x, this.mouse.y) ? kHud.gold : kHud.steel, radius: 5 * S, sheen: on ? 0.08 : 0.02 });
+      if (on) this.g.lineStyle(Math.max(2, 3 * S), 0xffd84a, 1).strokeRect(R.x + 1, R.y + 1, R.w - 2, R.h - 2);
+      this.enemyFace(`en.t${i}`, e.id, new Rect(R.x + 3 * S, R.y + 3 * S, R.w - 6 * S, R.h - 6 * S), !e.alive);
+      this.hit(R, 3, () => { this.infoEnemy = e.id; this.sideDirty = true; });
+    });
+  }
+
+  /** A unit's numbers in two columns from `y` down; returns the y under them. */
+  private drawStats(sheet: UnitSheet, x: number, y: number, w: number, S: number): number {
+    const n = (v: number): string => String(Math.round(v * 100) / 100);
+    const lines = [`Health ${sheet.hp} / ${sheet.maxHp}`, `Attack damage ${n(sheet.damage)}`, `Attack speed ${n(sheet.attackSpeed)}`,
+      `Range ${sheet.rangeHexes} ${sheet.rangeHexes === 1 ? 'hex' : 'hexes'}`, `Movement speed ${n(sheet.moveSpeed)}`, sheet.level];
+    const lh = 20 * S, h = 3 * lh + 8 * S;
+    plate(this.g, new Rect(x, y, w, h), S, kHud.well, { edge: 0x5d4530, radius: 3 * S, sheen: 0.025 });
+    lines.forEach((t, i) => this.texts.fit(`st.${i}`, t, new Rect(x + 8 * S + (i % 2) * (w / 2), y + 4 * S + Math.floor(i / 2) * lh, w / 2 - 12 * S, lh), kBaseFontPx * 1.05 * S, kTextLight));
+    return y + h + 6 * S;
+  }
+
+  /** The Enemies tab: who it is, its numbers, abilities and behavior, and (in preparation) the behavior buttons. */
+  private drawEnemyPanel(P: Rect, S: number): void {
+    this.panel(P, '');
+    this.skillPanel = undefined;
+    this.essLayout = undefined;
+    const enemies = this.enemyUnits();
+    if (!enemies.some((e) => e.id === this.infoEnemy)) this.infoEnemy = enemies[0]?.id ?? -1;
+    const sheet = this.opts.inspect!.sheet(this.infoEnemy);
+    if (!sheet) { this.texts.centered('en.none', 'No enemies', P, kBaseFontPx * 1.1 * S, kTextDim); return; }
+    const E = computeEssenceLayout(P, 0, S, 0);
+    plate(this.g, E.portrait, S, kHud.well, { edge: kHud.gold, radius: 5 * S, sheen: 0 });
+    this.enemyFace('en.face', sheet.id, new Rect(E.portrait.x + 3 * S, E.portrait.y + 3 * S, E.portrait.w - 6 * S, E.portrait.h - 6 * S), sheet.hp <= 0);
+    const tw = E.gearSlot.right() - E.nameText.x;
+    this.texts.fit('en.name', sheet.name, new Rect(E.nameText.x, E.nameText.y, tw, E.nameText.h), kBaseFontPx * 1.9 * S, kTextLight);
+    this.texts.fit('en.class', sheet.classification, new Rect(E.classText.x, E.classText.y, tw, E.classText.h), kBaseFontPx * 1.3 * S, lin(1, 0.55, 0.3));
+    const x = E.portrait.x, w = E.gearSlot.right() - E.portrait.x;
+    let y = this.drawStats(sheet, x, E.portrait.bottom() + 8 * S, w, S);
+
+    // The behavior buttons sit at the foot, so they never scroll out of reach.
+    const canPick = this.rm.isPlacing();
+    const choices: [string, string][] = [['', 'Default'], ...[...kTactics.values()].filter((t) => t.side !== 'hero').map((t): [string, string] => [t.id, t.name])];
+    const bh = 30 * S, gap = 6 * S, rows = Math.ceil(choices.length / 2), bw = (w - gap) / 2;
+    const foot = P.bottom() - 12 * S - rows * (bh + gap);
+    const current = sheet.behaviors[0]?.id ?? '';
+    choices.forEach(([id, label], i) => {
+      const R = new Rect(x + (i % 2) * (bw + gap), foot + Math.floor(i / 2) * (bh + gap), bw, bh);
+      const on = id === current;
+      plate(this.g, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : canPick && R.contains(this.mouse.x, this.mouse.y) ? kHud.gold : kHud.steel, radius: 4 * S, sheen: on ? 0.1 : 0 });
+      this.texts.centered(`en.b${i}`, label, R, kBaseFontPx * 1.15 * S, on ? kHud.gold : canPick ? kTextLight : kTextDim);
+      if (canPick && !on) this.hit(R, 3, () => this.opts.inspect!.pick(sheet.key, id));
+    });
+    this.texts.fit('en.pick', canPick ? 'Set this enemy\'s behavior:' : 'Behaviors can be changed during preparation.', new Rect(x, foot - 22 * S, w, 18 * S), kBaseFontPx * 1.0 * S, kTextDim);
+
+    const limit = foot - 28 * S;
+    const px = kBaseFontPx * 1.0 * S, hpx = kBaseFontPx * 1.2 * S, hh = hpx * 1.5;
+    const t = sheet.behaviors[0];
+    const entries = [
+      { head: t ? `Behavior  ·  ${t.name}` : 'Behavior  ·  Default', text: `${t ? t.text : 'Goes for the nearest hero.'} It keeps that target until it dies.`, icon: t?.icon },
+      ...sheet.skills.map((s) => ({ head: `${s.name}  ·  ${s.kind === 'attack' ? 'Attack' : s.kind === 'ability' ? 'Ability' : 'Passive'}`, text: s.text, icon: undefined as string | undefined })),
+    ];
+    for (let i = 0; i < entries.length; ++i) {
+      const e = entries[i];
+      const left = x + 8 * S + (e.icon ? 34 * S : 0), iw = x + w - 8 * S - left;
+      if (y + hh + 8 * S > limit) break;
+      this.texts.fit(`en.h${i}`, e.head, new Rect(left, y + 4 * S, iw, hh), hpx, e.icon ? kHud.goldLit : kTextLight);
+      const th = e.text === '' ? 0 : this.wrap(`en.x${i}`, e.text, left, y + 4 * S + hh, iw, px, kTextDim);
+      const total = 4 * S + hh + th + 6 * S;
+      plate(this.g, new Rect(x, y, w, total), S, kHud.well, { edge: e.icon ? kHud.gold : 0x5d4530, radius: 3 * S, sheen: 0.025 });
+      if (e.icon) tacticIcon(this.gTop, e.icon, x + 22 * S, y + 22 * S, 15 * S);
+      y += total + 6 * S;
+    }
+  }
+
   /** Card mode's replacement for the Essence menu: the selected hero's attack, ability and passive, each explained as it works with the cards taken. */
   private drawHeroPanel(L: Layout, S: number): void {
     const side = this.side;
     const ok = !!side && side.valid;
-    this.panel(L.essence, 'Heroes');
+    this.panel(L.essence, this.opts.inspect?.on() ? '' : 'Adventurers');
     this.skillPanel = L.essence;
     if (!ok) {
       this.texts.centered('es.none', 'No run', L.essence, kBaseFontPx * 0.95 * S, lin(0.5, 0.48, 0.46), 0.6);
@@ -1101,7 +1283,8 @@ export class Hud {
       this.texts.centered('es.init', '', E.portrait, 1, kTextLight);
     } else this.texts.centered('es.init', cls.slice(0, 1).toUpperCase(), E.portrait, kBaseFontPx * 1.9 * S, lin(col[0], col[1], col[2]), 1, true);
     this.texts.fit('es.name', displayName(side.characterName), E.nameText, kBaseFontPx * 1.9 * S, kTextLight);
-    this.texts.fit('es.class', displayName(cls), E.classText, kBaseFontPx * 1.3 * S, lin(1, 0.55, 0.3));
+    const basic = characterById(cls)?.Class;   // a roster hero's unit is named by its id: show its class, not its name again
+    this.texts.fit('es.class', basic ? heroLabel(basic) : displayName(cls), E.classText, kBaseFontPx * 1.3 * S, lin(1, 0.55, 0.3));
     plate(this.g, E.gearSlot, S, kHud.well, { edge: kHud.steel, radius: 4 * S, sheen: 0 });
     const gearText = (n: string, lv: number, drops: number): string => (drops > 0 ? `${n} ${lv} (+${drops})` : `${n} ${lv}`);
     const gh = 0.5 * E.gearSlot.h, gi = Math.min(gh * 0.3, 10 * S), gx = E.gearSlot.x + 5 * S + gi;
@@ -1122,7 +1305,11 @@ export class Hud {
     if (party.length > 0) entries.push({ name: 'Party cards', tag: 'Party', text: 'Taken by the whole party this run.', cards: party.map((id) => `${cardDef(id)?.name ?? id}${cardRanked(id) ? ' ' + cardRankLabel(this.rm.cardRank(id)) : ''}`), extra: party.map((id) => cardText(id, this.rm.cardRank(id))) });
     this.skillFirst = Math.max(0, Math.min(this.skillFirst, Math.max(0, entries.length - 1)));
 
-    const vp = new Rect(E.portrait.x, E.portrait.bottom() + 8 * S, E.gearSlot.right() - E.portrait.x, L.essence.bottom() - 12 * S - (E.portrait.bottom() + 8 * S));
+    let top = E.portrait.bottom() + 8 * S;
+    const unit = this.opts.inspect?.on() ? this.sim()?.getUnits().find((u) => !u.enemy && !u.summon && u.name === cls) : undefined;
+    const sheet = unit && this.opts.inspect!.sheet(unit.id);
+    if (sheet) top = this.drawStats(sheet, E.portrait.x, top, E.gearSlot.right() - E.portrait.x, S);
+    const vp = new Rect(E.portrait.x, top, E.gearSlot.right() - E.portrait.x, L.essence.bottom() - 12 * S - top);
     const px = kBaseFontPx * 1.0 * S, hpx = kBaseFontPx * 1.3 * S;
     const ix = vp.x + 8 * S, iw = vp.w - 16 * S;
     let y = vp.y;
@@ -2000,6 +2187,9 @@ ${text}`);
 }
 
 import { defaultMiracleConfig } from '../core/miracleGauge';
+import { kTactics } from '../core/tactics/data';
+import type { UnitSheet } from '../core/unitSheet';
+import { tacticIcon } from './tacticIcons';
 const defaultMiracle = defaultMiracleConfig();
 /** The shipped room haze (the tuning menu changes roomHaze live). */
 const kHazeDefault = { ...roomHaze };

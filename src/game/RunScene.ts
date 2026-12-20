@@ -36,8 +36,6 @@ import { UnitView, createGoblinAnims } from './unitView';
 import { FramePacer } from './framePacer';
 import { kDebugBuild } from './buildFlags';
 import { unitSheet } from '../core/unitSheet';
-import { LabInspectView } from '../ui/labInspect';
-import { tacticIcon } from './tacticIcons';
 
 /** Paused and untouched for this long: the frame rate drops to the idle pace. */
 const kIdleAfterMs = 1500;
@@ -52,9 +50,6 @@ export class RunScene extends Phaser.Scene {
   private hudTexts!: TextPool;
   private overlay!: Overlay;
   private lab: LabView | undefined;
-  /** The laboratory's inspection panel and the unit it shows. */
-  private inspect: LabInspectView | undefined;
-  private inspected: number | undefined;
   private combatData!: CombatData;
   private tips!: HelpTipView;
   private coach!: CoachView;
@@ -101,6 +96,11 @@ export class RunScene extends Phaser.Scene {
     this.units = new UnitView(this, this.rm, this.room, this.unitTexts, createGoblinAnims(this));
     this.hud = new Hud(this, this.rm, this.room, this.units, this.hudTexts, {
       testing: this.params.testing,
+      inspect: {
+        on: () => this.rm.getLab() !== undefined,
+        sheet: (id) => { const sim = this.rm.getSim(), lab = this.rm.getLab(); return sim && lab ? unitSheet(sim, this.combatData, id, lab.level) : undefined; },
+        pick: (key, tactic) => this.lab?.setTactic(key, tactic),
+      },
       volume: { get: () => this.music.getVolume(), set: (v) => { this.music.setVolume(v); this.settings.volume = v; saveSettings(this.settings); } },
       quit: () => { this.writeSlotInfo(); this.rm.leaveRun(); if (this.params.lab) this.lab?.open(); else this.showTitle(); },   // the run save stays in its slot; Continue picks it up
     });
@@ -122,8 +122,11 @@ export class RunScene extends Phaser.Scene {
     // A run-over card or the Temple covers the room view only (the DOM takes those clicks), so the HUD around it still works, as in
     // Unreal where the card's blocker hit box covers the room area only.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      const sim = this.rm.getSim();   // in the laboratory a click on a unit also opens its panel (a hero is still picked up to be placed)
-      if (this.inspect && sim && !this.hud.overlayOpen && !this.hud.ui.paused && !this.hud.overButton(p.worldX, p.worldY)) this.inspected = this.units.unitAt(sim, p.worldX, p.worldY) ?? this.inspected;
+      const sim = this.rm.getSim();   // in the laboratory a click on a unit also opens the side panel on it (a hero is still picked up)
+      if (this.params.lab && sim && !this.hud.overlayOpen && !this.hud.ui.paused && !this.hud.overButton(p.worldX, p.worldY)) {
+        const id = this.units.unitAt(sim, p.worldX, p.worldY);
+        if (id !== undefined) this.hud.inspectUnit(id);
+      }
       this.hud.pointerDown(p.worldX, p.worldY);
     });
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
@@ -162,35 +165,8 @@ export class RunScene extends Phaser.Scene {
         numbers: (config) => labNumberRows(data, config, this.params.enemyMult).map((r) => ({ ...r, size: { key: `size:${r.id}`, value: unitSpriteSize(r.unit) } })),
       });
     }
-    if (this.lab) {
-      this.inspect = new LabInspectView(document.getElementById('ui-root')!, {
-        face: (canvas, id) => { const sim = this.rm.getSim(); return !!sim && this.units.portrait(sim, id, canvas); },
-        icon: (canvas, icon) => this.drawTacticIcon(canvas, icon),
-        pick: (key, tactic) => this.lab!.setTactic(key, tactic),
-        close: () => { this.inspected = undefined; },
-      });
-    }
     if (this.params.lab && this.lab) this.lab.open();
     else this.showTitle();
-  }
-
-  private drawTacticIcon(canvas: HTMLCanvasElement, icon: string): void {
-    const key = `tactic-icon:${icon}`;
-    if (!this.textures.exists(key)) {
-      const g = this.make.graphics({ x: 0, y: 0 }, false);
-      tacticIcon(g, icon, 28, 28, 27);
-      g.generateTexture(key, 56, 56);
-      g.destroy();
-    }
-    canvas.getContext('2d')?.drawImage(this.textures.get(key).getSourceImage() as CanvasImageSource, 0, 0);
-  }
-
-  /** The inspection panel follows the unit that was clicked; it closes with the test fight. */
-  private syncInspect(): void {
-    if (!this.inspect) return;
-    const sim = this.rm.getSim(), lab = this.rm.getLab();
-    if (!sim || !lab || this.lab?.isOpen()) { this.inspected = undefined; this.inspect.sync(undefined, false); return; }
-    this.inspect.sync(this.inspected === undefined ? undefined : unitSheet(sim, this.combatData, this.inspected, lab.level), this.rm.isPlacing());
   }
 
   /** The laboratory is its own page load, so nothing it does carries into the game or back. */
@@ -446,7 +422,6 @@ export class RunScene extends Phaser.Scene {
     const labPage = this.lab?.isOpen() ?? false;
     this.lab?.showFizzles(this.rm.isPlacing() ? [] : this.rm.labFizzles());   // nothing to count yet, and the box would cover the hexes
     this.lab?.showEntry(this.overlay.kind === 'title', () => this.reloadWith(true));
-    this.syncInspect();
     this.hud.overlayOpen = this.overlay.isOpen() || labPage;
     const menu = this.overlay.kind === 'title' || this.overlay.kind === 'saves';
     // Battery: a full-screen DOM page (title, saves, Temple) hides the canvas, so nothing is drawn and the loop slows to a crawl; a paused,

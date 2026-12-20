@@ -183,19 +183,20 @@ export class UnitView {
     return best;
   }
 
-  /** Draws the unit's sprite as it looks now into a square canvas. */
-  portrait(sim: CombatSim, id: number, canvas: HTMLCanvasElement): boolean {
+  private imageOf(sim: CombatSim, id: number): Phaser.GameObjects.Sprite | Phaser.GameObjects.Image | undefined {
     const u = sim.getUnit(id);
     const v = u && this.visuals.get(this.keyOf(u));
-    const image = v?.hero ?? v?.sprite;
-    const ctx = canvas.getContext('2d');
-    if (!image || !ctx) return false;
-    const f = image.frame;
-    const k = Math.min(canvas.width / f.cutWidth, canvas.height / f.cutHeight);
-    const w = f.cutWidth * k, h = f.cutHeight * k;
-    ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-    return true;
+    return v?.hero ?? v?.sprite;
   }
+
+  /** The picture the unit is drawn with now, for a portrait. */
+  frameOf(sim: CombatSim, id: number): { key: string; frame: string | number; width: number; height: number } | undefined {
+    const image = this.imageOf(sim, id);
+    return image && { key: image.texture.key, frame: image.frame.name, width: image.frame.width, height: image.frame.height };
+  }
+
+  /** The box the unit's sprite takes on screen. */
+  boundsOf(sim: CombatSim, id: number): Phaser.Geom.Rectangle | undefined { return this.imageOf(sim, id)?.getBounds(); }
 
   /** Where the unit stands now (the room view walks the party between rooms; staged enemies stand in the next room). */
   worldPos(u: Unit): { x: number; y: number } {

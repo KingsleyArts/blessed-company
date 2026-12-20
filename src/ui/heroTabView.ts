@@ -34,7 +34,7 @@ export class HeroTabView {
         s.appendChild(p);
       }
       const word = document.createElement('span');
-      word.textContent = 'Heroes';
+      word.textContent = 'Adventurers';
       h.append(s, word);
       h.addEventListener('pointerdown', (ev) => ev.stopPropagation());
       h.addEventListener('click', (ev) => { ev.stopPropagation(); this.toggle(); });
@@ -46,7 +46,7 @@ export class HeroTabView {
     this.box.style.top = `${Math.round(top)}px`;
     if (open !== this.shownOpen && this.handle) {
       this.shownOpen = open;
-      this.handle.title = open ? 'Close the hero panel' : 'Open the hero panel';
+      this.handle.title = open ? 'Close the adventurer panel' : 'Open the adventurer panel';
     }
   }
 }
