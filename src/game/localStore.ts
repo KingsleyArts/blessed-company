@@ -92,12 +92,14 @@ export function saveSettings(s: Settings): void {
   }
 }
 
-const kTipsKey = 'blessed-company.tips';
+export const kTipsKey = 'blessed-company.tips';
+/** The playtest saves dismiss tips on their own. */
+export const kPlaytestTipsKey = 'blessed-company.playtest.tips';
 
 /** First-run tips already dismissed, shared by every save slot: a dismissed tip does not return. */
-export function loadDismissedTips(): string[] {
+export function loadDismissedTips(key: string = kTipsKey): string[] {
   try {
-    const raw = window.localStorage.getItem(kTipsKey);
+    const raw = window.localStorage.getItem(key);
     const list = raw ? (JSON.parse(raw) as unknown) : [];
     return Array.isArray(list) ? list.filter((v): v is string => typeof v === 'string') : [];
   } catch {
@@ -105,9 +107,9 @@ export function loadDismissedTips(): string[] {
   }
 }
 
-export function saveDismissedTips(ids: readonly string[]): void {
+export function saveDismissedTips(ids: readonly string[], key: string = kTipsKey): void {
   try {
-    window.localStorage.setItem(kTipsKey, JSON.stringify(ids));
+    window.localStorage.setItem(key, JSON.stringify(ids));
   } catch {
     /* kept for this session only */
   }

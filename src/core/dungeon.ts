@@ -32,3 +32,12 @@ export function dungeonEnemy(d: Dungeon, type: EnemyType): string {
     case EnemyType.Shaman: return d.support;
   }
 }
+
+/** A list of first-dungeon enemy names (a laboratory encounter) as another dungeon fields it: the same roles, its own enemies. A
+ *  dungeon with no flanker sends its melee enemy in the flanker's place. */
+export function dungeonCast(d: Dungeon, names: readonly string[]): string[] {
+  if (d.id === kHomeDungeon.id) return [...names];
+  const h = kHomeDungeon;
+  const cast = new Map([[h.melee, d.melee], [h.heavy, d.heavy], [h.ranged, d.ranged], [h.support, d.support], [h.boss, d.boss], [h.flanker || 'Cutthroat', d.flanker || d.melee]]);
+  return names.map((n) => cast.get(n) ?? n);
+}

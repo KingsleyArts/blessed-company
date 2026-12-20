@@ -1,7 +1,9 @@
 // Gameplay Laboratory (developer builds only): what one test fight is made of. Encounters live in data/LabData.csv. Pure rules code.
 import { LabData } from '../data/generated';
 import { characterById, kCharacters } from './characters';
-import { kLevelCapBase } from './heroLevel';
+import { kDungeons, kHomeDungeon } from './dungeon';
+import { kLevelCapBase, kLevelCapPromoted } from './heroLevel';
+import { pathsOf } from './promotion';
 import { rollSpawnPattern } from './placement';
 import { Rng } from './rng';
 
@@ -42,6 +44,10 @@ export interface LabConfig {
   encounter: string;
   seed: number;
   level: number;
+  /** The dungeon whose enemies fill the encounter's roles. */
+  dungeon: string;
+  /** The advanced class picked for a hero (by hero id). labPaths says what each hero fights as. */
+  paths: Record<string, string>;
   /** 3 or 4 different characters. */
   heroes: LabHero[];
   features: LabFeatures;
@@ -71,6 +77,14 @@ export interface LabConfig {
   /** Enemy growth per floor above the first, in percent. Left out = the shipped growth. */
   healthPerFloor?: number;
   damagePerFloor?: number;
+}
+
+/** The advanced class each hero fights as: the one picked, and above level 10 (which only an advanced class reaches) its first
+ *  for a hero with none picked. A hero not listed fights as its basic class. */
+export function labPaths(config: LabConfig): Record<string, string> {
+  const out = { ...config.paths };
+  if (config.level > kLevelCapBase) for (const h of config.heroes) { const first = pathsOf(h.id)[0]; if (first && !out[h.id]) out[h.id] = first.id; }
+  return out;
 }
 
 export const kLabMaxFloor = 10;
@@ -103,7 +117,7 @@ export const kLabPresets: readonly { id: LabPresetId; name: string; features: La
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, gauge: 0, entry: 'west', randomEncounter: false, randomBehaviors: false, lineSeconds: 2, numbers: {}, castTimes: {}, floor: 0,
+  encounter: 'mixed', seed: 42, level: 5, dungeon: kHomeDungeon.id, paths: {}, gauge: 0, entry: 'west', randomEncounter: false, randomBehaviors: false, lineSeconds: 2, numbers: {}, castTimes: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
   currencies: labCurrencies(undefined),
@@ -139,6 +153,12 @@ export function normalizeLab(raw: unknown): LabConfig {
   for (const [k, v] of Object.entries(o.castTimes ?? {})) {
     if (/^(all$|(attack|healcast|ability):.)/.test(k) && typeof v === 'number' && Number.isFinite(v)) castTimes[k] = Math.min(10, Math.max(0, v));
   }
+  const level = int(o.level, d.level, 1, kLevelCapPromoted);
+  const paths: Record<string, string> = {};
+  for (const h of heroes) {
+    const picked = pathsOf(h.id).find((a) => a.id === o.paths?.[h.id]);
+    if (picked) paths[h.id] = picked.id;
+  }
   const growth: Pick<LabConfig, 'healthPerFloor' | 'damagePerFloor'> = {};
   for (const k of ['healthPerFloor', 'damagePerFloor'] as const) {
     const v = o[k];
@@ -157,7 +177,9 @@ export function normalizeLab(raw: unknown): LabConfig {
     castTimes,
     encounter: kLabEncounters.some((e) => e.id === o.encounter) ? o.encounter! : d.encounter,
     seed: int(o.seed, d.seed, 1, 2147483646),
-    level: int(o.level, d.level, 1, kLevelCapBase),
+    level,
+    dungeon: kDungeons.some((x) => x.id === o.dungeon) ? o.dungeon! : d.dungeon,
+    paths,
     gauge: int(o.gauge, d.gauge, 0, 100),
     lineSeconds: int(o.lineSeconds, d.lineSeconds, 1, 10),
     entry: kLabEntries.includes(o.entry as LabEntry) ? o.entry! : d.entry,

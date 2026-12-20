@@ -2,6 +2,7 @@
 // test fight (hero level, floor and enemy multiplier applied), so nothing here repeats the stat maths.
 import type { CombatData } from './combatData';
 import { characterById, kBasicClasses } from './characters';
+import { dungeonById, dungeonCast } from './dungeon';
 import { skillOf } from './heroSheet';
 import { kLabEncounters, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
@@ -22,12 +23,14 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
   rm.startLab({ ...base, numbers: {}, castTimes: {}, features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false, slots: false } });
   const sim = rm.getSim()!;
   const enc = kLabEncounters.find((e) => e.id === base.encounter)!;
-  const enemies = [...new Set(kLabEncounters.flatMap((e) => [...e.enemies, ...e.waveEnemies]))];
+  const site = dungeonById(base.dungeon);
+  const cast = (names: readonly string[]): string[] => dungeonCast(site, names);
+  const enemies = [...new Set(kLabEncounters.flatMap((e) => cast([...e.enemies, ...e.waveEnemies])))];
   // An enemy this encounter does not field is read at the floor it does fight on (the first encounter's that has it, unless a floor is set).
   const otherFloors = new Map<string, number>();
   for (const n of enemies) {
-    if (enc.enemies.includes(n)) continue;
-    const own = enc.waveEnemies.includes(n) ? enc : kLabEncounters.find((e) => e.enemies.includes(n) || e.waveEnemies.includes(n))!;
+    if (cast(enc.enemies).includes(n)) continue;
+    const own = cast(enc.waveEnemies).includes(n) ? enc : kLabEncounters.find((e) => cast([...e.enemies, ...e.waveEnemies]).includes(n))!;
     const floor = labFloor({ ...base, encounter: own.id });
     if (own !== enc) otherFloors.set(n, floor);
     sim.addEnemy(n, floor);   // not in this fight, or its wave has not arrived

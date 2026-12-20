@@ -37,8 +37,9 @@ import { parseRunSave, serializeRunSave } from './runSave';
 import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, kCharacterIds, passiveById, pronounOf } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
-import { dungeonById, kHomeDungeon } from './dungeon';
-import { kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
+import type { PlaytestSummary } from './playtestLog';
+import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
+import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
@@ -56,9 +57,9 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
 import { kCardPool, cardDef, cardRarityLabel, cardRetired, ownerInParty, type CardWho } from './cards';
-import { heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, offeredPathsOf, promote } from './promotion';
+import { heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, offeredPathsOf, pathsOf, promote } from './promotion';
 import { templeStatLabel } from './uiText';
-import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress, xpForLevel } from './heroLevel';
+import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress, kLevelCapBase, kLevelCapPromoted, xpForLevel } from './heroLevel';
 
 /** Why the run changed (ETolRunChange). Read the snapshots again after any of them. */
 export enum RunChange {
@@ -433,6 +434,7 @@ export class RunManager {
     m.recruits = lab.heroes.map((h) => h.id).filter((id) => !characterById(id)!.Starter);
     m.activeParty = lab.heroes.map((h) => h.id);
     for (const h of lab.heroes) m.heroXp.set(h.id, xpForLevel(lab.level));
+    for (const [hero, path] of Object.entries(labPaths(lab))) m.heroPath.set(hero, path);
     this.meta = m;
     this.metaLoaded = true;
     this.lab = lab;
@@ -445,8 +447,8 @@ export class RunManager {
     const enc = kLabEncounters.find((e) => e.id === lab.encounter)!;
     const seed = BigInt(lab.seed);
     this.flow.setLabFight({
-      nodeId: this.flow.getRun().currentNode, floor: labFloor(lab), room: RoomType.Combat, enemies: [...enc.enemies],
-      hasWave: enc.waveEnemies.length > 0, waveAtSeconds: enc.waveSeconds, waveEnemies: [...enc.waveEnemies], seed,
+      nodeId: this.flow.getRun().currentNode, floor: labFloor(lab), room: RoomType.Combat, enemies: dungeonCast(this.flow.site, enc.enemies),
+      hasWave: enc.waveEnemies.length > 0, waveAtSeconds: enc.waveSeconds, waveEnemies: dungeonCast(this.flow.site, enc.waveEnemies), seed,
       spawn: rollSpawnPattern(labFloor(lab), seed, false),
     });
     this.sim = undefined;
@@ -484,7 +486,7 @@ export class RunManager {
     return f;
   }
   private nextSite = kHomeDungeon.id;
-  /** The dungeon the next expedition goes to (Training and the laboratory are always the first). */
+  /** The dungeon the next expedition goes to (Training is always the first; the laboratory has its own choice). */
   chooseDungeon(id: string): void { this.nextSite = dungeonById(id).id; }
   /** The best floor reached in the dungeon this expedition is in. */
   private siteBest(): number { return this.flow.site.id === kHomeDungeon.id ? this.meta.bestFloor : this.meta.dungeonBest.get(this.flow.site.id) ?? 0; }
@@ -494,6 +496,52 @@ export class RunManager {
     if (this.flow.site.id === kHomeDungeon.id) this.meta.bestFloor = floor; else this.meta.dungeonBest.set(this.flow.site.id, floor);
     return true;
   }
+  /** The development playtest save (its own storage): only there can heroes be set by hand. */
+  private playtest = false;
+  setPlaytest(on: boolean): void { this.playtest = on; }
+  private playtestSummary: PlaytestSummary | undefined;
+  /** The expedition that just ended and paid out; undefined for Training and test runs. */
+  getPlaytestSummary(): PlaytestSummary | undefined { return this.playtestSummary; }
+  private canEditPlaytest(): boolean {
+    if (!this.playtest || this.flow.active()) return false;
+    this.ensureMetaLoaded();
+    return this.meta.companyRoster;
+  }
+  /** Playtest only: the active party at `level`. From level 10 a hero takes the advanced class in `paths`; above 10 it must have one,
+   *  so a hero with none picked takes its first. Below 10 no hero keeps one. False when refused. */
+  playtestSetLevel(level: number, paths: Readonly<Record<string, string>>): boolean {
+    if (!this.canEditPlaytest()) return false;
+    const to = Math.min(kLevelCapPromoted, Math.max(1, Math.trunc(level)));
+    for (const id of activeParty(this.meta)) {
+      const offered = pathsOf(id);
+      const path = to < kPromotionLevel ? undefined : offered.find((a) => a.id === paths[id]) ?? (to > kLevelCapBase ? offered[0] : undefined);
+      if (path) this.meta.heroPath.set(id, path.id); else this.meta.heroPath.delete(id);
+      this.meta.heroXp.set(id, xpForLevel(to));
+    }
+    this.playtestChanged();
+    return true;
+  }
+  /** Playtest only: both Trainings counted as done. */
+  playtestSkipTraining(): boolean {
+    if (!this.canEditPlaytest()) return false;
+    completeTraining2(this.meta);
+    this.meta.notices = this.meta.notices.filter((n) => n !== 'tutorial' && n !== 'permit');
+    this.playtestChanged();
+    return true;
+  }
+  /** Playtest only: Faith for a promotion (what expeditions pay is a later segment). */
+  playtestGiveFaith(amount: number): boolean {
+    if (!this.canEditPlaytest()) return false;
+    this.meta.gold += Math.max(0, Math.trunc(amount));
+    this.playtestChanged();
+    return true;
+  }
+  private playtestChanged(): void {
+    this.applyMetaToFlow();
+    this.saveMeta();
+    this.notify(RunChange.MetaChanged);
+  }
+
   armNextRun(startFloor: number, priest: boolean): void { this.nextRun = { startFloor: Math.max(1, startFloor), priest }; }
 
   // ------------------------------------------------------------------------------------------ meta
@@ -808,6 +856,7 @@ export class RunManager {
     this.armedDebug = undefined;
     this.debugRun = debug;
     this.shopDebugRun = testSetup && this.armedShop;
+    this.playtestSummary = undefined;
     this.lastXp = { gained: 0, levelUps: [] };   // a test run pays none, so its results must not show the last run's
     this.armedMerge = '';
     this.debugArrival = !!debug;
@@ -830,7 +879,7 @@ export class RunManager {
     this.lastRenown = undefined;
     this.flow.setTutorial(this.tutorial ? trainingRooms(this.tutorialStage) : undefined);
     if (this.tutorial) this.flow.setShopMode(false);
-    this.flow.setSite(dungeonById(this.tutorial || this.lab ? kHomeDungeon.id : this.nextSite));
+    this.flow.setSite(dungeonById(this.tutorial ? kHomeDungeon.id : this.lab ? this.lab.dungeon : this.nextSite));
     this.bestAtStart = this.siteBest();
     this.runParty = activeParty(this.meta);
     this.flow.setStartParty(this.runParty);
@@ -2017,6 +2066,11 @@ export class RunManager {
     const xp = expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart) * vowMultiplier(this.meta);
     const a = awardXp(this.meta, party, ownedHeroes(this.meta), xp);
     this.lastXp = { gained: Math.round(xp), levelUps: a.levelUps.map((l) => `${heroLabel(l.className)} reached level ${l.to}`) };
+    this.playtestSummary = {
+      dungeon: this.flow.site.id, victory: r.outcome === RunOutcome.Victory, floor: r.floorReached, xp: this.lastXp.gained,
+      heroes: party.map((id) => ({ id, level: heroLevel(this.meta, id) })),
+      levelUps: a.levelUps.map((l) => ({ hero: l.className, from: l.from, to: l.to })),
+    };
   }
 
   private finishRun(): void {

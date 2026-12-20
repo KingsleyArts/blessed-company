@@ -1,8 +1,10 @@
 // Gameplay Laboratory screen (developer builds only): the configuration page, the in-fight bar with retry and result, and the
 // title screen's way in. DOM only; the fight itself is the game's own (RunManager.startLab).
 import { kBasicClasses, kCharacters, characterById } from '../core/characters';
-import { kLevelCapBase } from '../core/heroLevel';
-import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, kLabMaxTactics, toggleTactic, moveTactic, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
+import { dungeonById, dungeonCast, kDungeons } from '../core/dungeon';
+import { kLevelCapBase, kLevelCapPromoted } from '../core/heroLevel';
+import { pathsOf } from '../core/promotion';
+import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, kLabMaxTactics, toggleTactic, moveTactic, labPaths, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
@@ -19,6 +21,8 @@ export interface LabActions {
   exit: () => void;
   /** The shipped numbers of this configuration's heroes and enemies. */
   numbers: (c: LabConfig) => LabNumberRow[];
+  /** An enemy's shown name. */
+  enemyName: (id: string) => string;
 }
 
 const kCss = `
@@ -301,7 +305,8 @@ export class LabView {
       el('span', '', 'All cast times (×)'), input({ key: 'all', value: 1, seconds: true }, 'All cast times'));
     for (const r of rows) {
       const tr = el('tr');
-      tr.appendChild(el('td', '', !r.enemy ? r.name : r.otherFloor === undefined ? `${r.name} (enemy)` : `${r.name} (enemy, floor ${r.otherFloor})`));
+      const shown = r.enemy ? this.actions.enemyName(r.name) : r.name;
+      tr.appendChild(el('td', '', !r.enemy ? shown : r.otherFloor === undefined ? `${shown} (enemy)` : `${shown} (enemy, floor ${r.otherFloor})`));
       for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage'], [r.range, 'range'], [r.healBelow, 'heals below'], [r.size, 'sprite size'], [r.attackCast, 'damage cast'], [r.healCast, 'heal cast']] as const) {
         const td = el('td');
         if (n) td.appendChild(input(n, `${r.name} ${what}`));
@@ -396,7 +401,7 @@ export class LabView {
     random.addEventListener('click', () => this.change(this.randomized()));
     set.appendChild(random);
     for (const [key, name, n] of this.enemyKeys()) {
-      const row = el('label', 'sw', `${name} ${n}`);
+      const row = el('label', 'sw', `${this.actions.enemyName(name)} ${n}`);
       row.appendChild(select([['', 'Default (nearest hero)'], ...enemyTactics.map((t): [string, string] => [t.id, t.name])], c.tactics[key]?.[0] ?? '', (id) => {
         this.change(this.equip(key, id));
       }));
@@ -426,7 +431,7 @@ export class LabView {
   private enemyKeys(): [string, string, number][] {
     const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
     const seen = new Map<string, number>();
-    return [...enc.enemies, ...enc.waveEnemies].map((name) => {
+    return dungeonCast(dungeonById(this.config.dungeon), [...enc.enemies, ...enc.waveEnemies]).map((name) => {
       const n = (seen.get(name) ?? 0) + 1;
       seen.set(name, n);
       return [`${name}#${n}`, name, n];
@@ -537,12 +542,16 @@ export class LabView {
       f.appendChild(control);
       right.appendChild(f);
     };
+    const classSelects = new Map<string, HTMLSelectElement>();
     const number = (key: 'seed' | 'level' | 'gauge' | 'lineSeconds', min: number, max: number): HTMLInputElement => {
       const shown = (): number => this.config[key];
       const onSet = (v: number): void => {
         this.config = normalizeLab({ ...this.config, [key]: v });
         save(this.config);
-        if (key === 'level') this.refreshNumbers();   // the shipped values move with the level
+        if (key === 'level') {
+          this.refreshNumbers();   // the shipped values move with the level
+          for (const [id, s] of classSelects) s.value = labPaths(this.config)[id] ?? '';   // above level 10 every hero has one
+        }
       };
       const i = el('input');
       i.type = 'number';
@@ -555,9 +564,11 @@ export class LabView {
       return i;
     };
     field('Encounter', select(kLabEncounters.map((e) => [e.id, e.name]), c.encounter, (v) => this.change({ encounter: v, floor: 0 })));
+    field('Dungeon', select(kDungeons.map((d) => [d.id, d.name]), c.dungeon, (v) => this.change({ dungeon: v })));
     const enc = kLabEncounters.find((e) => e.id === c.encounter)!;
-    const wave = enc.waveEnemies.length ? `, then ${enc.waveEnemies.join(', ')} after ${enc.waveSeconds} s` : '';
-    right.appendChild(el('div', 'field', `${enc.enemies.join(', ')}${wave}`));
+    const named = (ids: readonly string[]): string => dungeonCast(dungeonById(c.dungeon), ids).map((n) => this.actions.enemyName(n)).join(', ');
+    const wave = enc.waveEnemies.length ? `, then ${named(enc.waveEnemies)} after ${enc.waveSeconds} s` : '';
+    right.appendChild(el('div', 'field', `${named(enc.enemies)}${wave}`));
     const floors: [string, string][] = [['0', `Encounter's own (${enc.floor})`]];
     for (let n = 1; n <= kLabMaxFloor; ++n) floors.push([String(n), String(n)]);
     field('Floor', select(floors, String(c.floor), (v) => this.change({ floor: Number(v) })));
@@ -590,7 +601,7 @@ export class LabView {
     }
     right.appendChild(el('div', 'hint', 'Scaling starts on floor 2. Clear a field to put it back.'));
     field('Random seed', number('seed', 1, 2147483646));
-    field(`Hero level (1-${kLevelCapBase})`, number('level', 1, kLevelCapBase));
+    field(`Hero level (1-${kLevelCapPromoted}; above ${kLevelCapBase} needs an advanced class)`, number('level', 1, kLevelCapPromoted));
     field('Starting buff gauge (0-100)', number('gauge', 0, 100));
     field('Combat line and icon time (s)', number('lineSeconds', 1, 10));
 
@@ -600,6 +611,10 @@ export class LabView {
       const taken = new Set(c.heroes.map((h) => h.id));
       field(`Hero ${i + 1}`, select(options.filter(([id]) => id === hero.id || !taken.has(id)), hero.id,
         (v) => this.change({ heroes: c.heroes.map((h, k) => (k === i ? { ...h, id: v } : h)) })));
+      const path = select([['', 'Basic class'], ...pathsOf(hero.id).map((a): [string, string] => [a.id, a.name])], labPaths(c)[hero.id] ?? '',
+        (v) => { const paths = { ...this.config.paths }; if (v) paths[hero.id] = v; else delete paths[hero.id]; this.change({ paths }); });
+      classSelects.set(hero.id, path);
+      field(`Hero ${i + 1} class`, path);
     });
     const size = c.heroes.length > kLabMinHeroes
       ? button('Remove fourth hero', () => this.change({ heroes: c.heroes.slice(0, kLabMinHeroes) }))

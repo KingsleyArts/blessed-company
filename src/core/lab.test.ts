@@ -32,7 +32,7 @@ describe('Gameplay Laboratory', () => {
     const c = normalizeLab({ encounter: 'nope', seed: -4, level: 99, heroes: [{ id: 'ftr_01' }, { id: 'ftr_01' }, { id: 'x' }],
       features: { positioning: false, intents: true, wagers: true, buffs: false } });
     expect(c.encounter).toBe(defaultLabConfig().encounter);
-    expect([c.seed, c.level]).toEqual([1, 10]);
+    expect([c.seed, c.level]).toEqual([1, 20]);
     expect(new Set(c.heroes.map((h) => h.id)).size).toBe(3);
     expect(c.features).toEqual({ positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false, slots: false });
   });

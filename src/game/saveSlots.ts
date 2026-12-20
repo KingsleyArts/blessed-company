@@ -8,9 +8,8 @@ import { kStorePrefix } from './buildFlags';
 export const kSlotCount = 9;
 export const kSlotsPerPage = 3;
 
-const kLegacyKey = `${kStorePrefix}.meta`;
-const kPrefix = `${kStorePrefix}.slot`;
-const kLastKey = `${kStorePrefix}.lastSlot`;
+/** The development playtest keeps its slots apart from the game's. */
+export const kPlaytestPrefix = `${kStorePrefix}.playtest`;
 
 export interface SlotInfo {
   name: string;
@@ -43,7 +42,7 @@ function set(key: string, value: string | undefined): void {
     /* session only */
   }
 }
-const key = (slot: number, part: 'meta' | 'run' | 'info' | 'report'): string => `${kPrefix}${slot + 1}.${part}`;
+type Part = 'meta' | 'run' | 'info' | 'report' | 'log';
 
 export function defaultSlotName(slot: number): string {
   return slot === 0 ? 'Blessed Company' : `Save ${slot + 1}`;
@@ -70,14 +69,21 @@ function parseInfo(text: string | undefined, slot: number): SlotInfo | undefined
 export class SlotStore implements MetaStore {
   slot: number | undefined;
 
-  load(): string | undefined { return this.slot === undefined ? undefined : get(key(this.slot, 'meta')); }
+  constructor(private readonly prefix: string = kStorePrefix) {}
+  private key(slot: number, part: Part): string { return `${this.prefix}.slot${slot + 1}.${part}`; }
+
+  /** The playtest log of the selected slot. */
+  log(): string | undefined { return this.slot === undefined ? undefined : get(this.key(this.slot, 'log')); }
+  setLog(text: string): void { if (this.slot !== undefined) set(this.key(this.slot, 'log'), text); }
+
+  load(): string | undefined { return this.slot === undefined ? undefined : get(this.key(this.slot, 'meta')); }
   /** Any slot's saved progress, for its card (which heroes are promoted). */
-  metaText(slot: number): string | undefined { return get(key(slot, 'meta')); }
-  save(text: string): void { if (this.slot !== undefined) set(key(this.slot, 'meta'), text); }
-  keepCorrupt(text: string): void { if (this.slot !== undefined) set(`${key(this.slot, 'meta')}.corrupt`, text); }
+  metaText(slot: number): string | undefined { return get(this.key(slot, 'meta')); }
+  save(text: string): void { if (this.slot !== undefined) set(this.key(this.slot, 'meta'), text); }
+  keepCorrupt(text: string): void { if (this.slot !== undefined) set(`${this.key(this.slot, 'meta')}.corrupt`, text); }
 
   /** A slot is in use when it has progress or a card. */
-  used(slot: number): boolean { return get(key(slot, 'meta')) !== undefined || get(key(slot, 'info')) !== undefined; }
+  used(slot: number): boolean { return get(this.key(slot, 'meta')) !== undefined || get(this.key(slot, 'info')) !== undefined; }
   anyUsed(): boolean {
     for (let i = 0; i < kSlotCount; ++i) if (this.used(i)) return true;
     return false;
@@ -89,36 +95,37 @@ export class SlotStore implements MetaStore {
 
   info(slot: number): SlotInfo | undefined {
     if (!this.used(slot)) return undefined;
-    return parseInfo(get(key(slot, 'info')), slot) ?? {
+    return parseInfo(get(this.key(slot, 'info')), slot) ?? {
       name: defaultSlotName(slot), savedAt: 0, playSeconds: 0, location: 'Company Office', place: 'temple', party: [],
     };
   }
-  setInfo(slot: number, info: SlotInfo): void { set(key(slot, 'info'), JSON.stringify(info)); }
+  setInfo(slot: number, info: SlotInfo): void { set(this.key(slot, 'info'), JSON.stringify(info)); }
 
-  runSave(slot: number): string | undefined { return get(key(slot, 'run')); }
-  setRunSave(slot: number, text: string | undefined): void { set(key(slot, 'run'), text); }
+  runSave(slot: number): string | undefined { return get(this.key(slot, 'run')); }
+  setRunSave(slot: number, text: string | undefined): void { set(this.key(slot, 'run'), text); }
 
   /** The last finished run's Expedition Report (serializeReport text); kept until the next run ends. */
-  report(slot: number): string | undefined { return get(key(slot, 'report')); }
-  setReport(slot: number, text: string | undefined): void { set(key(slot, 'report'), text); }
+  report(slot: number): string | undefined { return get(this.key(slot, 'report')); }
+  setReport(slot: number, text: string | undefined): void { set(this.key(slot, 'report'), text); }
 
   /** Erases the slot: progress, run save, report and card. */
   erase(slot: number): void {
-    for (const p of ['meta', 'run', 'info', 'report'] as const) set(key(slot, p), undefined);
+    for (const p of ['meta', 'run', 'info', 'report', 'log'] as const) set(this.key(slot, p), undefined);
   }
 
   lastSlot(): number | undefined {
-    const n = Number(get(kLastKey));
+    const n = Number(get(`${this.prefix}.lastSlot`));
     return Number.isInteger(n) && n >= 0 && n < kSlotCount && this.used(n) ? n : undefined;
   }
-  setLastSlot(slot: number): void { set(kLastKey, String(slot)); }
+  setLastSlot(slot: number): void { set(`${this.prefix}.lastSlot`, String(slot)); }
 
   /** Moves a save from before slots existed into slot 1 (only when slot 1 is empty). */
   migrateLegacy(): void {
-    const old = get(kLegacyKey);
+    const legacy = `${this.prefix}.meta`;
+    const old = get(legacy);
     if (old === undefined || this.used(0)) return;
-    set(key(0, 'meta'), old);
+    set(this.key(0, 'meta'), old);
     this.setInfo(0, { name: defaultSlotName(0), savedAt: Date.now(), playSeconds: 0, location: 'Company Office', place: 'temple', party: [] });
-    if (get(key(0, 'meta')) === old) set(kLegacyKey, undefined);   // only removed once the copy is safely in place
+    if (get(this.key(0, 'meta')) === old) set(legacy, undefined);   // only removed once the copy is safely in place
   }
 }

@@ -4,6 +4,8 @@ import Phaser from 'phaser';
 import { loadCombatData, type CombatData } from '../core/combatData';
 import { MemoryMetaStore, RunChange, RunManager, liveRunManagerOptions } from '../core/runManager';
 import { LabView } from '../ui/labView';
+import { PlaytestView } from '../ui/playtestView';
+import { emptyPlaytestLog, parsePlaytestLog, recordPlaytestRun, type PlaytestLog } from '../core/playtestLog';
 import { labNumberRows } from '../core/labNumbers';
 import { amountValue, formatResultLines, type ResultLine } from '../core/uiText';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../data/generated';
@@ -17,17 +19,19 @@ import { classColor, hex } from './draw';
 import { heroLabel } from '../core/heroSheet';
 import { parseMeta } from '../core/metaSave';
 import { heroPath } from '../core/promotion';
+import { heroLevel } from '../core/heroLevel';
+import { trainingStage } from '../core/roster';
 import { heroArtId, unitSpriteSize } from './heroMotion';
 import type { FloorSizeDebug } from '../ui/debugMenu';
 import { parseReport, serializeReport, type ExpeditionReport } from '../core/expeditionReport';
-import { loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
+import { kPlaytestTipsKey, kTipsKey, loadDismissedTips, loadFloorSize, loadSettings, saveDismissedTips, saveFloorSize, saveSettings, type Settings } from './localStore';
 import { TipTracker, type TipContext } from '../core/helpTips';
 import { HelpTipView } from '../ui/helpTipView';
 import { CoachView } from '../ui/coachView';
 import { MeterView } from '../ui/meterView';
 import { HeroTabView, kEnemyIcon } from '../ui/heroTabView';
 import { CombatMeter } from '../core/combatMeter';
-import { SlotStore, defaultSlotName, kSlotCount, kSlotsPerPage, type SlotInfo } from './saveSlots';
+import { SlotStore, kPlaytestPrefix, defaultSlotName, kSlotCount, kSlotsPerPage, type SlotInfo } from './saveSlots';
 import { Music } from './music';
 import type { Params } from './params';
 import { RoomView } from './roomView';
@@ -50,6 +54,9 @@ export class RunScene extends Phaser.Scene {
   private hudTexts!: TextPool;
   private overlay!: Overlay;
   private lab: LabView | undefined;
+  private playtest: PlaytestView | undefined;
+  private playtestLog: PlaytestLog = emptyPlaytestLog();
+  private playtestEnter: HTMLButtonElement | undefined;
   private combatData!: CombatData;
   private tips!: HelpTipView;
   private coach!: CoachView;
@@ -79,11 +86,12 @@ export class RunScene extends Phaser.Scene {
     this.pacer = this.registry.get('pacer') as FramePacer | undefined;
     const data = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv);
     if (!data) throw new Error('combat data failed to load');
-    this.store = new SlotStore();
+    this.store = new SlotStore(this.params.playtest ? kPlaytestPrefix : undefined);
     if (!this.params.lab) this.store.migrateLegacy();
     if (this.params.reset && !this.params.lab) for (let i = 0; i < kSlotCount; ++i) this.store.erase(i);
     this.combatData = data;
     this.rm = new RunManager(data, this.params.lab ? new MemoryMetaStore() : this.store, liveRunManagerOptions(this.params.enemyMult, this.params.castTimes));
+    this.rm.setPlaytest(this.params.playtest);
     this.rm.setPlacementMode(true);   // fight rooms pause on a hex grid so the party can be placed (director Dec 8)
     this.rm.setWagerMode(true);   // trial, Dec 18: one optional wager per fight; the tuning menu can turn it off
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());
@@ -117,7 +125,7 @@ export class RunScene extends Phaser.Scene {
       this.hud.toggleHeroInfo('enemies');
       if (this.hud.heroInfoShown()) this.meterView.setOpen(false);
     }, 'Enemies', kEnemyIcon, 'enemy');
-    this.tips = new HelpTipView(document.getElementById('ui-root')!, new TipTracker(loadDismissedTips()), saveDismissedTips);
+    this.tips = new HelpTipView(document.getElementById('ui-root')!, new TipTracker(loadDismissedTips(this.tipsKey())), (ids) => saveDismissedTips(ids, this.tipsKey()));
     this.applyCamera();
     this.registry.events.on('changedata-dpr', () => this.applyCamera());
     this.scale.on('resize', () => this.applyCamera());
@@ -146,6 +154,7 @@ export class RunScene extends Phaser.Scene {
     this.overlay.onRerender = () => this.showTemple();
     this.rm.onChange((c) => {
       if (c === RunChange.RunStarted || c === RunChange.FloorChanged) this.room.rebuildForRun();
+      if (c === RunChange.RunEnded && this.params.playtest) this.logPlaytestRun();
       if (c === RunChange.RunEnded && this.params.lab) this.lab?.open();   // giving up a test fight returns to the laboratory
       else if (c === RunChange.RunEnded) { this.currentReport(); this.showResults(); }   // currentReport() keeps the finished run's report in the slot
       if (c === RunChange.RunStarted) this.overlay.hide();
@@ -168,21 +177,76 @@ export class RunScene extends Phaser.Scene {
       this.lab = new LabView(document.getElementById('ui-root')!, {
         start: (config) => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.startLab(config); },
         stop: () => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.leaveRun(); },
-        exit: () => this.reloadWith(false),
+        exit: () => this.reloadWith('game'),
+        enemyName: (id) => this.rm.enemyLabel(id),
         numbers: (config) => labNumberRows(data, config, this.params.enemyMult).map((r) => ({ ...r, size: { key: `size:${r.id}`, value: unitSpriteSize(r.unit) } })),
       });
     }
+    if (kDebugBuild && this.params.playtest) this.playtest = this.makePlaytestView();
     if (this.params.lab && this.lab) this.lab.open();
     else this.showTitle();
   }
 
+  private tipsKey(): string { return this.params.playtest ? kPlaytestTipsKey : kTipsKey; }
+
   /** The laboratory is its own page load, so nothing it does carries into the game or back. */
-  private reloadWith(lab: boolean): void {
+  private reloadWith(mode: 'game' | 'lab' | 'playtest'): void {
     this.writeSlotInfo();
     const q = new URLSearchParams(window.location.search);
-    if (lab) q.set('lab', '1'); else q.delete('lab');
+    q.delete('lab');
+    q.delete('playtest');
+    if (mode !== 'game') q.set(mode, '1');
     q.delete('reset');
     window.location.search = q.toString();
+  }
+
+  private makePlaytestView(): PlaytestView {
+    const after = (): void => { this.savePlaytestLog(); if (this.overlay.kind === 'temple') this.showTemple(); this.writeSlotInfo(); };
+    const note = (text: string): void => { this.playtestLog.notes.push({ at: this.playtestLog.playSeconds, text }); };
+    return new PlaytestView(document.getElementById('ui-root')!, {
+      state: () => {
+        const meta = this.rm.getMeta();
+        const party = this.rm.getTempleSnapshot().roster.filter((r) => r.active).map((r) => r.className);
+        return {
+          log: this.playtestLog,
+          party: party.map((id) => ({ id, name: heroLabel(id), level: heroLevel(meta, id), path: heroPath(meta, id)?.id ?? '' })),
+          training: trainingStage(meta) > 0, faith: meta.gold,
+        };
+      },
+      pickDungeon: (id) => { this.playtestLog.dungeon = id; this.rm.chooseDungeon(id); after(); },
+      setLevel: (level, paths) => { if (this.rm.playtestSetLevel(level, paths)) { note(`party set to level ${level}`); after(); } },
+      skipTraining: () => { if (this.rm.playtestSkipTraining()) { note('Training skipped'); after(); } },
+      giveFaith: (n) => { if (this.rm.playtestGiveFaith(n)) { note(`${n} Faith added`); after(); } },
+      clearLog: () => { this.playtestLog = { ...emptyPlaytestLog(), dungeon: this.playtestLog.dungeon }; after(); },
+      heroName: heroLabel,
+      exit: () => this.reloadWith('game'),
+    });
+  }
+
+  private savePlaytestLog(): void { if (this.params.playtest) this.store.setLog(JSON.stringify(this.playtestLog)); }
+
+  private logPlaytestRun(): void {
+    const summary = this.rm.getPlaytestSummary();
+    if (!summary) return;
+    recordPlaytestRun(this.playtestLog, summary);
+    this.savePlaytestLog();
+  }
+
+  /** The title screen's way into the playtest saves and back (developer builds). */
+  private showPlaytestEntry(on: boolean): void {
+    if (on && !this.playtestEnter) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lab-enter';
+      b.style.bottom = '56px';
+      b.textContent = this.params.playtest ? 'Leave playtest (dev)' : 'Playtest saves (dev)';
+      b.addEventListener('click', () => this.reloadWith(this.params.playtest ? 'game' : 'playtest'));
+      document.getElementById('ui-root')!.appendChild(b);
+      this.playtestEnter = b;
+    } else if (!on && this.playtestEnter) {
+      this.playtestEnter.remove();
+      this.playtestEnter = undefined;
+    }
   }
 
   /** The title screen: New Game (a fresh slot), Continue (the Load Save Data screen), Settings (music), Quit. */
@@ -253,6 +317,10 @@ export class RunScene extends Phaser.Scene {
     this.store.setLastSlot(slot);
     this.playPending = 0;
     this.rm.reloadMeta();
+    if (this.params.playtest) {
+      this.playtestLog = parsePlaytestLog(this.store.log());
+      this.rm.chooseDungeon(this.playtestLog.dungeon);
+    }
   }
 
   /** New Game in `slot` (empty, or just erased): fresh progress, then the Temple. */
@@ -293,6 +361,7 @@ export class RunScene extends Phaser.Scene {
     });
     this.playPending = 0;
     this.infoClock = 0;
+    this.savePlaytestLog();
   }
 
   /** The report the Temple shows: the run that just ended (also written to the slot), else the last one kept there, until a new run ends. */
@@ -366,6 +435,7 @@ export class RunScene extends Phaser.Scene {
 
   newRun(): void {
     this.overlay.hide();
+    this.playtestLog.runSeconds = 0;
     if (this.params.boss && this.params.testing) this.rm.armFloor10({ bossHealthMult: this.params.bossHp, bossDamageMult: this.params.bossDmg });   // the Floor 10 debug start (testing builds only)
     else if (this.params.floor > 1 || this.params.priest) this.rm.armNextRun(this.params.floor, this.params.priest);
     this.rm.startRunWithFights(this.params.seed);
@@ -428,7 +498,15 @@ export class RunScene extends Phaser.Scene {
     this.hudTexts.begin();
     const labPage = this.lab?.isOpen() ?? false;
     this.lab?.showFizzles(this.rm.isPlacing() ? [] : this.rm.labFizzles());   // nothing to count yet, and the box would cover the hexes
-    this.lab?.showEntry(this.overlay.kind === 'title', () => this.reloadWith(true));
+    this.lab?.showEntry(this.overlay.kind === 'title', () => this.reloadWith('lab'));
+    if (kDebugBuild) this.showPlaytestEntry(this.overlay.kind === 'title');
+    // The playtest's clock is real time with the page in view, menus included: how long a level takes to sit through.
+    if (this.params.playtest && this.store.slot !== undefined && this.overlay.kind !== 'title' && this.overlay.kind !== 'saves' && !document.hidden) {
+      const passed = Math.min(2, Math.max(0, deltaMs / 1000));
+      this.playtestLog.playSeconds += passed;
+      if (this.rm.getFlow().active()) this.playtestLog.runSeconds += passed;
+    }
+    this.playtest?.sync(this.store.slot !== undefined && this.overlay.kind === 'temple');
     this.hud.overlayOpen = this.overlay.isOpen() || labPage;
     const menu = this.overlay.kind === 'title' || this.overlay.kind === 'saves';
     // Battery: a full-screen DOM page (title, saves, Temple) hides the canvas, so nothing is drawn and the loop slows to a crawl; a paused,
