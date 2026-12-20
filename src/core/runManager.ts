@@ -2572,7 +2572,7 @@ export class RunManager {
     let why = '';
     if (v && !v.enemy) {
       const cls = characterById(v.name)?.Class ?? '';
-      if (cls === 'BasicFighter') why = `${heroLabel(v.name)} fell first. He needs the Healer within 3 hexes so her heals reach him, and the others hitting what hits him.`;
+      if (cls === 'BasicFighter') why = `${heroLabel(v.name)} fell first. He needs the Healer within 4 hexes so her heals reach him, and the others hitting what hits him.`;
       else why = `${heroLabel(v.name)} fell first: enemies attack the closest hero, and ${heroLabel(v.name)} was the closest to one of them. Keep ${fName} between the enemies and ${heroLabel(v.name)}.`;
     }
     return [why, room?.failHint ?? ''].filter((x) => x !== '').join(' ');

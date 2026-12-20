@@ -1,13 +1,33 @@
 // Shared helpers for the combat and unit tests (ports of the helpers at the top of the C++ tests/*.cpp files).
 import { expect } from 'vitest';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../data/generated';
+import { kBasicClasses } from './characters';
 import { CombatData, loadCombatData } from './combatData';
 import { FightState, type CombatSim } from './combatSim';
 import { ModKind, ModSource, StatId } from './statResolver';
 import type { ClassDataRow, EnemyDataRow } from './dataTypes';
 import type { UnitId } from './eventBus';
 
-export const data: CombatData = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv)!;
+/**
+ * The numbers the rule suites were written and recorded against. On Dec 20 the director's laboratory values became the game's
+ * (much less enemy health, a stronger Healer, a longer-reaching Caster); the suites keep the earlier ones so that they go on testing
+ * rules, and the control records go on showing that the engine has not moved. baselineNumbers.test.ts holds the shipped values.
+ */
+const kRuleHealth: Record<string, number> = { Grunt: 55, Archer: 50, Brute: 160, Shaman: 90 };
+function pinRuleNumbers(d: CombatData): CombatData {
+  for (const e of d.enemies) { const hp = kRuleHealth[e.Base || e.Name]; if (hp !== undefined) e.BaseStats.HP = hp; }
+  d.findClassRow('BasicHealer')!.BaseStats.Damage = 4;
+  d.findClassRow('BasicCaster')!.BaseStats.Damage = 13;
+  d.findAbility('SoothingWave')!.Cooldown = 12;
+  d.findAbility('ManaBurst')!.Cooldown = 10;
+  return d;
+}
+for (const k of kBasicClasses) {
+  if (k.Class === 'BasicHealer') Object.assign(k, { HexReach: 3 });
+  if (k.Class === 'BasicCaster') Object.assign(k, { HexReach: 3, AutoCastTime: 2 });
+}
+
+export const data: CombatData = pinRuleNumbers(loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv)!);
 
 /**
  * The unit suites' ReadFile pins (Barbarian, Priest, ...): the shipped data holds a deliberately weak placeholder Priest,
@@ -20,7 +40,7 @@ const pinFirst = (text: string, from: string, to: string): string => {
 };
 export const pinnedClassCsv = pinFirst(ClassDataCsv, 'Priest,Healer,100,3,0.12,', 'Priest,Healer,100,3,0.8,');
 export const pinnedEffectCsv = pinFirst(AbilityEffectDataCsv, 'GroupHeal_1,GroupHeal,0,Heal,AllAllies,,0.5,', 'GroupHeal_1,GroupHeal,0,Heal,AllAllies,,1.2,');
-export const pinnedData: CombatData = loadCombatData(pinnedClassCsv, EnemyDataCsv, AbilityDataCsv, pinnedEffectCsv)!;
+export const pinnedData: CombatData = pinRuleNumbers(loadCombatData(pinnedClassCsv, EnemyDataCsv, AbilityDataCsv, pinnedEffectCsv)!);
 
 /** StubRow(name, hp, dmg): a melee enemy row that lives only in a test's data copy. */
 export function StubRow(name: string, hp: number, dmg: number): EnemyDataRow {
