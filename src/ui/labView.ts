@@ -4,7 +4,7 @@ import { kBasicClasses, kCharacters, characterById } from '../core/characters';
 import { dungeonById, dungeonCast, kDungeons } from '../core/dungeon';
 import { kLevelCapBase, kLevelCapPromoted } from '../core/heroLevel';
 import { pathsOf } from '../core/promotion';
-import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, kLabMaxTactics, toggleTactic, moveTactic, labPaths, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
+import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, normalizeLab, kLabMaxTactics, toggleTactic, moveTactic, labPaths, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
@@ -26,7 +26,9 @@ export interface LabActions {
 }
 
 const kCss = `
-.lab{position:absolute;inset:0;z-index:60;overflow:auto;pointer-events:auto;background:#161616;color:#eee;font:14px system-ui,sans-serif;padding:16px;box-sizing:border-box}
+.lab{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;pointer-events:auto;background:#161616;color:#eee;font:14px system-ui,sans-serif;box-sizing:border-box}
+.lab-top{padding:12px 16px 8px;border-bottom:1px solid #333;display:flex;flex-direction:column;gap:10px}.lab-body{flex:1;min-height:0;overflow:auto;padding:4px 16px 16px}
+.lab-foot{border-top:1px solid #333;padding:10px 16px;background:#1c1c1c}
 .lab h1{font-size:20px;margin:0}.lab h2{font-size:15px;margin:16px 0 8px}
 .lab-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lab-cols{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.lab-cols>div{flex:1 1 320px}
 .lab button,.lab-bar button{font:600 13px system-ui,sans-serif;color:#eee;background:#242424;border:1px solid #444;border-radius:6px;padding:9px 12px;cursor:pointer}
@@ -61,6 +63,10 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
   b.addEventListener('click', onClick);
   return b;
 }
+
+/** The tabs of the page. */
+const kTabs = [['fight', 'Test fight'], ['features', 'Features'], ['behaviors', 'Behaviors'], ['numbers', 'Numbers']] as const;
+type LabTab = typeof kTabs[number][0];
 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
@@ -109,6 +115,7 @@ function growthOf(c: LabConfig, key: 'healthPerFloor' | 'damagePerFloor'): numbe
 export class LabView {
   private config: LabConfig = load();
   private page: HTMLDivElement | undefined;
+  private tab: LabTab = 'fight';
   private bar: HTMLDivElement | undefined;
   private fizzleBox: HTMLDivElement | undefined;
   private fizzleText = '';
@@ -139,11 +146,12 @@ export class LabView {
   open(): void {
     this.bar?.remove();
     this.bar = undefined;
-    const scroll = this.page?.scrollTop ?? 0;
+    const old = this.page?.querySelector<HTMLElement>('.lab-body');
+    const scroll = old && old.dataset.tab === this.tab ? old.scrollTop : 0;
     this.page?.remove();
     this.page = this.build();
     this.root.appendChild(this.page);
-    this.page.scrollTop = scroll;
+    this.page.querySelector('.lab-body')!.scrollTop = scroll;
   }
 
   /** The bar beside the fight; `result` adds how it ended. */
@@ -238,8 +246,9 @@ export class LabView {
   }
 
   private refreshNumbers(): void {
+    if (!this.numberBox) return;   // the Numbers tab builds them afresh when opened
     const next = this.numbersSection();
-    this.numberBox?.replaceWith(next);
+    this.numberBox.replaceWith(next);
     this.numberBox = next;
   }
 
@@ -478,25 +487,25 @@ export class LabView {
     const c = this.config;
     const page = el('div', 'lab');
     page.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const top = el('div', 'lab-top');
     const head = el('div', 'lab-row');
     head.style.justifyContent = 'space-between';
     head.append(el('h1', '', 'Gameplay Laboratory'), button('Exit to the game', this.actions.exit));
-    const presets = el('div', 'lab-row');
-    presets.style.marginTop = '12px';
-    for (const p of kLabPresets) {
-      const on = (Object.keys(p.features) as (keyof LabFeatures)[]).every((k) => p.features[k] === c.features[k]);
-      presets.appendChild(button(p.name, () => this.change({ features: { ...p.features } }), on ? 'on' : ''));
+    const tabs = el('div', 'lab-row');
+    tabs.setAttribute('role', 'tablist');
+    for (const [id, label] of kTabs) {
+      const b = button(label, () => { this.tab = id; this.open(); }, id === this.tab ? 'on' : '');
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(id === this.tab));
+      tabs.appendChild(b);
     }
-    for (const name of ['Build Laboratory', 'New Feature Test', 'Short Expedition', 'Full Game']) {
-      const b = button(name, () => undefined);
-      b.disabled = true;
-      b.title = 'Not built yet';
-      presets.appendChild(b);
-    }
+    top.append(head, tabs);
 
-    const cols = el('div', 'lab-cols');
+    const features = el('div', 'lab-cols');
+    const behaviors = el('div', 'lab-cols');
     const left = el('div');
-    left.appendChild(el('h2', '', 'Gameplay building blocks'));
+    const money0 = el('div');
+    features.append(left, money0);
     const core = el('fieldset');
     core.append(el('legend', '', 'Combat foundation'), el('div', '', 'Hex grid, AI, automatic abilities (always on)'));
     left.appendChild(core);
@@ -519,8 +528,9 @@ export class LabView {
         row.appendChild(box);
         set.appendChild(row);
       }
-      left.appendChild(set);
-      if (title === 'Behaviors') left.append(this.heroBehaviors(), this.enemyBehaviors());
+      if (title !== 'Behaviors') { left.appendChild(set); continue; }
+      const column = (child: HTMLElement): HTMLElement => { const d = el('div'); d.appendChild(child); return d; };
+      behaviors.append(column(set), column(this.heroBehaviors()), column(this.enemyBehaviors()));
     }
     const money = el('fieldset');
     money.append(el('legend', '', 'Currencies'), el('div', 'hint', 'Tick one to show it in the top bar of a test fight. Nothing that spends them is switched on.'));
@@ -533,14 +543,19 @@ export class LabView {
       row.appendChild(box);
       money.append(row, el('div', 'hint', what));
     }
-    left.appendChild(money);
+    money0.appendChild(money);
 
+    const fight = el('div', 'lab-cols');
     const right = el('div');
-    right.appendChild(el('h2', '', 'Test fight'));
+    const party = el('div');
+    right.appendChild(el('h2', '', 'Encounter'));
+    party.appendChild(el('h2', '', 'Adventurers'));
+    fight.append(right, party);
+    let column = right;
     const field = (label: string, control: HTMLElement): void => {
       const f = el('label', 'field', label);
       f.appendChild(control);
-      right.appendChild(f);
+      column.appendChild(f);
     };
     const classSelects = new Map<string, HTMLSelectElement>();
     const number = (key: 'seed' | 'level' | 'gauge' | 'lineSeconds', min: number, max: number): HTMLInputElement => {
@@ -601,9 +616,10 @@ export class LabView {
     }
     right.appendChild(el('div', 'hint', 'Scaling starts on floor 2. Clear a field to put it back.'));
     field('Random seed', number('seed', 1, 2147483646));
+    field('Combat line and icon time (s)', number('lineSeconds', 1, 10));
+    column = party;
     field(`Hero level (1-${kLevelCapPromoted}; above ${kLevelCapBase} needs an advanced class)`, number('level', 1, kLevelCapPromoted));
     field('Starting buff gauge (0-100)', number('gauge', 0, 100));
-    field('Combat line and icon time (s)', number('lineSeconds', 1, 10));
 
     const classOf = (id: string): string => kBasicClasses.find((k) => k.Class === characterById(id)!.Class)!.DisplayName;
     const options: [string, string][] = kCharacters.map((h) => [h.Id, `${classOf(h.Id)}: ${h.Name}`]);
@@ -619,20 +635,24 @@ export class LabView {
     const size = c.heroes.length > kLabMinHeroes
       ? button('Remove fourth hero', () => this.change({ heroes: c.heroes.slice(0, kLabMinHeroes) }))
       : button('Add fourth hero', () => this.change({ heroes: [...c.heroes, { id: kCharacters.find((h) => !c.heroes.some((x) => x.id === h.Id))!.Id }] }));
-    right.appendChild(size);
+    party.appendChild(size);
 
-    cols.append(left, right);
-    const numbers = this.numbersSection();
-    this.numberBox = numbers;
-    const foot = el('div', 'lab-row');
-    foot.style.marginTop = '12px';
+    const body = el('div', 'lab-body');
+    body.dataset.tab = this.tab;
+    this.numberBox = undefined;
+    if (this.tab === 'numbers') {
+      this.numberBox = this.numbersSection();
+      body.appendChild(this.numberBox);
+    } else body.appendChild(this.tab === 'fight' ? fight : this.tab === 'features' ? features : behaviors);
+    // Always in view, whichever tab is open and however far it is scrolled.
+    const foot = el('div', 'lab-row lab-foot');
     foot.append(
+      button('Start playtest', () => this.run(), 'go'),
       // Replaced, not merged: the optional scaling overrides must go too.
       button('Reset configuration', () => { this.config = defaultLabConfig(); save(this.config); this.open(); }),
-      button('Start playtest', () => this.run(), 'go'),
-      el('span', '', 'Your save slots are not touched. No Essences, gear, Sigils, Sanctum, Vows or rewards.'),
+      el('span', 'hint', 'Your save slots are not touched. No Essences, gear, Sigils, Sanctum, Vows or rewards.'),
     );
-    page.append(head, presets, cols, numbers, foot);
+    page.append(top, body, foot);
     return page;
   }
 }
