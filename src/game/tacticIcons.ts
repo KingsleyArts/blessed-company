@@ -38,5 +38,14 @@ export function tacticIcon(g: Phaser.GameObjects.Graphics, icon: string, x: numb
   } else if (icon === 'alert') {   // an exclamation mark
     g.fillTriangle(x - r * 0.22, y - r * 0.68, x + r * 0.22, y - r * 0.68, x, y + r * 0.2);
     g.fillCircle(x, y + r * 0.5, r * 0.17);
+  } else if (icon === 'wall') {   // two courses of bricks
+    g.fillRect(x - r * 0.6, y - r * 0.36, r * 0.56, r * 0.32).fillRect(x + r * 0.06, y - r * 0.36, r * 0.54, r * 0.32);
+    g.fillRect(x - r * 0.6, y + r * 0.06, r * 0.24, r * 0.32).fillRect(x - r * 0.28, y + r * 0.06, r * 0.56, r * 0.32).fillRect(x + r * 0.36, y + r * 0.06, r * 0.24, r * 0.32);
+  } else if (icon === 'link') {   // two joined
+    g.fillCircle(x - r * 0.42, y, r * 0.24).fillCircle(x + r * 0.42, y, r * 0.24);
+    g.lineBetween(x - r * 0.42, y, x + r * 0.42, y);
+  } else if (icon === 'guard') {   // a watchtower
+    g.fillRect(x - r * 0.3, y - r * 0.2, r * 0.6, r * 0.82);
+    g.fillRect(x - r * 0.46, y - r * 0.62, r * 0.24, r * 0.36).fillRect(x - r * 0.12, y - r * 0.62, r * 0.24, r * 0.36).fillRect(x + r * 0.22, y - r * 0.62, r * 0.24, r * 0.36);
   } else g.fillCircle(x, y, r * 0.3);
 }

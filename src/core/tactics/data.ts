@@ -19,6 +19,10 @@ export interface Tactic {
   reassessWhen: string; reassessValue: number;
   /** A target is kept at least this long; a new one must beat it by `switchMargin`; a melee unit walks at most `maxWalk` hexes for it (0 = any). */
   commitSeconds: number; switchMargin: number; maxWalk: number;
+  /** A positioning rule by name (positions.ts), and the most it may add to the share of a fight spent walking. */
+  position: string; maxExtraWalk: number;
+  /** A unit that has had nothing in reach this long gives its position up for the fight, so no fight can stall. */
+  idleSeconds: number;
 }
 
 const list = (cell: string): string[] => cell.split('|').map((s) => s.trim()).filter((s) => s !== '');
@@ -38,6 +42,8 @@ export function loadTactics(rows: readonly Record<string, unknown>[]): Map<strin
       reassess: cell('Reassess').toLowerCase() === 'true',
       reassessWhen: cell('ReassessWhen'), reassessValue: Number(cell('ReassessValue')) || 0,
       commitSeconds: Number(cell('CommitSeconds')) || 0, switchMargin: Number(cell('SwitchMargin')) || 0, maxWalk: Number(cell('MaxWalk')) || 0,
+      position: cell('Position'), maxExtraWalk: Number(cell('MaxExtraWalk')) || 0,
+      idleSeconds: Number(cell('IdleSeconds')) || 0,
     });
   }
   return out;

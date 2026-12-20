@@ -45,18 +45,26 @@ function lowest<U extends TacticUnit>(units: readonly U[], score: (u: U) => numb
   return best;
 }
 
+/** Who a guardian looks after: the nearest healer, else the nearest archer. */
+const ward = <U extends TacticUnit>(ctx: TacticContext<U>): U | undefined =>
+  lowest(ctx.allies.filter((a) => a.healer), (a) => ctx.distance(a)) ?? lowest(ctx.allies.filter((a) => a.archer), (a) => ctx.distance(a));
+
 export const kRules: TacticRules = {
   watches: {
+    WardThreatened: (ctx) => { const w = ward(ctx); return w ? ctx.foes.filter((f) => f.target === w.id).map((f) => f.id) : []; },
     FoeBelow: (ctx, percent) => ctx.foes.filter((f) => share(ctx, f) < percent / 100).map((f) => f.id),
     AllyBelow: (ctx, percent) => ctx.allies.filter((a) => share(ctx, a) < percent / 100 && ctx.foes.some((f) => f.target === a.id)).map((a) => a.id),
   },
   better: {
+    WardAttacker: (ctx, _next, current) => current.target !== ward(ctx)?.id,
     LowestHealth: (ctx, next, current, _value, margin) => share(ctx, current) - share(ctx, next) >= margin - 1e-9,
     // Leave a target only if it is not itself attacking a hurt ally.
     AllyAttacker: (ctx, _next, current, percent) => !ctx.allies.some((a) => a.id === current.target && share(ctx, a) < percent / 100),
   },
-  conditions: { Always: () => true },
+  // HasTarget: not for the opening pick, which the preparation lines must be able to show before anyone has chosen.
+  conditions: { Always: () => true, HasTarget: (ctx) => ctx.self.target >= 0 },
   selectors: {
+    WardAttacker: (ctx) => { const w = ward(ctx); return w && lowest(ctx.foes.filter((f) => f.target === w.id), (f) => ctx.distance(f)); },
     NearestRanged: (ctx) => lowest(ctx.foes.filter((f) => ctx.ranged(f)), (f) => ctx.distance(f)),
     NearestAlone: (ctx, hexes) => lowest(ctx.foes.filter((f) => ctx.alone(f, hexes)), (f) => ctx.distance(f)),
     NearestArcher: (ctx) => lowest(ctx.foes.filter((f) => f.archer), (f) => ctx.distance(f)),

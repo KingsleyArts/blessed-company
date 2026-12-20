@@ -23,6 +23,7 @@ import { Terrain, SpawnPattern, kPlacement, patternSpot } from './placement';
 import { ModKind, ModSource, StatId, StatResolver, kInvalidModifier, type ModifierId } from './statResolver';
 import { EnemyScalingData } from '../data/generated';
 import { kTactics, type Tactic } from './tactics/data';
+import { kPositionRules, type PositionUnit, type StepLimit } from './tactics/positions';
 import { pickByTactics } from './tactics/resolve';
 import { kRules, type TacticContext, type TacticRules } from './tactics/rules';
 
@@ -134,6 +135,8 @@ export interface CombatConfig {
   tacticBook: { tactics: ReadonlyMap<string, Tactic>; rules: TacticRules };
   /** Behaviors marked to reassess may leave a living target (the laboratory's switch). */
   tacticReassess: boolean;
+  /** Positioning behaviors limit where their units step (the laboratory's switch). */
+  tacticMovement: boolean;
   /** Ability id -> multiplier on the caster's Range for finding its target (Execute reaches a little past melee). Empty = off. */
   abilityReachMult: Map<string, number>;
   /** Testing menu: ability cast time x, by ability name (only abilities with a cast time in abilityCastTimes). */
@@ -312,6 +315,7 @@ export function defaultCombatConfig(): CombatConfig {
     tactics: new Map(),
     tacticBook: { tactics: kTactics, rules: kRules },
     tacticReassess: false,
+    tacticMovement: false,
     abilityReachMult: new Map(),
     abilityCastMult: new Map(),
     autoHealMult: new Map(),
@@ -493,6 +497,12 @@ export class Unit {
   sinceTarget: UnitId = kNoUnit;
   watched = new Map<string, number[]>();
   pendingSwitch = new Set<string>();
+  /** Positioning: the hex just left, not to be stepped back to before `leftUntil`. */
+  leftHex = '';
+  leftUntil = 0;
+  /** Positioning: when a foe was last within reach, and whether the position has been given up for this fight. */
+  reachedAt = 0;
+  positionGivenUp = false;
   blockedUntil = 0;
   goalX = 0;
   goalY = 0;
@@ -1054,7 +1064,8 @@ export class CombatSim {
       const u = this.units[i];
       if (!u.alive) continue;
       if (u.weapon) this.syncWeaponSpirit(u);
-      if (this.cfg.tacticReassess && this.cfg.tactics.size > 0) this.watchTactics(u);
+      if ((this.cfg.tacticReassess || this.cfg.tacticMovement) && this.cfg.tactics.size > 0) this.watchTactics(u);
+      if (this.cfg.tacticMovement) this.notePositionBusy(u);
       if (u.stunLeft > 0.0) continue;   // stunned: no moving, attacking or casting
       if (u.boss) this.updatePhase(u);
       const held = u.target;
@@ -1118,6 +1129,10 @@ export class CombatSim {
     u.blockedUntil = 0.0;
     u.targetSince = 0;
     u.sinceTarget = kNoUnit;
+    u.leftHex = '';
+    u.leftUntil = 0;
+    u.reachedAt = 0;
+    u.positionGivenUp = false;
     u.watched.clear();
     u.pendingSwitch.clear();
     u.dmgReduction = u.dmgReductionLeft = 0.0;
@@ -3022,7 +3037,7 @@ export class CombatSim {
   /** Hex steps to the nearest hex this unit would stop on for its current target; undefined if other units leave no way there. */
   private walkSteps(u: Unit): number | undefined {
     const room = this.hexRoom(), taken = this.hexTaken(u), here = worldToHex(u.x, u.y);
-    const seen = new Set<string>([hexKey(here)]);
+    const seen = new Set<string>([hexKey(here)]), limit = this.stepLimit(u);
     let ring: Hex[] = [here];
     for (let steps = 0; ring.length > 0; ++steps) {
       const next: Hex[] = [];
@@ -3030,7 +3045,7 @@ export class CombatSim {
         if (this.holdsAtHex(u, h)) return steps;
         for (const n of hexNeighbours(h)) {
           const k = hexKey(n);
-          if (seen.has(k) || taken.has(k) || !room.has(k)) continue;
+          if (seen.has(k) || taken.has(k) || !room.has(k) || (limit && !limit(n))) continue;
           seen.add(k);
           next.push(n);
         }
@@ -3040,15 +3055,64 @@ export class CombatSim {
     return undefined;
   }
 
-  /** Notes which reassessing behaviors have just had their condition turn true. The first look only records what already holds. */
+  private positionTactic(u: Unit): Tactic | undefined {
+    return this.tacticsOf(u).find((x) => x.channels.includes('position') && (x.side === 'both' || (x.side === 'enemy') === u.enemy));
+  }
+
+  /** A held unit is not idle while it casts, is stunned, has a foe within reach or, as a healer, has a hurt ally within reach. */
+  private notePositionBusy(u: Unit): void {
+    if (!this.positionTactic(u)) return;
+    const range = this.rangeOf(u);
+    if (u.stunLeft > 0.0 || u.castKind !== CastKind.None || this.foes(u).some((f) => dist(u, f) <= range)
+      || (u.healer && this.allies(u).some((a) => a.hp < this.maxHp(a) && dist(u, a) <= range))) u.reachedAt = this.time;
+  }
+
+  /** Where this unit's positioning behavior lets it step now; undefined = anywhere. */
+  private stepLimit(u: Unit): StepLimit | undefined {
+    if (!this.cfg.tacticMovement || !this.cfg.hexMovement) return undefined;
+    const t = this.positionTactic(u);
+    if (!t) return undefined;
+    const noStepBack: StepLimit = (h) => !(this.time < u.leftUntil && hexKey(h) === u.leftHex);
+    const free = (): StepLimit | undefined => (this.time < u.leftUntil ? noStepBack : undefined);   // the last step is still not undone
+    if (u.positionGivenUp) return free();
+    if (t.idleSeconds > 0 && this.time - u.reachedAt > t.idleSeconds) { u.positionGivenUp = true; return free(); }   // for good, or it would walk back and forth
+    const seen = (o: Unit): PositionUnit => {
+      const target = this.getUnit(o.target), melee = this.rangeOf(o) <= this.cfg.tankMeleeFirstRange;
+      return { hex: o.hexStepLeft > 0.0 ? worldToHex(o.hexToX, o.hexToY) : worldToHex(o.x, o.y), healer: o.healer, archer: o.archer, melee,
+        inReach: !!target && target.alive && dist(o, target) <= this.rangeOf(o) };
+    };
+    const allies = this.units.filter((o) => o !== u && o.enemy === u.enemy && o.alive && !o.removed && !o.summon);
+    const limit = kPositionRules[t.position]?.(seen(u), allies.map(seen), this.foes(u).map(seen), t.triggerValue);
+    return limit ? (h) => limit(h) && noStepBack(h) : free();
+  }
+
+  /** A unit held back by its position takes on whatever is already within reach instead. */
+  private engageInReach(u: Unit): void {
+    const range = this.rangeOf(u), current = this.getUnit(u.target);
+    if (current && current.alive && dist(u, current) <= range) return;
+    const near = this.closestOf(u, this.foes(u).filter((f) => dist(u, f) <= range));
+    if (!near) return;
+    const from = u.target;
+    u.target = near.id;
+    this.announceTarget(u, from, '');
+  }
+
+  /** A positioning behavior that also picks targets switches with the positioning switch alone, or it could not guard. */
+  private reassesses(t: Tactic): boolean {
+    return t.reassess && (this.cfg.tacticReassess || (this.cfg.tacticMovement && t.channels.includes('position')));
+  }
+
+  /** Notes which reassessing behaviors have just had their condition turn true. The first look only records what already holds,
+   *  except for a guardian, which answers whoever is already on its ward. */
   private watchTactics(u: Unit): void {
-    const equipped = this.tacticsOf(u).filter((t) => t.reassess);
+    const equipped = this.tacticsOf(u).filter((t) => this.reassesses(t));
     if (equipped.length === 0) return;
     const ctx = this.tacticContext(u, this.openFoes(u));
     for (const t of equipped) {
       const now = this.cfg.tacticBook.rules.watches[t.reassessWhen]?.(ctx, t.reassessValue) ?? [];
       const before = u.watched.get(t.id);
-      if (before && now.some((id) => !before.includes(id))) u.pendingSwitch.add(t.id);
+      const known = before ?? (t.channels.includes('position') ? [] : now);
+      if (now.some((id) => !known.includes(id))) u.pendingSwitch.add(t.id);
       u.watched.set(t.id, now);
     }
   }
@@ -3312,14 +3376,14 @@ export class CombatSim {
       } else u.ess.baitLeft = 0.0;
     }
     if (this.holdsAtHex(u, here)) return undefined;
-    const taken = this.hexTaken(u);
+    const taken = this.hexTaken(u), limit = this.stepLimit(u);
     const prev = new Map<string, Hex | undefined>([[hexKey(here), undefined]]);
     const queue: Hex[] = [here];
     for (let qi = 0; qi < queue.length; ++qi) {
       const cur = queue[qi];
       for (const n of hexNeighbours(cur)) {
         const k = hexKey(n);
-        if (prev.has(k) || taken.has(k) || !room.has(k)) continue;
+        if (prev.has(k) || taken.has(k) || !room.has(k) || (limit && !limit(n))) continue;
         prev.set(k, cur);
         if (this.holdsAtHex(u, n)) {
           let step = n;
@@ -3334,11 +3398,11 @@ export class CombatSim {
     if (!tgt || !tgt.alive) return undefined;
     let best: Hex | undefined, bd = dist(u, tgt) - 1e-6;
     for (const n of hexNeighbours(here)) {
-      if (taken.has(hexKey(n)) || !room.has(hexKey(n))) continue;
+      if (taken.has(hexKey(n)) || !room.has(hexKey(n)) || (limit && !limit(n))) continue;
       const c = hexCenter(n), d = hypot(c.x - tgt.x, c.y - tgt.y);
       if (d < bd) { bd = d; best = n; }
     }
-    return best ?? null;   // null: boxed out, no way closer to the target
+    return best ?? (limit ? undefined : null);   // null: boxed out, no way closer to the target; a positioning unit waits instead
   }
   private updateHexMovement(u: Unit): void {
     if (u.hexStepLeft > 0.0) {
@@ -3372,7 +3436,9 @@ export class CombatSim {
       return;
     }
     u.stuckFor = 0.0;
-    if (!next) return;
+    if (!next) { if (this.stepLimit(u)) this.engageInReach(u); return; }
+    u.leftHex = hexKey(worldToHex(u.x, u.y));
+    u.leftUntil = this.time + 1.0;
     const from = hexCenter(worldToHex(u.x, u.y)), to = hexCenter(next);
     const slow = u.slowLeft > 0.0 ? 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction) : 1.0;
     u.hexFromX = from.x;

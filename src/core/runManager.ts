@@ -953,6 +953,7 @@ export class RunManager {
       for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, ids);
     }
     cfg.tacticReassess = this.lab?.features.reassess === true;
+    cfg.tacticMovement = this.lab?.features.movementTactics === true;
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;

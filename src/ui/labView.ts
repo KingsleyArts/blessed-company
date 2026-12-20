@@ -60,7 +60,7 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Tactical preparation', [['positioning', 'Positioning'], ['extraRow', '4th placement row (North and South)'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
-  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors'], ['reassess', 'Switch targets mid-fight'],
+  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors'], ['movementTactics', 'Positioning behaviors'], ['reassess', 'Switch targets mid-fight'],
     ['heroLines', 'Adventurer lines in combat'], ['enemyLines', 'Enemy lines in combat']]],
   ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
@@ -392,7 +392,9 @@ export class LabView {
     if (id) tactics[key] = [id];
     else delete tactics[key];
     const side = kBasicClasses.some((k) => k.Class === key) ? 'heroTactics' : 'enemyTactics';
-    return { tactics, features: { ...this.config.features, [side]: this.config.features[side] || id !== '' } };
+    const moves = kTactics.get(id)?.channels.includes('position') === true;
+    return { tactics, features: { ...this.config.features, [side]: this.config.features[side] || id !== '',
+      movementTactics: this.config.features.movementTactics || moves } };
   }
 
   /** Each enemy of the encounter, waves included: its behavior key, name and number among its name. */
@@ -415,7 +417,8 @@ export class LabView {
       if (id) tactics[key] = [id];
       else delete tactics[key];
     }
-    return { tactics, features: { ...this.config.features, enemyTactics: true } };
+    const moves = Object.values(tactics).some((ids) => ids.some((id) => kTactics.get(id)?.channels.includes('position')));
+    return { tactics, features: { ...this.config.features, enemyTactics: true, movementTactics: this.config.features.movementTactics || moves } };
   }
 
   /** From the fight screen or the side panel: randomizes them and restarts the preparation. */

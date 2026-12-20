@@ -1,9 +1,12 @@
-Id,Name,Text,Icon,Channels,Side,Classes,MinRank,Trigger,TriggerValue,Selector,Reassess,ReassessWhen,ReassessValue,CommitSeconds,SwitchMargin,MaxWalk,Notes
-hunter,Hunter,Goes for heroes who fight from range first.,bow,target,enemy,,,Always,0,NearestRanged,false,,,,,,The healer counts as ranged. DRAFT Dec 19
-executioner,Executioner,Goes for the hero with the lowest share of health; if equal the one with the least health.,skull,target,enemy,,,Always,0,LowestHealth,true,FoeBelow,35,2,0.1,5,Switches when a hero drops below 35%. CommitSeconds SwitchMargin MaxWalk are drafts. DRAFT Dec 19
-opportunist,Opportunist,Goes for a hero with no ally within 2 hexes first.,lone,target,enemy,,,Always,2,NearestAlone,false,,,,,,TriggerValue is how many hexes of space count as alone (director Dec 19)
-focus_ranged,Focus ranged,Goes for archers first.,crosshair,target,hero,,,Always,0,NearestArcher,false,,,,,,DRAFT Dec 20
-focus_healers,Focus healers,Goes for healers first.,cross,target,hero,,,Always,0,NearestHealer,false,,,,,,DRAFT Dec 20
-finish_wounded,Finish the wounded,Goes for the enemy with the lowest share of health; if equal the one with the least health.,blade,target,hero,,,Always,0,LowestHealth,true,FoeBelow,35,2,0.1,5,Switches when an enemy drops below 35%. DRAFT Dec 20
-guard_ally,Rescue,Goes for whoever is attacking an ally below half health.,alert,target,hero,,,Always,50,AllyAttacker,true,AllyBelow,50,2,0.1,5,TriggerValue is the health percentage. Breaks off when an ally drops below half. Named Rescue Dec 20 (director); the id stays. DRAFT Dec 20
-bodyguard,Bodyguard,Goes for whoever is attacking an ally.,shield,target,hero,,,Always,101,AllyAttacker,true,AllyBelow,101,2,0.1,5,101 = any health (director Dec 20). DRAFT Dec 20
+Id,Name,Text,Icon,Channels,Side,Classes,MinRank,Trigger,TriggerValue,Selector,Reassess,ReassessWhen,ReassessValue,CommitSeconds,SwitchMargin,MaxWalk,Position,MaxExtraWalk,IdleSeconds,Notes
+hunter,Hunter,Goes for heroes who fight from range first.,bow,target,enemy,,,Always,0,NearestRanged,false,,,,,,,,,The healer counts as ranged. DRAFT Dec 19
+executioner,Executioner,Goes for the hero with the lowest share of health; if equal the one with the least health.,skull,target,enemy,,,Always,0,LowestHealth,true,FoeBelow,35,2,0.1,5,,,,Switches when a hero drops below 35%. CommitSeconds SwitchMargin MaxWalk are drafts. DRAFT Dec 19
+opportunist,Opportunist,Goes for a hero with no ally within 2 hexes first.,lone,target,enemy,,,Always,2,NearestAlone,false,,,,,,,,,TriggerValue is how many hexes of space count as alone (director Dec 19)
+focus_ranged,Focus ranged,Goes for archers first.,crosshair,target,hero,,,Always,0,NearestArcher,false,,,,,,,,,DRAFT Dec 20
+focus_healers,Focus healers,Goes for healers first.,cross,target,hero,,,Always,0,NearestHealer,false,,,,,,,,,DRAFT Dec 20
+finish_wounded,Finish the wounded,Goes for the enemy with the lowest share of health; if equal the one with the least health.,blade,target,hero,,,Always,0,LowestHealth,true,FoeBelow,35,2,0.1,5,,,,Switches when an enemy drops below 35%. DRAFT Dec 20
+guard_ally,Rescue,Goes for whoever is attacking an ally below half health.,alert,target,hero,,,Always,50,AllyAttacker,true,AllyBelow,50,2,0.1,5,,,,TriggerValue is the health percentage. Breaks off when an ally drops below half. Named Rescue Dec 20 (director); the id stays. DRAFT Dec 20
+bodyguard,Bodyguard,Goes for whoever is attacking an ally.,shield,target,hero,,,Always,101,AllyAttacker,true,AllyBelow,101,2,0.1,5,,,,101 = any health (director Dec 20). DRAFT Dec 20
+hold_front,Hold the front,Waits for enemies who are coming to fight and goes after those who hang back.,wall,position,hero,,,Always,6,,false,,,,,,HoldLine,0.05,6,TriggerValue is how near a coming enemy makes it wait. DRAFT Dec 20 (director unsure of the rule)
+stay_near,Stay near allies,Never moves to where no ally is within 2 hexes.,link,position,hero,,,Always,2,,false,,,,,,StayNear,0.05,6,MaxExtraWalk is the allowed rise in share of the fight spent walking (director Dec 20: start at 5 points)
+guardian,Guardian,Stays beside the healer or an archer and attacks whoever comes for them.,guard,target|position,enemy,,,HasTarget,1,WardAttacker,true,WardThreatened,0,2,0.1,5,BesideWard,0.05,6,TriggerValue is how close to the ward it stays. DRAFT Dec 20

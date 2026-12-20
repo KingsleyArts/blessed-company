@@ -3,6 +3,7 @@ import { CombatSim, defaultCombatConfig } from '../combatSim';
 import { hexCenter } from '../hexGrid';
 import { data } from '../combatTestKit';
 import { kTactics, loadTactics, type Tactic } from './data';
+import { kPositionRules } from './positions';
 import { pickByTactics } from './resolve';
 import { kRules, type TacticRules, type TacticUnit } from './rules';
 
@@ -24,7 +25,8 @@ const ctx = (...foes: TacticUnit[]) => ({ self: unit(9, 100), foes, allies: [], 
 
 describe('behavior resolver', () => {
   it('ships only behaviors whose condition and selector exist', () => {
-    for (const t of kTactics.values()) expect([!!kRules.conditions[t.trigger], !!kRules.selectors[t.selector]], t.id).toEqual([true, true]);
+    for (const t of kTactics.values()) expect([!!kRules.conditions[t.trigger],
+      !t.channels.includes('target') || !!kRules.selectors[t.selector], !t.channels.includes('position') || !!kPositionRules[t.position]], t.id).toEqual([true, true, true]);
   });
 
   it('takes the first behavior in order that applies, else leaves it to the default', () => {

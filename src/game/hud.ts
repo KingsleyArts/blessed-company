@@ -1264,8 +1264,13 @@ export class Hud {
 
   /** What a behavior's text ends with: whether this unit can leave a living target. */
   private keepsTarget(equipped: readonly { id: string }[]): string {
-    const switches = this.rm.getLab()?.features.reassess === true && equipped.some((t) => kTactics.get(t.id)?.reassess === true);
-    return switches ? '' : ' It keeps that target until it dies.';
+    const features = this.rm.getLab()?.features;
+    const switches = equipped.some((e) => {
+      const t = kTactics.get(e.id);
+      return !!t?.reassess && (features?.reassess === true || (features?.movementTactics === true && t.channels.includes('position')));
+    });
+    const positionOnly = equipped.length > 0 && equipped.every((t) => !kTactics.get(t.id)?.channels.includes('target'));
+    return switches || positionOnly ? '' : ' It keeps that target until it dies.';
   }
 
   /** One button per behavior a unit's side can have, two to a row and ending at `bottom`, under a line saying whether they can be

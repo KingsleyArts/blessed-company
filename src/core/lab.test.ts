@@ -34,7 +34,7 @@ describe('Gameplay Laboratory', () => {
     expect(c.encounter).toBe(defaultLabConfig().encounter);
     expect([c.seed, c.level]).toEqual([1, 10]);
     expect(new Set(c.heroes.map((h) => h.id)).size).toBe(3);
-    expect(c.features).toEqual({ positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false });
+    expect(c.features).toEqual({ positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false });
   });
 
   it('replays the same fight from the same seed and settings, and never saves', () => {
@@ -76,14 +76,14 @@ describe('Gameplay Laboratory', () => {
     expect(rm.wagerOffer()).toBeUndefined();
     expect(rm.buffSlots().every((s) => !s.offer)).toBe(true);
 
-    rm.startLab(cfg({ features: { positioning: true, intents: false, wagers: false, buffs: true, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false } }));
+    rm.startLab(cfg({ features: { positioning: true, intents: false, wagers: false, buffs: true, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false } }));
     expect(rm.isPlacing()).toBe(true);
     expect(rm.placementIntents()).toEqual([]);
     expect(rm.placementHeroIntents()).toEqual([]);
     expect(rm.wagerOffer()).toBeUndefined();
     expect(rm.buffSlots().every((s) => !!s.offer)).toBe(true);
 
-    rm.startLab(cfg({ features: { positioning: true, intents: true, wagers: true, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false } }));
+    rm.startLab(cfg({ features: { positioning: true, intents: true, wagers: true, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false } }));
     expect(rm.placementIntents().length).toBeGreaterThan(0);
     expect(rm.wagerOffer()).toBeDefined();
   });

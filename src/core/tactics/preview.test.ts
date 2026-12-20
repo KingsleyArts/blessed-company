@@ -13,7 +13,7 @@ describe('enemy behaviors in the lab', () => {
   const lineup = ['Grunt#1', 'Grunt#2', 'Brute#1', 'Archer#1', 'Shaman#1'];
 
   it('previews each enemy\'s first target, behavior by behavior, over many seeds', () => {
-    expect(enemies).toEqual(['hunter', 'executioner', 'opportunist']);
+    expect(enemies).toEqual(['hunter', 'executioner', 'opportunist', 'guardian']);
     for (const id of enemies) {
       let lines = 0;
       for (let seed = 1; seed <= kSeeds; ++seed) {
