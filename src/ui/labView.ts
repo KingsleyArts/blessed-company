@@ -262,9 +262,10 @@ export class LabView {
     const numbers = Object.fromEntries(Object.entries(this.config.numbers).filter(([k]) => k !== 'size:all'));
     const castTimes = Object.fromEntries(Object.entries(this.config.castTimes).filter(([k]) => k !== 'all'));
     const count = Object.keys(numbers).length + Object.keys(castTimes).length;
-    if (count === 0) { status.textContent = 'Nothing has changed.'; return; }
+    const say = (text: string): void => { status.textContent = text; status.style.display = 'block'; };
+    if (count === 0) { say('Nothing has changed.'); return; }
     if (!window.confirm(`Write the ${count} changed number${count === 1 ? '' : 's'} into data/*.csv as the new baseline? The game and the tests use them too, and Reset numbers will go back to them. (The files are in git, so it can be undone.)`)) return;
-    status.textContent = 'Writing...';
+    say('Writing...');
     from.disabled = true;
     try {
       const r = await this.actions.saveBaseline(numbers, castTimes);
@@ -274,7 +275,7 @@ export class LabView {
       try { localStorage.setItem(kReportKey, JSON.stringify(r)); } catch { /* the report is a courtesy */ }
       this.refreshNumbers();   // the page reloads by itself a moment later, with the new data
     } catch (e) {
-      status.textContent = e instanceof Error ? e.message : String(e);
+      say(`Not saved: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       from.disabled = false;
     }
@@ -447,13 +448,14 @@ export class LabView {
       if (navigator.clipboard) void navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied'; }, fallback);
       else fallback();   // no clipboard over plain http (a phone on the local network)
     });
-    const status = el('span', 'hint');
+    // What the button says (or why it could not): a box of its own under the buttons, so that an answer is never missed.
+    const status = el('div', 'lab-result');
+    status.style.display = 'none';
     const baseline: HTMLButtonElement = button('Set as baseline', () => void this.setBaseline(status, baseline), 'go');
     buttons.append(copy, baseline,
-      button('Reset numbers', () => this.change({ numbers: {}, castTimes: {} })),
-      status);
+      button('Reset numbers', () => this.change({ numbers: {}, castTimes: {} })));
     box.append(...this.baselineReport());
-    box.append(el('h2', '', 'Adventurers'), heroTable, el('h2', '', 'Enemies by dungeon'), enemyTable, buttons);
+    box.append(el('h2', '', 'Adventurers'), heroTable, el('h2', '', 'Enemies by dungeon'), enemyTable, buttons, status);
     return box;
   }
 

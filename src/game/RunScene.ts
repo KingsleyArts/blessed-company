@@ -184,7 +184,7 @@ export class RunScene extends Phaser.Scene {
           // Only the development server answers (scripts/labBaselinePlugin.ts); one started before the button existed does not.
           const res = await fetch('/__lab/baseline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ numbers, castTimes }) });
           const body = await res.json().catch(() => undefined) as (BaselineReply & { error?: string }) | undefined;
-          if (!res.ok || !body || body.error) throw new Error(res.status === 404 || res.status === 405 ? 'The development server does not know this button yet: restart it (npm run dev), then try again.' : body?.error ?? `The server answered ${res.status}.`);
+          if (!res.ok || !body || body.error) throw new Error(!body || res.status === 404 || res.status === 405 ? 'the development server does not know this button yet (an older one answers with the page instead). Restart it with npm run dev or start-playtest, reload this page, and try again.' : body.error ?? `the server answered ${res.status}.`);
           return body;
         },
       });
