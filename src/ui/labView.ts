@@ -60,7 +60,8 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Tactical preparation', [['positioning', 'Positioning'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
-  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors']]],
+  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors'], ['reassess', 'Switch targets mid-fight'],
+    ['heroLines', 'Adventurer lines in combat'], ['enemyLines', 'Enemy lines in combat']]],
   ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
   ['Permanent progression', ['XP and levelling', 'Permanent gear and Sigils', 'Recruitment and Sanctum', 'Vows']],
@@ -497,7 +498,7 @@ export class LabView {
       f.appendChild(control);
       right.appendChild(f);
     };
-    const number = (key: 'seed' | 'level' | 'gauge', min: number, max: number): HTMLInputElement => {
+    const number = (key: 'seed' | 'level' | 'gauge' | 'lineSeconds', min: number, max: number): HTMLInputElement => {
       const shown = (): number => this.config[key];
       const onSet = (v: number): void => {
         this.config = normalizeLab({ ...this.config, [key]: v });
@@ -552,6 +553,7 @@ export class LabView {
     field('Random seed', number('seed', 1, 2147483646));
     field(`Hero level (1-${kLevelCapBase})`, number('level', 1, kLevelCapBase));
     field('Starting buff gauge (0-100)', number('gauge', 0, 100));
+    field('Combat line and icon time (s)', number('lineSeconds', 1, 10));
 
     const classOf = (id: string): string => kBasicClasses.find((k) => k.Class === characterById(id)!.Class)!.DisplayName;
     const options: [string, string][] = kCharacters.map((h) => [h.Id, `${classOf(h.Id)}: ${h.Name}`]);

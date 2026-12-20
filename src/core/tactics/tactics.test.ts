@@ -8,6 +8,7 @@ import { kRules, type TacticRules, type TacticUnit } from './rules';
 
 // Stand-in behaviors: the real ones come with the first library.
 const rules: TacticRules = {
+  ...kRules,
   conditions: { ...kRules.conditions, Never: () => false },
   selectors: {
     LowestHp: ({ foes }) => [...foes].sort((a, b) => a.hp - b.hp || a.id - b.id)[0],

@@ -14,7 +14,9 @@ export const kLabEncounters: readonly LabEncounter[] = (LabData as readonly Reco
   enemies: list(r.Enemies), waveEnemies: list(r.WaveEnemies), waveSeconds: Number(r.WaveSeconds) || 0,
 }));
 
-export interface LabFeatures { positioning: boolean; intents: boolean; wagers: boolean; buffs: boolean; heroTactics: boolean; enemyTactics: boolean }
+export interface LabFeatures { positioning: boolean; intents: boolean; wagers: boolean; buffs: boolean; heroTactics: boolean; enemyTactics: boolean;
+  /** Behaviors may leave a living target; combat intent lines for each side. */
+  reassess: boolean; heroLines: boolean; enemyLines: boolean }
 /** Which currencies a test fight shows in the top bar (director, Dec 19); all off unless switched on. */
 export const kLabCurrencies = ['gold', 'gems', 'faith', 'renown', 'permits'] as const;
 export type LabCurrency = typeof kLabCurrencies[number];
@@ -39,6 +41,8 @@ export interface LabConfig {
    *  that side's switch is on. */
   tactics: Record<string, string[]>;
   currencies: Record<LabCurrency, boolean>;
+  /** Seconds a combat intent line or a behavior icon stays up before it fades. */
+  lineSeconds: number;
   /** Buff gauge at the start of the fight. */
   gauge: number;
   entry: LabEntry;
@@ -73,12 +77,12 @@ export const kLabMaxTactics = 5;
 
 export type LabPresetId = 'combat' | 'tactical';
 export const kLabPresets: readonly { id: LabPresetId; name: string; features: LabFeatures }[] = [
-  { id: 'combat', name: 'Combat Only', features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false } },
-  { id: 'tactical', name: 'Tactical Sandbox', features: { positioning: true, intents: true, wagers: false, buffs: false, heroTactics: false, enemyTactics: false } },
+  { id: 'combat', name: 'Combat Only', features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false } },
+  { id: 'tactical', name: 'Tactical Sandbox', features: { positioning: true, intents: true, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false } },
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, gauge: 0, entry: 'west', randomEncounter: false, randomBehaviors: false, numbers: {}, castTimes: {}, floor: 0,
+  encounter: 'mixed', seed: 42, level: 5, gauge: 0, entry: 'west', randomEncounter: false, randomBehaviors: false, lineSeconds: 2, numbers: {}, castTimes: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
   currencies: labCurrencies(undefined),
@@ -134,13 +138,15 @@ export function normalizeLab(raw: unknown): LabConfig {
     seed: int(o.seed, d.seed, 1, 2147483646),
     level: int(o.level, d.level, 1, kLevelCapBase),
     gauge: int(o.gauge, d.gauge, 0, 100),
+    lineSeconds: int(o.lineSeconds, d.lineSeconds, 1, 10),
     entry: kLabEntries.includes(o.entry as LabEntry) ? o.entry! : d.entry,
     heroes,
     randomEncounter: o.randomEncounter === true,
     randomBehaviors: o.randomBehaviors === true,
     currencies: labCurrencies(o.currencies),
     features: { positioning, intents: positioning && f.intents === true, wagers: positioning && f.wagers === true, buffs: f.buffs === true,
-      heroTactics: f.heroTactics === true, enemyTactics: f.enemyTactics === true },
+      heroTactics: f.heroTactics === true, enemyTactics: f.enemyTactics === true,
+      reassess: f.reassess === true, heroLines: f.heroLines === true, enemyLines: f.enemyLines === true },
   };
 }
 

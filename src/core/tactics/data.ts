@@ -14,8 +14,11 @@ export interface Tactic {
   minRank: string;
   /** A condition and a selector by name (rules.ts). */
   trigger: string; triggerValue: number; selector: string;
-  /** May break a target lock when its trigger turns true (not acted on yet). */
+  /** May break a target lock the moment `reassessWhen` turns true. */
   reassess: boolean;
+  reassessWhen: string; reassessValue: number;
+  /** A target is kept at least this long; a new one must beat it by `switchMargin`; a melee unit walks at most `maxWalk` hexes for it (0 = any). */
+  commitSeconds: number; switchMargin: number; maxWalk: number;
 }
 
 const list = (cell: string): string[] => cell.split('|').map((s) => s.trim()).filter((s) => s !== '');
@@ -33,6 +36,8 @@ export function loadTactics(rows: readonly Record<string, unknown>[]): Map<strin
       classes: list(cell('Classes')), minRank: cell('MinRank'),
       trigger: cell('Trigger') || 'Always', triggerValue: Number(cell('TriggerValue')) || 0, selector: cell('Selector'),
       reassess: cell('Reassess').toLowerCase() === 'true',
+      reassessWhen: cell('ReassessWhen'), reassessValue: Number(cell('ReassessValue')) || 0,
+      commitSeconds: Number(cell('CommitSeconds')) || 0, switchMargin: Number(cell('SwitchMargin')) || 0, maxWalk: Number(cell('MaxWalk')) || 0,
     });
   }
   return out;

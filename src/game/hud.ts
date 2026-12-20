@@ -8,7 +8,8 @@ import { Terrain, kPlacement, spawnPatternHint, terrainHint, terrainName } from 
 import { RoomType, type Reward } from '../core/floorGenerator';
 import { StatId } from '../core/statResolver';
 import { trainingStage } from '../core/roster';
-import { arcBends, arcPoints, type IntentLine } from './intentArcs';
+import { arcBends, type IntentLine } from './intentArcs';
+import { CombatLines, drawIntentArc, kEnemyIntentColour, kHeroIntentColour } from './combatLines';
 import { buffDef, buffLine, buffTierName, kBuffMaxActive } from '../core/buffs';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
@@ -265,6 +266,7 @@ export class Hud {
   /** The placement hex grid: under the units normally (depth 120), over them while a hero is picked up (depth 430). */
   private gGridLo: Phaser.GameObjects.Graphics;
   private gGridHi: Phaser.GameObjects.Graphics;
+  private readonly combatLines = new CombatLines();
   private scene: Phaser.Scene;
   private faces = new Map<string, Phaser.GameObjects.Image>();
   private facesUsed = new Set<string>();
@@ -383,6 +385,7 @@ export class Hud {
     if (!picking) this.drawGearChoice(L, S);
     this.drawTerrain(S);
     if (!picking && this.rm.getPendingGear().length === 0) { this.drawShop(L, S); this.drawRecovery(L, S); this.drawPlacement(L, S); }
+    this.drawCombatLines(S);
     this.drawSelection(S);
     this.hideUnusedFaces();
   }
@@ -1638,6 +1641,14 @@ export class Hud {
     }
   }
 
+  /** The laboratory's intent lines during a fight, each side by its own switch. */
+  private drawCombatLines(S: number): void {
+    const sim = this.sim(), lab = this.rm.getLab();
+    if (!sim || !lab || this.rm.isPlacing()) return;
+    const { heroLines: hero, enemyLines: enemy } = lab.features;
+    this.combatLines.draw(this.gGridHi, sim, (u) => { const p = this.units.worldPos(u); return this.room.project(p.x, p.y, 6); }, { hero, enemy }, lab.lineSeconds, S);
+  }
+
   /** Hex placement (director Dec 8): the room's hexes are drawn, the party's zone lit; the fight waits for the Start Fight button. */
   private drawPlacement(L: Layout, S: number): void {
     if (!this.rm.isPlacing() || !this.snap.runActive || this.snap.runEnded || this.overlayOpen) { this.placeSel = undefined; return; }
@@ -1690,20 +1701,7 @@ export class Hud {
     const screen = (it: { from: { x: number; y: number }; to: { x: number; y: number } }): IntentLine => ({ from: this.room.project(it.from.x, it.from.y, 6), to: this.room.project(it.to.x, it.to.y, 6) });
     const enemyLines = this.rm.placementIntents().map(screen), lines = [...enemyLines, ...this.rm.placementHeroIntents().map(screen)];
     const bends = arcBends(lines, 16 * S, 18 * S);
-    lines.forEach((line, i) => {
-      const path = arcPoints(line, bends[i], 18 * S);
-      if (path.length === 0) return;
-      const col = i < enemyLines.length ? lin(1, 0.35, 0.3) : lin(0.4, 0.7, 1);
-      this.gGridHi.lineStyle(2.5 * S, col, 0.85);
-      this.gGridHi.beginPath();
-      this.gGridHi.moveTo(path[0].x, path[0].y);
-      for (const p of path.slice(1)) this.gGridHi.lineTo(p.x, p.y);
-      this.gGridHi.strokePath();
-      const end = path[path.length - 1], before = path[path.length - 2];
-      const len = Math.max(1e-6, Math.hypot(end.x - before.x, end.y - before.y)), ux = (end.x - before.x) / len, uy = (end.y - before.y) / len;
-      this.gGridHi.fillStyle(col, 0.9);
-      this.gGridHi.fillTriangle(end.x, end.y, end.x - ux * 11 * S - uy * 6 * S, end.y - uy * 11 * S + ux * 6 * S, end.x - ux * 11 * S + uy * 6 * S, end.y - uy * 11 * S - ux * 6 * S);
-    });
+    lines.forEach((line, i) => drawIntentArc(this.gGridHi, line, bends[i], i < enemyLines.length ? kEnemyIntentColour : kHeroIntentColour, 1, S));
     const w = Math.min(0.9 * L.roomArea.w, 820 * S), h = 58 * S;
     const r = new Rect(L.roomArea.x + 0.5 * (L.roomArea.w - w), L.roomArea.y + 50 * S, w, h);
     // The legend is for learning: once Training is done, Start Fight stands alone (director, Dec 19).

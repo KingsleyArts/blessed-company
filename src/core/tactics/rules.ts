@@ -24,7 +24,15 @@ export type Condition = <U extends TacticUnit>(ctx: TacticContext<U>, value: num
 /** `value` is the behavior's TriggerValue, for a selector with a number of its own. */
 export type Selector = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => U | undefined;
 
-export interface TacticRules { conditions: Readonly<Record<string, Condition>>; selectors: Readonly<Record<string, Selector>> }
+/** The units meeting a reassessment condition now. One joining the list is the moment it "becomes" true. */
+export type Watch = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => number[];
+/** Whether `next` is clearly worth leaving `current` for. */
+export type Better = <U extends TacticUnit>(ctx: TacticContext<U>, next: U, current: U, value: number, margin: number) => boolean;
+
+export interface TacticRules { conditions: Readonly<Record<string, Condition>>; selectors: Readonly<Record<string, Selector>>;
+  watches: Readonly<Record<string, Watch>>; better: Readonly<Record<string, Better>> }
+
+const share = <U extends TacticUnit>(ctx: TacticContext<U>, u: U): number => u.hp / Math.max(1, ctx.maxHp(u));
 
 /** The lowest by `score`, then by `tie`, then the lower id. */
 function lowest<U extends TacticUnit>(units: readonly U[], score: (u: U) => number, tie: (u: U) => number = () => 0): U | undefined {
@@ -38,6 +46,15 @@ function lowest<U extends TacticUnit>(units: readonly U[], score: (u: U) => numb
 }
 
 export const kRules: TacticRules = {
+  watches: {
+    FoeBelow: (ctx, percent) => ctx.foes.filter((f) => share(ctx, f) < percent / 100).map((f) => f.id),
+    AllyBelow: (ctx, percent) => ctx.allies.filter((a) => share(ctx, a) < percent / 100 && ctx.foes.some((f) => f.target === a.id)).map((a) => a.id),
+  },
+  better: {
+    LowestHealth: (ctx, next, current, _value, margin) => share(ctx, current) - share(ctx, next) >= margin - 1e-9,
+    // Leave a target only if it is not itself attacking a hurt ally.
+    AllyAttacker: (ctx, _next, current, percent) => !ctx.allies.some((a) => a.id === current.target && share(ctx, a) < percent / 100),
+  },
   conditions: { Always: () => true },
   selectors: {
     NearestRanged: (ctx) => lowest(ctx.foes.filter((f) => ctx.ranged(f)), (f) => ctx.distance(f)),

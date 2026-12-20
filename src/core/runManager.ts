@@ -952,6 +952,7 @@ export class RunManager {
       if (heroes.length ? !this.lab!.features.heroTactics : !this.lab!.features.enemyTactics) continue;
       for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, ids);
     }
+    cfg.tacticReassess = this.lab?.features.reassess === true;
     installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;

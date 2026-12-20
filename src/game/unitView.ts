@@ -20,6 +20,7 @@ import { TextPool, classColor, lin } from './draw';
 import { enemyKoTextureKey, enemyTextureKey, kEnemyKoFacesLeft, kEnemyKoNames, heroKoTextureKey, heroPose, kHeroFootDropPx, heroTextureKey, kEnemySpriteNames, kHeroKoClasses, kHeroKoFacesLeft, spiritTextureKey, kHeroMotion, kSpriteFacesLeft, newHeroFx, promotedLook, sideArt, spriteSizes, unitSpriteSize, kBossSpriteScale, type HeroFx } from './heroMotion';
 import type { RoomView } from './roomView';
 import { tacticIcon } from './tacticIcons';
+import { kIntentFadeSeconds } from './combatLines';
 
 const kBodyXY = 1.7;
 const kBodyZ = 2.2;
@@ -39,8 +40,6 @@ const kBarWidthPx = 92;
 const kBarHeightPx = 12;
 const kBarLiftPx = 60;
 const kTacticLiftPx = 92;   // clear of the health and cast bars, so the icon never moves when they appear
-const kTacticFadeSeconds = 0.8;   // behavior icons fade out as a fight starts, leaving combat to the effects
-const kTacticArrivalSeconds = 2;   // how long a reinforcement's icon stays up before fading (the intent lines' planned time)
 const kTextScaleBase = 1.15;
 
 export const goblinFrames: Record<string, string[]> = {
@@ -102,6 +101,7 @@ export class UnitView {
   private lastHit = new Map<number, number>();
   private clock = 0;
   private placedAt = -99;   // the last time the party was still being placed
+  private switchedAt = new Map<number, number>();   // sim time a behavior last made a unit leave its target
   private readonly reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   smiteFlash: { x: number; y: number; age: number } = { x: 0, y: 0, age: 99 };
   /** Set by the HUD while Smite is armed and the pointer is over the room: the ground point to ring. */
@@ -263,6 +263,8 @@ export class UnitView {
       }
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
+    this.switchedAt.clear();
+    sim.getBus().subscribe('TargetChanged', (ev) => { if (ev.switched) this.switchedAt.set(ev.unit, sim.getTime()); });
     sim.getBus().subscribe('DamageDealt', (ev) => this.onSearingHit(sim, ev.source, ev.target));
     sim.getBus().subscribe('DamageDealt', (ev) => {   // a roster class ability's first hit: its effect plays on that enemy
       const fx = this.classFxPending.get(ev.source);
@@ -1013,7 +1015,7 @@ export class UnitView {
     const g = this.overlay;
     this.drawProjectiles(sim, scale);
     if (this.rm.isPlacing()) this.placedAt = this.clock;
-    const tacticAlpha = Math.max(0, 1 - (this.clock - this.placedAt) / kTacticFadeSeconds);
+    const tacticAlpha = Math.max(0, 1 - (this.clock - this.placedAt) / kIntentFadeSeconds);
     // Fewer bars also draws them smaller.
     const thin = readability.fewerBars;
     const barW = kBarWidthPx * scale * (thin ? 0.75 : 1);
@@ -1025,9 +1027,10 @@ export class UnitView {
       const s = this.room.project(p.x, p.y, 100);
       if (s.depth <= 0) continue;
       // Behavior icons (the laboratory): a unit with none keeps the default AI and shows nothing.
-      // A reinforcement arrives mid-fight: its icon shows on the sim clock, then fades like the others.
-      const arrived = u.spawnTime > 0 ? 1 - (sim.getTime() - u.spawnTime - kTacticArrivalSeconds) / kTacticFadeSeconds : 0;
-      const iconAlpha = Math.max(tacticAlpha, Math.min(1, arrived));
+      // Mid-fight the icon comes back for a unit that has just arrived, or whose behavior has just made it switch, then fades.
+      const since = this.switchedAt.get(u.id) ?? (u.spawnTime > 0 ? u.spawnTime : undefined);
+      const recent = since === undefined ? 0 : 1 - (sim.getTime() - since - (this.rm.getLab()?.lineSeconds ?? 0)) / kIntentFadeSeconds;
+      const iconAlpha = Math.max(tacticAlpha, Math.min(1, recent));
       if (iconAlpha > 0) sim.equippedTactics(u.id).forEach((t, i, all) => {
         const r = 19 * scale;
         tacticIcon(g, t.icon, s.x + (i - (all.length - 1) / 2) * 2.3 * r, s.y - kTacticLiftPx * scale, r, iconAlpha);

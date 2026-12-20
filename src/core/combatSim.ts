@@ -24,7 +24,7 @@ import { ModKind, ModSource, StatId, StatResolver, kInvalidModifier, type Modifi
 import { EnemyScalingData } from '../data/generated';
 import { kTactics, type Tactic } from './tactics/data';
 import { pickByTactics } from './tactics/resolve';
-import { kRules, type TacticRules } from './tactics/rules';
+import { kRules, type TacticContext, type TacticRules } from './tactics/rules';
 
 /** data/EnemyScalingData.csv FloorGrowth: enemy Health and Damage growth per floor (director Dec 14: 1.17, was 1.25). */
 export const kEnemyFloorGrowth = ((): number => {
@@ -132,6 +132,8 @@ export interface CombatConfig {
   tactics: Map<string, readonly string[]>;
   /** The behaviors that exist and the rules they are built from. */
   tacticBook: { tactics: ReadonlyMap<string, Tactic>; rules: TacticRules };
+  /** Behaviors marked to reassess may leave a living target (the laboratory's switch). */
+  tacticReassess: boolean;
   /** Ability id -> multiplier on the caster's Range for finding its target (Execute reaches a little past melee). Empty = off. */
   abilityReachMult: Map<string, number>;
   /** Testing menu: ability cast time x, by ability name (only abilities with a cast time in abilityCastTimes). */
@@ -309,6 +311,7 @@ export function defaultCombatConfig(): CombatConfig {
     unitStatMult: new Map(),
     tactics: new Map(),
     tacticBook: { tactics: kTactics, rules: kRules },
+    tacticReassess: false,
     abilityReachMult: new Map(),
     abilityCastMult: new Map(),
     autoHealMult: new Map(),
@@ -485,6 +488,11 @@ export class Unit {
   /** Hex mode: how long the unit has had a target it cannot get to (no free hex to attack it from), and the target it gave up on until blockedUntil. */
   stuckFor = 0;
   blockedTarget: UnitId = kNoUnit;
+  /** Reassessment: when the current target was taken up, what each behavior's condition last listed, and those waiting to act. */
+  targetSince = 0;
+  sinceTarget: UnitId = kNoUnit;
+  watched = new Map<string, number[]>();
+  pendingSwitch = new Set<string>();
   blockedUntil = 0;
   goalX = 0;
   goalY = 0;
@@ -1046,6 +1054,7 @@ export class CombatSim {
       const u = this.units[i];
       if (!u.alive) continue;
       if (u.weapon) this.syncWeaponSpirit(u);
+      if (this.cfg.tacticReassess && this.cfg.tactics.size > 0) this.watchTactics(u);
       if (u.stunLeft > 0.0) continue;   // stunned: no moving, attacking or casting
       if (u.boss) this.updatePhase(u);
       const held = u.target;
@@ -1055,6 +1064,7 @@ export class CombatSim {
       const fixated = this.fixatedOn(u);
       if (fixated) { u.target = fixated.id; cause = ''; }
       if (u.target !== held) this.announceTarget(u, held, cause);
+      this.trySwitch(u);
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
       else if ((!fixated || (u.swingRedirected && dist(u, fixated) > this.rangeOf(u))) && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
@@ -1063,6 +1073,7 @@ export class CombatSim {
         // A cast-bound caster has no swing timer to wait on: the next cast (or a ready ability, which gets the gap first) starts on the
         // very tick the last one lands, so the cast time really is the whole cycle.
         if (u.alive && (u.castKind as CastKind) === CastKind.None && this.autoCastBase(u) > 0.0) {
+          this.trySwitch(u);
           this.tryAbility(u);
           if (u.alive && (u.castKind as CastKind) === CastKind.None) this.tryAuto(u);
         }
@@ -1105,6 +1116,10 @@ export class CombatSim {
     u.stuckFor = 0.0;
     u.blockedTarget = kNoUnit;
     u.blockedUntil = 0.0;
+    u.targetSince = 0;
+    u.sinceTarget = kNoUnit;
+    u.watched.clear();
+    u.pendingSwitch.clear();
     u.dmgReduction = u.dmgReductionLeft = 0.0;
     u.shieldLeft = 0.0;
     u.mercyShield = u.mercyLeft = 0.0;
@@ -2957,9 +2972,9 @@ export class CombatSim {
   }
 
   /** Says a unit holds a new target, once it is settled for this step (leaps and taunts also move targets, without saying so). */
-  private announceTarget(u: Unit, from: UnitId, cause: string): void {
+  private announceTarget(u: Unit, from: UnitId, cause: string, switched = false): void {
     if (u.target === kNoUnit) return;
-    this.bus.raise('TargetChanged', { unit: u.id, from, to: u.target, cause });
+    this.bus.raise('TargetChanged', { unit: u.id, from, to: u.target, cause, switched });
     if (cause) this.bus.raise('TacticFired', { unit: u.id, tactic: cause });
   }
 
@@ -2982,16 +2997,101 @@ export class CombatSim {
   private tacticTarget(u: Unit, foes: Unit[]): { id: UnitId; tactic: string } | undefined {
     const equipped = this.tacticsOf(u);
     if (equipped.length === 0) return undefined;
+    const hit = pickByTactics(equipped, 'target', this.tacticContext(u, foes), this.cfg.tacticBook.rules);
+    return hit && { id: hit.unit.id, tactic: hit.tactic };
+  }
+
+  private tacticContext(u: Unit, foes: Unit[]): TacticContext<Unit> {
     const allies = this.units.filter((o) => o.enemy === u.enemy && o.alive && !o.removed && o !== u);
     const apart = (a: Unit, b: Unit): number => hexDistance(worldToHex(a.x, a.y), worldToHex(b.x, b.y));
-    const hit = pickByTactics(equipped, 'target', {
+    return {
       self: u, foes, allies,
       maxHp: (o: Unit) => this.maxHp(o),
       distance: (o: Unit) => dist(u, o),
       ranged: (o: Unit) => this.rangeOf(o) > this.cfg.tankMeleeFirstRange,
       alone: (o: Unit, hexes: number) => !this.units.some((a) => a !== o && a.enemy === o.enemy && !a.summon && a.alive && !a.removed && apart(a, o) <= hexes),   // a summon is not company
-    }, this.cfg.tacticBook.rules);
-    return hit && { id: hit.unit.id, tactic: hit.tactic };
+    };
+  }
+
+  /** The foes a unit may go for: not the one it has just given up as unreachable. */
+  private openFoes(u: Unit): Unit[] {
+    const foes = this.foes(u);
+    return u.blockedTarget !== kNoUnit && this.time < u.blockedUntil ? foes.filter((f) => f.id !== u.blockedTarget) : foes;
+  }
+
+  /** Hex steps to the nearest hex this unit would stop on for its current target; undefined if other units leave no way there. */
+  private walkSteps(u: Unit): number | undefined {
+    const room = this.hexRoom(), taken = this.hexTaken(u), here = worldToHex(u.x, u.y);
+    const seen = new Set<string>([hexKey(here)]);
+    let ring: Hex[] = [here];
+    for (let steps = 0; ring.length > 0; ++steps) {
+      const next: Hex[] = [];
+      for (const h of ring) {
+        if (this.holdsAtHex(u, h)) return steps;
+        for (const n of hexNeighbours(h)) {
+          const k = hexKey(n);
+          if (seen.has(k) || taken.has(k) || !room.has(k)) continue;
+          seen.add(k);
+          next.push(n);
+        }
+      }
+      ring = next;
+    }
+    return undefined;
+  }
+
+  /** Notes which reassessing behaviors have just had their condition turn true. The first look only records what already holds. */
+  private watchTactics(u: Unit): void {
+    const equipped = this.tacticsOf(u).filter((t) => t.reassess);
+    if (equipped.length === 0) return;
+    const ctx = this.tacticContext(u, this.openFoes(u));
+    for (const t of equipped) {
+      const now = this.cfg.tacticBook.rules.watches[t.reassessWhen]?.(ctx, t.reassessValue) ?? [];
+      const before = u.watched.get(t.id);
+      if (before && now.some((id) => !before.includes(id))) u.pendingSwitch.add(t.id);
+      u.watched.set(t.id, now);
+    }
+  }
+
+  /** Leaves a living target for a clearly better one. Waits while the unit is casting, between hexes or inside its commit time; once it can
+   *  look, each waiting behavior gets one chance. */
+  private trySwitch(u: Unit): void {
+    // The commit time runs from any change of target, a leap's included.
+    if (u.target !== u.sinceTarget) { u.sinceTarget = u.target; u.targetSince = this.time; }
+    if (u.pendingSwitch.size === 0 || u.castKind !== CastKind.None || u.hexStepLeft > 0.0 || u.rushLeft > 0.0 || u.stunLeft > 0.0) return;
+    const current = this.getUnit(u.target);
+    if (!current || !current.alive || current.objective || this.fixatedOn(u)) return;
+    const foes = this.openFoes(u);
+    if (foes.length === 0) return;
+    const ctx = this.tacticContext(u, foes), rules = this.cfg.tacticBook.rules;
+    for (const t of this.tacticsOf(u)) {
+      if (!t.channels.includes('target') || (t.side !== 'both' && (t.side === 'enemy') !== u.enemy) || !rules.conditions[t.trigger]?.(ctx, t.triggerValue)) continue;
+      const next = rules.selectors[t.selector]?.(ctx, t.triggerValue);
+      if (u.pendingSwitch.has(t.id) && this.time - u.targetSince >= t.commitSeconds - 1e-9) {
+        u.pendingSwitch.delete(t.id);
+        if (u.watched.get(t.id)?.length && next && next !== current && rules.better[t.selector]?.(ctx, next, current, t.triggerValue, t.switchMargin)
+          && this.switchTo(u, current, next, t)) return;
+      }
+      if (next === current) return;   // this behavior holds the target: nothing below it may take the unit away
+    }
+  }
+
+  /** Takes up `next` if the unit can get there; false leaves it where it was. */
+  private switchTo(u: Unit, current: Unit, next: Unit, t: Tactic): boolean {
+    u.target = next.id;
+    if (this.cfg.hexMovement) {
+      const steps = this.walkSteps(u);
+      const melee = this.rangeOf(u) <= this.cfg.tankMeleeFirstRange;
+      if (steps === undefined || (melee && t.maxWalk > 0 && steps > t.maxWalk)) { u.target = current.id; return false; }
+    }
+    u.goalTimer = 0.0;
+    u.stuckFor = 0.0;
+    u.sinceTarget = next.id;
+    u.targetSince = this.time;
+    u.pendingSwitch.clear();
+    this.note(`${this.label(u)} switches to ${this.label(next)} (${t.name})`);
+    this.announceTarget(u, current.id, t.id, true);
+    return true;
   }
 
   /** The behaviors a unit has equipped, for the view's icons. */
