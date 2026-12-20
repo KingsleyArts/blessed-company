@@ -10,9 +10,11 @@ import { StatId } from './statResolver';
 /** `seconds`: a cast time, stored as typed (LabConfig.castTimes) and not as a multiplier, so an instant ability can be given one. */
 export interface LabNumber { key: string; value: number; max?: number; whole?: boolean; seconds?: boolean }
 export interface LabNumberRow { /** A hero row's class, an enemy row's name: what the number keys end in. */ id: string; /** The unit the values were read from (the sprite size is its own). */ unit: string; name: string; enemy: boolean; size?: LabNumber;   // size is filled in by the game, which owns the sprites
+   /** Set for an enemy the picked encounter does not field: the floor its values were read at. */ otherFloor?: number;
    health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; attackCast?: LabNumber; healCast?: LabNumber; cooldowns: (LabNumber & { ability: string; cast?: LabNumber })[] }
 
-/** One row per hero class in the party and per enemy type of the encounter (director, Dec 19), as shipped: the configuration's own number changes are left out. */
+/** One row per hero class in the party and per enemy type any lab encounter fields (director, Dec 20: the picked encounter's alone hid the rest),
+ *  as shipped: the configuration's own number changes are left out. */
 export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: number): LabNumberRow[] {
   const base = normalizeLab(config);
   const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(enemyMult));
@@ -20,7 +22,16 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
   rm.startLab({ ...base, numbers: {}, castTimes: {}, features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false } });
   const sim = rm.getSim()!;
   const enc = kLabEncounters.find((e) => e.id === base.encounter)!;
-  for (const n of enc.waveEnemies) if (!enc.enemies.includes(n)) sim.addEnemy(n, labFloor(base));   // the wave has not arrived yet
+  const enemies = [...new Set(kLabEncounters.flatMap((e) => [...e.enemies, ...e.waveEnemies]))];
+  // An enemy this encounter does not field is read at the floor it does fight on (the first encounter's that has it, unless a floor is set).
+  const otherFloors = new Map<string, number>();
+  for (const n of enemies) {
+    if (enc.enemies.includes(n)) continue;
+    const own = enc.waveEnemies.includes(n) ? enc : kLabEncounters.find((e) => e.enemies.includes(n) || e.waveEnemies.includes(n))!;
+    const floor = labFloor({ ...base, encounter: own.id });
+    if (own !== enc) otherFloors.set(n, floor);
+    sim.addEnemy(n, floor);   // not in this fight, or its wave has not arrived
+  }
   const rows: LabNumberRow[] = [];
   const seen = new Set<string>();
   for (const u of sim.getUnits()) {
@@ -40,6 +51,7 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
     const attack = sim.attackCastOf(u);
     rows.push({
       attackCast: { key: `attack:${attack.key}`, value: attack.seconds, seconds: true },
+      otherFloor: u.enemy ? otherFloors.get(u.name) : undefined,
       healCast: u.healer && !u.spiritHeals ? { key: `healcast:${attack.key}`, value: attack.seconds, seconds: true } : undefined,
       id: key, unit: u.name, name: kBasicClasses.find((c) => c.Class === cls)?.DisplayName ?? u.name, enemy: u.enemy, cooldowns,
       health: { key: `health:${key}`, value: sim.maxHp(u) },
@@ -49,5 +61,6 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
       healBelow: u.healer && !u.enemy ? { key: `heal:${key}`, value: u.smiteThreshold * 100, max: 100 } : undefined,
     });
   }
-  return rows.sort((a, b) => Number(a.enemy) - Number(b.enemy));
+  // Heroes first; enemies in one order whatever the encounter.
+  return rows.sort((a, b) => Number(a.enemy) - Number(b.enemy) || (a.enemy ? enemies.indexOf(a.id) - enemies.indexOf(b.id) : 0));
 }

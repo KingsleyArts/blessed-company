@@ -106,11 +106,20 @@ describe('Gameplay Laboratory', () => {
     expect(rm.placementHeroes().find((p) => p.name === hero.name)!.hex).toEqual(free);
   });
 
-  it('lists the numbers of the heroes and every enemy type, the late wave included', () => {
-    const rows = labNumberRows(data, combatOnly({ encounter: 'reinforced' }), 1.1);
-    expect(rows.map((r) => r.name)).toEqual(['Fighter', 'Healer', 'Caster', 'Grunt', 'Archer', 'Brute']);
-    for (const r of rows) expect(r.health!.value * r.damage!.value, r.name).toBeGreaterThan(0);
-    expect(rows[2].cooldowns.length).toBeGreaterThan(0);
+  it('lists the numbers of the heroes and every lab enemy, whatever the encounter', () => {
+    for (const e of kLabEncounters) {
+      const rows = labNumberRows(data, combatOnly({ encounter: e.id }), 1.1);
+      expect(rows.map((r) => r.name), e.id).toEqual(['Fighter', 'Healer', 'Caster', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Cutthroat']);
+      for (const r of rows) expect(r.health!.value * r.damage!.value, r.name).toBeGreaterThan(0);
+      expect(rows[2].cooldowns.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('reads an enemy the encounter does not field at the floor it does fight on', () => {
+    const shaman = (encounter: string) => labNumberRows(data, combatOnly({ encounter }), 1.1).find((r) => r.id === 'Shaman')!;
+    const away = shaman('melee'), home = shaman('mixed');
+    expect([away.otherFloor, home.otherFloor]).toEqual([3, undefined]);
+    expect([away.health!.value, away.damage!.value]).toEqual([home.health!.value, home.damage!.value]);
   });
 
   it('changes health, damage and cooldowns in a test fight only', () => {

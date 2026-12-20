@@ -300,7 +300,7 @@ export class LabView {
       el('span', '', 'All cast times (×)'), input({ key: 'all', value: 1, seconds: true }, 'All cast times'));
     for (const r of rows) {
       const tr = el('tr');
-      tr.appendChild(el('td', '', r.enemy ? `${r.name} (enemy)` : r.name));
+      tr.appendChild(el('td', '', !r.enemy ? r.name : r.otherFloor === undefined ? `${r.name} (enemy)` : `${r.name} (enemy, floor ${r.otherFloor})`));
       for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage'], [r.range, 'range'], [r.healBelow, 'heals below'], [r.size, 'sprite size'], [r.attackCast, 'damage cast'], [r.healCast, 'heal cast']] as const) {
         const td = el('td');
         if (n) td.appendChild(input(n, `${r.name} ${what}`));
