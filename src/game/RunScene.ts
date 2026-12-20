@@ -128,10 +128,11 @@ export class RunScene extends Phaser.Scene {
     // A run-over card or the Temple covers the room view only (the DOM takes those clicks), so the HUD around it still works, as in
     // Unreal where the card's blocker hit box covers the room area only.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      const sim = this.rm.getSim();   // in the laboratory a click on a unit also opens the side panel on it (a hero is still picked up)
+      const sim = this.rm.getSim();   // in the laboratory a click on a unit also selects it (a hero is still picked up)
       if (this.params.lab && sim && !this.hud.overlayOpen && !this.hud.ui.paused && !this.hud.overButton(p.worldX, p.worldY)) {
         const id = this.units.unitAt(sim, p.worldX, p.worldY);
-        if (id !== undefined) this.hud.inspectUnit(id);
+        if (id !== undefined) this.hud.selectUnit(id);
+        else this.hud.clearMark();
       }
       this.hud.pointerDown(p.worldX, p.worldY);
     });
@@ -460,7 +461,7 @@ export class RunScene extends Phaser.Scene {
     const heroesOpen = this.hud.heroInfoShown();
     if (heroesOpen && !this.heroesWereOpen) this.meterView.setOpen(false);
     this.heroesWereOpen = heroesOpen;
-    const tabRight = heroesOpen ? this.hud.layout.essence.x : area.x + area.w;
+    const tabRight = heroesOpen && !this.hud.panelAside() ? this.hud.layout.essence.x : area.x + area.w;
     this.meterView.sync(sideTabs, area, tabRight);
     // Both tabs stay together on the left of whichever side panel is open: with the meter open, the Heroes tab lines up under the Meter tab.
     const heroTabRight = this.meterView.isOpen() ? this.meterView.handleRight() ?? tabRight : tabRight;

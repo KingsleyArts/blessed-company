@@ -233,7 +233,7 @@ export class Hud {
   private hits: Hit[] = [];
   private mouse = { x: -1, y: -1 };
   /** Hex placement: the hero picked up (by a click or a drag) and whether the button is still down. */
-  private placeSel: { name: string; down: boolean } | undefined;
+  private placeSel: { name: string; down: boolean; x: number; y: number; dragged: boolean } | undefined;
   private snap!: FloorSnapshot;
   private side: SidebarSnapshot | undefined;
   private previewCost: number[] = [];
@@ -410,6 +410,8 @@ export class Hud {
   // ------------------------------------------------------------------------------------------ input
   pointerMove(x: number, y: number): void {
     this.mouse = { x, y };
+    const held = this.placeSel;
+    if (held?.down && !held.dragged && Math.hypot(x - held.x, y - held.y) > 8 * this.scale) held.dragged = true;
     const TL = this.tuneLayout;
     if (TL && this.tuneThumb && TL.track && TL.thumb && TL.maxFirst > 0) {   // dragging the scrollbar thumb
       const span = Math.max(1, TL.track.h - TL.thumb.h);
@@ -904,7 +906,11 @@ export class Hud {
   /** The side panel's tab, and the enemy shown on the Enemies one. */
   private infoTab: 'adventurers' | 'enemies' = 'adventurers';
   private infoEnemy = -1;
-  private closeHeroInfo(): void { this.heroInfoOpen = false; }
+  /** The unit last tapped in the laboratory's room, marked while the panel is closed. */
+  private marked: { sim: CombatSim; id: number } | undefined;
+  private closeHeroInfo(): void { this.heroInfoOpen = false; this.marked = undefined; }
+  /** In the laboratory the open panel steps aside while a unit is being dragged, so it does not cover the hexes. */
+  panelAside(): boolean { return !!this.opts.inspect?.on() && !!this.placeSel?.down && this.placeSel.dragged; }
   /** True while the hero panel is on screen. */
   heroInfoShown(): boolean { return this.heroInfoOpen && this.snap.runActive; }
   /** Which side tab's panel is on screen. */
@@ -924,6 +930,7 @@ export class Hud {
       this.essLayout = undefined;
       return;
     }
+    if (this.panelAside()) { this.skillPanel = undefined; this.essLayout = undefined; return; }
     this.hit(L.essence, 0.5, () => undefined);   // taps on the panel stay on the panel
     const tabH = 60 * S, tabGap = 4 * S;
     const P = new Rect(L.essence.x, L.essence.y, L.essence.w, L.essence.h - tabH - tabGap);
@@ -1106,10 +1113,10 @@ export class Hud {
   private hideText(key: string): void { this.texts.at(key, '', -9999, -9999, 1, 0); }
 
   // ------------------------------------------------------------------------------------------ inspecting units (the laboratory)
-  /** Opens the side panel on a unit clicked in the room. */
-  inspectUnit(id: number): void {
-    const u = this.sim()?.getUnit(id);
-    if (!u || !this.opts.inspect?.on()) return;
+  /** A tap on a unit in the room selects it: it is marked and the panel's tabs open on it, but a closed panel stays closed. */
+  selectUnit(id: number): void {
+    const sim = this.sim(), u = sim?.getUnit(id);
+    if (!sim || !u || !this.opts.inspect?.on()) return;
     if (u.enemy) {
       this.infoTab = 'enemies';
       this.infoEnemy = id;
@@ -1120,17 +1127,21 @@ export class Hud {
       this.infoTab = 'adventurers';
       this.ui.select(i, party.length);
     }
-    this.heroInfoOpen = true;
+    this.marked = { sim, id };
     this.sideDirty = true;
   }
+
+  /** A tap on empty ground drops the mark, unless it is setting down a unit that was picked up. */
+  clearMark(): void { if (!this.placeSel) this.marked = undefined; }
 
   private enemyUnits(): { id: number; alive: boolean }[] {
     return (this.sim()?.getUnits() ?? []).filter((u) => u.enemy && !u.removed && !u.summon);
   }
 
-  /** The unit the side panel is showing, marked in the room; undefined when the panel is closed. */
+  /** The unit to mark in the room: the one the side panel shows, or with the panel closed the one last tapped. */
   private shownUnit(): number | undefined {
-    if (!this.opts.inspect?.on() || !this.heroInfoShown()) return undefined;
+    if (!this.opts.inspect?.on()) return undefined;
+    if (!this.heroInfoShown()) return this.marked && this.marked.sim === this.sim() ? this.marked.id : undefined;
     if (this.infoTab === 'enemies') return this.infoEnemy;
     const name = this.side?.party[this.ui.selected]?.className;
     return this.sim()?.getUnits().find((u) => !u.enemy && !u.summon && u.name === name)?.id;
@@ -1730,7 +1741,7 @@ export class Hud {
     if (!hex) return false;
     const hero = this.rm.placementHeroes().find((h) => sameHex(h.hex, hex));
     if (this.placeSel && !hero && this.rm.placeHero(this.placeSel.name, hex)) { this.placeSel = undefined; return true; }
-    if (hero) this.placeSel = { name: hero.name, down: true };
+    if (hero) this.placeSel = { name: hero.name, down: true, x, y, dragged: false };
     else this.placeSel = undefined;
     return true;
   }
