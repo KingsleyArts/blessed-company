@@ -15,6 +15,8 @@ export interface MetaSave {
   partyGold: number;
   priestUnlocked: boolean;
   bestFloor: number;
+  /** Best floor in each dungeon after the first, by dungeon id (`bestFloor` is the first dungeon's: it gates unlocks and vows). */
+  dungeonBest: Map<string, number>;
   /** "Warrior.Weapon" -> Temple level. Iterated in sorted key order (std::map) when it matters. */
   gearLevels: Map<string, number>;
   /** Hero XP by class (v3; levels are read from it, see heroLevel.ts). */
@@ -65,7 +67,7 @@ export interface MetaSave {
 
 export function makeMeta(): MetaSave {
   return {
-    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
+    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, dungeonBest: new Map(), gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
     tutorialDone: false, training2Done: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
     sigils: new Map(), sockets: new Map(), bossKills: 0,
@@ -74,7 +76,7 @@ export function makeMeta(): MetaSave {
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
-    ...m, gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
+    ...m, dungeonBest: new Map(m.dungeonBest), gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
     recruitOffer: [...m.recruitOffer], notices: [...m.notices], sigils: new Map(m.sigils), sockets: new Map(m.sockets),
   };
 }
@@ -98,6 +100,7 @@ export function resetProgress(m: MetaSave): void {
   m.notices = [];
   m.priestUnlocked = false;
   m.bestFloor = 0;
+  m.dungeonBest = new Map();
   m.gearLevels = new Map();
   m.sigils = new Map();
   m.sockets = new Map();
@@ -118,7 +121,7 @@ const mapsEqual = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number
 const arraysEqual = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 
 export function metaEquals(a: MetaSave, b: MetaSave): boolean {
-  return a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor &&
+  return a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor && mapsEqual(a.dungeonBest, b.dungeonBest) &&
     mapsEqual(a.gearLevels, b.gearLevels) && mapsEqual(a.heroXp, b.heroXp) && a.masterVolume === b.masterVolume && a.defaultSpeed === b.defaultSpeed &&
     arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.recruits, b.recruits) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
     mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
@@ -139,6 +142,7 @@ export function serializeMeta(m: MetaSave): string {
   out += `partyGold=${m.partyGold}\n`;
   out += `priestUnlocked=${m.priestUnlocked ? '1' : '0'}\n`;
   out += `bestFloor=${m.bestFloor}\n`;
+  if (m.dungeonBest.size > 0) out += `dungeonBest=${sortedKeys(m.dungeonBest).map((k) => `${k}:${m.dungeonBest.get(k)}`).join('|')}\n`;
   out += `activeParty=${m.activeParty.join('|')}\n`;
   if (m.recruits.length > 0) out += `recruits=${m.recruits.join('|')}\n`;
   // v4 keys, written only when they differ from a new save (so old fixtures keep their exact text).
@@ -253,6 +257,8 @@ export function parseMeta(text: string): MetaParseResult {
       if (iv === undefined) { bad('bestFloor'); continue; }
       if (iv < 0 || iv > 100000) { r.warnings.push('bestFloor out of range, clamped'); iv = iv < 0 ? 0 : 100000; }
       r.meta.bestFloor = iv;
+    } else if (key === 'dungeonBest') {
+      for (const t of cells(val)) { const [k, v] = t.split(':'); const n = parseLongStrict(v ?? ''); if (k && n !== undefined && n > 0) r.meta.dungeonBest.set(k, Math.min(n, 100000)); else if (t !== '') bad('dungeonBest'); }
     } else if (key === 'cardUnlocks') {
       for (const t of cells(val)) if (t !== '' && !r.meta.essenceUnlocks.includes(t)) r.meta.essenceUnlocks.push(t);
     } else if (key === 'vows') {

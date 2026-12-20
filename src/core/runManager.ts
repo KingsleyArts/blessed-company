@@ -37,6 +37,7 @@ import { parseRunSave, serializeRunSave } from './runSave';
 import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, kCharacterIds, passiveById, pronounOf } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
+import { dungeonById, kHomeDungeon } from './dungeon';
 import { kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
@@ -482,6 +483,17 @@ export class RunManager {
     f.config().championBoss = true;   // floor 10's boss room holds the Goblin Champion
     return f;
   }
+  private nextSite = kHomeDungeon.id;
+  /** The dungeon the next expedition goes to (Training and the laboratory are always the first). */
+  chooseDungeon(id: string): void { this.nextSite = dungeonById(id).id; }
+  /** The best floor reached in the dungeon this expedition is in. */
+  private siteBest(): number { return this.flow.site.id === kHomeDungeon.id ? this.meta.bestFloor : this.meta.dungeonBest.get(this.flow.site.id) ?? 0; }
+  /** Records a floor reached. True when it is a new best. Only the first dungeon's opens unlocks. */
+  private raiseSiteBest(floor: number): boolean {
+    if (floor <= this.siteBest()) return false;
+    if (this.flow.site.id === kHomeDungeon.id) this.meta.bestFloor = floor; else this.meta.dungeonBest.set(this.flow.site.id, floor);
+    return true;
+  }
   armNextRun(startFloor: number, priest: boolean): void { this.nextRun = { startFloor: Math.max(1, startFloor), priest }; }
 
   // ------------------------------------------------------------------------------------------ meta
@@ -717,8 +729,7 @@ export class RunManager {
       changed = true;
     }
     const floor = this.flow.getRun().floorNumber;
-    if (!this.noPayout() && floor > this.meta.bestFloor) {
-      this.meta.bestFloor = floor;
+    if (!this.noPayout() && this.raiseSiteBest(floor)) {
       changed = true;
       if (checkSlotUnlock(this.meta)) {   // the fourth slot: saved now, announced on the HUD, on the results card and in the Office
         this.slotJustUnlocked = true;
@@ -819,7 +830,8 @@ export class RunManager {
     this.lastRenown = undefined;
     this.flow.setTutorial(this.tutorial ? trainingRooms(this.tutorialStage) : undefined);
     if (this.tutorial) this.flow.setShopMode(false);
-    this.bestAtStart = this.meta.bestFloor;
+    this.flow.setSite(dungeonById(this.tutorial || this.lab ? kHomeDungeon.id : this.nextSite));
+    this.bestAtStart = this.siteBest();
     this.runParty = activeParty(this.meta);
     this.flow.setStartParty(this.runParty);
     this.flow.setPriestOwned(this.meta.priestUnlocked);
@@ -1561,7 +1573,7 @@ export class RunManager {
     this.roomsSynced = flow.roomsClearedNow();   // the restored run's rooms already counted toward sigil ranks
     this.sigilsFound = [];
     // The best floor when the run began (saved with the run since Dec 9): without it every floor of a resumed run would count as new.
-    this.bestAtStart = cp.bestAtStart ?? this.meta.bestFloor;
+    this.bestAtStart = cp.bestAtStart ?? this.siteBest();
     this.renownOk = cp.renownOk ?? true;
     this.tutorial = false;   // Training is never saved, so a saved run is never Training
     this.tutorialStage = 0;
@@ -2020,7 +2032,7 @@ export class RunManager {
       this.tutorialStage = 0;
       this.tutorialFail = undefined;
     } else if (!this.noPayout()) {
-      if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
+      this.raiseSiteBest(r.floorReached);
       if (checkSlotUnlock(this.meta)) this.slotJustUnlocked = true;
       this.awardRunXp(r);
       if (this.opts.companyRoster && this.renownOk) this.lastRenown = { ...this.awardRenown(r), slotUnlocked: this.consumeSlotUnlock() };
@@ -2058,8 +2070,8 @@ export class RunManager {
     if (this.flow.active() || r.outcome === RunOutcome.InProgress) return out;
     return {
       valid: true, victory: r.outcome === RunOutcome.Victory, outcome: runOutcomeName(r.outcome), floorReached: r.floorReached,
-      essenceEarned: r.essenceEarned, goldEarned: r.goldEarned, seed: BigInt(r.seed), causeOfDeath: r.causeOfDeath, killerName: r.killerName,
-      kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.meta.bestFloor, xp: this.lastRunTutorial ? { gained: 0, levelUps: [] } : this.lastXp,
+      essenceEarned: r.essenceEarned, goldEarned: r.goldEarned, seed: BigInt(r.seed), causeOfDeath: r.causeOfDeath.replace(/\b(\w+)#/g, (_, n: string) => `${this.enemyLabel(n)}#`), killerName: this.enemyLabel(r.killerName),
+      kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.siteBest(), xp: this.lastRunTutorial ? { gained: 0, levelUps: [] } : this.lastXp,
       damage: this.stats.damageReport(), rooms: this.stats.roomReport(),
       ...(this.lastRenown ? { renown: this.lastRenown } : {}), ...(this.lastRunTutorial ? { tutorial: true, trainingStage: this.lastRunStage === 2 ? 2 as const : 1 as const } : {}),
     };

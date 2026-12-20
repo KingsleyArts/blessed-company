@@ -8,7 +8,7 @@ import {
   EnemyType, RoomType, findPath, rollPack, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, pruneFloor, withFloorSize, emptyPack,
   type Config, type Dir, type EnemyPack, type FloorSize, type Floor, type Node,
 } from './floorGenerator';
-import { dungeonEnemy, kHomeDungeon, type Dungeon } from './dungeon';
+import { dungeonById, dungeonEnemy, kHomeDungeon, type Dungeon } from './dungeon';
 import { CardDeck } from './cards';
 import { padL } from './printf';
 import { Rng, u64 } from './rng';
@@ -56,6 +56,8 @@ export function enemyTypeName(t: EnemyType, dungeon: Dungeon = kHomeDungeon): st
 const kOldSaveFloorSize: FloorSize = { min: 10, max: 20, tutorialMin: 5, tutorialMax: 8 };
 
 export interface FlowCheckpoint {
+  /** The dungeon's id; absent for the first dungeon (and in older saves). */
+  site?: string;
   /** The size the current floor was built with, so a resume rebuilds the same floor whatever the setting is now. */
   floorSize?: FloorSize;
   /** Priestess-from-the-start runs: whether floor 1 is the small first floor. Absent in older saves. */
@@ -200,6 +202,8 @@ export interface SigilEvent { source: 'boss' | 'elite' | 'shop'; roll: number; p
 export class RunFlow {
   /** Where this expedition takes place. */
   site: Dungeon = kHomeDungeon;
+  /** Set before start(). A dungeon sets how many floors lead to its boss. */
+  setSite(d: Dungeon): void { this.site = d; this.cfg.floor = { ...this.cfg.floor, bossInterval: d.floors }; }
   private cfg: RunConfig;
   private run: RunState = makeRunState();
   private results: RunResults = makeRunResults();
@@ -380,6 +384,7 @@ export class RunFlow {
     const nodes = this.run.floor.nodes;
     return {
       floorSize: { ...this.builtSize },
+      ...(this.site.id === kHomeDungeon.id ? {} : { site: this.site.id }),
       ...(this.priestStart === undefined ? {} : { priestStartTutorial: this.priestStart }),
       seed: this.run.seed,
       floorNumber: this.run.floorNumber,
@@ -417,6 +422,8 @@ export class RunFlow {
    *  Returns false, changing nothing, when the save does not fit the floor it generates. */
   restore(cp: FlowCheckpoint): boolean {
     if (cp.floorNumber < 1 || cp.party.length === 0) return false;
+    if (cp.site !== undefined && dungeonById(cp.site).id !== cp.site) return false;   // a dungeon this build does not have
+    this.setSite(dungeonById(cp.site ?? ''));
     const size = cp.floorSize ?? kOldSaveFloorSize;
     const floor = generate(cp.seed, cp.floorNumber, withFloorSize(this.floorConfig(cp.party.includes(this.cfg.rescueClass), cp.priestStartTutorial), size));
     const n = floor.nodes.length;

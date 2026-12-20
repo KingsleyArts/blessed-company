@@ -155,6 +155,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
   return {
     flow: {
       ...(floorSize ? { floorSize } : {}),
+      ...(isStr(f.site) ? { site: f.site } : {}),
       ...(f.priestStartTutorial === undefined ? {} : { priestStartTutorial: f.priestStartTutorial }),
       seed, gearRng, ...(sigilRng === undefined ? {} : { sigilRng }),
       floorNumber: f.floorNumber, currentNode: f.currentNode, party: [...(f.party as string[])], gold: f.gold, essence: f.essence,

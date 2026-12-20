@@ -1,2 +1,7 @@
-Id,Name,ThemeId,Melee,Heavy,Ranged,Support,Flanker,Boss,BossMinions,Notes
-GoblinCave,Goblin Cave,1,Grunt,Brute,Archer,Shaman,Cutthroat,Champion,Grunt|Grunt|Archer,"The first dungeon: who fills each role. Later dungeons are new rows (reports/plans/dungeon-expansion-plan.md)."
+Id,Name,ThemeId,Melee,Heavy,Ranged,Support,Flanker,Boss,BossMinions,Floors,Notes
+GoblinCave,Goblin Cave,1,Grunt,Brute,Archer,Shaman,Cutthroat,Champion,Grunt|Grunt|Archer,10,"The first dungeon: who fills each role. Later dungeons are new rows (reports/plans/dungeon-expansion-plan.md)."
+InfestedForest,Infested Forest,2,DireWolf,ForestTreant,GiantSpider,FaeSpirit,DireWolfStalker,AncientTreant,DireWolf|DireWolf|GiantSpider,10,"Stand-in: goblin numbers until the balance pass."
+ForgottenCrypt,Forgotten Crypt,3,SkeletonWarrior,Revenant,SkeletonArcher,Necromancer,,Lich,SkeletonWarrior|SkeletonWarrior|SkeletonArcher,10,"Stand-in: goblin numbers until the balance pass."
+SunkenTemple,Sunken Temple,4,ReefRaider,SpinedCrab,NagaArcher,TideSinger,,Hydra,ReefRaider|ReefRaider|NagaArcher,10,"Stand-in: goblin numbers until the balance pass."
+ArcaneRuins,Arcane Ruins,5,AnimatedArmor,FlameElemental,ArcaneSentinel,RunicConstruct,,ArcaneGuardian,AnimatedArmor|AnimatedArmor|ArcaneSentinel,10,"Stand-in: goblin numbers until the balance pass."
+DragonsSanctum,Dragon's Sanctum,6,KoboldWarrior,DragonkinKnight,KoboldSorcerer,Drake,,AncientDragon,KoboldWarrior|KoboldWarrior|KoboldSorcerer,10,"Stand-in: goblin numbers until the balance pass."

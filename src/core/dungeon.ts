@@ -9,12 +9,15 @@ export interface Dungeon {
   /** Takes the place of some melee enemies ('' = this dungeon has none). */
   flanker: string;
   boss: string; bossMinions: readonly string[];
+  /** Floors in an expedition here; the boss holds the last. */
+  floors: number;
 }
 
 export const kDungeons: readonly Dungeon[] = (DungeonData as readonly Record<string, unknown>[]).map((r) => ({
   id: String(r.Id), name: String(r.Name), themeId: Number(r.ThemeId),
   melee: String(r.Melee), heavy: String(r.Heavy), ranged: String(r.Ranged), support: String(r.Support), flanker: String(r.Flanker ?? ''),
   boss: String(r.Boss), bossMinions: Array.isArray(r.BossMinions) ? r.BossMinions.map(String) : String(r.BossMinions).split('|'),
+  floors: Number(r.Floors),
 }));
 /** Where Training and every expedition without another choice take place. */
 export const kHomeDungeon: Dungeon = kDungeons[0];

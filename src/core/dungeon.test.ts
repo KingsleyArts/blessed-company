@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { data } from './combatTestKit';
 import { installShippedCastTimes } from './castTimes';
 import { CombatSim, defaultCombatConfig } from './combatSim';
 import { kDungeons, kHomeDungeon } from './dungeon';
+import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 
 describe('dungeons', () => {
   it('name only enemies that exist', () => {
@@ -34,4 +35,25 @@ describe('dungeons', () => {
       expect(b.stats.get(1)).toBe(a.stats.get(1));
     } finally { data.enemies.splice(data.enemies.indexOf(variant), 1); }
   });
+});
+
+describe('an expedition in each dungeon', () => {
+  for (const d of kDungeons) {
+    it(`reaches and ends the boss floor of ${d.name}`, () => {
+      const session = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, enemyMult: 0.1 }));
+      session.rm.chooseDungeon(d.id);
+      const names = new Set<string>();
+      const flow = () => session.rm.getFlow();
+      const spy = vi.spyOn(CombatSim.prototype, 'addEnemy');
+      try {
+        session.runAll();
+        for (const c of spy.mock.calls) names.add(c[0]);
+      } finally { spy.mockRestore(); }
+      expect(flow().site.id).toBe(d.id);
+      expect(flow().getResults().floorReached).toBe(d.floors);
+      expect(names).toContain(d.boss);
+      const mine = [d.melee, d.heavy, d.ranged, d.support, d.boss, d.flanker, 'WarBanner'];
+      expect([...names].filter((n) => !mine.includes(n))).toEqual([]);
+    }, 120000);
+  }
 });
