@@ -167,6 +167,36 @@ export class UnitView {
     return !u.alive && (kHeroKoClasses as readonly string[]).includes(u.name) ? heroKoTextureKey(u.name) : heroTextureKey(u.name);
   }
 
+  /** The front-most living unit drawn under the pointer (for the laboratory's inspection panel): by the sprite's own box, narrowed to
+   *  its middle since the art has empty margins. */
+  unitAt(sim: CombatSim, x: number, y: number): number | undefined {
+    let best: number | undefined, front = -Infinity;
+    for (const u of sim.getUnits()) {
+      if (u.summon || u.removed || !u.alive || !this.rm.unitShown(u)) continue;
+      const v = this.visuals.get(this.keyOf(u)), image = v?.hero ?? v?.sprite;
+      if (!image) continue;
+      const box = image.getBounds();
+      if (x < box.x + 0.2 * box.width || x > box.x + 0.8 * box.width || y < box.y + 0.1 * box.height || y > box.bottom || image.depth <= front) continue;
+      best = u.id;
+      front = image.depth;
+    }
+    return best;
+  }
+
+  /** Draws the unit's sprite as it looks now into a square canvas. */
+  portrait(sim: CombatSim, id: number, canvas: HTMLCanvasElement): boolean {
+    const u = sim.getUnit(id);
+    const v = u && this.visuals.get(this.keyOf(u));
+    const image = v?.hero ?? v?.sprite;
+    const ctx = canvas.getContext('2d');
+    if (!image || !ctx) return false;
+    const f = image.frame;
+    const k = Math.min(canvas.width / f.cutWidth, canvas.height / f.cutHeight);
+    const w = f.cutWidth * k, h = f.cutHeight * k;
+    ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+    return true;
+  }
+
   /** Where the unit stands now (the room view walks the party between rooms; staged enemies stand in the next room). */
   worldPos(u: Unit): { x: number; y: number } {
     if (!u.enemy && !u.summon) {
@@ -994,7 +1024,8 @@ export class UnitView {
         tacticIcon(g, t.icon, s.x + (i - (all.length - 1) / 2) * 2.3 * r, s.y - kTacticLiftPx * scale, r);
       });
       // Health bar: only on a damaged unit (Nov 14); with fewer bars, an enemy hit in the last few seconds or a hero low on health.
-      if (barVisible(u.enemy, fillFraction(u.hp, sim.maxHp(u)), this.clock - (this.lastHit.get(u.id) ?? -99), thin)) {
+      const prep = this.rm.getLab() !== undefined && this.rm.isPlacing();   // the laboratory's preparation shows no combat bars
+      if (!prep && barVisible(u.enemy, fillFraction(u.hp, sim.maxHp(u)), this.clock - (this.lastHit.get(u.id) ?? -99), thin)) {
         const left = s.x - barW / 2;
         const top = s.y - kBarLiftPx * scale;
         const f = fillFraction(u.hp, sim.maxHp(u));

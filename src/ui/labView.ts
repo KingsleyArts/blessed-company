@@ -313,6 +313,7 @@ export class LabView {
     const c = this.config;
     const set = el('fieldset');
     set.appendChild(el('legend', '', 'Enemy behaviors'));
+    set.appendChild(el('div', 'hint', c.features.enemyTactics ? 'Pick one for each enemy here, or click an enemy during preparation.' : 'Switched off. Picking one switches them on.'));
     const enc = kLabEncounters.find((e) => e.id === c.encounter)!;
     const enemyTactics = [...kTactics.values()].filter((t) => t.side !== 'hero');
     const seen = new Map<string, number>();
@@ -322,15 +323,25 @@ export class LabView {
       const key = `${name}#${n}`;
       const row = el('label', 'sw', `${name} ${n}`);
       row.appendChild(select([['', 'Default (nearest hero)'], ...enemyTactics.map((t): [string, string] => [t.id, t.name])], c.tactics[key]?.[0] ?? '', (id) => {
-        const tactics = { ...c.tactics };
-        if (id) tactics[key] = [id];
-        else delete tactics[key];
-        this.change({ tactics });
+        this.change(this.equip(key, id));
       }));
       set.appendChild(row);
     }
     for (const t of enemyTactics) set.appendChild(el('div', 'hint', `${t.name}: ${t.text}`));
     return set;
+  }
+
+  private equip(key: string, id: string): Partial<LabConfig> {
+    const tactics = { ...this.config.tactics };
+    if (id) tactics[key] = [id];
+    else delete tactics[key];
+    return { tactics, features: { ...this.config.features, enemyTactics: this.config.features.enemyTactics || id !== '' } };
+  }
+
+  /** From the inspection panel: equips an enemy's behavior and restarts the preparation, the heroes staying where they are. */
+  setTactic(key: string, id: string): void {
+    this.config = { ...this.config, ...this.equip(key, id) };
+    this.run();
   }
 
   private build(): HTMLDivElement {
@@ -379,7 +390,7 @@ export class LabView {
         set.appendChild(row);
       }
       left.appendChild(set);
-      if (title === 'Behaviors' && c.features.enemyTactics) left.appendChild(this.enemyBehaviors());
+      if (title === 'Behaviors') left.appendChild(this.enemyBehaviors());
     }
     const money = el('fieldset');
     money.append(el('legend', '', 'Currencies'), el('div', 'hint', 'Tick one to show it in the top bar of a test fight. Nothing that spends them is switched on.'));

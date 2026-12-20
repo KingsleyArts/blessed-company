@@ -449,6 +449,9 @@ export class Hud {
     this.essScroll = Math.max(0, Math.min(E.maxFirst, E.first + dir * (kVisibleEssenceRows - 1)));
   }
 
+  /** Whether a canvas button or panel is under the point. */
+  overButton(x: number, y: number): boolean { return this.hits.some((h) => h.rect.contains(x, y)); }
+
   pointerDown(x: number, y: number): boolean {
     this.mouse = { x, y };
     const sorted = [...this.hits].sort((a, b) => b.prio - a.prio);

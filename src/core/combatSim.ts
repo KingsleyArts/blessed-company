@@ -2963,12 +2963,19 @@ export class CombatSim {
     if (cause) this.bus.raise('TacticFired', { unit: u.id, tactic: cause });
   }
 
+  /** The key a unit's behaviors are equipped under: "<name>#<n>" for the n-th unit of its name. */
+  tacticKey(id: UnitId): string {
+    const u = this.getUnit(id);
+    if (!u) return '';
+    let n = 0;
+    for (const o of this.units) if (o.name === u.name && o.enemy === u.enemy && !o.summon && !o.wagerExtra && o.id <= u.id) ++n;
+    return `${u.name}#${n}`;
+  }
+
   /** The behaviors this unit has equipped, in priority order. */
   private tacticsOf(u: Unit): Tactic[] {
     if (this.cfg.tactics.size === 0 || u.summon || u.wagerExtra) return [];
-    let n = 0;
-    for (const o of this.units) if (o.name === u.name && o.enemy === u.enemy && !o.summon && !o.wagerExtra && o.id <= u.id) ++n;
-    const ids = this.cfg.tactics.get(`${u.name}#${n}`) ?? this.cfg.tactics.get(u.name) ?? [];
+    const ids = this.cfg.tactics.get(this.tacticKey(u.id)) ?? this.cfg.tactics.get(u.name) ?? [];
     return ids.flatMap((id) => this.cfg.tacticBook.tactics.get(id) ?? []);
   }
 
