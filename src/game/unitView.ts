@@ -39,6 +39,7 @@ const kBarWidthPx = 92;
 const kBarHeightPx = 12;
 const kBarLiftPx = 60;
 const kTacticLiftPx = 92;   // clear of the health and cast bars, so the icon never moves when they appear
+const kTacticFadeSeconds = 0.8;   // behavior icons fade out as a fight starts, leaving combat to the effects
 const kTextScaleBase = 1.15;
 
 export const goblinFrames: Record<string, string[]> = {
@@ -99,6 +100,7 @@ export class UnitView {
   /** The clock time each unit was last damaged (fewer health bars). */
   private lastHit = new Map<number, number>();
   private clock = 0;
+  private placedAt = -99;   // the last time the party was still being placed
   private readonly reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   smiteFlash: { x: number; y: number; age: number } = { x: 0, y: 0, age: 99 };
   /** Set by the HUD while Smite is armed and the pointer is over the room: the ground point to ring. */
@@ -1009,6 +1011,8 @@ export class UnitView {
   private drawOverlays(sim: CombatSim, scale: number): void {
     const g = this.overlay;
     this.drawProjectiles(sim, scale);
+    if (this.rm.isPlacing()) this.placedAt = this.clock;
+    const tacticAlpha = Math.max(0, 1 - (this.clock - this.placedAt) / kTacticFadeSeconds);
     // Fewer bars also draws them smaller.
     const thin = readability.fewerBars;
     const barW = kBarWidthPx * scale * (thin ? 0.75 : 1);
@@ -1020,9 +1024,9 @@ export class UnitView {
       const s = this.room.project(p.x, p.y, 100);
       if (s.depth <= 0) continue;
       // Behavior icons (the laboratory): a unit with none keeps the default AI and shows nothing.
-      sim.equippedTactics(u.id).forEach((t, i, all) => {
+      if (tacticAlpha > 0) sim.equippedTactics(u.id).forEach((t, i, all) => {
         const r = 19 * scale;
-        tacticIcon(g, t.icon, s.x + (i - (all.length - 1) / 2) * 2.3 * r, s.y - kTacticLiftPx * scale, r);
+        tacticIcon(g, t.icon, s.x + (i - (all.length - 1) / 2) * 2.3 * r, s.y - kTacticLiftPx * scale, r, tacticAlpha);
       });
       // Health bar: only on a damaged unit (Nov 14); with fewer bars, an enemy hit in the last few seconds or a hero low on health.
       const prep = this.rm.getLab() !== undefined && this.rm.isPlacing();   // the laboratory's preparation shows no combat bars
