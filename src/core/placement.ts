@@ -70,15 +70,16 @@ export const terrainHint = (t: Terrain): string =>
 const layoutRng = (fightSeed: bigint, salt: bigint): Rng => new Rng(BigInt.asUintN(64, fightSeed ^ salt));
 
 /** Some Grunts of the opening pack become Cutthroats (never in Training, never on the boss floor's Champion fight). */
-export function withFlankers(enemies: readonly string[], floor: number, fightSeed: bigint, training: boolean): string[] {
-  if (training || floor < kPlacement.flankerFromFloor || kPlacement.flankerMaxPerRoom <= 0) return [...enemies];
+export function withFlankers(enemies: readonly string[], floor: number, fightSeed: bigint, training: boolean,
+  melee: string = kGruntName, flanker: string = kFlankerName): string[] {
+  if (training || flanker === '' || floor < kPlacement.flankerFromFloor || kPlacement.flankerMaxPerRoom <= 0) return [...enemies];
   const rng = layoutRng(fightSeed, 0x5f1a2c3b4d5e6f70n);
   let n = 0;
   return enemies.map((e) => {
-    if (e !== kGruntName || n >= kPlacement.flankerMaxPerRoom) return e;
+    if (e !== melee || n >= kPlacement.flankerMaxPerRoom) return e;
     if (rng.nextDouble() >= kPlacement.flankerChance) return e;
     ++n;
-    return kFlankerName;
+    return flanker;
   });
 }
 

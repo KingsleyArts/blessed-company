@@ -35,7 +35,6 @@ export const roomHaze = { depth: 0.16, alpha: 0.85 };
 const kFadeRate = 1.5;
 const kSlotSpacing = 110;
 const kWalkTimeout = 30;
-export const kThemeId = 1;   // tol.RoomTheme default: goblin cave
 const kVoid = 0x050506;
 // ---- tile-set art (Nov 20): one floor or wall texture covers this many world units (about the hero sprites' pixel density) ----
 const kArtWorld = 400;
@@ -146,7 +145,7 @@ export class RoomView implements TransitionHook {
     const n = f.nodes[node];
     let mask = 0;
     mask = n.shape;   // every doorway of the shape; the one the party came by is closed again once they are inside (see doorOpen)
-    const theme = themeById(kThemeId);
+    const theme = themeById(this.rm.getFlow().site.themeId);
     const props = theme.propsPerRoom > 0 ? scatterWallProps(this.seed, node, kHx, kHy, mask, kDoorW, 100, theme.propsPerRoom) : [];
     return { node, doorMask: mask, gx: n.gx, gy: n.gy, brightness: 1, target: 1, props };
   }
@@ -432,7 +431,7 @@ export class RoomView implements TransitionHook {
     this.area = area;
     rc.begin(area, dpr);
     rc.fillPoly([{ x: area.x, y: area.y }, { x: area.right(), y: area.y }, { x: area.right(), y: area.bottom() }, { x: area.x, y: area.bottom() }], kVoid);
-    const theme = themeById(kThemeId);
+    const theme = themeById(this.rm.getFlow().site.themeId);
     this.art = theme.art && artKeys(theme.art).every((k) => this.artImage(k)) ? theme.art : undefined;
     // Far rooms first (north before south), so nearer walls cover farther floors.
     const mods = [...this.modules.values()].sort((a, b) => a.gy - b.gy || a.gx - b.gx);
@@ -519,7 +518,7 @@ export class RoomView implements TransitionHook {
   }
 
   private drawModule(m: Module): void {
-    const theme = themeById(kThemeId);
+    const theme = themeById(this.rm.getFlow().site.themeId);
     const k = m.brightness;
     const o = this.moduleOrigin(m.node);
     const art = this.art;

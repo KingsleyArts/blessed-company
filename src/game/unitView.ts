@@ -42,6 +42,9 @@ const kBarLiftPx = 60;
 const kTacticLiftPx = 92;   // clear of the health and cast bars, so the icon never moves when they appear
 const kTextScaleBase = 1.15;
 
+/** The name an enemy's art is filed under: its base's, for a variant. */
+const artName = (u: { enemy: boolean; kit: string; name: string }): string => (u.enemy && u.kit !== '' ? u.kit : u.name);
+
 export const goblinFrames: Record<string, string[]> = {
   Idle_R: ['13_Idle_R_1', '14_Idle_R_2'], Idle_L: ['15_Idle_L_1', '16_Idle_L_2'],
   Walk_R: ['03_Walk_R_1', '04_Walk_R_2', '05_Walk_R_3'], Walk_L: ['06_Walk_L_1', '07_Walk_L_2', '08_Walk_L_3'],
@@ -158,13 +161,13 @@ export class UnitView {
   /** The unit is drawn as one still sprite moved in code: a hero with a chibi, or Archer / Brute / Shaman. */
   private hasStill(u: Unit): boolean {
     if (u.summon) return !u.enemy && this.scene.textures.exists(spiritTextureKey(u.greater));
-    return this.scene.textures.exists(u.enemy ? enemyTextureKey(u.name) : heroTextureKey(u.name))
-      && (!u.enemy || (kEnemySpriteNames as readonly string[]).includes(u.name));
+    return this.scene.textures.exists(u.enemy ? enemyTextureKey(artName(u)) : heroTextureKey(u.name))
+      && (!u.enemy || (kEnemySpriteNames as readonly string[]).includes(artName(u)));
   }
   /** The still texture to show now: a spirit's, a hero's knocked-out sprite when it has one and is down, else the idle sprite. */
   private stillKey(u: Unit, faceRight: boolean): string {
     if (u.summon) return spiritTextureKey(u.greater);
-    if (u.enemy) return !u.alive && (kEnemyKoNames as readonly string[]).includes(u.name) && this.scene.textures.exists(enemyKoTextureKey(u.name)) ? enemyKoTextureKey(u.name) : enemyTextureKey(u.name);
+    if (u.enemy) return !u.alive && (kEnemyKoNames as readonly string[]).includes(artName(u)) && this.scene.textures.exists(enemyKoTextureKey(artName(u))) ? enemyKoTextureKey(artName(u)) : enemyTextureKey(artName(u));
     const look = promotedLook(u.name, u.advancedClass);
     if (look) return (u.alive ? heroTextureKey : heroKoTextureKey)(sideArt(look, faceRight));
     return !u.alive && (kHeroKoClasses as readonly string[]).includes(u.name) ? heroKoTextureKey(u.name) : heroTextureKey(u.name);
@@ -828,7 +831,7 @@ export class UnitView {
     const key = this.keyOf(u);
     let v = this.visuals.get(key);
     const party = !u.enemy && !u.summon;
-    const sprite = u.enemy && (u.name === 'Grunt' || u.flanker) && this.hasGoblin;   // a Cutthroat (flanker) wears the goblin art, tinted
+    const sprite = u.enemy && (artName(u) === 'Grunt' || u.flanker) && this.hasGoblin;   // a Cutthroat (flanker) wears the goblin art, tinted
     if (!v) {
       v = { gfx: this.scene.add.graphics(), hurtClock: 99, moveClock: 99, lastX: u.x, lastY: u.y, lastHp: u.hp, faceRight: !u.enemy, anim: '', seen: true };
       if (sprite) v.sprite = this.scene.add.sprite(0, 0, 'gob_13_Idle_R_1').setOrigin(0.5, 1);
@@ -884,7 +887,7 @@ export class UnitView {
         v.sprite.play(`gob_${full}`);
       }
       if (u.flanker) v.sprite.setTint(0xb79cff);
-      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
+      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(artName(u)) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
       return;
     }
     if (v.hero) {
@@ -946,7 +949,7 @@ export class UnitView {
     }, fx);
     const foot = this.room.project(p.x + pose.dx, p.y, 0);
     const lifted = this.room.project(p.x + pose.dx, p.y, pose.lift);
-    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
+    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(artName(u)) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
     // Shadow stays on the floor and shrinks a little as the hero rises.
     const g = v.gfx;
     const rx = 50 * kBodyXY * pxPerUu * (1 - Math.min(0.4, pose.lift / 120));
@@ -957,14 +960,14 @@ export class UnitView {
     const key = this.stillKey(u, v.faceRight);
     if (img.texture.key !== key) img.setTexture(key);
     const look = u.enemy || u.summon ? undefined : promotedLook(u.name, u.advancedClass);
-    const koSprite = !u.alive && !u.summon && (u.enemy ? key === enemyKoTextureKey(u.name) : key !== heroTextureKey(u.name));
+    const koSprite = !u.alive && !u.summon && (u.enemy ? key === enemyKoTextureKey(artName(u)) : key !== heroTextureKey(u.name));
     if (koSprite) pose.angle = 0;
     const down = Math.abs(pose.angle) > 1;
     // A promoted look stands on its feet, which are off the middle of the picture; its knocked-out pictures are centred like any other.
     img.setOrigin(look && u.alive ? (v.faceRight ? look.footRight : look.footLeft) : 0.5, down ? 0.5 : 1);
     img.setPosition(lifted.x, down ? lifted.y - img.width * sc * 0.5 * Math.abs(Math.sin((pose.angle * Math.PI) / 180)) - (img.height * sc * 0.5) * Math.abs(Math.cos((pose.angle * Math.PI) / 180)) : lifted.y + (koSprite ? 0 : kHeroFootDropPx[u.name] ?? 0) * sc);   // the foot drop belongs to the standing art only
     img.setScale(sc, sc * pose.scaleY).setAngle(pose.angle).setAlpha(pose.alpha).setDepth(depth);
-    const drawnLeft = koSprite ? (u.enemy ? kEnemyKoFacesLeft[u.name] === true : kHeroKoFacesLeft[u.name] === true) : kSpriteFacesLeft;   // KO art can face either way
+    const drawnLeft = koSprite ? (u.enemy ? kEnemyKoFacesLeft[artName(u)] === true : kHeroKoFacesLeft[u.name] === true) : kSpriteFacesLeft;   // KO art can face either way
     img.setFlipX(!look && drawnLeft === v.faceRight);   // a promoted look has a picture per side and is never mirrored
     if (pose.flash) img.setTintFill(0xffffff);
     else if (koSprite) img.setTint(0xffffff).setAlpha(1);   // KO art keeps normal brightness
@@ -1048,7 +1051,7 @@ export class UnitView {
       }
       // Cast bar: amber over a unit that is casting or winding up (no bar for a sprite unit's melee swing).
       if (u.castKind !== CastKind.None && u.castTotal > 0 && !sim.finished()) {
-        const spriteMelee = u.castKind === CastKind.Auto && u.stats.get(StatId.Range) <= sim.config().tankMeleeFirstRange && u.enemy && (u.name === 'Grunt' || u.flanker) && this.hasGoblin;
+        const spriteMelee = u.castKind === CastKind.Auto && u.stats.get(StatId.Range) <= sim.config().tankMeleeFirstRange && u.enemy && (artName(u) === 'Grunt' || u.flanker) && this.hasGoblin;
         if (!spriteMelee) {
           const cw = barW;
           const chh = Math.max(2, 0.6 * barH);

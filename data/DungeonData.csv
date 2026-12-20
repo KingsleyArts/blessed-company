@@ -1,0 +1,2 @@
+Id,Name,ThemeId,Melee,Heavy,Ranged,Support,Flanker,Boss,BossMinions,Notes
+GoblinCave,Goblin Cave,1,Grunt,Brute,Archer,Shaman,Cutthroat,Champion,Grunt|Grunt|Archer,"The first dungeon: who fills each role. Later dungeons are new rows (reports/plans/dungeon-expansion-plan.md)."

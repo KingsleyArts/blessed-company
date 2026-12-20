@@ -24,8 +24,9 @@ export const shippedPhases = (): BossPhaseConfig => ({
 });
 
 /** Turns the Champion's rules on in a CombatConfig (the swing abilities ride the swing timer; the boss calls reinforcements). */
-export function installChampion(cfg: CombatConfig): void {
+export function installChampion(cfg: CombatConfig, minions?: readonly string[]): void {
   for (const a of kChampionSwingAbilities) if (!cfg.swingAbilities.includes(a)) cfg.swingAbilities.push(a);
   cfg.bossReinforce = shippedReinforcements();
+  if (minions) cfg.bossReinforce.enemies = [...minions];
   cfg.bossPhases = shippedPhases();
 }

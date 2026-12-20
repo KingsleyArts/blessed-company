@@ -905,6 +905,7 @@ export class CombatSim {
     u.id = this.units.length;
     u.name = enemyName;
     u.enemy = true;
+    u.kit = row.Base;   // a variant takes its base's swing times, reach, art and rules
     u.stats.setBase(StatId.Health, row.BaseStats.HP);
     u.stats.setBase(StatId.Damage, row.BaseStats.Damage);
     u.stats.setBase(StatId.AttackSpeed, row.BaseStats.AttackPerSec);
@@ -921,7 +922,7 @@ export class CombatSim {
     }
     if (this.cfg.vowEnemyHaste !== 1.0) u.stats.addModifier(StatId.AttackSpeed, ModKind.Multiplier, this.cfg.vowEnemyHaste, ModSource.FloorScaling);
     if (this.cfg.vowEliteHealth !== 1.0 && (row.IsElite || row.IsBoss)) u.stats.addModifier(StatId.Health, ModKind.Multiplier, this.cfg.vowEliteHealth, ModSource.FloorScaling);
-    if (this.cfg.vowHeavyBlows !== 1.0 && (enemyName === 'Brute' || enemyName === 'Champion')) u.stats.addModifier(StatId.Damage, ModKind.Multiplier, this.cfg.vowHeavyBlows, ModSource.FloorScaling);
+    if (this.cfg.vowHeavyBlows !== 1.0 && this.heavyHitter(this.kitKey(u))) u.stats.addModifier(StatId.Damage, ModKind.Multiplier, this.cfg.vowHeavyBlows, ModSource.FloorScaling);
     u.moveSpeed = row.MoveSpeed;
     u.prefMin = row.PreferredDistMin;
     u.prefMax = row.PreferredDistMax;
@@ -3329,7 +3330,9 @@ export class CombatSim {
     return Math.max(1, Math.round(own * (this.cfg.unitStatMult.get(`range:${u.name}`) ?? 1)));
   }
   /** How far a unit reaches. Hex mode: a whole number of hexes (kDefaultHexRange, the testing menu's hexRange, else 1), as a distance a hair over that many hex spacings, which holds exactly for units standing on hex centres up to 6 hexes. Summons and the old mode use the Range stat. */
-  /** The name CombatConfig maps are keyed by: a roster character uses its basic class's tuning. */
+  /** The enemy kinds the Heavy Blows vow strengthens. */
+  private heavyHitter(kind: string): boolean { return kind === 'Brute' || kind === 'Champion'; }
+  /** The name CombatConfig maps are keyed by: a roster character uses its basic class's tuning, an enemy variant its base's. */
   private kitKey(u: Unit): string { return u.kit !== '' ? u.kit : u.name; }
   /** The key for the basic attack's tuning (windup, cast time, projectile, testing multipliers): the advanced class when it brought its own attack. */
   private autoKey(u: Unit): string { return u.autoKit !== '' ? u.autoKit : this.kitKey(u); }
@@ -4416,7 +4419,7 @@ export class CombatSim {
         else {
           // A blow by health share never reads the attacker's Damage, so the Heavy Blows vow (a Damage multiplier on Brutes and
           // Champions) raises the share itself (director Dec 14).
-          const heavy = u.name === 'Brute' || u.name === 'Champion' ? this.cfg.vowHeavyBlows : 1.0;
+          const heavy = this.heavyHitter(this.kitKey(u)) ? this.cfg.vowHeavyBlows : 1.0;
           const share = this.cfg.percentBlows.get(eff.AbilityId);
           const pct = share === undefined ? undefined : share * heavy;
           for (const id of ids) {

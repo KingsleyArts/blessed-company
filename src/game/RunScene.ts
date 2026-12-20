@@ -285,7 +285,7 @@ export class RunScene extends Phaser.Scene {
     let location = 'Company Office';
     if (active) {
       const node = run.floor.nodes[run.currentNode];
-      location = `Goblin Cave - Floor ${run.floorNumber}${node ? ` - ${roomTypeName(node.type)}` : ''}`;
+      location = `${this.rm.getFlow().site.name} - Floor ${run.floorNumber}${node ? ` - ${roomTypeName(node.type)}` : ''}`;
     }
     const party = active ? [...run.party] : this.rm.getTempleSnapshot().roster.filter((r) => r.active).map((r) => r.className);
     this.store.setInfo(slot, {

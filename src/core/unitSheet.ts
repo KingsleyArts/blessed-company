@@ -31,7 +31,7 @@ export function unitSheet(sim: CombatSim, data: CombatData, id: UnitId, heroLeve
   if (row && 'PassiveId' in row) ids.push([String(row.PassiveId), 'passive']);
   return {
     id, enemy: u.enemy,
-    name: who?.Name ?? (u.enemy ? spaced(u.name) : heroLabel(u.name)),
+    name: who?.Name ?? (u.enemy ? enemy?.DisplayName || spaced(u.name) : heroLabel(u.name)),
     classification: u.enemy ? [u.boss ? 'Boss' : u.elite ? 'Elite' : '', enemy?.RoleTag ?? ''].filter((s) => s !== '').join(' ') : heroLabel(who?.Class ?? u.name),
     level: u.enemy ? `Floor ${u.spawnFloor}` : `Level ${heroLevel}`,
     hp: u.alive ? Math.ceil(u.hp) : 0, maxHp: Math.ceil(sim.maxHp(u)),

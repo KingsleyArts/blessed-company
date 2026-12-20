@@ -372,6 +372,8 @@ export class RunManager {
   }
 
   getFlow(): RunFlow { return this.flow; }
+  /** An enemy's name as the player reads it. */
+  enemyLabel(name: string): string { return this.data.findEnemy(name)?.DisplayName || name; }
   getMeta(): MetaSave { this.ensureMetaLoaded(); return this.meta; }
   getSim(): CombatSim | undefined { return this.sim; }
   isAuto(): boolean { return this.auto; }
@@ -956,7 +958,7 @@ export class RunManager {
     cfg.tacticReassess = this.lab?.features.reassess === true;
     cfg.tacticMovement = this.lab?.features.movementTactics === true;
     cfg.tacticHoldHealerException = this.lab?.features.holdHealerException === true;
-    installChampion(cfg);   // Goblin Champion: Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
+    installChampion(cfg, this.flow.site.bossMinions);   // the boss fight (made as the Goblin Champion): Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;
     cfg.fizzleOnTargetDeath = true;   // director Dec 19: a basic cast on a target that dies stops at once and the next one starts
@@ -1220,7 +1222,7 @@ export class RunManager {
     sim.potionHeal = this.flow.config().potionHeal;
     const w = this.wager;
     if (w?.id === 'hardened') sim.raiseEnemyHealth(1 + w.amount);
-    else if (w?.id === 'reinforced') sim.scheduleWave(w.amount, ['Grunt'], this.flow.pendingFightSpec().floor, true);
+    else if (w?.id === 'reinforced') sim.scheduleWave(w.amount, [this.flow.site.melee], this.flow.pendingFightSpec().floor, true);
     else if (w?.id === 'dry_belt') sim.potionBelow = 0;   // the belt is kept, nothing in it fires
     sim.startFight();
     this.trackStats(sim);

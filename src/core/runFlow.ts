@@ -8,7 +8,7 @@ import {
   EnemyType, RoomType, findPath, rollPack, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, pruneFloor, withFloorSize, emptyPack,
   type Config, type Dir, type EnemyPack, type FloorSize, type Floor, type Node,
 } from './floorGenerator';
-import { kChampionName } from './championConfig';
+import { dungeonEnemy, kHomeDungeon, type Dungeon } from './dungeon';
 import { CardDeck } from './cards';
 import { padL } from './printf';
 import { Rng, u64 } from './rng';
@@ -46,14 +46,8 @@ export function roomTypeName(t: RoomType): string {
   return '?';
 }
 /** The EnemyData.csv row names. */
-export function enemyTypeName(t: EnemyType): string {
-  switch (t) {
-    case EnemyType.Grunt: return 'Grunt';
-    case EnemyType.Brute: return 'Brute';
-    case EnemyType.Archer: return 'Archer';
-    case EnemyType.Shaman: return 'Shaman';
-  }
-  return '?';
+export function enemyTypeName(t: EnemyType, dungeon: Dungeon = kHomeDungeon): string {
+  return dungeonEnemy(dungeon, t) ?? '?';
 }
 
 /** RunFlow's part of a run save (save slots, Nov 19): everything start() and the rooms since have changed. The floor itself is not
@@ -204,6 +198,8 @@ const SIGIL_SEED_XOR = 0x51a11c0de5eedn;
 export interface SigilEvent { source: 'boss' | 'elite' | 'shop'; roll: number; pick: number }
 
 export class RunFlow {
+  /** Where this expedition takes place. */
+  site: Dungeon = kHomeDungeon;
   private cfg: RunConfig;
   private run: RunState = makeRunState();
   private results: RunResults = makeRunResults();
@@ -590,7 +586,8 @@ export class RunFlow {
       const room = rooms[Math.min(rooms.length, Math.max(1, n.depth)) - 1];
       if (n.type !== RoomType.Exit) n.type = RoomType.Combat;
       const counts: [number, number, number, number] = [0, 0, 0, 0];
-      for (const e of room.enemies) { const t = (['Grunt', 'Brute', 'Archer', 'Shaman'] as const).indexOf(e as 'Grunt'); if (t >= 0) ++counts[t]; }
+      const roles = [kHomeDungeon.melee, kHomeDungeon.heavy, kHomeDungeon.ranged, kHomeDungeon.support];   // Training is always at home
+      for (const e of room.enemies) { const t = roles.indexOf(e); if (t >= 0) ++counts[t]; }
       n.pack = { size: counts.reduce((a, b) => a + b, 0), counts };
       n.hasReinforcements = false;
       n.reinforcements = { size: 0, counts: [0, 0, 0, 0] };
@@ -1018,8 +1015,8 @@ export class RunFlow {
     r.bossesCleared = this.bossesCleared;
     endRun(this.run);
   }
-  private static appendPack(out: string[], p: EnemyPack): void {
-    for (let t = 0; t < kEnemyTypeCount; ++t) for (let i = 0; i < p.counts[t]; ++i) out.push(enemyTypeName(t as EnemyType));
+  private appendPack(out: string[], p: EnemyPack): void {
+    for (let t = 0; t < kEnemyTypeCount; ++t) for (let i = 0; i < p.counts[t]; ++i) out.push(enemyTypeName(t as EnemyType, this.site));
   }
   private enterCurrent(): RoomEntry {
     const node = this.run.floor.nodes[this.run.currentNode];
@@ -1088,19 +1085,19 @@ export class RunFlow {
     s.nodeId = node.id;
     s.floor = this.run.floor.number;
     s.room = node.type;
-    if (node.type === RoomType.Boss && this.run.floor.isBoss && this.cfg.championBoss) s.enemies.push(kChampionName);   // the floor 10 boss: the Goblin Champion alone
-    else RunFlow.appendPack(s.enemies, guards ?? node.pack);
+    if (node.type === RoomType.Boss && this.run.floor.isBoss && this.cfg.championBoss) s.enemies.push(this.site.boss);   // the floor 10 boss, alone
+    else this.appendPack(s.enemies, guards ?? node.pack);
     const fightRng = new Rng(floorSeed(this.run.seed, this.run.floor.number) ^ u64(FIGHT_SEED_MUL * BigInt(node.id + 1)));
     s.seed = fightRng.nextU64();
     // Placement pass (Dec 13): flankers and the spawn pattern roll on their own streams from the fight seed (no other roll moves).
     const plain = this.tutorialRooms !== undefined || node.type === RoomType.Boss;
-    s.enemies = withFlankers(s.enemies, s.floor, s.seed, plain);
+    s.enemies = withFlankers(s.enemies, s.floor, s.seed, plain, this.site.melee, this.site.flanker);
     s.spawn = rollSpawnPattern(s.floor, s.seed, plain);
     const stage = kPlacement.trainingPincerStage;   // 0 = no pincer room
     if ((stage === 1 || stage === 2) && this.tutorialRooms === trainingRooms(stage) && node.depth === kPlacement.trainingPincerRoom) s.spawn = SpawnPattern.Pincer;
     if (node.hasReinforcements && node.reinforcements.size > 0) {
       s.hasWave = true;
-      RunFlow.appendPack(s.waveEnemies, node.reinforcements);
+      this.appendPack(s.waveEnemies, node.reinforcements);
       s.waveAtSeconds = fightRng.nextInt(this.cfg.waveMinSeconds, this.cfg.waveMaxSeconds);
     }
     this.pending = s;

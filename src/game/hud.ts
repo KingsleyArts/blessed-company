@@ -23,7 +23,7 @@ import { gearChanceText, gearPanelChance, gearPanelTitle } from '../ui/gearPanel
 import { TextPool, box, classColor, fitScale, kBaseFontPx, kTextDim, kTextLight, lin, outline } from './draw';
 import { HudGraphics, type IconName, blueGem, faithStar, goldGem, icon, kHud, ornatePanel, plate, poly, statIcon, stud, wing } from './hudStyle';
 import { themeById } from '../ui/roomTheme';
-import { kThemeId, roomHaze, type RoomView } from './roomView';
+import { roomHaze, type RoomView } from './roomView';
 import { PauseMenu, kControlLines, type PauseAction } from '../ui/pauseMenu';
 import { cardDef, cardKindLabel, cardRankLabel, cardRanked, cardRarityLabel, cardText, kMaxRank, type CardRarity } from '../core/cards';
 import { heroLabel, type HeroSkill } from '../core/heroSheet';
@@ -593,7 +593,7 @@ export class Hud {
     }
     const tw = 0.37 * B.w - tx;
     this.texts.fit('tb.floor', 'Expedition', new Rect(tx, B.y + 0.03 * B.h, tw, 0.5 * B.h), Math.min(kBaseFontPx * 1.65 * S, 0.46 * B.h), kTextLight);
-    this.texts.fit('tb.room', roomText === '-' ? themeById(kThemeId).name : `${themeById(kThemeId).name} - ${roomText}`, new Rect(tx, B.y + 0.52 * B.h, tw, 0.42 * B.h), Math.min(kBaseFontPx * 1.05 * S, 0.38 * B.h), lin(0.78, 0.72, 0.62));
+    this.texts.fit('tb.room', roomText === '-' ? themeById(this.rm.getFlow().site.themeId).name : `${themeById(this.rm.getFlow().site.themeId).name} - ${roomText}`, new Rect(tx, B.y + 0.52 * B.h, tw, 0.42 * B.h), Math.min(kBaseFontPx * 1.05 * S, 0.38 * B.h), lin(0.78, 0.72, 0.62));
     // The floor plaque in the middle.
     const fw = 0.17 * B.w, fh = B.h * 0.76, fx = B.w * 0.5 - fw / 2, fy = (B.h - fh) / 2 - rule * 0.3, n = fh * 0.34;
     const hexPts = (i: number): number[][] => [[fx + n + i, fy + i], [fx + fw - n - i, fy + i], [fx + fw - i, fy + fh / 2], [fx + fw - n - i, fy + fh - i], [fx + n + i, fy + fh - i], [fx + i, fy + fh / 2]];
@@ -662,7 +662,7 @@ export class Hud {
     const w = R.w * 0.46, h = Math.max(12, 0.02 * R.h * (S + 0.5));
     const x = R.x + (R.w - w) / 2;
     const y = R.bottom() - 0.2 * R.h;   // low in the room, clear of the buttons and the boss's own sprite
-    const name = (boss.name === 'Champion' ? 'Goblin Champion' : boss.name) + (boss.phase > 1 ? `  -  Phase ${boss.phase}` : '');
+    const name = (this.rm.enemyLabel(boss.name)) + (boss.phase > 1 ? `  -  Phase ${boss.phase}` : '');
     const frac = Math.max(0, Math.min(1, boss.hp / Math.max(1, sim.maxHp(boss))));
     this.texts.centered('boss.name', name, new Rect(x, y - h * 1.7, w, h * 1.6), kBaseFontPx * 1.5 * S, lin(1, 0.86, 0.5));
     box(g, new Rect(x - 2, y - 2, w + 4, h + 4), lin(0.02, 0.02, 0.03), 0.9);

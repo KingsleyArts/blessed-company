@@ -108,6 +108,8 @@ export function parseEnemyDataCsv(text: string): EnemyDataRow[] {
       RetreatDistance: num(t, cells, 'RetreatDistance', 0, ok),
       ExtraAbilityIds: splitList(str(t, cells, 'ExtraAbilityIds')),
       TargetRule: str(t, cells, 'TargetRule'),
+      Base: str(t, cells, 'Base'),
+      DisplayName: str(t, cells, 'DisplayName'),
     };
     if (ok.v && e.Name !== '') out.push(e);
   }

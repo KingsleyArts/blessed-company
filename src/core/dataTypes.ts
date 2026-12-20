@@ -54,6 +54,10 @@ export interface EnemyDataRow {
   PreferredDistMin: number;
   PreferredDistMax: number;
   RetreatDistance: number;
+  /** The enemy kind a variant is built on ('' = its own): swing times, reach, art and kind rules come from it. */
+  Base: string;
+  /** The name shown to the player ('' = Name). */
+  DisplayName: string;
   /** Further abilities that replace a swing (Brute Crushing Blow), used only when CombatConfig.swingAbilities lists them. */
   ExtraAbilityIds: string[];
   /** '' or 'Backline' (a flanker: frontline heroes pull it far less, so it walks past the tank; PlacementData FlankerFrontlinePull). */
@@ -145,6 +149,8 @@ export const enemyDataFromRecord = (r: Rec): EnemyDataRow => ({
   RetreatDistance: flt(r, 'RetreatDistance', 0),
   ExtraAbilityIds: list(r, 'ExtraAbilityIds'),
   TargetRule: str(r, 'TargetRule'),
+  Base: str(r, 'Base'),
+  DisplayName: str(r, 'DisplayName'),
 });
 
 export const statDefFromRecord = (r: Rec): StatDefRow => ({
