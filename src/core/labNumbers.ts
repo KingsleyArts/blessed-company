@@ -44,7 +44,7 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
     seen.add(key);
     const cooldowns: LabNumberRow['cooldowns'] = [];
     for (const id of [u.abilityId, ...u.extraAbilities.map((x) => x.id)]) {
-      const seconds = (data.findAbility(id)?.Cooldown ?? 0) * (sim.config().abilityCooldownMult.get(id) ?? 1);
+      const seconds = (id === u.abilityId && u.activeCooldown > 0 ? u.activeCooldown : data.findAbility(id)?.Cooldown ?? 0) * (sim.config().abilityCooldownMult.get(id) ?? 1);
       const name = data.findAbility(id)?.Name;
       // A hero's swing ability uses the attack's windup, so it has no cast time of its own.
       const swing = !u.enemy && sim.config().swingAbilities.includes(id);

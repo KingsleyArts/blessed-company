@@ -22,4 +22,11 @@ describe('the director\'s baseline numbers', () => {
     expect([of('BasicHealer').HexReach, of('BasicCaster').HexReach, of('BasicCaster').AutoCastTime]).toEqual([4, 4, 1.5]);
     expect([data.findAbility('SoothingWave')!.Cooldown, data.findAbility('ManaBurst')!.Cooldown]).toEqual([6, 8]);
   });
+
+  it('brings the advanced Healers and Casters in step with the basic ones (draft ratios)', () => {
+    expect(data.findAbility('ArcaneBloom')!.Cooldown).toBeCloseTo(7.2, 4);
+    expect(data.findAbility('ArcLightning')!.Cooldown).toBeCloseTo(7.2, 4);
+    expect(data.findAbility('GreaterSpirit')!.Cooldown).toBe(15);
+    expect(data.findClassRow('hlr_01', 'Priest')!.ActiveCooldown).toBe(7);
+  });
 });

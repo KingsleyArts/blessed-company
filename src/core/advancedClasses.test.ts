@@ -148,7 +148,7 @@ describe('promoted tuning of the older classes', () => {
     };
     const old = chorus('Priest', ''), promoted = chorus('hlr_01', 'Priest');
     expect(old.cooldown).toBe(data.findAbility('GroupHeal')!.Cooldown);
-    expect(promoted.cooldown).toBe(14);
+    expect(promoted.cooldown).toBe(7);
     expect(promoted.heal).toBeCloseTo(old.heal * 1.88, 3);
   });
 });

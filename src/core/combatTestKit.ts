@@ -20,6 +20,9 @@ function pinRuleNumbers(d: CombatData): CombatData {
   d.findClassRow('BasicCaster')!.BaseStats.Damage = 13;
   d.findAbility('SoothingWave')!.Cooldown = 12;
   d.findAbility('ManaBurst')!.Cooldown = 10;
+  d.findAbility('ArcaneBloom')!.Cooldown = 9;
+  d.findAbility('ArcLightning')!.Cooldown = 9;
+  d.findAbility('GreaterSpirit')!.Cooldown = 30;
   return d;
 }
 for (const k of kBasicClasses) {
@@ -51,7 +54,7 @@ export function StubRow(name: string, hp: number, dmg: number): EnemyDataRow {
   };
 }
 
-/** `CombatData d = g_data;` â€” a deep copy a test may edit. */
+/** `CombatData d = g_data;` — a deep copy a test may edit. */
 /** The shipped data before the Nov 23 passive/active change: the Barbarian's active is Rage (Bloodrush its second) and the Mage's is Fireball, with no passives.
  *  The tests of those two abilities use it; the shipped data has Bloodrush and Arcane Bloom. */
 export const oldAbilityData: CombatData = (() => {

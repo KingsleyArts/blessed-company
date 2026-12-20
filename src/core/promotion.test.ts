@@ -80,7 +80,7 @@ describe('promotion', () => {
     expect([barb.BaseStats.HP, barb.AbilityId, barb.AdvancedPassiveId, barb.AutoActionId, barb.KitClass]).toEqual([285, 'Bloodrush', 'PrimalFury', 'FighterSlash', 'BasicFighter']);
     expect(data.findClassRow('Warrior')!.BaseStats.HP).toBe(300);   // the older six-hero mode keeps its own rows
     const priest = data.findClassRow('hlr_01', 'Priest')!;
-    expect([priest.ActivePower, priest.ActiveCooldown]).toEqual([1.88, 14]);   // a promoted hero's own tuning of the active (data/AdvancedClassData.csv)
+    expect([priest.ActivePower, priest.ActiveCooldown]).toEqual([1.88, 7]);   // a promoted hero's own tuning of the active (data/AdvancedClassData.csv)
     expect(data.findClassRow('ftr_01', 'Nope')).toEqual(base);
     expect(data.findClassRow('BasicFighter')!.BaseStats.HP).toBe(250);   // the shared rows are not changed
 
