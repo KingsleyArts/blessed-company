@@ -10,7 +10,8 @@ export interface PositionUnit {
 }
 /** Whether the unit may step onto a hex. */
 export type StepLimit = (hex: Hex) => boolean;
-export type PositionRule = (self: PositionUnit, allies: readonly PositionUnit[], foes: readonly PositionUnit[], value: number) => StepLimit | undefined;
+export type PositionRule = (self: PositionUnit, allies: readonly PositionUnit[], foes: readonly PositionUnit[], value: number,
+  healerException: boolean) => StepLimit | undefined;
 
 const nearest = (from: Hex, units: readonly PositionUnit[]): number => units.reduce((d, u) => Math.min(d, hexDistance(from, u.hex)), Infinity);
 /** Within `value` hexes of one of `wards`; a unit that is already further away may only come closer. */
@@ -22,7 +23,9 @@ function within(self: PositionUnit, wards: readonly PositionUnit[], value: numbe
 
 export const kPositionRules: Readonly<Record<string, PositionRule>> = {
   // Wait while melee enemies within `value` hexes are still on their way; once one has arrived, or none is coming, move freely.
-  HoldLine: (self, _allies, foes, value) => {
+  // With the exception on, there is no waiting while an enemy healer lives. Who to attack is unchanged.
+  HoldLine: (self, _allies, foes, value, healerException) => {
+    if (healerException && foes.some((f) => f.healer)) return undefined;
     const melee = foes.filter((f) => f.melee);
     const coming = melee.some((f) => !f.inReach && hexDistance(self.hex, f.hex) <= value);
     return coming && !melee.some((f) => f.inReach) ? () => false : undefined;

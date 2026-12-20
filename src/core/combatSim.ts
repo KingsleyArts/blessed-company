@@ -137,6 +137,8 @@ export interface CombatConfig {
   tacticReassess: boolean;
   /** Positioning behaviors limit where their units step (the laboratory's switch). */
   tacticMovement: boolean;
+  /** Hold the front does not wait while an enemy healer lives (a laboratory switch, on trial). */
+  tacticHoldHealerException: boolean;
   /** Ability id -> multiplier on the caster's Range for finding its target (Execute reaches a little past melee). Empty = off. */
   abilityReachMult: Map<string, number>;
   /** Testing menu: ability cast time x, by ability name (only abilities with a cast time in abilityCastTimes). */
@@ -316,6 +318,7 @@ export function defaultCombatConfig(): CombatConfig {
     tacticBook: { tactics: kTactics, rules: kRules },
     tacticReassess: false,
     tacticMovement: false,
+    tacticHoldHealerException: false,
     abilityReachMult: new Map(),
     abilityCastMult: new Map(),
     autoHealMult: new Map(),
@@ -3082,7 +3085,7 @@ export class CombatSim {
         inReach: !!target && target.alive && dist(o, target) <= this.rangeOf(o) };
     };
     const allies = this.units.filter((o) => o !== u && o.enemy === u.enemy && o.alive && !o.removed && !o.summon);
-    const limit = kPositionRules[t.position]?.(seen(u), allies.map(seen), this.foes(u).map(seen), t.triggerValue);
+    const limit = kPositionRules[t.position]?.(seen(u), allies.map(seen), this.foes(u).map(seen), t.triggerValue, this.cfg.tacticHoldHealerException);
     return limit ? (h) => limit(h) && noStepBack(h) : free();
   }
 

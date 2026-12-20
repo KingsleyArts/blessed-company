@@ -60,7 +60,7 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Tactical preparation', [['positioning', 'Positioning'], ['extraRow', '4th placement row (North and South)'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
-  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors'], ['movementTactics', 'Positioning behaviors'], ['reassess', 'Switch targets mid-fight'],
+  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors'], ['movementTactics', 'Positioning behaviors'], ['holdHealerException', 'Hold the front: no waiting while an enemy healer lives'], ['reassess', 'Switch targets mid-fight'],
     ['heroLines', 'Adventurer lines in combat'], ['enemyLines', 'Enemy lines in combat']]],
   ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],

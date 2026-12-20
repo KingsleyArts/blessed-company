@@ -14,23 +14,25 @@ const at = (q: number): Hex => ({ q, r: 0 });
 
 describe('position rules', () => {
   it('Hold the front waits only while melee enemies are coming and none has arrived', () => {
-    const hold = (...foes: PositionUnit[]) => kPositionRules.HoldLine(unit(0), [], foes, 6)?.(at(1));
+    const hold = (...foes: PositionUnit[]) => kPositionRules.HoldLine(unit(0), [], foes, 6, false)?.(at(1));
     expect(hold(unit(4))).toBe(false);
     expect(hold(unit(4), unit(1, { inReach: true }))).toBeUndefined();
     expect(hold(unit(9))).toBeUndefined();
     expect(hold(unit(4, { melee: false }))).toBeUndefined();
+    const excepted = (healer: boolean) => kPositionRules.HoldLine(unit(0), [], [unit(4), unit(9, { healer, melee: false })], 6, true)?.(at(1));
+    expect([excepted(true), excepted(false)]).toEqual([undefined, false]);
   });
 
   it('Stay near allies keeps within range of one, and only closes in when already apart', () => {
-    const near = kPositionRules.StayNear(unit(0), [unit(2)], [], 2)!;
+    const near = kPositionRules.StayNear(unit(0), [unit(2)], [], 2, false)!;
     expect([near(at(1)), near(at(4)), near(at(-1))]).toEqual([true, true, false]);
-    const apart = kPositionRules.StayNear(unit(0), [unit(5)], [], 2)!;
+    const apart = kPositionRules.StayNear(unit(0), [unit(5)], [], 2, false)!;
     expect([apart(at(1)), apart(at(-1))]).toEqual([true, false]);
-    expect(kPositionRules.StayNear(unit(0), [], [], 2)).toBeUndefined();
+    expect(kPositionRules.StayNear(unit(0), [], [], 2, false)).toBeUndefined();
   });
 
   it('Guardian stays by a healer, else an archer, else moves freely', () => {
-    const by = (...allies: PositionUnit[]) => kPositionRules.BesideWard(unit(0), allies, [], 1)?.(at(1));
+    const by = (...allies: PositionUnit[]) => kPositionRules.BesideWard(unit(0), allies, [], 1, false)?.(at(1));
     expect(by(unit(1, { healer: true }), unit(-5, { archer: true }))).toBe(true);
     expect(by(unit(-1, { archer: true }))).toBe(false);
     expect(by(unit(1))).toBeUndefined();
