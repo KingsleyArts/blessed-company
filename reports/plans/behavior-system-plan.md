@@ -16,7 +16,7 @@ Tags: **[Required]** from the brief, **[Proposal]** provisional design, **[Techn
 | Follow up on crowd control | Basic kits only slow (Mana Burst, Pinning Shot) | "Attack slowed enemies" is possible; anything more needs new control effects |
 | Maintain attack distance; Skirmisher | Retreating is switched off on hexes: a ranged unit stands its ground (Dec 8) | Decision 4 |
 | Protective behaviors | Threat and Taunt were removed for good | Protect by choosing targets and hexes only |
-| S rank has 18 available behaviors | The brief lists 21 candidates in total | An S-rank adventurer would see nearly every behavior. Treat the table as a shape, not final numbers |
+| Ranks give slots (1 to 5) and available behaviors (2 to 18) at different rates | The brief lists 21 candidates | Slots stay far below what is available, so there is always a choice to make (director, Dec 20) |
 
 ## 1. Current architecture
 
