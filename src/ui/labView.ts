@@ -2,7 +2,7 @@
 // title screen's way in. DOM only; the fight itself is the game's own (RunManager.startLab).
 import { kBasicClasses, kCharacters, characterById } from '../core/characters';
 import { kLevelCapBase } from '../core/heroLevel';
-import { kLabEntries, nextLabSeed, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
+import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
@@ -154,7 +154,7 @@ export class LabView {
     );
     // New seed and the side the adventurers come in from (director, Dec 19): one box is ticked at a time.
     const seeds = el('div', 'lab-row lab-entry');
-    seeds.appendChild(button('New seed', () => { this.config.seed = nextLabSeed(this.config, Math.random); this.run(); }));
+    seeds.appendChild(button('New seed', () => { this.config = nextLabTest(this.config, Math.random); this.run(); }));
     for (const side of kLabEntries) {
       const label = el('label', '', side[0].toUpperCase() + side.slice(1));
       const box = el('input');
@@ -170,7 +170,15 @@ export class LabView {
     }
     bar.append(row, seeds);
     const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
-    const info = el('div', 'lab-result', `${enc.name}, floor ${labFloor(this.config)}. Seed ${this.config.seed}`);
+    const info = el('div', 'lab-result');
+    const pick = el('label', '', 'Random encounter');
+    pick.title = 'New seed also picks a different encounter';
+    const check = el('input');
+    check.type = 'checkbox';
+    check.checked = this.config.randomEncounter;
+    check.addEventListener('change', () => { this.config.randomEncounter = check.checked; save(this.config); });
+    pick.prepend(check);
+    info.append(el('div', '', `${enc.name}, floor ${labFloor(this.config)}. Seed ${this.config.seed}`), pick);
     if (result) {
       const line = (t: string): void => { info.appendChild(el('div', '', t)); };
       line(`${result.won ? 'Won' : result.timedOut ? 'Timed out' : 'Lost'} in ${result.seconds.toFixed(1)} s`);

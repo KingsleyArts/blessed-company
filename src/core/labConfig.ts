@@ -42,6 +42,8 @@ export interface LabConfig {
   /** Buff gauge at the start of the fight. */
   gauge: number;
   entry: LabEntry;
+  /** New seed also picks a different encounter. */
+  randomEncounter: boolean;
   /** Changed numbers, as multipliers of the shipped value (a hero's <unit> is its class): "health:<unit>", "damage:<unit>", "cooldown:<ability>",
    *  "heal:<hero>" (the health share below which a healer heals instead of attacking),
    *  "range:<unit>" (attack reach in hexes),
@@ -74,7 +76,7 @@ export const kLabPresets: readonly { id: LabPresetId; name: string; features: La
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, gauge: 0, entry: 'west', numbers: {}, castTimes: {}, floor: 0,
+  encounter: 'mixed', seed: 42, level: 5, gauge: 0, entry: 'west', randomEncounter: false, numbers: {}, castTimes: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
   currencies: labCurrencies(undefined),
@@ -132,6 +134,7 @@ export function normalizeLab(raw: unknown): LabConfig {
     gauge: int(o.gauge, d.gauge, 0, 100),
     entry: kLabEntries.includes(o.entry as LabEntry) ? o.entry! : d.entry,
     heroes,
+    randomEncounter: o.randomEncounter === true,
     currencies: labCurrencies(o.currencies),
     features: { positioning, intents: positioning && f.intents === true, wagers: positioning && f.wagers === true, buffs: f.buffs === true,
       heroTactics: f.heroTactics === true, enemyTactics: f.enemyTactics === true },
@@ -146,10 +149,20 @@ export function labEntryDoor(c: LabConfig): number {
   return [0, 1, 2, -1][Math.min(3, Math.floor(rng.nextDouble() * 4))];
 }
 
-/** A new seed whose enemies stand in a different formation from the current one's. `random` is Math.random on the page. */
-export function nextLabSeed(c: LabConfig, random: () => number): number {
-  const floor = labFloor(c);
-  const now = rollSpawnPattern(floor, BigInt(c.seed), false);
+/** What New seed changes: the seed, and with "random encounter" on a different encounter too, on its own floor. */
+export function nextLabTest(c: LabConfig, random: () => number): LabConfig {
+  let next = c;
+  if (c.randomEncounter) {
+    const others = kLabEncounters.filter((e) => e.id !== c.encounter);
+    next = { ...c, encounter: others[Math.floor(random() * others.length)].id, floor: 0 };
+  }
+  return { ...next, seed: nextLabSeed(c, random, labFloor(next)) };
+}
+
+/** A new seed whose enemies stand in a different formation from the current one's. `random` is Math.random on the page;
+ *  `floor` is the one the new seed is used on. */
+export function nextLabSeed(c: LabConfig, random: () => number, floor = labFloor(c)): number {
+  const now = rollSpawnPattern(labFloor(c), BigInt(c.seed), false);
   let seed = c.seed;
   for (let i = 0; i < 100; ++i) {
     seed = 1 + Math.floor(random() * 999999);
