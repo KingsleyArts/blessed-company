@@ -2,7 +2,7 @@
 // title screen's way in. DOM only; the fight itself is the game's own (RunManager.startLab).
 import { kBasicClasses, kCharacters, characterById } from '../core/characters';
 import { kLevelCapBase } from '../core/heroLevel';
-import { defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
+import { kLabEntries, nextLabSeed, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
@@ -36,8 +36,10 @@ const kCss = `
 .lab table{border-collapse:collapse;width:100%;max-width:1200px}.lab td .lab-row{flex-wrap:nowrap}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
 .lab td input[type=number]{width:64px}.lab input.changed{border-color:#e8b04a;background:#33280f}
 .lab .hint{font-size:12px;color:#bbb}
-.lab-row{display:flex;gap:6px}.lab-bar .lab-row button{flex:auto;padding:8px 4px;white-space:nowrap}
+.lab-row{display:flex;gap:6px}.lab-bar .lab-row button{flex:auto;padding:5px 4px;white-space:nowrap}
 .lab-bar{position:absolute;left:8px;top:112px;z-index:40;width:356px;max-height:calc(100% - 230px);overflow-y:auto;color-scheme:dark;display:flex;flex-direction:column;gap:6px;pointer-events:auto;color:#eee;font:13px system-ui,sans-serif}
+.lab-bar .lab-entry{align-items:center;flex-wrap:nowrap;gap:5px}.lab-bar .lab-entry button{flex:none;padding:6px}.lab-entry label{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;cursor:pointer;background:rgba(20,20,20,.92);border:1px solid #444;border-radius:6px;padding:1px 0;flex:1}.lab-entry input{margin:0}
+.lab-bar .lab-result{padding:3px 8px}
 .lab-result{background:rgba(20,20,20,.92);border:1px solid #444;border-radius:6px;padding:8px;line-height:1.5}
 .lab-enter{position:absolute;right:10px;bottom:10px;z-index:60;pointer-events:auto;font:600 13px system-ui,sans-serif;color:#eee;background:rgba(20,20,20,.85);border:1px solid #4d8ef7;border-radius:6px;padding:9px 14px;cursor:pointer}
 `;
@@ -144,13 +146,28 @@ export class LabView {
     this.page = undefined;
     this.bar?.remove();
     const bar = el('div', 'lab-bar');
-    const row = el('div', 'lab-row');   // one row, so the wide panel stays above the placement hexes
+    const row = el('div', 'lab-row');
     row.append(
       button('Retry same seed', () => this.run()),
-      button('New seed', () => { this.config.seed = 1 + Math.floor(Math.random() * 999999); this.run(); }),
       button('Back to laboratory', () => { this.actions.stop(); this.open(); }),
     );
-    bar.appendChild(row);
+    // New seed and the side the adventurers come in from (director, Dec 19): one box is ticked at a time.
+    const seeds = el('div', 'lab-row lab-entry');
+    seeds.appendChild(button('New seed', () => { this.config.seed = nextLabSeed(this.config, Math.random); this.run(); }));
+    for (const side of kLabEntries) {
+      const label = el('label', '', side[0].toUpperCase() + side.slice(1));
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = this.config.entry === side;
+      box.addEventListener('change', () => {
+        if (this.config.entry === side) { box.checked = true; return; }
+        this.config.entry = side;
+        this.run();
+      });
+      label.prepend(box);
+      seeds.appendChild(label);
+    }
+    bar.append(row, seeds);
     const enc = kLabEncounters.find((e) => e.id === this.config.encounter)!;
     const info = el('div', 'lab-result', `${enc.name}, floor ${labFloor(this.config)}. Seed ${this.config.seed}`);
     if (result) {

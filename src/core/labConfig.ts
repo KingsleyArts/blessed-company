@@ -2,6 +2,8 @@
 import { LabData } from '../data/generated';
 import { characterById, kCharacters } from './characters';
 import { kLevelCapBase } from './heroLevel';
+import { rollSpawnPattern } from './placement';
+import { Rng } from './rng';
 
 export interface LabEncounter { id: string; name: string; floor: number; enemies: string[]; waveEnemies: string[]; waveSeconds: number }
 
@@ -20,6 +22,9 @@ const labCurrencies = (on: unknown): Record<LabCurrency, boolean> => {
   const o = (on && typeof on === 'object' ? on : {}) as Partial<Record<LabCurrency, unknown>>;
   return { gold: o.gold === true, gems: o.gems === true, faith: o.faith === true, renown: o.renown === true, permits: o.permits === true };
 };
+/** The side of the room the adventurers come in from; 'random' rolls one from the test's seed, so a retry keeps it. */
+export const kLabEntries = ['north', 'south', 'east', 'west', 'random'] as const;
+export type LabEntry = typeof kLabEntries[number];
 /** A test hero. An object so that settings (behaviour rules) can be added without breaking saved configurations. */
 export interface LabHero { id: string }
 
@@ -36,6 +41,7 @@ export interface LabConfig {
   currencies: Record<LabCurrency, boolean>;
   /** Buff gauge at the start of the fight. */
   gauge: number;
+  entry: LabEntry;
   /** Changed numbers, as multipliers of the shipped value (a hero's <unit> is its class): "health:<unit>", "damage:<unit>", "cooldown:<ability>",
    *  "heal:<hero>" (the health share below which a healer heals instead of attacking),
    *  "range:<unit>" (attack reach in hexes),
@@ -68,7 +74,7 @@ export const kLabPresets: readonly { id: LabPresetId; name: string; features: La
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, gauge: 0, numbers: {}, castTimes: {}, floor: 0,
+  encounter: 'mixed', seed: 42, level: 5, gauge: 0, entry: 'west', numbers: {}, castTimes: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
   currencies: labCurrencies(undefined),
@@ -124,9 +130,30 @@ export function normalizeLab(raw: unknown): LabConfig {
     seed: int(o.seed, d.seed, 1, 2147483646),
     level: int(o.level, d.level, 1, kLevelCapBase),
     gauge: int(o.gauge, d.gauge, 0, 100),
+    entry: kLabEntries.includes(o.entry as LabEntry) ? o.entry! : d.entry,
     heroes,
     currencies: labCurrencies(o.currencies),
     features: { positioning, intents: positioning && f.intents === true, wagers: positioning && f.wagers === true, buffs: f.buffs === true,
       heroTactics: f.heroTactics === true, enemyTactics: f.enemyTactics === true },
   };
+}
+
+/** The door the party comes in by: 0 North, 1 East, 2 South, 3 West. West is -1, the rally point a run starts at. */
+export function labEntryDoor(c: LabConfig): number {
+  const door = { north: 0, east: 1, south: 2, west: -1 } as const;
+  if (c.entry !== 'random') return door[c.entry];
+  const rng = new Rng(BigInt(c.seed) ^ 0x3c6ef372fe94f82bn);
+  return [0, 1, 2, -1][Math.min(3, Math.floor(rng.nextDouble() * 4))];
+}
+
+/** A new seed whose enemies stand in a different formation from the current one's. `random` is Math.random on the page. */
+export function nextLabSeed(c: LabConfig, random: () => number): number {
+  const floor = labFloor(c);
+  const now = rollSpawnPattern(floor, BigInt(c.seed), false);
+  let seed = c.seed;
+  for (let i = 0; i < 100; ++i) {
+    seed = 1 + Math.floor(random() * 999999);
+    if (rollSpawnPattern(floor, BigInt(seed), false) !== now) break;
+  }
+  return seed;
 }

@@ -37,7 +37,7 @@ import { parseRunSave, serializeRunSave } from './runSave';
 import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, kCharacterIds, passiveById, pronounOf } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
-import { kLabEncounters, labFloor, normalizeLab, type LabConfig } from './labConfig';
+import { kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
 import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from './debugLoadout';
@@ -1777,8 +1777,8 @@ export class RunManager {
     const spec = this.flow.pendingFightSpec();
     if (this.inFirstFight || !this.sim) {
       const sim = new CombatSim(this.data, spec.seed, this.combatConfig());
-      this.entryDoor = -1;   // a new run starts at the default rally point
-      sim.setPartyEntry(-1);
+      this.entryDoor = this.lab ? labEntryDoor(this.lab) : -1;   // a new run starts at the default rally point
+      sim.setPartyEntry(this.entryDoor);
       for (const c of this.flow.getRun().party) {
         sim.addPartyUnit(c);
       }
