@@ -1119,7 +1119,7 @@ export class RunManager {
   /** Snaps the room's enemies and the party onto hexes and holds the fight until confirmPlacement. */
   private beginPlacement(): void {
     const sim = this.sim!, cfg = sim.config();
-    this.zone = partyZone(this.entryDoor, cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin);
+    this.zone = partyZone(this.entryDoor, cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin, kHexSize, this.lab?.features.extraRow === true);
     this.grid = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin, kHexSize, true);
     const inZone = new Set(this.zone.map(hexKey));
     const enemyHexes = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin).filter((h) => !inZone.has(hexKey(h)));
@@ -1145,7 +1145,12 @@ export class RunManager {
     // a saved hex now under Embers (or otherwise taken) gives the free hex nearest to it.
     const saved = this.formations.get(this.formationSide());
     const party = sim.getUnits().filter((u) => !u.enemy && !u.summon && !u.removed && u.alive);
-    party.sort((a, b) => Number(!saved?.has(a.name)) - Number(!saved?.has(b.name)));
+    // Saved spots that still exist go before one that does not (the 4th row switched off), so it cannot take another hero's.
+    const rank = (name: string): number => {
+      const h = saved?.get(name);
+      return !h ? 2 : this.zone.some((z) => sameHex(z, h)) && !taken.has(hexKey(h)) ? 0 : 1;
+    };
+    party.sort((a, b) => rank(a.name) - rank(b.name));
     for (const u of party) {
       const want = saved?.get(u.name);
       const from = want ? hexCenter(want) : u;
@@ -1177,12 +1182,13 @@ export class RunManager {
     const m = sim.mutableUnit(me.id)!;
     m.x = to.x;
     m.y = to.y;
+    // The laboratory restarts the fight when a setting changes (a behavior, say), so a move is kept at once, not at Start Fight.
+    if (this.lab) this.keepFormation();
     return true;
   }
 
-  /** The Start Fight button: the fight begins with the party where it was placed. */
-  confirmPlacement(): void {
-    if (!this.placing) return;
+  /** Remembers where the party stands, for this side. */
+  private keepFormation(): void {
     const side = this.formationSide();
     const kept = this.formations.get(side) ?? new Map<string, Hex>();   // a fallen hero keeps their spot for when they are back
     for (const h of this.placementHeroes()) {
@@ -1190,6 +1196,12 @@ export class RunManager {
       kept.set(h.name, h.hex);
     }
     this.formations.set(side, kept);
+  }
+
+  /** The Start Fight button: the fight begins with the party where it was placed. */
+  confirmPlacement(): void {
+    if (!this.placing) return;
+    this.keepFormation();
     if (!this.wagersOn || !this.wagerTaken) this.wager = undefined;   // from here on `wager` is the one in force
     this.placing = false;
     this.beginFight();

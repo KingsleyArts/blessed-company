@@ -1246,7 +1246,7 @@ export class Hud {
     const px = kBaseFontPx * 1.0 * S, hpx = kBaseFontPx * 1.2 * S, hh = hpx * 1.5;
     const t = sheet.behaviors[0];
     const entries = [
-      { head: t ? `Behavior  ·  ${t.name}` : 'Behavior  ·  Default', text: `${t ? t.text : 'Goes for the nearest hero.'} It keeps that target until it dies.`, icon: t?.icon },
+      { head: t ? `Behavior  ·  ${t.name}` : 'Behavior  ·  Default', text: `${t ? t.text : 'Goes for the nearest hero.'}${this.keepsTarget(sheet.behaviors)}`, icon: t?.icon },
       ...sheet.skills.map((s) => ({ head: `${s.name}  ·  ${s.kind === 'attack' ? 'Attack' : s.kind === 'ability' ? 'Ability' : 'Passive'}`, text: s.text, icon: undefined as string | undefined })),
     ];
     for (let i = 0; i < entries.length; ++i) {
@@ -1260,6 +1260,12 @@ export class Hud {
       if (e.icon) tacticIcon(this.gTop, e.icon, x + 22 * S, y + 22 * S, 15 * S);
       y += total + 6 * S;
     }
+  }
+
+  /** What a behavior's text ends with: whether this unit can leave a living target. */
+  private keepsTarget(equipped: readonly { id: string }[]): string {
+    const switches = this.rm.getLab()?.features.reassess === true && equipped.some((t) => kTactics.get(t.id)?.reassess === true);
+    return switches ? '' : ' It keeps that target until it dies.';
   }
 
   /** One button per behavior a unit's side can have, two to a row and ending at `bottom`, under a line saying whether they can be
@@ -1334,7 +1340,7 @@ export class Hud {
       top = this.drawStats(sheet, E.portrait.x, top, E.gearSlot.right() - E.portrait.x, S);
       end = this.behaviorButtons('hp', sheet, E.portrait.x, end, E.gearSlot.right() - E.portrait.x, S) - 28 * S;
       const t = sheet.behaviors[0];
-      entries.unshift({ name: 'Behavior', tag: t?.name ?? 'Default', text: t ? `${t.text} It keeps that target until it dies.` : 'Picks targets as its class normally does, and keeps a target until it dies.', cards: [], extra: [], icon: t?.icon });
+      entries.unshift({ name: 'Behavior', tag: t?.name ?? 'Default', text: t ? `${t.text}${this.keepsTarget(sheet.behaviors)}` : 'Picks targets as its class normally does, and keeps a target until it dies.', cards: [], extra: [], icon: t?.icon });
     }
     this.skillFirst = Math.max(0, Math.min(this.skillFirst, Math.max(0, entries.length - 1)));
     const vp = new Rect(E.portrait.x, top, E.gearSlot.right() - E.portrait.x, end - top);

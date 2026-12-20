@@ -68,8 +68,9 @@ export function roomHexes(arenaW: number, arenaH: number, margin: number, size =
 }
 
 /** The party's third of the room: the hexes nearest the door it came through (0 North, 1 East, 2 South, 3 West; -1 none = West). */
-export function partyZone(entryDoor: number, arenaW: number, arenaH: number, margin: number, size = kHexSize): Hex[] {
-  const wx = arenaW / 3, wy = arenaH / 3;
+/** `extraRow` (the laboratory's switch) deepens a North or South zone by one row of hexes. */
+export function partyZone(entryDoor: number, arenaW: number, arenaH: number, margin: number, size = kHexSize, extraRow = false): Hex[] {
+  const wx = arenaW / 3, wy = arenaH / 3 + (extraRow ? size * 1.5 : 0);
   // Entering from the top or bottom the zone also holds the extra row against that wall.
   return roomHexes(arenaW, arenaH, margin, size, entryDoor === 0 || entryDoor === 2).filter((h) => {
     const c = hexCenter(h, size);

@@ -59,7 +59,7 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
-  ['Tactical preparation', [['positioning', 'Positioning'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
+  ['Tactical preparation', [['positioning', 'Positioning'], ['extraRow', '4th placement row (North and South)'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
   ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors'], ['reassess', 'Switch targets mid-fight'],
     ['heroLines', 'Adventurer lines in combat'], ['enemyLines', 'Enemy lines in combat']]],
   ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
@@ -469,7 +469,7 @@ export class LabView {
           const key = item[0];
           box.checked = c.features[key];
           // Intent lines and wagers show at the placement pause, so they need positioning.
-          box.disabled = (key === 'intents' || key === 'wagers') && !c.features.positioning;
+          box.disabled = (key === 'intents' || key === 'wagers' || key === 'extraRow') && !c.features.positioning;
           box.addEventListener('change', () => this.change({ features: { ...c.features, [key]: box.checked } }));
         }
         row.appendChild(box);

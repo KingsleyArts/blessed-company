@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CastKind, defaultCombatConfig } from './combatSim';
 import { data } from './combatTestKit';
+import { hexKey } from './hexGrid';
 import { defaultLabConfig, kLabEncounters, kLabPresets, normalizeLab, type LabConfig } from './labConfig';
 import { labNumberRows } from './labNumbers';
 import { serializeMeta } from './metaSave';
@@ -33,7 +34,7 @@ describe('Gameplay Laboratory', () => {
     expect(c.encounter).toBe(defaultLabConfig().encounter);
     expect([c.seed, c.level]).toEqual([1, 10]);
     expect(new Set(c.heroes.map((h) => h.id)).size).toBe(3);
-    expect(c.features).toEqual({ positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false });
+    expect(c.features).toEqual({ positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false });
   });
 
   it('replays the same fight from the same seed and settings, and never saves', () => {
@@ -75,14 +76,14 @@ describe('Gameplay Laboratory', () => {
     expect(rm.wagerOffer()).toBeUndefined();
     expect(rm.buffSlots().every((s) => !s.offer)).toBe(true);
 
-    rm.startLab(cfg({ features: { positioning: true, intents: false, wagers: false, buffs: true, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false } }));
+    rm.startLab(cfg({ features: { positioning: true, intents: false, wagers: false, buffs: true, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false } }));
     expect(rm.isPlacing()).toBe(true);
     expect(rm.placementIntents()).toEqual([]);
     expect(rm.placementHeroIntents()).toEqual([]);
     expect(rm.wagerOffer()).toBeUndefined();
     expect(rm.buffSlots().every((s) => !!s.offer)).toBe(true);
 
-    rm.startLab(cfg({ features: { positioning: true, intents: true, wagers: true, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false } }));
+    rm.startLab(cfg({ features: { positioning: true, intents: true, wagers: true, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false } }));
     expect(rm.placementIntents().length).toBeGreaterThan(0);
     expect(rm.wagerOffer()).toBeDefined();
   });
@@ -283,5 +284,34 @@ describe('lab numbers per class', () => {
   it('moves a per-character change to the class and leaves enemies and cooldowns alone', () => {
     const c = normalizeLab({ numbers: { 'health:ftr_01': 2, 'size:hlr_01': 1.5, 'health:Grunt': 0.5, 'cooldown:ShieldBrace': 0.5 } });
     expect(c.numbers).toEqual({ 'health:BasicFighter': 2, 'size:BasicHealer': 1.5, 'health:Grunt': 0.5, 'cooldown:ShieldBrace': 0.5 });
+  });
+});
+
+describe('laboratory placement', () => {
+  const start = (rm: RunManager, over: Partial<ReturnType<typeof defaultLabConfig>> = {}): void => rm.startLab({ ...defaultLabConfig(), ...over });
+  const spots = (rm: RunManager): string => JSON.stringify(rm.placementHeroes().map((h) => [h.name, h.hex]));
+
+  it('keeps a moved hero through a restart, before Start Fight', () => {
+    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    start(rm);
+    const hero = rm.placementHeroes()[0];
+    const free = rm.placementZone().find((h) => rm.placementHeroes().every((o) => hexKey(o.hex) !== hexKey(h)))!;
+    expect(rm.placeHero(hero.name, free)).toBe(true);
+    const before = spots(rm);
+    start(rm, { features: { ...defaultLabConfig().features, heroTactics: true }, tactics: { BasicFighter: ['guard_ally'] } });
+    expect(spots(rm)).toBe(before);
+  });
+
+  it('adds one row for a North or South entry, and nothing for East or West', () => {
+    const rows = (entry: 'north' | 'south' | 'east' | 'west', extraRow: boolean): [number, number] => {
+      const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+      start(rm, { entry, features: { ...defaultLabConfig().features, extraRow } });
+      return [new Set(rm.placementZone().map((h) => h.r)).size, rm.placementZone().length];
+    };
+    for (const e of ['north', 'south'] as const) {
+      expect(rows(e, false)[0]).toBe(3);
+      expect(rows(e, true)[0]).toBe(4);
+    }
+    for (const e of ['east', 'west'] as const) expect(rows(e, true)).toEqual(rows(e, false));
   });
 });

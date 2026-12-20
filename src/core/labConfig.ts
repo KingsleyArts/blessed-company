@@ -16,7 +16,9 @@ export const kLabEncounters: readonly LabEncounter[] = (LabData as readonly Reco
 
 export interface LabFeatures { positioning: boolean; intents: boolean; wagers: boolean; buffs: boolean; heroTactics: boolean; enemyTactics: boolean;
   /** Behaviors may leave a living target; combat intent lines for each side. */
-  reassess: boolean; heroLines: boolean; enemyLines: boolean }
+  reassess: boolean; heroLines: boolean; enemyLines: boolean;
+  /** A fourth row of placement hexes when the party comes in from the North or South. */
+  extraRow: boolean }
 /** Which currencies a test fight shows in the top bar (director, Dec 19); all off unless switched on. */
 export const kLabCurrencies = ['gold', 'gems', 'faith', 'renown', 'permits'] as const;
 export type LabCurrency = typeof kLabCurrencies[number];
@@ -77,8 +79,8 @@ export const kLabMaxTactics = 5;
 
 export type LabPresetId = 'combat' | 'tactical';
 export const kLabPresets: readonly { id: LabPresetId; name: string; features: LabFeatures }[] = [
-  { id: 'combat', name: 'Combat Only', features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false } },
-  { id: 'tactical', name: 'Tactical Sandbox', features: { positioning: true, intents: true, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false } },
+  { id: 'combat', name: 'Combat Only', features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false } },
+  { id: 'tactical', name: 'Tactical Sandbox', features: { positioning: true, intents: true, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false } },
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
@@ -146,7 +148,7 @@ export function normalizeLab(raw: unknown): LabConfig {
     currencies: labCurrencies(o.currencies),
     features: { positioning, intents: positioning && f.intents === true, wagers: positioning && f.wagers === true, buffs: f.buffs === true,
       heroTactics: f.heroTactics === true, enemyTactics: f.enemyTactics === true,
-      reassess: f.reassess === true, heroLines: f.heroLines === true, enemyLines: f.enemyLines === true },
+      reassess: f.reassess === true, heroLines: f.heroLines === true, enemyLines: f.enemyLines === true, extraRow: positioning && f.extraRow === true },
   };
 }
 
