@@ -42,8 +42,8 @@ const kBarLiftPx = 60;
 const kTacticLiftPx = 92;   // clear of the health and cast bars, so the icon never moves when they appear
 const kTextScaleBase = 1.15;
 
-/** The name an enemy's art is filed under: its base's, for a variant. */
-const artName = (u: { enemy: boolean; kit: string; name: string }): string => (u.enemy && u.kit !== '' ? u.kit : u.name);
+/** The name an enemy's art is filed under: its own if the data names one, else its base's. */
+const artName = (u: { enemy: boolean; art: string; kit: string; name: string }): string => (u.enemy ? u.art || u.kit || u.name : u.name);
 
 export const goblinFrames: Record<string, string[]> = {
   Idle_R: ['13_Idle_R_1', '14_Idle_R_2'], Idle_L: ['15_Idle_L_1', '16_Idle_L_2'],
@@ -831,7 +831,7 @@ export class UnitView {
     const key = this.keyOf(u);
     let v = this.visuals.get(key);
     const party = !u.enemy && !u.summon;
-    const sprite = u.enemy && (artName(u) === 'Grunt' || u.flanker) && this.hasGoblin;   // a Cutthroat (flanker) wears the goblin art, tinted
+    const sprite = u.enemy && artName(u) === 'Grunt' && this.hasGoblin;   // a Cutthroat (flanker) wears the goblin art, tinted
     if (!v) {
       v = { gfx: this.scene.add.graphics(), hurtClock: 99, moveClock: 99, lastX: u.x, lastY: u.y, lastHp: u.hp, faceRight: !u.enemy, anim: '', seen: true };
       if (sprite) v.sprite = this.scene.add.sprite(0, 0, 'gob_13_Idle_R_1').setOrigin(0.5, 1);
@@ -887,7 +887,7 @@ export class UnitView {
         v.sprite.play(`gob_${full}`);
       }
       if (u.flanker) v.sprite.setTint(0xb79cff);
-      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(artName(u)) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
+      v.sprite.setPosition(foot.x, foot.y).setScale(spriteTuning.scale * spriteSizes.enemy * unitSpriteSize(u.name) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu).setDepth(depth);
       return;
     }
     if (v.hero) {
@@ -949,7 +949,7 @@ export class UnitView {
     }, fx);
     const foot = this.room.project(p.x + pose.dx, p.y, 0);
     const lifted = this.room.project(p.x + pose.dx, p.y, pose.lift);
-    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(artName(u)) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
+    const sc = kHeroMotion.uuPerPx * (u.enemy ? spriteSizes.enemy : spriteSizes.party) * unitSpriteSize(u.name) * this.labSize(u.name) * (u.boss ? kBossSpriteScale : 1) * pxPerUu;
     // Shadow stays on the floor and shrinks a little as the hero rises.
     const g = v.gfx;
     const rx = 50 * kBodyXY * pxPerUu * (1 - Math.min(0.4, pose.lift / 120));
@@ -971,7 +971,7 @@ export class UnitView {
     img.setFlipX(!look && drawnLeft === v.faceRight);   // a promoted look has a picture per side and is never mirrored
     if (pose.flash) img.setTintFill(0xffffff);
     else if (koSprite) img.setTint(0xffffff).setAlpha(1);   // KO art keeps normal brightness
-    else img.setTint(pose.tint);
+    else img.setTint(u.enemy && u.flanker ? 0xb79cff : pose.tint);   // a flanker is tinted, as the goblin Cutthroat is
   }
 
   /** Autos in flight: Arcane Shot (violet), Searing Light's bolt (gold) and Spirit Bolt (green), a bright core in a soft glow with a short trail. */
@@ -1051,7 +1051,7 @@ export class UnitView {
       }
       // Cast bar: amber over a unit that is casting or winding up (no bar for a sprite unit's melee swing).
       if (u.castKind !== CastKind.None && u.castTotal > 0 && !sim.finished()) {
-        const spriteMelee = u.castKind === CastKind.Auto && u.stats.get(StatId.Range) <= sim.config().tankMeleeFirstRange && u.enemy && (artName(u) === 'Grunt' || u.flanker) && this.hasGoblin;
+        const spriteMelee = u.castKind === CastKind.Auto && u.stats.get(StatId.Range) <= sim.config().tankMeleeFirstRange && u.enemy && artName(u) === 'Grunt' && this.hasGoblin;
         if (!spriteMelee) {
           const cw = barW;
           const chh = Math.max(2, 0.6 * barH);

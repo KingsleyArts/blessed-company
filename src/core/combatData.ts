@@ -110,6 +110,7 @@ export function parseEnemyDataCsv(text: string): EnemyDataRow[] {
       TargetRule: str(t, cells, 'TargetRule'),
       Base: str(t, cells, 'Base'),
       DisplayName: str(t, cells, 'DisplayName'),
+      Art: str(t, cells, 'Art'),
     };
     if (ok.v && e.Name !== '') out.push(e);
   }

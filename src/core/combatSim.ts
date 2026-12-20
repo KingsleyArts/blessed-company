@@ -567,6 +567,8 @@ export class Unit {
   parryCharged = false;
   /** Roster characters: the basic class (ClassData KitClass) whose tuning this unit uses in CombatConfig maps keyed by unit name; '' = its own name. */
   kit = '';
+  /** An enemy's own sprite name ('' = its base's, or its own). */
+  art = '';
   /** Roster passives (data/PassiveData.csv): the class passive and the personal passive, with their state for this fight. */
   passives: PassiveState[] = [];
   /** Primal Fury: seconds the refreshed bonus still has; Arcane Momentum: the last bolt's target and the stacks built on it. */
@@ -905,7 +907,8 @@ export class CombatSim {
     u.id = this.units.length;
     u.name = enemyName;
     u.enemy = true;
-    u.kit = row.Base;   // a variant takes its base's swing times, reach, art and rules
+    u.kit = row.Base;   // a variant takes its base's swing times, reach and rules
+    u.art = row.Art;
     u.stats.setBase(StatId.Health, row.BaseStats.HP);
     u.stats.setBase(StatId.Damage, row.BaseStats.Damage);
     u.stats.setBase(StatId.AttackSpeed, row.BaseStats.AttackPerSec);

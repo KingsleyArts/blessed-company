@@ -58,6 +58,8 @@ export interface EnemyDataRow {
   Base: string;
   /** The name shown to the player ('' = Name). */
   DisplayName: string;
+  /** The sprite it wears ('' = its base's, or its own). */
+  Art: string;
   /** Further abilities that replace a swing (Brute Crushing Blow), used only when CombatConfig.swingAbilities lists them. */
   ExtraAbilityIds: string[];
   /** '' or 'Backline' (a flanker: frontline heroes pull it far less, so it walks past the tank; PlacementData FlankerFrontlinePull). */
@@ -151,6 +153,7 @@ export const enemyDataFromRecord = (r: Rec): EnemyDataRow => ({
   TargetRule: str(r, 'TargetRule'),
   Base: str(r, 'Base'),
   DisplayName: str(r, 'DisplayName'),
+  Art: str(r, 'Art'),
 });
 
 export const statDefFromRecord = (r: Rec): StatDefRow => ({

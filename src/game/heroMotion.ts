@@ -95,7 +95,13 @@ export function heroPose(s: HeroState, fx: HeroFx, m = kHeroMotion): HeroPose {
 }
 
 /** Enemies drawn as one still pixel sprite (director's art, Nov 20). The Grunt keeps its animated sprite set. The art faces right. */
-export const kEnemySpriteNames = ['Archer', 'Brute', 'Shaman', 'Champion'] as const;
+export const kEnemySpriteNames = ['Archer', 'Brute', 'Shaman', 'Champion',
+  // the later dungeons' enemies (director's lineups, Dec 20; cut by art/enemies/slice_lineups.py). No knocked-out art yet: they tip over.
+  'DireWolf', 'GiantSpider', 'ForestTreant', 'FaeSpirit', 'AncientTreant',
+  'SkeletonWarrior', 'SkeletonArcher', 'Revenant', 'Necromancer', 'Lich',
+  'AnimatedArmor', 'ArcaneSentinel', 'FlameElemental', 'RunicConstruct', 'ArcaneGuardian',
+  'KoboldWarrior', 'KoboldSorcerer', 'DragonkinKnight', 'Drake', 'AncientDragon',
+  'ReefRaider', 'NagaArcher', 'SpinedCrab', 'TideSinger', 'Hydra'] as const;
 export const enemyTextureKey = (name: string): string => `enemy_${name}`;
 /** Knocked-out sprites for the still enemies (director's sheet, Nov 22); they replace the code-only tip-over. The Grunt keeps its animated Dead clip. */
 export const kEnemyKoNames = ['Archer', 'Brute', 'Shaman', 'Champion'] as const;

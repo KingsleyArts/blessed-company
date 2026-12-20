@@ -27,7 +27,7 @@ export function StubRow(name: string, hp: number, dmg: number): EnemyDataRow {
   return {
     Name: name, RoleTag: 'Melee', BaseStats: { HP: Math.fround(hp), Damage: Math.fround(dmg), AttackPerSec: 1, DefensePct: 0 },
     AutoActionId: '', AbilityId: '', IsBoss: false, IsElite: false,
-    MoveSpeed: 280, AttackRange: 150, PreferredDistMin: 0, PreferredDistMax: 150, RetreatDistance: 0, ExtraAbilityIds: [], TargetRule: '', Base: '', DisplayName: '',
+    MoveSpeed: 280, AttackRange: 150, PreferredDistMin: 0, PreferredDistMax: 150, RetreatDistance: 0, ExtraAbilityIds: [], TargetRule: '', Base: '', DisplayName: '', Art: '',
   };
 }
 
