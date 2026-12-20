@@ -13,7 +13,7 @@ import { CombatLines, drawIntentArc, kEnemyIntentColour, kHeroIntentColour } fro
 import { buffDef, buffLine, buffTierName, kBuffMaxActive } from '../core/buffs';
 import { kTuneEnemyAbilities, type FloorSnapshot, type RunManager, type SidebarSnapshot, type TuneBases } from '../core/runManager';
 import { shippedPhases, shippedReinforcements } from '../core/championConfig';
-import { labFloor } from '../core/labConfig';
+import { kLabMaxTactics, labFloor } from '../core/labConfig';
 import { amountLabel, amountValue, formatBonusChange, formatBuyButton, formatCount, formatValueChange, roomLabel, statDisplayName } from '../core/uiText';
 import {
   type EssenceLayout, kVisibleEssenceRows, Rect, UiState, computeEssenceLayout, computeLayout, cooldownFraction,
@@ -46,8 +46,9 @@ export interface HudOptions {
     /** True during a test fight. */
     on: () => boolean;
     sheet: (id: number) => UnitSheet | undefined;
-    /** Equips a behavior ('' = default) on an enemy; the preparation restarts with it. */
-    pick: (key: string, tactic: string) => void;
+    /** Equips a behavior ('' = default): an enemy's one, or adds it to or removes it from an adventurer's slots; `raise` moves it one
+     *  slot up instead. The preparation restarts with the change. */
+    pick: (key: string, tactic: string, raise?: boolean) => void;
     /** Gives every enemy a random behavior and restarts the preparation. */
     randomize: () => void;
   };
@@ -1281,16 +1282,26 @@ export class Hud {
     const bh = 30 * S, gap = 6 * S, bw = (w - gap) / 2;
     const top = bottom - Math.ceil(choices.length / 2) * (bh + gap);
     const canPick = this.rm.isPlacing();
-    const current = sheet.behaviors[0]?.id ?? '';
+    const slotted = sheet.behaviors.map((t) => t.id);
+    const stacking = !sheet.enemy && this.rm.getLab()?.features.slots === true;
     choices.forEach(([id, label], i) => {
       const R = new Rect(x + (i % 2) * (bw + gap), top + Math.floor(i / 2) * (bh + gap), bw, bh);
-      const on = id === current;
+      const slot = slotted.indexOf(id), on = id === '' ? slotted.length === 0 : slot >= 0;
+      const ranked = !sheet.enemy && slot >= 0 && slotted.length > 1;
       plate(this.g, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : canPick && R.contains(this.mouse.x, this.mouse.y) ? kHud.gold : kHud.steel, radius: 4 * S, sheen: on ? 0.1 : 0 });
-      this.texts.centered(`${key}.b${i}`, label, R, kBaseFontPx * 1.15 * S, on ? kHud.gold : canPick ? kTextLight : kTextDim);
-      if (canPick && !on) this.hit(R, 3, () => this.opts.inspect!.pick(sheet.key, id));
+      this.texts.centered(`${key}.b${i}`, ranked ? `${slot + 1} · ${label}` : label, R, kBaseFontPx * 1.15 * S, on ? kHud.gold : canPick ? kTextLight : kTextDim);
+      // An adventurer's slot comes out with a second click; an enemy's or Default stays put.
+      if (canPick && (!on || (stacking && id !== ''))) this.hit(R, 3, () => this.opts.inspect!.pick(sheet.key, id));
+      if (canPick && ranked && slot > 0) {   // one slot up
+        const U = new Rect(R.right() - 20 * S, R.y, 20 * S, R.h);
+        plate(this.g, U, S, kHud.well, { edge: U.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.steel, radius: 4 * S, sheen: 0 });
+        this.texts.centered(`${key}.u${i}`, '↑', U, kBaseFontPx * 1.3 * S, kTextLight);
+        this.hit(U, 4, () => this.opts.inspect!.pick(sheet.key, id, true));
+      }
     });
-    const who = sheet.enemy ? 'enemy' : 'adventurer';
-    this.texts.fit(`${key}.pick`, canPick ? `Set this ${who}'s behavior:` : 'Behaviors can be changed during preparation.', new Rect(x, top - 22 * S, w, 18 * S), kBaseFontPx * 1.0 * S, kTextDim);
+    const ask = sheet.enemy ? "Set this enemy's behavior:" : !stacking ? "Set this adventurer's behavior:"
+      : slotted.length >= kLabMaxTactics ? `All ${kLabMaxTactics} slots are full. Click one to remove it.` : 'Click to add or remove. Highest priority is 1.';
+    this.texts.fit(`${key}.pick`, canPick ? ask : 'Behaviors can be changed during preparation.', new Rect(x, top - 22 * S, w, 18 * S), kBaseFontPx * 1.0 * S, kTextDim);
     return top;
   }
 
@@ -1345,7 +1356,9 @@ export class Hud {
       top = this.drawStats(sheet, E.portrait.x, top, E.gearSlot.right() - E.portrait.x, S);
       end = this.behaviorButtons('hp', sheet, E.portrait.x, end, E.gearSlot.right() - E.portrait.x, S) - 28 * S;
       const t = sheet.behaviors[0];
-      entries.unshift({ name: 'Behavior', tag: t?.name ?? 'Default', text: t ? `${t.text}${this.keepsTarget(sheet.behaviors)}` : 'Picks targets as its class normally does, and keeps a target until it dies.', cards: [], extra: [], icon: t?.icon });
+      const many = sheet.behaviors.length > 1;
+      const text = many ? sheet.behaviors.map((b, i) => `${i + 1}. ${b.name}: ${b.text}`).join(' ') : t?.text;
+      entries.unshift({ name: many ? 'Behaviors' : 'Behavior', tag: many ? `${sheet.behaviors.length} slots` : t?.name ?? 'Default', text: t ? `${text}${this.keepsTarget(sheet.behaviors)}` : 'Picks targets as its class normally does, and keeps a target until it dies.', cards: [], extra: [], icon: t?.icon });
     }
     this.skillFirst = Math.max(0, Math.min(this.skillFirst, Math.max(0, entries.length - 1)));
     const vp = new Rect(E.portrait.x, top, E.gearSlot.right() - E.portrait.x, end - top);

@@ -19,7 +19,7 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
   const base = normalizeLab(config);
   const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(enemyMult));
   // No placement pause: the fight begins at once, with levels applied, and is read before it takes a step.
-  rm.startLab({ ...base, numbers: {}, castTimes: {}, features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false } });
+  rm.startLab({ ...base, numbers: {}, castTimes: {}, features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false, slots: false } });
   const sim = rm.getSim()!;
   const enc = kLabEncounters.find((e) => e.id === base.encounter)!;
   const enemies = [...new Set(kLabEncounters.flatMap((e) => [...e.enemies, ...e.waveEnemies]))];

@@ -22,7 +22,9 @@ export interface LabFeatures { positioning: boolean; intents: boolean; wagers: b
   /** Positioning behaviors move their units differently. */
   movementTactics: boolean;
   /** Hold the front does not wait while an enemy healer lives. */
-  holdHealerException: boolean }
+  holdHealerException: boolean;
+  /** Every equipped behavior applies, in priority order; off, only the first. */
+  slots: boolean }
 /** Which currencies a test fight shows in the top bar (director, Dec 19); all off unless switched on. */
 export const kLabCurrencies = ['gold', 'gems', 'faith', 'renown', 'permits'] as const;
 export type LabCurrency = typeof kLabCurrencies[number];
@@ -81,10 +83,23 @@ export const kLabMaxHeroes = 4;
 /** Behavior slots of the highest guild rank planned. */
 export const kLabMaxTactics = 5;
 
+/** A behavior list with `id` added at the bottom, or taken out if it was in it. A full list takes no more. */
+export function toggleTactic(list: readonly string[], id: string): string[] {
+  if (list.includes(id)) return list.filter((x) => x !== id);
+  return list.length < kLabMaxTactics ? [...list, id] : [...list];
+}
+
+/** A behavior list with `id` one place higher in priority (`by` -1) or lower (+1). */
+export function moveTactic(list: readonly string[], id: string, by: -1 | 1): string[] {
+  const out = [...list], i = out.indexOf(id), j = i + by;
+  if (i >= 0 && j >= 0 && j < out.length) [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
 export type LabPresetId = 'combat' | 'tactical';
 export const kLabPresets: readonly { id: LabPresetId; name: string; features: LabFeatures }[] = [
-  { id: 'combat', name: 'Combat Only', features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false } },
-  { id: 'tactical', name: 'Tactical Sandbox', features: { positioning: true, intents: true, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false } },
+  { id: 'combat', name: 'Combat Only', features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false, slots: false } },
+  { id: 'tactical', name: 'Tactical Sandbox', features: { positioning: true, intents: true, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false, slots: false } },
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
@@ -153,7 +168,8 @@ export function normalizeLab(raw: unknown): LabConfig {
     features: { positioning, intents: positioning && f.intents === true, wagers: positioning && f.wagers === true, buffs: f.buffs === true,
       heroTactics: f.heroTactics === true, enemyTactics: f.enemyTactics === true,
       reassess: f.reassess === true, heroLines: f.heroLines === true, enemyLines: f.enemyLines === true, extraRow: positioning && f.extraRow === true,
-      movementTactics: f.movementTactics === true, holdHealerException: f.holdHealerException === true },
+      movementTactics: f.movementTactics === true, holdHealerException: f.holdHealerException === true,
+      slots: f.slots === true },
   };
 }
 

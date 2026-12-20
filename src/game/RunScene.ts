@@ -100,7 +100,7 @@ export class RunScene extends Phaser.Scene {
       inspect: {
         on: () => this.rm.getLab() !== undefined,
         sheet: (id) => { const sim = this.rm.getSim(), lab = this.rm.getLab(); return sim && lab ? unitSheet(sim, this.combatData, id, lab.level) : undefined; },
-        pick: (key, tactic) => this.lab?.setTactic(key, tactic),
+        pick: (key, tactic, raise) => this.lab?.setTactic(key, tactic, raise),
         randomize: () => this.lab?.randomizeTactics(),
       },
       volume: { get: () => this.music.getVolume(), set: (v) => { this.music.setVolume(v); this.settings.volume = v; saveSettings(this.settings); } },

@@ -2,7 +2,7 @@
 // title screen's way in. DOM only; the fight itself is the game's own (RunManager.startLab).
 import { kBasicClasses, kCharacters, characterById } from '../core/characters';
 import { kLevelCapBase } from '../core/heroLevel';
-import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
+import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, kLabPresets, normalizeLab, kLabMaxTactics, toggleTactic, moveTactic, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
@@ -31,6 +31,7 @@ const kCss = `
 .lab fieldset{border:1px solid #333;border-radius:8px;margin:0 0 8px;padding:6px 10px}
 .lab legend{font-weight:700;padding:0 4px}
 .lab label.sw{display:flex;justify-content:space-between;gap:8px;padding:6px 0}.lab label.off{opacity:.4}
+.lab .lab-row.off span{opacity:.4}
 .lab select,.lab input[type=number]{font:inherit;color:#eee;background:#222;border:1px solid #444;border-radius:6px;padding:7px;max-width:100%}
 .lab .field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:12px;color:#bbb}
 .lab table{border-collapse:collapse;width:100%;max-width:1200px}.lab td .lab-row{flex-wrap:nowrap}.lab th,.lab td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
@@ -60,7 +61,7 @@ function button(text: string, onClick: () => void, cls = ''): HTMLButtonElement 
 /** The layer groups of the page. A key is a switch that works; a name alone is not built yet. */
 const kGroups: [string, (string | [keyof LabFeatures, string])[]][] = [
   ['Tactical preparation', [['positioning', 'Positioning'], ['extraRow', '4th placement row (North and South)'], ['intents', 'Intent lines'], ['wagers', 'Wagers'], 'Formation relationships', 'Encounter objectives']],
-  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors'], ['movementTactics', 'Positioning behaviors'], ['holdHealerException', 'Hold the front: no waiting while an enemy healer lives'], ['reassess', 'Switch targets mid-fight'],
+  ['Behaviors', [['heroTactics', 'Adventurer behaviors'], ['enemyTactics', 'Enemy behaviors'], ['movementTactics', 'Positioning behaviors'], ['slots', 'Behavior priority slots'], ['holdHealerException', 'Hold the front: no waiting while an enemy healer lives'], ['reassess', 'Switch targets mid-fight'],
     ['heroLines', 'Adventurer lines in combat'], ['enemyLines', 'Enemy lines in combat']]],
   ['Build construction', ['Essences', 'Temporary equipment', 'Recurring shop', 'Reserve heroes', 'Configurable Essences']],
   ['Expedition', [['buffs', 'Buffs'], 'Persistent health', 'Persistent cooldowns', 'Branching rooms', 'Recovery and potions', 'Enemy scaling']],
@@ -349,18 +350,36 @@ export class LabView {
     const c = this.config;
     const set = el('fieldset');
     set.appendChild(el('legend', '', 'Adventurer behaviors'));
-    set.appendChild(el('div', 'hint', c.features.heroTactics ? 'Pick one for each adventurer here, or click one during preparation.' : 'Switched off. Picking one switches them on.'));
+    set.appendChild(el('div', 'hint', c.features.heroTactics ? `Up to ${kLabMaxTactics} for each class, highest priority first, here or during preparation. Where two disagree the higher one wins, so one that always applies blocks the targeting ones under it.` : 'Switched off. Picking one switches them on.'));
     const heroTactics = [...kTactics.values()].filter((t) => t.side !== 'enemy');
     const seen = new Set<string>();
     for (const h of c.heroes) {
       const cls = characterById(h.id)!.Class;
       if (seen.has(cls)) continue;
       seen.add(cls);
-      const row = el('label', 'sw', kBasicClasses.find((k) => k.Class === cls)!.DisplayName);
-      row.appendChild(select([['', 'Default'], ...heroTactics.map((t): [string, string] => [t.id, t.name])], c.tactics[cls]?.[0] ?? '', (id) => {
-        this.change(this.equip(cls, id));
-      }));
-      set.appendChild(row);
+      const list = c.tactics[cls] ?? [];
+      set.appendChild(el('div', '', kBasicClasses.find((k) => k.Class === cls)!.DisplayName));
+      list.forEach((id, i) => {
+        const line = el('div', c.features.slots || i === 0 ? 'lab-row' : 'lab-row off', '');
+        const name = el('span', '', `${i + 1}. ${kTactics.get(id)?.name ?? id}`);
+        name.style.flex = '1';
+        const act = (text: string, title: string, on: boolean, next: () => string[]): HTMLButtonElement => {
+          const b = el('button', '', text);
+          b.title = title;
+          b.disabled = !on;
+          b.addEventListener('click', () => this.change(this.slots(cls, next())));
+          return b;
+        };
+        line.append(name, act('↑', 'Higher priority', i > 0, () => moveTactic(list, id, -1)),
+          act('↓', 'Lower priority', i < list.length - 1, () => moveTactic(list, id, 1)), act('✕', 'Remove', true, () => toggleTactic(list, id)));
+        set.appendChild(line);
+      });
+      if (list.length < kLabMaxTactics) {
+        const rest = heroTactics.filter((t) => !list.includes(t.id));
+        set.appendChild(select([['', list.length ? 'Add another behavior' : 'Default. Add a behavior'], ...rest.map((t): [string, string] => [t.id, t.name])], '', (id) => {
+          if (id) this.change(this.slots(cls, toggleTactic(list, id)));
+        }));
+      }
     }
     for (const t of heroTactics) set.appendChild(el('div', 'hint', `${t.name}: ${t.text}`));
     return set;
@@ -388,13 +407,19 @@ export class LabView {
   }
 
   private equip(key: string, id: string): Partial<LabConfig> {
+    return this.slots(key, id ? [id] : []);
+  }
+
+  /** Sets a unit's behaviors, in priority order, and switches on what they need. */
+  private slots(key: string, ids: string[]): Partial<LabConfig> {
     const tactics = { ...this.config.tactics };
-    if (id) tactics[key] = [id];
+    if (ids.length) tactics[key] = ids;
     else delete tactics[key];
     const side = kBasicClasses.some((k) => k.Class === key) ? 'heroTactics' : 'enemyTactics';
-    const moves = kTactics.get(id)?.channels.includes('position') === true;
-    return { tactics, features: { ...this.config.features, [side]: this.config.features[side] || id !== '',
-      movementTactics: this.config.features.movementTactics || moves } };
+    const moves = ids.some((id) => kTactics.get(id)?.channels.includes('position'));
+    return { tactics, features: { ...this.config.features, [side]: this.config.features[side] || ids.length > 0,
+      // Only adding a second one turns the slots on: reordering or removing leaves the switch as it was set.
+      slots: this.config.features.slots || (ids.length > 1 && ids.length > (this.config.tactics[key]?.length ?? 0)), movementTactics: this.config.features.movementTactics || moves } };
   }
 
   /** Each enemy of the encounter, waves included: its behavior key, name and number among its name. */
@@ -428,8 +453,19 @@ export class LabView {
   }
 
   /** From the inspection panel: equips a unit's behavior and restarts the preparation, the heroes staying where they are. */
-  setTactic(key: string, id: string): void {
-    this.config = { ...this.config, ...this.equip(key, id) };
+  setTactic(key: string, id: string, raise = false): void {
+    // With priority slots on, an adventurer's click adds or removes a behavior. Otherwise it chooses the one in the first slot, the rest
+    // of the list waiting for the switch; an enemy only ever has the one. '' clears.
+    const hero = kBasicClasses.some((k) => k.Class === key);
+    const list = this.config.tactics[key] ?? [];
+    let change: Partial<LabConfig>;
+    if (!hero || id === '') change = this.equip(key, id);
+    else if (this.config.features.slots) {
+      const next = raise ? moveTactic(list, id, -1) : toggleTactic(list, id);
+      if (next.join() === list.join()) return;   // the slots are full
+      change = this.slots(key, next);
+    } else change = this.slots(key, [id, ...list.filter((x) => x !== id)].slice(0, kLabMaxTactics));
+    this.config = { ...this.config, ...change };
     this.run();
   }
 

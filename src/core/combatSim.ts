@@ -3058,13 +3058,14 @@ export class CombatSim {
     return undefined;
   }
 
-  private positionTactic(u: Unit): Tactic | undefined {
-    return this.tacticsOf(u).find((x) => x.channels.includes('position') && (x.side === 'both' || (x.side === 'enemy') === u.enemy));
+  /** The unit's positioning behaviors, in priority order. */
+  private positionTactics(u: Unit): Tactic[] {
+    return this.tacticsOf(u).filter((x) => x.channels.includes('position') && (x.side === 'both' || (x.side === 'enemy') === u.enemy));
   }
 
   /** A held unit is not idle while it casts, is stunned, has a foe within reach or, as a healer, has a hurt ally within reach. */
   private notePositionBusy(u: Unit): void {
-    if (!this.positionTactic(u)) return;
+    if (this.positionTactics(u).length === 0) return;
     const range = this.rangeOf(u);
     if (u.stunLeft > 0.0 || u.castKind !== CastKind.None || this.foes(u).some((f) => dist(u, f) <= range)
       || (u.healer && this.allies(u).some((a) => a.hp < this.maxHp(a) && dist(u, a) <= range))) u.reachedAt = this.time;
@@ -3073,20 +3074,25 @@ export class CombatSim {
   /** Where this unit's positioning behavior lets it step now; undefined = anywhere. */
   private stepLimit(u: Unit): StepLimit | undefined {
     if (!this.cfg.tacticMovement || !this.cfg.hexMovement) return undefined;
-    const t = this.positionTactic(u);
-    if (!t) return undefined;
+    const held = this.positionTactics(u);
+    if (held.length === 0) return undefined;
     const noStepBack: StepLimit = (h) => !(this.time < u.leftUntil && hexKey(h) === u.leftHex);
     const free = (): StepLimit | undefined => (this.time < u.leftUntil ? noStepBack : undefined);   // the last step is still not undone
     if (u.positionGivenUp) return free();
-    if (t.idleSeconds > 0 && this.time - u.reachedAt > t.idleSeconds) { u.positionGivenUp = true; return free(); }   // for good, or it would walk back and forth
+    const idle = held[0].idleSeconds;
+    if (idle > 0 && this.time - u.reachedAt > idle) { u.positionGivenUp = true; return free(); }   // for good, or it would walk back and forth
     const seen = (o: Unit): PositionUnit => {
       const target = this.getUnit(o.target), melee = this.rangeOf(o) <= this.cfg.tankMeleeFirstRange;
       return { hex: o.hexStepLeft > 0.0 ? worldToHex(o.hexToX, o.hexToY) : worldToHex(o.x, o.y), healer: o.healer, archer: o.archer, melee,
         inReach: !!target && target.alive && dist(o, target) <= this.rangeOf(o) };
     };
     const allies = this.units.filter((o) => o !== u && o.enemy === u.enemy && o.alive && !o.removed && !o.summon);
-    const limit = kPositionRules[t.position]?.(seen(u), allies.map(seen), this.foes(u).map(seen), t.triggerValue, this.cfg.tacticHoldHealerException);
-    return limit ? (h) => limit(h) && noStepBack(h) : free();
+    const self = seen(u), friends = allies.map(seen), foes = this.foes(u).map(seen);
+    for (const t of held) {   // the highest one with something to say now
+      const limit = kPositionRules[t.position]?.(self, friends, foes, t.triggerValue, this.cfg.tacticHoldHealerException);
+      if (limit) return (h) => limit(h) && noStepBack(h);
+    }
+    return free();
   }
 
   /** A unit held back by its position takes on whatever is already within reach instead. */
@@ -3139,7 +3145,7 @@ export class CombatSim {
         if (u.watched.get(t.id)?.length && next && next !== current && rules.better[t.selector]?.(ctx, next, current, t.triggerValue, t.switchMargin)
           && this.switchTo(u, current, next, t)) return;
       }
-      if (next === current) return;   // this behavior holds the target: nothing below it may take the unit away
+      if (next) return;   // the highest behavior with a target of its own decides: nothing below it may take the unit elsewhere
     }
   }
 

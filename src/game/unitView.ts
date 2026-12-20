@@ -1032,7 +1032,7 @@ export class UnitView {
       const recent = since === undefined ? 0 : 1 - (sim.getTime() - since - (this.rm.getLab()?.lineSeconds ?? 0)) / kIntentFadeSeconds;
       const iconAlpha = Math.max(tacticAlpha, Math.min(1, recent));
       if (iconAlpha > 0) sim.equippedTactics(u.id).forEach((t, i, all) => {
-        const r = 19 * scale;
+        const r = (all.length > 2 ? 12 : 19) * scale;   // smaller, so a full set stays over its own unit
         tacticIcon(g, t.icon, s.x + (i - (all.length - 1) / 2) * 2.3 * r, s.y - kTacticLiftPx * scale, r, iconAlpha);
       });
       // Health bar: only on a damaged unit (Nov 14); with fewer bars, an enemy hit in the last few seconds or a hero low on health.

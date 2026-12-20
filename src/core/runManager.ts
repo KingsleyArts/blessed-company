@@ -950,7 +950,8 @@ export class RunManager {
     for (const [key, ids] of Object.entries(this.lab?.tactics ?? {})) {   // behaviors: the laboratory only, each side by its own switch
       const heroes = this.lab!.heroes.filter((h) => characterById(h.id)?.Class === key).map((h) => h.id);
       if (heroes.length ? !this.lab!.features.heroTactics : !this.lab!.features.enemyTactics) continue;
-      for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, ids);
+      const slotted = this.lab!.features.slots ? ids : ids.slice(0, 1);   // without priority slots only the first applies
+      for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, slotted);
     }
     cfg.tacticReassess = this.lab?.features.reassess === true;
     cfg.tacticMovement = this.lab?.features.movementTactics === true;
