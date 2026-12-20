@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { installShippedCastTimes } from './castTimes';
 import { installChampion, kChampionName } from './championConfig';
 import { CombatSim, FightState, defaultCombatConfig } from './combatSim';
-import { data } from './combatTestKit';
+import { data, expectRecord } from './combatTestKit';
 import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 
 // The control record for the dungeon plan: the Goblin Cave as it played before dungeons became data. These must not move while
-// hardcoded names are replaced; re-record them only when balance or a combat rule changes on purpose.
+// hardcoded names are replaced; re-record them (npm run rerecord) only when balance or a combat rule changes on purpose.
 function hashOf(): { add(text: string): void; value(): string } {
   let hash = 2166136261;
   return { add: (t) => { for (let i = 0; i < t.length; ++i) hash = Math.imul(hash ^ t.charCodeAt(i), 16777619) >>> 0; }, value: () => hash.toString(16) };
@@ -40,13 +40,13 @@ describe('dungeon control record', () => {
   it('fights the Goblin Champion and its goblins as before', () => {
     const fight = bossFight();
     expect([...fight.names]).toContain('WarBanner');   // the fight got as far as the last phase
-    expect(fight.hash).toBe('c4498acd');
+    expectRecord('dungeon.goblinBossFight', fight.hash);
   }, 120_000);
 
   it('plays whole Goblin Cave expeditions as before', () => {
     const record = hashOf();
     // Who is recruited between runs is not seeded, so names are left out.
     record.add(JSON.stringify(new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 8 })).runAll(), (k, v) => (k === 'party' || k === 'levelUps' ? undefined : typeof v === 'bigint' ? String(v) : v)));
-    expect(record.value()).toBe('4f2fd0ed');
+    expectRecord('dungeon.goblinExpeditions', record.value());
   }, 240_000);
 });

@@ -76,8 +76,8 @@ describe('units: Shaman healing rule', () => {
     const br = s.addEnemy('Brute', 1);
     for (const id of [sh, gr, br]) Freeze(s, id);
     Place(s, sh, 800, 0); Place(s, gr, 900, -300); Place(s, br, 900, 300);
-    s.mutableUnit(gr)!.hp = 30;   // enemy health was halved in the pacing trial (Dec 17)
-    s.mutableUnit(br)!.hp = 80;
+    SetFrac(s, gr, 0.55);   // the Brute is the lower fraction, whatever each one's health is
+    SetFrac(s, br, 0.5);
     addBystander(s);
     let firstTarget = kNoUnit, heals = 0;
     s.getBus().subscribe('HealApplied', (e) => {
@@ -334,7 +334,7 @@ describe('units: Shaman death', () => {
     const br = s.addEnemy('Brute', 1);
     for (const id of [w, sh, br]) Freeze(s, id);
     Place(s, w, -900, 0); Place(s, sh, 800, 0); Place(s, br, 1000, 0);
-    s.mutableUnit(br)!.hp = 100;
+    SetFrac(s, br, 0.6);
     let heals = 0, died = 0, killed = 0;
     s.getBus().subscribe('HealApplied', (e) => {
       if (e.source !== sh) return;

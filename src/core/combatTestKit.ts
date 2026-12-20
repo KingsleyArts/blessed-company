@@ -1,36 +1,16 @@
 // Shared helpers for the combat and unit tests (ports of the helpers at the top of the C++ tests/*.cpp files).
 import { expect } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../data/generated';
-import { kBasicClasses } from './characters';
 import { CombatData, loadCombatData } from './combatData';
 import { FightState, type CombatSim } from './combatSim';
 import { ModKind, ModSource, StatId } from './statResolver';
 import type { ClassDataRow, EnemyDataRow } from './dataTypes';
 import type { UnitId } from './eventBus';
 
-/**
- * The numbers the rule suites were written and recorded against. On Dec 20 the director's laboratory values became the game's
- * (much less enemy health, a stronger Healer, a longer-reaching Caster); the suites keep the earlier ones so that they go on testing
- * rules, and the control records go on showing that the engine has not moved. baselineNumbers.test.ts holds the shipped values.
- */
-const kRuleHealth: Record<string, number> = { Grunt: 55, Archer: 50, Brute: 160, Shaman: 90 };
-function pinRuleNumbers(d: CombatData): CombatData {
-  for (const e of d.enemies) { const hp = kRuleHealth[e.Base || e.Name]; if (hp !== undefined) e.BaseStats.HP = hp; }
-  d.findClassRow('BasicHealer')!.BaseStats.Damage = 4;
-  d.findClassRow('BasicCaster')!.BaseStats.Damage = 13;
-  d.findAbility('SoothingWave')!.Cooldown = 12;
-  d.findAbility('ManaBurst')!.Cooldown = 10;
-  d.findAbility('ArcaneBloom')!.Cooldown = 9;
-  d.findAbility('ArcLightning')!.Cooldown = 9;
-  d.findAbility('GreaterSpirit')!.Cooldown = 30;
-  return d;
-}
-for (const k of kBasicClasses) {
-  if (k.Class === 'BasicHealer') Object.assign(k, { HexReach: 3 });
-  if (k.Class === 'BasicCaster') Object.assign(k, { HexReach: 3, AutoCastTime: 2 });
-}
-
-export const data: CombatData = pinRuleNumbers(loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv)!);
+export const data: CombatData = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv)!;
 
 /**
  * The unit suites' ReadFile pins (Barbarian, Priest, ...): the shipped data holds a deliberately weak placeholder Priest,
@@ -43,7 +23,7 @@ const pinFirst = (text: string, from: string, to: string): string => {
 };
 export const pinnedClassCsv = pinFirst(ClassDataCsv, 'Priest,Healer,100,3,0.12,', 'Priest,Healer,100,3,0.8,');
 export const pinnedEffectCsv = pinFirst(AbilityEffectDataCsv, 'GroupHeal_1,GroupHeal,0,Heal,AllAllies,,0.5,', 'GroupHeal_1,GroupHeal,0,Heal,AllAllies,,1.2,');
-export const pinnedData: CombatData = pinRuleNumbers(loadCombatData(pinnedClassCsv, EnemyDataCsv, AbilityDataCsv, pinnedEffectCsv)!);
+export const pinnedData: CombatData = loadCombatData(pinnedClassCsv, EnemyDataCsv, AbilityDataCsv, pinnedEffectCsv)!;
 
 /** StubRow(name, hp, dmg): a melee enemy row that lives only in a test's data copy. */
 export function StubRow(name: string, hp: number, dmg: number): EnemyDataRow {
@@ -161,6 +141,13 @@ export function Tough(s: CombatSim, id: UnitId): void {
   u.stats.addModifier(StatId.Health, ModKind.Flat, 1.0e6, ModSource.GoldUpgrade);
   u.hp = s.maxHp(u);
 }
+/** Hardy(s, id, factor): the unit's own data health times `factor` (default 10), full health. For a test that needs a foe that outlasts the
+ *  situation it builds, whatever the shipped health is (the suites follow data/*.csv instead of pinning numbers). */
+export function Hardy(s: CombatSim, id: UnitId, factor = 10): void {
+  const u = s.mutableUnit(id)!;
+  u.stats.setBase(StatId.Health, u.stats.getBase(StatId.Health) * factor);
+  u.hp = s.maxHp(u);
+}
 export const dist = (s: CombatSim, a: UnitId, b: UnitId): number => {
   const ua = s.getUnit(a)!;
   const ub = s.getUnit(b)!;
@@ -174,4 +161,23 @@ export function CHECK(c: unknown, what = 'CHECK'): void {
 /** CHECK_NEAR(a, b, eps). */
 export function NEAR(a: number, b: number, eps: number, what = 'NEAR'): void {
   if (!(Math.abs(a - b) <= eps)) expect.fail(`${what}: ${a} != ${b} (eps ${eps})`);
+}
+
+/**
+ * Control records. A control record is a value a test pins (a fight hash, a soak's floor distribution, a bot's win counts) so that a
+ * change in the engine, or in the numbers it runs on, shows up as a failing test. The recorded values do not live in the test sources:
+ * they are in src/core/controlRecords.json, and a test compares against one with expectRecord(name, value). When data/*.csv changes on
+ * purpose, run `npm run rerecord`: it replays every test that calls expectRecord with the assertion switched off (env RERECORD_DIR is set),
+ * writes the new values into the JSON and prints, for every record, its name, the old value, the new value and "changed" or "unchanged".
+ * Read that table: records that changed after a data edit mean the numbers moved the outcome; records that change when you only touched
+ * engine code mean the engine moved. Running it twice in a row changes nothing. A record that no test computed (a test that threw first)
+ * keeps its old value and is listed as "not recomputed".
+ */
+const kRecordsPath = fileURLToPath(new URL('./controlRecords.json', import.meta.url));
+export function expectRecord(name: string, actual: string | number): void {
+  const outDir = process.env.RERECORD_DIR;
+  if (outDir) { writeFileSync(join(outDir, `${encodeURIComponent(name)}.json`), JSON.stringify(actual)); return; }
+  const records = JSON.parse(readFileSync(kRecordsPath, 'utf8')) as Record<string, string | number>;
+  expect(name in records, `control record "${name}" is not in controlRecords.json (run npm run rerecord)`).toBe(true);
+  expect(actual, `control record "${name}" (if the numbers or the rules changed on purpose: npm run rerecord and read what changed)`).toBe(records[name]);
 }

@@ -2,7 +2,7 @@
 // the RunBot spending option. One named test per rule, same names and numbers as the C++ suite.
 import { describe, it } from 'vitest';
 import { StatDefCsv } from '../data/generated';
-import { CHECK, NEAR, pinnedSoakData as g_data } from './combatTestKit';
+import { CHECK, Hardy, expectRecord, NEAR, pinnedSoakData as g_data } from './combatTestKit';
 import { CombatSim } from './combatSim';
 import { applyEssenceToSim, classAllowedStats, kEssenceAppliesToRunningFight } from './essenceApply';
 import {
@@ -270,8 +270,8 @@ describe('essence', () => {
     applyEssenceToSim(b, sb);
     NEAR(w.hp, 100.0 + (b.maxHp(w) - before), 1e-6);
     for (let i = 0; i < 12; ++i) {
-      a.addEnemy('Grunt', 1);
-      b.addEnemy('Grunt', 1);
+      Hardy(a, a.addEnemy('Grunt', 1));   // enough hits to kill that +50% damage saves some, whatever the shipped health
+      Hardy(b, b.addEnemy('Grunt', 1));
     }
     a.startFight();
     a.runToEnd();
@@ -409,10 +409,7 @@ describe('essence', () => {
   // The C++ main() prints the bot distribution over 20 seeds (real combat). These are the native lines (tests\essence\tests.exe on
   // this data, Nov 18): the port must reproduce them exactly, which covers RunFlow, RunAuto, RunBot, the sidebar and CombatSim together.
   // Beta: a floor is a route of eight rooms with no way back, so these were re-recorded (the native port numbers are retired).
-  const kNativeDistribution = [
-    'bot 20 seeds, Priest unlocked, no spending: wipes 20 wins 0, avg rooms cleared 29.80, avg ranks 0.0, avg essence spent 0; floors: F4 x13 F5 x7',   // Dec 17 pacing trial: enemy health halved, damage +38% a floor
-    'bot 20 seeds, Priest unlocked, spending: wipes 20 wins 0, avg rooms cleared 33.75, avg ranks 138.1, avg essence spent 759; floors: F4 x5 F5 x13 F6 x2',
-  ];
+  // The recorded lines are in controlRecords.json (essence.bot.noSpending / essence.bot.spending); npm run rerecord renews them.
   it('bot_distribution_matches_native', () => {
     const lines: string[] = [];
     for (let priest = 1; priest < 2; ++priest) {
@@ -438,6 +435,7 @@ describe('essence', () => {
           `avg essence spent ${fmtF(spent / 20, 0)}; floors:${fl}`);
       }
     }
-    for (let i = 0; i < 2; ++i) CHECK(lines[i] === kNativeDistribution[i], `${lines[i]}\n  !=\n${kNativeDistribution[i]}`);
+    expectRecord('essence.bot.noSpending', lines[0]);
+    expectRecord('essence.bot.spending', lines[1]);
   }, 600_000);
 });

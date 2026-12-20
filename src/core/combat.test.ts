@@ -7,7 +7,7 @@ import { DamageTag, kNoUnit } from './eventBus';
 import { installShippedCastTimes } from './castTimes';
 import { ModKind, ModSource, StatId } from './statResolver';
 import {
-  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, NEAR, Place, StepTicks, cloneData, data, dist, oldAbilityData } from './combatTestKit';
+  CHECK, Cls, EffectDuration, EffectValue, Enemy, Freeze, Hardy, NEAR, Place, StepTicks, cloneData, data, dist, oldAbilityData } from './combatTestKit';
 
 const FightLog = (seed: number): string => runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt']).logText;
 
@@ -75,6 +75,7 @@ describe('combat: damage pipeline', () => {
     const s = new CombatSim(data, 1);
     const m = s.addPartyUnit('Mage');
     const g = s.addEnemy('Grunt', 1);
+    Hardy(s, g);   // outlasts the blow, so the whole hit is dealt
     const mage = s.mutableUnit(m)!;
     mage.stats.addModifier(StatId.CritChance, ModKind.Flat, 1.0, ModSource.GoldUpgrade);
     mage.stats.addModifier(StatId.CritFactor, ModKind.Flat, 0.5, ModSource.GoldUpgrade);
@@ -270,6 +271,7 @@ describe('combat: abilities as data', () => {
     const g1 = s.addEnemy('Grunt', 1);
     const g2 = s.addEnemy('Grunt', 1);
     const g3 = s.addEnemy('Grunt', 1);
+    for (const g of [g1, g2, g3]) Hardy(s, g);   // survive the Fireball, so the hit is what is measured
     Place(s, m, 0, 0);
     Place(s, g1, 600, 0);
     Place(s, g2, 600, 150);
@@ -312,10 +314,11 @@ describe('combat: abilities as data', () => {
     Place(s, a, 0, 0);
     Place(s, g1, 100, 0);
     Place(s, g2, 100, 100);
-    s.mutableUnit(g2)!.hp = 20;   // Grunt health is 55 since the pacing trial (Dec 17)
+    const hurt = 0.4 * s.maxHp(s.getUnit(g2)!);   // a share of its health, whatever that is
+    s.mutableUnit(g2)!.hp = hurt;
     s.startFight();
     CHECK(s.forceCastAbility(a));
-    CHECK(s.getUnit(g2)!.hp < 20);
+    CHECK(s.getUnit(g2)!.hp < hurt);
     NEAR(s.getUnit(g1)!.hp, s.maxHp(s.getUnit(g1)!), 1e-9);
   });
   it('GroupHealHealsEveryLivingAlly', () => {
@@ -415,7 +418,7 @@ describe('combat: lifecycle', () => {
     CHECK(r.logText.includes('WIN'));
   });
   it('FightEndsInWipeWhenPartyDiesAndNamesCauseOfDeath', () => {
-    const r = runFightHeadless(data, 3, ['Mage'], ['Brute', 'Brute', 'Grunt', 'Grunt', 'Grunt']);   // more enemies since health was halved (pacing trial Dec 17)
+    const r = runFightHeadless(data, 3, ['Mage'], Array.from({ length: 30 }, (_, i) => (i % 2 ? 'Grunt' : 'Brute')));   // enough foes that one Mage falls, whatever the shipped health
     CHECK(r.state === FightState.Wiped);
     CHECK(r.partyAlive === 0);
     CHECK(r.firstDeath.valid && r.firstDeath.victim === 0);
@@ -678,6 +681,7 @@ describe('combat: swing redirect', () => {
     const w = s.addPartyUnit('Warrior');
     const m = s.addPartyUnit('Mage');
     const b = s.addEnemy('Brute', 1);
+    Hardy(s, b);   // lives until its blow is cast, whatever the shipped health
     s.startFight();
     for (let i = 0; i < 600 && s.getUnit(b)!.castAbility !== 'CrushingBlow'; ++i) s.step();
     CHECK(s.getUnit(b)!.castKind === CastKind.Ability);

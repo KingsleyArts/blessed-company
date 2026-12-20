@@ -3,7 +3,7 @@ import { describe, it } from 'vitest';
 import { Behavior, CombatSim, FightState, runFightHeadless } from '../combatSim';
 import { DamageTag, kNoUnit, type UnitId } from '../eventBus';
 import { ModKind, ModSource, StatId } from '../statResolver';
-import { CHECK, Cls, Dummy, Enemy, Freeze, NEAR, Place, StepSeconds, data } from '../combatTestKit';
+import { CHECK, Cls, Dummy, Enemy, Freeze, Hardy, NEAR, Place, StepSeconds, data } from '../combatTestKit';
 
 const kDt = 1 / 30;
 const H = (x: number, y: number): number => Math.sqrt(x * x + y * y);
@@ -511,13 +511,22 @@ describe('units: Assassin fights', () => {
     CHECK(a.logText.includes('Assassin#0 hits Grunt#1'));
   });
   it('LongFightVsBruteUsesExecuteAndLogsIdenticalOnRepeat', () => {
-    const a = duelFight('Brute', 11);
-    const b = duelFight('Brute', 11);
-    CHECK(a.logText === b.logText);
+    // A Brute made long-lived from its own data health, so the fight lasts past the first Execute whatever the shipped health is.
+    const longDuel = (seed: number) => {
+      const s = new CombatSim(data, seed);
+      s.addPartyUnit('Assassin');
+      Hardy(s, s.addEnemy('Brute', 1), 4);
+      s.startFight();
+      const state = s.runToEnd();
+      return { state, text: s.getLog().toText(), seconds: s.getTime() };
+    };
+    const a = longDuel(11);
+    const b = longDuel(11);
+    CHECK(a.text === b.text);
     CHECK(a.state === FightState.Won);
-    CHECK(a.logText.includes('Assassin#0 casts Execute'));
-    CHECK(a.logText.includes('[ability]'));
-    CHECK(a.seconds >= data.findAbility('Execute')!.Cooldown);   // Brute health halved in the pacing trial (Dec 17): the fight ends right as Execute lands
+    CHECK(a.text.includes('Assassin#0 casts Execute'));
+    CHECK(a.text.includes('[ability]'));
+    CHECK(a.seconds >= data.findAbility('Execute')!.Cooldown);
   });
   it('FightWithCritsIsStillDeterministicPerSeed', () => {
     const run = (seed: number): string => {
@@ -536,7 +545,7 @@ describe('units: Assassin fights', () => {
     CHECK(x1.includes(' heals '));
   });
   it('AssassinDiesFirstAmongThePartyWhenFocusedAndNoOneElseDoes', () => {
-    const r = runFightHeadless(data, 1, ['Assassin'], ['Grunt', 'Grunt', 'Grunt', 'Grunt']);   // four, since Grunt health was halved (pacing trial Dec 17)
+    const r = runFightHeadless(data, 1, ['Assassin'], Array.from({ length: 12 }, () => 'Grunt'));   // enough Grunts that the lone Assassin falls, whatever the shipped health
     CHECK(r.state === FightState.Wiped);
     CHECK(r.firstDeath.valid);
     CHECK(r.partyAlive === 0);

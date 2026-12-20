@@ -5,7 +5,7 @@ import { Behavior, CombatSim, FightState, defaultCombatConfig, kHealBase, runFig
 import { CombatData } from '../combatData';
 import { DamageTag, kNoUnit, type DamageDealt, type UnitId } from '../eventBus';
 import { ModKind, ModSource, StatId } from '../statResolver';
-import { CHECK, NEAR, StepSeconds, pinnedData } from '../combatTestKit';
+import { CHECK, Hardy, NEAR, StepSeconds, pinnedData } from '../combatTestKit';
 import { installShippedCastTimes } from '../castTimes';
 
 const data = pinnedData;
@@ -233,9 +233,10 @@ describe('units: Priest smite', () => {
       const p = s.addPartyUnit('Priest');
       s.mutableUnit(w0)!.hp = (seed % 2 ? 0.55 : 1.0) * s.maxHp(s.getUnit(w0)!);   // odd seeds: someone below the Priest's 60% line so she heals; even seeds: everyone high so she smites first
       s.addPartyUnit('Mage');
-      s.addEnemy('Grunt', 1);
-      s.addEnemy('Grunt', 1);
-      if (seed % 2) s.addEnemy('Brute', 1);   // even seeds: a lighter pack, so the party stays above her line long enough for her to smite
+      const g1 = s.addEnemy('Grunt', 1);
+      const g2 = s.addEnemy('Grunt', 1);
+      if (seed % 2) s.addEnemy('Brute', 1);
+      else { Hardy(s, g1); Hardy(s, g2); }   // even seeds: a pack that outlasts her first smite, whatever the shipped health   // even seeds: a lighter pack, so the party stays above her line long enough for her to smite
       let castTick = -1;
       const thr = s.getUnit(p)!.smiteThreshold;
       s.getBus().subscribe('AbilityCast', (e) => { if (e.caster === p) castTick = s.tickCount(); });
@@ -254,7 +255,7 @@ describe('units: Priest smite', () => {
         ++heals;
         const t = s.getUnit(e.target)!;
         const prior = (t.hp - e.effectiveAmount) / s.maxHp(t);
-        if (prior >= thr - 1e-9) ++violations;
+        if (prior >= thr + 1e-9) ++violations;   // a hit that leaves her ally exactly on the line may round either way (the boundary itself is ThresholdBoundaryHealsBelowAndSmitesAtOrAbove)
         for (const u of s.getUnits()) {
           if (u.enemy || u.summon || !u.alive || u.id === e.target) continue;
           if (u.hp / s.maxHp(u) < prior - 1e-9) ++violations;

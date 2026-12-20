@@ -4,7 +4,7 @@ import { ADV } from './advancedTune';
 import { installShippedCastTimes } from './castTimes';
 import { ADVE, CardDeck, cardDef, cardText, kCardPool } from './cards';
 import { CombatSim, defaultCombatConfig, type CombatConfig } from './combatSim';
-import { data, EffectDuration, EffectValue, Freeze, Place } from './combatTestKit';
+import { data, EffectDuration, EffectValue, Freeze, Hardy, Place } from './combatTestKit';
 import { DamageTag, type UnitId } from './eventBus';
 import { hexCenter } from './hexGrid';
 import { StatId } from './statResolver';
@@ -297,6 +297,7 @@ describe('Trapper Essences', () => {
   });
   it('Barbed: the trapped enemy bleeds 30% damage a second for 4 s', () => {
     const { sim, a, g, u } = setup('tr_barbed');
+    Hardy(sim, g);   // lives through the whole bleed, whatever the shipped health
     u.stats.setBase(StatId.AttackSpeed, 0.0001);   // no Arrow Shots: only the trap and the bleed hurt
     spring(sim, a, g);
     const e = sim.mutableUnit(g)!, before = e.hp;

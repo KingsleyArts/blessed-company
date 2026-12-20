@@ -2,7 +2,7 @@
 // gearApply). One named test per rule, same names, seeds and numbers as the C++ suite. The printed C++ reports (bot runs over
 // 20 seeds, rescue win rate, Elite fights per run) are pinned to the native output on this data.
 import { describe, it } from 'vitest';
-import { CHECK, NEAR, pinnedSoakData as g_data } from './combatTestKit';   // the data the pinned distributions were taken with
+import { CHECK, NEAR, expectRecord, pinnedSoakData as g_data } from './combatTestKit';   // the data the pinned distributions were taken with
 import { CombatSim, FightState } from './combatSim';
 import { LogKind } from './combatSupport';
 import { lround } from './cstd';
@@ -820,13 +820,10 @@ describe('run', () => {
 
   it('full_bot_runs_over_20_seeds_and_distribution', () => {
     // Beta (a route of eight rooms a floor, no way back): the distribution changed from the native port; these are the beta numbers.
-    const native = [
-      'bot runs over 20 seeds (Priest unlocked, party of 3 from the start): wipes 20, victories 0, avg gold 177, avg fights 25.8',   // Dec 17 pacing trial: enemy health halved, damage +38% a floor (was Dec 14: avg gold 183, fights 27.1)
-      '  floor reached: F4 x13 F5 x7',
-      '  cause of death (enemy that killed the first party member to fall): Archer x1 Brute x8 Cutthroat x2 Grunt x9',   // Dec 13: Cutthroats from floor 2
-    ];
     const got = BotRunsOver20Seeds(true);
-    for (let i = 0; i < native.length; ++i) CHECK(got[i] === native[i], `${got[i]}\n  !=\n${native[i]}`);
+    expectRecord('run.bot.summary', got[0]);
+    expectRecord('run.bot.floors', got[1]);
+    expectRecord('run.bot.causeOfDeath', got[2]);
   }, SLOW);
 
   // ---------------------------------------------------------------------------------------- grid movement

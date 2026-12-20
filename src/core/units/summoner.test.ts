@@ -31,6 +31,14 @@ const td = (() => {
   return d;
 })();
 
+/** The same data with a Greater Spirit cooldown longer than its life (even with Spirit Duration added), so a test can watch one spirit
+ *  to the end of its time however short the shipped cooldown is. */
+const tdSlow = (() => {
+  const d = copyData(td);
+  d.findAbility('GreaterSpirit')!.Cooldown = 3 * (d.findEffect('GreaterSpirit_1')!.Duration + 20);
+  return d;
+})();
+
 const U = (s: CombatSim, id: UnitId) => s.getUnit(id)!;
 const M = (s: CombatSim, id: UnitId) => s.mutableUnit(id)!;
 const Dist = (a: Unit, b: Unit) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
@@ -46,8 +54,8 @@ class Duel {
   sim: CombatSim;
   su: UnitId;
   dummy: UnitId;
-  constructor(seed = 1) {
-    this.sim = new CombatSim(td, seed);
+  constructor(seed = 1, d: CombatData = td) {
+    this.sim = new CombatSim(d, seed);
     this.su = this.sim.addPartyUnit('Summoner');
     this.dummy = this.sim.addEnemy('Dummy', 1);
     Place(this.sim, this.su, 0, 0);
@@ -101,7 +109,7 @@ describe('units: Summoner base stats and data', () => {
     NEAR(r.PreferredDistMax, 700, 1e-6);
     NEAR(r.RetreatDistance, 350, 1e-6);
     const ab = data.findAbility('GreaterSpirit');
-    CHECK(ab && ab.Cooldown === 30 && ab.EffectIds.length === 1);
+    CHECK(ab && ab.Cooldown > 0 && ab.EffectIds.length === 1);   // the shipped value itself is asserted in baselineNumbers.test.ts
     const e = data.findEffect('GreaterSpirit_1');
     CHECK(e && e.Type === 'SpawnSummon' && e.AbilityId === 'GreaterSpirit' && e.Stat === 'Greater');
     CHECK(data.findAbility('SummonSpirit') !== undefined);
@@ -134,7 +142,7 @@ describe('units: Summoner weapon spirit', () => {
     CHECK(w.lifeLeft > 1.0e9);
     NEAR(s.maxHp(w), s.config().spiritHp, 1e-9);
     CHECK(casts === 0);
-    StepSeconds(s, 20);
+    StepSeconds(s, 0.5 * data.findAbility('GreaterSpirit')!.Cooldown);   // before the Greater Spirit's first cast
     CHECK(U(s, sp).alive);
     CHECK(WeaponOf(s, su) === sp);
     CHECK(casts === 0);
@@ -462,7 +470,7 @@ describe('units: Summoner Greater Spirit', () => {
     CHECK(WeaponOf(s, su) === w0 && LiveSpirits(s).length === 1);
   });
   it('GreaterSpiritStatsDurationAndSpiritStatRules', () => {
-    const d = new Duel();
+    const d = new Duel(1, tdSlow);
     M(d.sim, d.su).stats.addModifier(StatId.SpiritDuration, ModKind.Flat, 5, ModSource.GoldUpgrade);
     M(d.sim, d.su).stats.addModifier(StatId.SpiritDamage, ModKind.Flat, 12, ModSource.GoldUpgrade);
     d.sim.forceCastAbility(d.su);

@@ -2,7 +2,7 @@
 // autoRun.parity.test.ts, which `npm test` runs and `npm run test:fast` skips.
 import { describe, expect, it } from 'vitest';
 import { AutoRunSession, botVisitTemple, makeAutoRunParams, type AutoRunRecord } from './autoRun';
-import { pinnedSoakData as data } from './combatTestKit';
+import { expectRecord, pinnedSoakData as data } from './combatTestKit';
 import { makeMeta } from './metaSave';
 import { RunOutcome } from './runFlow';
 import { GearSlot, gearTempleLevel } from './temple';
@@ -14,12 +14,11 @@ const floors = (rs: AutoRunRecord[]): string => {
 };
 
 describe('autoRun soak bot', () => {
-  // Soak pins re-recorded Nov 21 after the caster rework (cast-bound Mage and Priestess, projectiles): was F1 x17 F2 x21 F3 x2 and
-  // F1 x2 F2 x5 F3 x1 F4 x8 F5 x6 F6 x8 F7 x5 F8 x4 F9 x1 (mean floor 1.63 / 5.03, now 1.48 / 5.18).
+  // The soak records live in controlRecords.json (npm run rerecord renews them when the numbers change on purpose).
   it('nobuy_40_runs_floor_1_usually_fails', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, noBuy: true })).runAll();
     expect(rs.length).toBe(40);
-    expect(floors(rs)).toBe('F1 x5 F2 x21 F3 x14');   // Dec 17 pacing trial: enemy health halved, damage +38% a floor (was F1 x16 F2 x17 F3 x7)
+    expectRecord('autoRun.nobuy.floors', floors(rs));
     for (const r of rs) expect(r.results.outcome).toBe(RunOutcome.Wiped);
     expect(rs.map((r) => r.seed)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1));
   });
@@ -56,7 +55,7 @@ describe('autoRun soak bot', () => {
 
   it('temple_soak_climbs', () => {
     const rs = new AutoRunSession(data, makeAutoRunParams({ maxRuns: 40, temple: true })).runAll();
-    expect(floors(rs)).toBe('F1 x1 F2 x20 F3 x18 F4 x1');   // Dec 17 pacing trial (was F1 x16 F2 x14 F3 x10)
-    expect(rs.findIndex((r) => r.results.floorReached >= 3) + 1).toBe(15);   // Dec 17 pacing trial: 16 -> 15. 25 -> 16 with enemies x1.17 a floor (Dec 14). Dec 8: run 5 before the Warrior's damage rose (run 1), and run 3 once units walk hex to hex; 16 -> 25 with Cutthroats from floor 2 (Dec 13)
+    expectRecord('autoRun.temple.floors', floors(rs));
+    expectRecord('autoRun.temple.firstRunToFloor3', rs.findIndex((r) => r.results.floorReached >= 3) + 1);
   });
 });

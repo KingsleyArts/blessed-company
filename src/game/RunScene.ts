@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { loadCombatData, type CombatData } from '../core/combatData';
 import { MemoryMetaStore, RunChange, RunManager, liveRunManagerOptions } from '../core/runManager';
-import { LabView } from '../ui/labView';
+import { LabView, type BaselineReply } from '../ui/labView';
 import { PlaytestView } from '../ui/playtestView';
 import { emptyPlaytestLog, parsePlaytestLog, recordPlaytestRun, type PlaytestLog } from '../core/playtestLog';
 import { labNumberRows } from '../core/labNumbers';
@@ -179,7 +179,14 @@ export class RunScene extends Phaser.Scene {
         stop: () => { if (this.hud.ui.paused) this.hud.ui.togglePause(); this.rm.leaveRun(); },
         exit: () => this.reloadWith('game'),
         enemyName: (id) => this.rm.enemyLabel(id),
-        numbers: (config) => labNumberRows(data, config, this.params.enemyMult).map((r) => ({ ...r, size: { key: `size:${r.id}`, value: unitSpriteSize(r.unit) } })),
+        numbers: (config) => labNumberRows(data, config, this.params.enemyMult).map((r) => (r.advanced ? r : { ...r, size: { key: `size:${r.id}`, value: unitSpriteSize(r.unit) } })),
+        saveBaseline: async (numbers, castTimes) => {
+          // Only the development server answers (scripts/labBaselinePlugin.ts); one started before the button existed does not.
+          const res = await fetch('/__lab/baseline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ numbers, castTimes }) });
+          const body = await res.json().catch(() => undefined) as (BaselineReply & { error?: string }) | undefined;
+          if (!res.ok || !body || body.error) throw new Error(res.status === 404 || res.status === 405 ? 'The development server does not know this button yet: restart it (npm run dev), then try again.' : body?.error ?? `The server answered ${res.status}.`);
+          return body;
+        },
       });
     }
     if (kDebugBuild && this.params.playtest) this.playtest = this.makePlaytestView();

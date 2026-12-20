@@ -5,7 +5,7 @@ import { installShippedCastTimes } from './castTimes';
 import { characterClass, kStarterIds, skillTextById } from './characters';
 import { CardDeck, cardDef } from './cards';
 import { CombatSim, FightState, defaultCombatConfig, kHexSpacing, type CombatConfig } from './combatSim';
-import { data, EffectDuration, EffectValue, Freeze, Place } from './combatTestKit';
+import { data, EffectDuration, EffectValue, Freeze, Hardy, Place } from './combatTestKit';
 import { DamageTag, type UnitId } from './eventBus';
 import { hexCenter } from './hexGrid';
 import { makeMeta } from './metaSave';
@@ -281,6 +281,7 @@ describe('Sharpshooter', () => {
     const a = sim.addPartyUnit('arc_01'), b = sim.addEnemy('Brute', 6);
     at(sim, a, 0, 0); at(sim, b, 3, 0);
     Freeze(sim, a); Freeze(sim, b);
+    Hardy(sim, b);   // lives through the aim time, whatever the shipped health
     sim.mutableUnit(b)!.stats.setBase(StatId.Damage, 0.01);
     const hits = hitsOf(sim);
     let castAt = -1, hitAt = -1;

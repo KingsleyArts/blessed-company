@@ -23,7 +23,11 @@ export interface LabActions {
   numbers: (c: LabConfig) => LabNumberRow[];
   /** An enemy's shown name. */
   enemyName: (id: string) => string;
+  /** Writes changed numbers into the game's data files (development server only); says what went in and what could not. */
+  saveBaseline: (numbers: Record<string, number>, castTimes: Record<string, number>) => Promise<BaselineReply>;
 }
+export interface BaselineReply { saved: string[]; done: string[]; skipped: { key: string; why: string }[] }
+const kReportKey = 'blessed-company.lab.baselineReport';   // shown once after the data reloads under the page
 
 const kCss = `
 .lab{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;pointer-events:auto;background:#161616;color:#eee;font:14px system-ui,sans-serif;box-sizing:border-box}
@@ -252,16 +256,52 @@ export class LabView {
     this.numberBox = next;
   }
 
+  /** Writes every changed number the data can hold into data/*.csv; the lab then forgets those changes, so Reset numbers goes back to
+   *  them. What the data cannot hold stays changed, and the report says so. */
+  private async setBaseline(status: HTMLElement, from: HTMLButtonElement): Promise<void> {
+    const numbers = Object.fromEntries(Object.entries(this.config.numbers).filter(([k]) => k !== 'size:all'));
+    const castTimes = Object.fromEntries(Object.entries(this.config.castTimes).filter(([k]) => k !== 'all'));
+    const count = Object.keys(numbers).length + Object.keys(castTimes).length;
+    if (count === 0) { status.textContent = 'Nothing has changed.'; return; }
+    if (!window.confirm(`Write the ${count} changed number${count === 1 ? '' : 's'} into data/*.csv as the new baseline? The game and the tests use them too, and Reset numbers will go back to them. (The files are in git, so it can be undone.)`)) return;
+    status.textContent = 'Writing...';
+    from.disabled = true;
+    try {
+      const r = await this.actions.saveBaseline(numbers, castTimes);
+      const rest = (from: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(from).filter(([k]) => !r.done.includes(k)));
+      this.config = normalizeLab({ ...this.config, numbers: { ...rest(this.config.numbers), ...(this.config.numbers['size:all'] !== undefined ? { 'size:all': this.config.numbers['size:all'] } : {}) }, castTimes: rest(this.config.castTimes) });
+      save(this.config);
+      try { localStorage.setItem(kReportKey, JSON.stringify(r)); } catch { /* the report is a courtesy */ }
+      this.refreshNumbers();   // the page reloads by itself a moment later, with the new data
+    } catch (e) {
+      status.textContent = e instanceof Error ? e.message : String(e);
+    } finally {
+      from.disabled = false;
+    }
+  }
+
+  /** What the last "Set as baseline" did: shown until dismissed, since the page reloads under it. */
+  private baselineReport(): HTMLElement[] {
+    let r: BaselineReply | undefined;
+    try { r = JSON.parse(localStorage.getItem(kReportKey) ?? 'null') as BaselineReply | null ?? undefined; } catch { r = undefined; }
+    if (!r || !Array.isArray(r.saved)) return [];
+    const box = el('div', 'lab-result');
+    box.append(el('b', '', `Baseline set: ${r.saved.length} number${r.saved.length === 1 ? '' : 's'} written into data/*.csv.`));
+    for (const line of r.saved) box.append(el('div', 'hint', line));
+    if (r.skipped.length) {
+      box.append(el('b', '', `${r.skipped.length} left as lab changes (the data cannot hold them yet):`));
+      for (const k of r.skipped) box.append(el('div', 'hint', `${k.key}: ${k.why}`));
+    }
+    box.append(button('Dismiss', () => { try { localStorage.removeItem(kReportKey); } catch { /* ignore */ } box.remove(); }));
+    return [box];
+  }
+
   private numbersSection(): HTMLElement {
     const box = el('div');
     const rows = this.actions.numbers(this.config);
-    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Hero rows are classes: a change applies to every hero of that class. A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage). Range is the reach of the basic attack, and of a healer\'s Mend; 1 is adjacent, 6 the most. Most abilities follow it too (Pinning Shot, Mana Burst and enemy swings among them); Execute keeps its own reach. Sprite size only changes how large a unit is drawn; a unit is drawn at its own size times the "all sprites" size. Cast times are seconds, 0 for instant. Damage cast and heal cast are a caster\'s basic attack and a healer\'s basic heal (a longer one hits or heals harder, so the amount per second stays about the same; these are at least 0.1). For the other units, the Shaman\'s heal included, they are the windup before the action: a longer one does not hit or heal harder, and one longer than the time between actions slows the unit down. Elites and bosses take longer than shown.'));
+    box.append(el('h2', '', 'Numbers'), el('div', 'hint', 'Changes apply to test fights only. Changed fields are highlighted. Clear a field to put it back. Damage does not change healing or the Brute\'s Crushing Blow (a share of the target\'s health). Hero rows are classes: a change applies to every hero of that class. Each basic class is on the left with its advanced classes on the right; an advanced class has its own health, damage and ability, and shares its basic class\'s range and attack time (a Summoner heals through its spirits) (a basic class\'s health and damage apply to heroes below level 10 only, an advanced class\'s to heroes who fight as it). A healer casts Mend when an ally is below the "Heals below" share, and attacks when nobody is (100 heals any damage). Range is the reach of the basic attack, and of a healer\'s Mend; 1 is adjacent, 6 the most. Most abilities follow it too (Pinning Shot, Mana Burst and enemy swings among them); Execute keeps its own reach. Sprite size only changes how large a unit is drawn; a unit is drawn at its own size times the "all sprites" size. Cast times are seconds, 0 for instant. Damage cast and heal cast are a caster\'s basic attack and a healer\'s basic heal (a longer one hits or heals harder, so the amount per second stays about the same; these are at least 0.1). For the other units, the Shaman\'s heal included, they are the windup before the action: a longer one does not hit or heal harder, and one longer than the time between actions slows the unit down. Elites and bosses take longer than shown. Set as baseline writes the changed numbers into the game\'s data files (data/*.csv, development server only): the lab, the game and the tests then start from them, and Reset numbers goes back to them. What the data has no place for yet stays as a lab change.'));
     const allSizes = el('div', 'lab-row');
     box.appendChild(allSizes);
-    const table = el('table');
-    const header = el('tr');
-    for (const t of ['', 'Health', 'Damage', 'Range (hexes)', 'Heals below (% health)', 'Sprite size', 'Damage cast (s)', 'Heal cast (s)', 'Ability: cooldown, cast (s)']) header.appendChild(el('th', '', t));
-    table.appendChild(header);
     const round = (v: number): number => Math.round(v * 100) / 100;
     // A number shown in two places (a shared cooldown or cast time): every field of it follows an edit to any of them.
     const fields = new Map<string, { field: HTMLInputElement; show: () => void }[]>();
@@ -312,25 +352,78 @@ export class LabView {
     };
     allSizes.append(el('span', '', 'All sprites size'), input({ key: 'size:all', value: 1 }, 'All sprites size'),
       el('span', '', 'All cast times (×)'), input({ key: 'all', value: 1, seconds: true }, 'All cast times'));
-    for (const r of rows) {
-      const tr = el('tr');
-      const shown = r.enemy ? this.actions.enemyName(r.name) : r.name;
-      tr.appendChild(el('td', '', !r.enemy ? shown : r.otherFloor === undefined ? `${shown} (enemy)` : `${shown} (enemy, floor ${r.otherFloor})`));
-      for (const [n, what] of [[r.health, 'health'], [r.damage, 'damage'], [r.range, 'range'], [r.healBelow, 'heals below'], [r.size, 'sprite size'], [r.attackCast, 'damage cast'], [r.healCast, 'heal cast']] as const) {
+    // A row's cells, in the order of `kinds`; a kind the row does not have is an empty cell.
+    type Kind = 'health' | 'damage' | 'range' | 'healBelow' | 'size' | 'attackCast' | 'healCast' | 'cooldowns';
+    const label: Record<Kind, string> = { health: 'Health', damage: 'Damage', range: 'Range (hexes)', healBelow: 'Heals below (% health)', size: 'Sprite size', attackCast: 'Damage cast (s)', healCast: 'Heal cast (s)', cooldowns: 'Ability: cooldown, cast (s)' };
+    const what: Record<Kind, string> = { health: 'health', damage: 'damage', range: 'range', healBelow: 'heals below', size: 'sprite size', attackCast: 'damage cast', healCast: 'heal cast', cooldowns: '' };
+    const cells = (tr: HTMLElement, r: LabNumberRow, kinds: readonly Kind[], rowspan = 1): void => {
+      for (const k of kinds) {
         const td = el('td');
-        if (n) td.appendChild(input(n, `${r.name} ${what}`));
+        if (rowspan > 1) td.rowSpan = rowspan;
+        if (k === 'cooldowns') {
+          for (const c of r.cooldowns) {
+            const line = el('div', 'lab-row');
+            line.append(input(c, `${r.name} ${c.ability} cooldown`));
+            if (c.cast) line.append(input(c.cast, `${r.name} ${c.ability} cast time`));
+            line.append(el('span', 'hint', c.ability));
+            td.appendChild(line);
+          }
+        } else {
+          const n = r[k];
+          if (n) td.appendChild(input(n, `${r.name} ${what[k]}`));
+        }
         tr.appendChild(td);
       }
-      const td = el('td');
-      for (const c of r.cooldowns) {
-        const line = el('div', 'lab-row');
-        line.append(input(c, `${r.name} ${c.ability} cooldown`));
-        if (c.cast) line.append(input(c.cast, `${r.name} ${c.ability} cast time`));
-        line.append(el('span', 'hint', c.ability));
-        td.appendChild(line);
+    };
+    const headCells = (tr: HTMLElement, first: string, kinds: readonly Kind[]): HTMLElement => { for (const t of [first, ...kinds.map((k) => label[k])]) tr.appendChild(el('th', '', t)); return tr; };
+    const spacer = (cols: number): HTMLElement => { const tr = el('tr'); const td = el('td'); td.colSpan = cols; td.style.height = '16px'; tr.appendChild(td); return tr; };
+    const nameCell = (text: string, rowspan = 1): HTMLElement => { const td = el('td', '', text); if (rowspan > 1) td.rowSpan = rowspan; return td; };
+
+    // Adventurers: each basic class on the left, its advanced classes on the right, a gap between the sets of three.
+    const basicKinds: Kind[] = ['health', 'damage', 'range', 'healBelow', 'size', 'attackCast', 'healCast', 'cooldowns'];
+    const advKinds: Kind[] = ['health', 'damage', 'cooldowns'];
+    const heroTable = el('table');
+    heroTable.style.width = 'auto';
+    const heroHead = headCells(el('tr'), 'Adventurer', basicKinds);
+    heroHead.appendChild(el('th'));
+    headCells(heroHead, 'Advanced class', advKinds);
+    heroTable.appendChild(heroHead);
+    const heroRows = rows.filter((r) => r.section === 'heroes');
+    for (const b of heroRows.filter((r) => !r.advanced)) {
+      const adv = heroRows.filter((r) => r.advanced && r.base === b.id);
+      const span = Math.max(1, adv.length);
+      const set = Array.from({ length: span }, () => el('tr'));
+      set[0].appendChild(nameCell(b.name, span));
+      cells(set[0], b, basicKinds, span);
+      set[0].appendChild(nameCell('', span));   // the gap between the basic class and its advanced classes
+      adv.forEach((a, i) => { set[i].appendChild(nameCell(a.name)); cells(set[i], a, advKinds); });
+      for (const tr of set) heroTable.appendChild(tr);
+      heroTable.appendChild(spacer(basicKinds.length + advKinds.length + 3));
+    }
+    // Enemies: a list for each dungeon, a gap between them.
+    const enemyKinds: Kind[] = ['health', 'damage', 'range', 'size', 'attackCast', 'healCast', 'cooldowns'];
+    const enemyTable = el('table');
+    enemyTable.style.width = 'auto';
+    enemyTable.appendChild(headCells(el('tr'), 'Enemy', enemyKinds));
+    for (const d of kDungeons) {
+      const list = rows.filter((r) => r.section === d.id);
+      if (!list.length) continue;
+      const title = el('tr');
+      const th = el('th', '', d.name);
+      th.colSpan = enemyKinds.length + 1;
+      th.style.paddingTop = '10px';
+      title.appendChild(th);
+      enemyTable.appendChild(title);
+      const shownNames = list.map((r) => this.actions.enemyName(r.name));
+      for (const [i, r] of list.entries()) {
+        const tr = el('tr');
+        // Two rows that share a shown name (a flanker looks like the melee enemy) are told apart by their ids.
+        const shown = shownNames.filter((n) => n === shownNames[i]).length > 1 ? `${shownNames[i]} [${r.name}]` : shownNames[i];
+        tr.appendChild(nameCell(r.otherFloor === undefined ? shown : `${shown} (floor ${r.otherFloor})`));
+        cells(tr, r, enemyKinds);
+        enemyTable.appendChild(tr);
       }
-      tr.appendChild(td);
-      table.appendChild(tr);
+      enemyTable.appendChild(spacer(enemyKinds.length + 1));
     }
     const buttons = el('div', 'lab-row');
     buttons.style.marginTop = '8px';
@@ -354,8 +447,13 @@ export class LabView {
       if (navigator.clipboard) void navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied'; }, fallback);
       else fallback();   // no clipboard over plain http (a phone on the local network)
     });
-    buttons.append(copy, button('Reset numbers', () => this.change({ numbers: {}, castTimes: {} })));
-    box.append(table, buttons);
+    const status = el('span', 'hint');
+    const baseline: HTMLButtonElement = button('Set as baseline', () => void this.setBaseline(status, baseline), 'go');
+    buttons.append(copy, baseline,
+      button('Reset numbers', () => this.change({ numbers: {}, castTimes: {} })),
+      status);
+    box.append(...this.baselineReport());
+    box.append(el('h2', '', 'Adventurers'), heroTable, el('h2', '', 'Enemies by dungeon'), enemyTable, buttons);
     return box;
   }
 

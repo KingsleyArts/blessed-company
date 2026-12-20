@@ -57,7 +57,7 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
 import { kCardPool, cardDef, cardRarityLabel, cardRetired, ownerInParty, type CardWho } from './cards';
-import { heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, offeredPathsOf, pathsOf, promote } from './promotion';
+import { advancedClassById, heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, offeredPathsOf, pathsOf, promote } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress, kLevelCapBase, kLevelCapPromoted, xpForLevel } from './heroLevel';
 
@@ -991,8 +991,12 @@ export class RunManager {
       const [kind, name] = key.split(':');
       if (kind === 'cooldown') cfg.abilityCooldownMult.set(name, (cfg.abilityCooldownMult.get(name) ?? 1) * mult);
       else if (kind !== 'size') {   // sprite size is drawing only (unitView); a class's number goes to each of its heroes
-        const heroes = this.lab!.heroes.filter((h) => characterById(h.id)?.Class === name);
-        for (const unit of heroes.length ? heroes.map((h) => h.id) : [name]) cfg.unitStatMult.set(`${kind}:${unit}`, mult);
+        // An advanced class's own health and damage go to the heroes that fight as it; a basic class's, to those still basic (director, Dec 20).
+        const paths = labPaths(this.lab!);
+        const statKind = kind === 'health' || kind === 'damage';
+        const advanced = advancedClassById(name) !== undefined;
+        const heroes = this.lab!.heroes.filter((h) => advanced ? paths[h.id] === name : characterById(h.id)?.Class === name && !(statKind && paths[h.id]));
+        for (const unit of heroes.length ? heroes.map((h) => h.id) : advanced ? [] : [name]) cfg.unitStatMult.set(`${kind}:${unit}`, mult);
       }
     }
     for (const [key, v] of Object.entries(this.lab?.castTimes ?? {})) {

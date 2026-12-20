@@ -1,7 +1,7 @@
 // New-player session (Dec 9): the finished basic kits (positional passives, slows, Shadowstep), party slots, recruitment (standard
 // offers, direct hire, Renown), save v4 and its migration, and the Training expedition (floor, retry, completion, skip, no exploits).
 import { describe, expect, it } from 'vitest';
-import { data, Place } from './combatTestKit';
+import { data, Hardy, Place } from './combatTestKit';
 import { CombatSim, FightState, defaultCombatConfig, kHexSpacing } from './combatSim';
 import { characterById, kCharacters, kStarterIds, passiveById } from './characters';
 import { cloneMeta, makeMeta, metaEquals, parseMeta, serializeMeta, type MetaSave } from './metaSave';
@@ -435,7 +435,7 @@ describe('the Training expedition', () => {
     const rm = liveish();
     rm.startNewRun(5);
     const sim = rm.getSim()!;
-    for (const u of sim.getUnits()) if (!u.enemy) sim.mutableUnit(u.id)!.hp = 1;
+    for (const u of sim.getUnits()) { if (!u.enemy) sim.mutableUnit(u.id)!.hp = 1; else Hardy(sim, u.id); }   // the foes outlast one-hit heroes, whatever the shipped health
     play(rm, 30);
     expect(rm.getFlow().active()).toBe(true);
     const v = rm.tutorialView()!;

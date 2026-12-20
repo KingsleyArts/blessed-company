@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FightState } from '../combatSim';
-import { data } from '../combatTestKit';
+import { Hardy, data } from '../combatTestKit';
 import { hexKey, worldToHex } from '../hexGrid';
 import { defaultLabConfig, kLabEncounters, kLabMaxTactics, moveTactic, normalizeLab, toggleTactic } from '../labConfig';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from '../runManager';
@@ -8,13 +8,15 @@ import { MemoryMetaStore, RunManager, liveRunManagerOptions } from '../runManage
 const kSeeds = 20;
 const kClasses = ['BasicFighter', 'BasicHealer', 'BasicCaster'];
 
-function fight(encounter: string, list: string[], seed: number, slots = true) {
+/** `sturdy`: the enemies' own data health times this, for a fight long enough for the order of two behaviors to matter. */
+function fight(encounter: string, list: string[], seed: number, slots = true, sturdy = 1) {
   const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
   const base = defaultLabConfig();
   rm.startLab({ ...base, seed, encounter, features: { ...base.features, heroTactics: true, movementTactics: true, reassess: true, slots },
     tactics: Object.fromEntries(kClasses.map((k) => [k, list])) });
   const sim = rm.getSim()!;
   rm.confirmPlacement();
+  if (sturdy !== 1) for (const u of sim.getUnits()) if (u.enemy) Hardy(sim, u.id, sturdy);
   let back = 0, shared = 0;
   const trail = new Map<number, { hex: string; before: string; at: number }>();
   for (let tick = 0; tick < 20000 && sim.getState() === FightState.Running; ++tick) {
@@ -56,13 +58,14 @@ describe('behavior slots', () => {
   });
 
   it('changes outcomes when two that disagree swap places, without wobbling or shared hexes', () => {
-    const pairs: [string, string, string][] = [['focus_ranged', 'focus_healers', 'mixed'], ['guard_ally', 'focus_healers', 'shaman'],
-      ['bodyguard', 'finish_wounded', 'cutthroat'], ['hold_front', 'stay_near', 'cutthroat']];
-    for (const [a, b, encounter] of pairs) {
+    // The last number: how much sturdier than its data health the enemies are made, for a pair that needs a longer fight to show.
+    const pairs: [string, string, string, number][] = [['focus_ranged', 'focus_healers', 'mixed', 1], ['guard_ally', 'focus_healers', 'shaman', 2],
+      ['bodyguard', 'finish_wounded', 'cutthroat', 1], ['hold_front', 'stay_near', 'cutthroat', 1]];
+    for (const [a, b, encounter, sturdy] of pairs) {
       let differ = 0;
       const wins = [0, 0];
       for (let seed = 1; seed <= kSeeds; ++seed) {
-        const runs = [fight(encounter, [a, b], seed), fight(encounter, [b, a], seed)];
+        const runs = [fight(encounter, [a, b], seed, true, sturdy), fight(encounter, [b, a], seed, true, sturdy)];
         if (runs[0].key !== runs[1].key) ++differ;
         // Never straight back is a positioning promise: targeting alone chases as the default AI does, which now and then turns round.
         const held = a === 'hold_front' || a === 'stay_near';

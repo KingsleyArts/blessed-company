@@ -27,10 +27,15 @@ export const kHeroFootDropPx: Record<string, number> = { Warrior: 6 };
 
 /** Testing-only sprite sizes from the pause menu's tuning panel (Sprites tab): an overall multiplier for the party and for enemies, and
  *  one per unit name. 1 everywhere = the shipped sizes. Saved with the other tuning values until the director locks them in. */
-/** The goblins' sizes (director Dec 20 lab values); an enemy built on one is drawn at the same size. */
-const kEnemySizes: Readonly<Record<string, number>> = { Grunt: 0.6, Cutthroat: 0.6, Archer: 0.6, Brute: 0.9, Shaman: 0.7 };
-const variantSizes = Object.fromEntries((EnemyData as readonly Record<string, unknown>[]).filter((r) => kEnemySizes[String(r.Base)] !== undefined).map((r) => [String(r.Name), kEnemySizes[String(r.Base)]]));
-export const spriteSizes = { party: 1, enemy: 1, unit: { Warrior: 1.3, Mage: 1.05, Assassin: 1.1, Barbarian: 1.25, ...kEnemySizes, ...variantSizes } as Record<string, number> };
+/** An enemy's drawn size: its SpriteSize in data/EnemyData.csv (the lab's baseline button writes it), else that of the enemy it is built on. */
+const enemyRows = EnemyData as readonly Record<string, unknown>[];
+const rowSize = (name: string, depth = 0): number | undefined => {
+  const r = enemyRows.find((x) => String(x.Name) === name);
+  const own = r === undefined ? 0 : Number(r.SpriteSize);
+  return own > 0 ? own : r !== undefined && depth < 4 && String(r.Base ?? '') !== '' ? rowSize(String(r.Base), depth + 1) : undefined;
+};
+const kEnemySizes: Readonly<Record<string, number>> = Object.fromEntries(enemyRows.flatMap((r) => { const s = rowSize(String(r.Name)); return s === undefined ? [] : [[String(r.Name), s]]; }));
+export const spriteSizes = { party: 1, enemy: 1, unit: { Warrior: 1.3, Mage: 1.05, Assassin: 1.1, Barbarian: 1.25, ...kEnemySizes } as Record<string, number> };
 /** The shipped unit sizes (director Nov 30 playtest), kept apart because the testing menu overwrites spriteSizes.unit. */
 export const kShippedUnitSizes: Readonly<Record<string, number>> = { ...spriteSizes.unit };
 export const unitSpriteSize = (name: string): number => spriteSizes.unit[name] ?? 1;

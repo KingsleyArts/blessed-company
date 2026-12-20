@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CombatSim, defaultCombatConfig } from './combatSim';
-import { data } from './combatTestKit';
+import { data, expectRecord } from './combatTestKit';
 import type { EventName } from './eventBus';
 import { defaultLabConfig, kLabEncounters, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
@@ -72,11 +72,7 @@ describe('lab control record', () => {
       moreClasses: classFights(['Assassin', 'Mage', 'Stormcaller', 'Duelist']),
       advancedRanged: classFights(['Warrior', 'Priest', 'Sharpshooter', 'Trapper']),
     };
-    expect(now).toEqual({
-      melee: '7ac5a87a', swarm: 'f5b81b0c', ranged: '1df6b25e', mixed: '6fb87b0b', shaman: 'c96f014e', cutthroat: 'bbd9f52e',
-      reinforced: 'dacd5651', elite: 'de40d2b', fourHeroes: '3d8bed5e', casterAndRogue: '5d30a8f2', debugClasses: '35b7c005',
-      moreClasses: '99894c60', advancedRanged: '1938bf39',
-    });
+    for (const [key, hash] of Object.entries(now)) expectRecord(`lab.${key}`, hash);
   }, 120_000);
 
   it('fights the same with the behavior switches on and nothing equipped', () => {

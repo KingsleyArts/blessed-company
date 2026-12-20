@@ -78,9 +78,10 @@ describe('the laboratory in another dungeon', () => {
     const crypt = dungeonById('ForgottenCrypt');
     const fielded = rm.getSim()!.getUnits().filter((u) => u.enemy).map((u) => u.name);
     expect([...new Set(fielded)]).toEqual([crypt.melee]);
-    const rows = labNumberRows(data, config, 1.1).filter((r) => r.enemy).map((r) => r.id);
-    expect(rows).toContain(crypt.heavy);
-    expect(rows).not.toContain('Grunt');
+    // Every dungeon's enemies are listed, each under its own dungeon.
+    const all = labNumberRows(data, config, 1.1).filter((r) => r.enemy);
+    expect(all.filter((r) => r.section === 'ForgottenCrypt').map((r) => r.id)).toEqual([crypt.melee, crypt.ranged, crypt.heavy, crypt.support]);
+    expect(all.filter((r) => r.section === kHomeDungeon.id).map((r) => r.id)).toContain('Grunt');
   });
 
   it('gives heroes their advanced class, and one to every hero above level 10', () => {

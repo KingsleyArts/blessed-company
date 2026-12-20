@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { characterClass } from './characters';
-import { data } from './combatTestKit';
+import { data, expectRecord } from './combatTestKit';
 import { hexDistance } from './hexGrid';
 import { kPlacement } from './placement';
 import { kSocket } from './sigils';
@@ -18,7 +18,7 @@ describe('live soak (the game\'s own RunManager and options, director Dec 14)', 
     expect(a.reduce((n, r) => n + r.buffsUsed, 0)).toBeGreaterThan(0);
     expect(a.reduce((n, r) => n + r.shopBuys, 0)).toBeGreaterThan(0);
     expect(a[a.length - 1].owned).toBeGreaterThan(5);   // recruitment between runs
-    expect(floors(a)).toBe('F4 F3 F6 F4 F6 F6 F5 F7');   // Dec 19: casts stop when their target dies (was F3 F4 F5 F5 F5 F6 F5 F7); pin: re-record when balance or the bot changes on purpose
+    expectRecord('liveSoak.floors', floors(a));   // re-record (npm run rerecord) when balance or the bot changes on purpose
   });
 
   it('fights with the game\'s percentage Crushing Blow (the --legacy bot keeps the old flat one on purpose)', () => {

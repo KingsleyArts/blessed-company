@@ -3,7 +3,7 @@ import { describe, it } from 'vitest';
 import { CombatSim, FightState, defaultCombatConfig, runFightHeadless } from '../combatSim';
 import { installShippedCastTimes } from '../castTimes';
 import { DamageTag } from '../eventBus';
-import { CHECK, EffectDuration, Freeze, NEAR, Place, StepSeconds, cloneData, data } from '../combatTestKit';
+import { CHECK, Cls, EffectDuration, Freeze, NEAR, Place, StepSeconds, cloneData, data } from '../combatTestKit';
 
 function dataWithCleave() {
   const d = cloneData();
@@ -51,7 +51,7 @@ describe('units: Warrior', () => {
     CHECK(wins === seeds);
     CHECK(onWarrior > 0);
     CHECK(onMage <= 0.1 * (onMage + onWarrior));
-    CHECK(len / seeds > 6);   // was 12 before enemy health was halved (pacing trial Dec 17)
+    CHECK(len / seeds > 1 / Cls('Warrior').BaseStats.AttackPerSec);   // the fight outlasts a single swing, whatever the shipped health
   });
   it('WarriorFightsAreDeterministic', () => {
     for (const seed of [3, 17]) {

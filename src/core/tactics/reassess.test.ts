@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CastKind, FightState } from '../combatSim';
-import { data } from '../combatTestKit';
+import { Hardy, data } from '../combatTestKit';
 import { defaultLabConfig, kLabEncounters } from '../labConfig';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from '../runManager';
 import { kTactics } from './data';
@@ -68,6 +68,7 @@ describe('reassessment', () => {
     rm.startLab({ ...base, encounter: 'ranged', features: { ...base.features, [side]: true, reassess: true }, tactics: { [who]: [tactic] } });
     const sim = rm.getSim()!;
     rm.confirmPlacement();
+    for (const u of sim.getUnits()) if (u.enemy) Hardy(sim, u.id);   // a fight that is still going a few seconds in, whatever the shipped health
     for (let i = 0; i < Math.round(3 / sim.config().dt); ++i) sim.step();
     const self = sim.getUnits().find((u) => sim.equippedTactics(u.id).length > 0)!;
     // A switch waits for the cast in hand, so the hurt unit is kept hurt (and alive) until then.

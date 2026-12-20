@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { kBasicClasses } from './characters';
 import { CastKind, defaultCombatConfig } from './combatSim';
 import { data } from './combatTestKit';
+import { kDungeons, kHomeDungeon } from './dungeon';
 import { hexKey } from './hexGrid';
 import { defaultLabConfig, kLabEncounters, kLabPresets, normalizeLab, type LabConfig } from './labConfig';
 import { labNumberRows } from './labNumbers';
@@ -109,9 +111,16 @@ describe('Gameplay Laboratory', () => {
   it('lists the numbers of the heroes and every lab enemy, whatever the encounter', () => {
     for (const e of kLabEncounters) {
       const rows = labNumberRows(data, combatOnly({ encounter: e.id }), 1.1);
-      expect(rows.map((r) => r.name), e.id).toEqual(['Fighter', 'Healer', 'Caster', 'Grunt', 'Archer', 'Brute', 'Shaman', 'Cutthroat']);
+      // Each basic class with its advanced classes after it, then every dungeon's enemies in the dungeon's own list.
+      const heroes = rows.filter((r) => r.section === 'heroes');
+      expect(heroes.map((r) => r.name), e.id).toEqual(['Fighter', 'Warrior', 'Barbarian', 'Healer', 'Priestess', 'Summoner', 'Caster', 'Mage', 'Stormcaller', 'Archer', 'Sharpshooter', 'Trapper', 'Rogue', 'Assassin', 'Duelist']);
+      expect(heroes.filter((r) => r.advanced).map((r) => r.base)).toEqual(['BasicFighter', 'BasicFighter', 'BasicHealer', 'BasicHealer', 'BasicCaster', 'BasicCaster', 'BasicArcher', 'BasicArcher', 'BasicRogue', 'BasicRogue']);
+      const home = rows.filter((r) => r.section === kHomeDungeon.id);
+      expect(home.map((r) => r.name), e.id).toEqual(['Grunt', 'Archer', 'Brute', 'Shaman', 'Cutthroat']);
+      for (const d of kDungeons) expect(rows.filter((r) => r.section === d.id).length, d.id).toBeGreaterThanOrEqual(4);
+      expect(rows.length).toBe(heroes.length + kDungeons.reduce((n, d) => n + rows.filter((r) => r.section === d.id).length, 0));
       for (const r of rows) expect(r.health!.value * r.damage!.value, r.name).toBeGreaterThan(0);
-      expect(rows[2].cooldowns.length).toBeGreaterThan(0);
+      expect(heroes.find((r) => r.id === 'BasicCaster')!.cooldowns.length).toBeGreaterThan(0);
     }
   });
 
@@ -131,7 +140,7 @@ describe('Gameplay Laboratory', () => {
     };
     rm.startLab(combatOnly());
     const before = read();
-    const cooldown = labNumberRows(data, combatOnly(), 1.1)[2].cooldowns[0];
+    const cooldown = labNumberRows(data, combatOnly(), 1.1).find((r) => r.id === 'BasicCaster')!.cooldowns[0];
     rm.startLab(combatOnly({ numbers: { 'health:ftr_01': 2, 'health:Grunt': 0.5, 'damage:Grunt': 3, [cooldown.key]: 0.5 } }));
     const after = read();
     expect(after.hero).toBeCloseTo(before.hero * 2, 3);
@@ -147,7 +156,7 @@ describe('Gameplay Laboratory', () => {
     const { rm } = make();
     const rows = labNumberRows(data, combatOnly(), 1.1);
     expect(rows.filter((r) => r.healBelow).map((r) => r.name)).toEqual(['Healer']);
-    expect(rows[1].healBelow!.value).toBeCloseTo(60, 3);
+    expect(rows.find((r) => r.id === 'BasicHealer')!.healBelow!.value).toBeCloseTo(60, 3);
     const threshold = () => rm.getSim()!.getUnits().find((u) => u.name === 'hlr_01')!.smiteThreshold;
     rm.startLab(combatOnly({ numbers: { 'heal:hlr_01': 90 / 60 } }));
     expect(threshold()).toBeCloseTo(0.9, 6);
@@ -160,9 +169,10 @@ describe('Gameplay Laboratory', () => {
   it('changes attack range in whole hexes, in a test fight only', () => {
     const { rm } = make();
     const rows = labNumberRows(data, combatOnly(), 1.1);
-    expect(rows.map((r) => [r.name, r.range!.value]).slice(0, 3)).toEqual([['Fighter', 1], ['Healer', 3], ['Caster', 3]]);
+    const reachOf = (id: string) => kBasicClasses.find((k) => k.Class === id)!.HexReach;   // the shipped numbers, whatever they are
+    expect(rows.filter((r) => r.range && !r.enemy).map((r) => [r.name, r.range!.value])).toEqual([['Fighter', reachOf('BasicFighter')], ['Healer', reachOf('BasicHealer')], ['Caster', reachOf('BasicCaster')], ['Archer', reachOf('BasicArcher')], ['Rogue', reachOf('BasicRogue')]]);
     const reach = (name: string) => { const sim = rm.getSim()!; return sim.hexReachOf(sim.getUnits().find((u) => u.name === name)!); };
-    rm.startLab(combatOnly({ numbers: { 'range:ftr_01': 3, 'range:Archer': 1 / 3, 'range:hlr_01': 5 / 3 } }));
+    rm.startLab(combatOnly({ numbers: { 'range:ftr_01': 3, 'range:Archer': 1 / 3, 'range:hlr_01': 5 / reachOf('BasicHealer') } }));
     expect([reach('ftr_01'), reach('Archer'), reach('hlr_01')]).toEqual([3, 1, 5]);
     rm.startRunWithFights(3);
     expect(rm.getSim()!.config().unitStatMult.size).toBe(0);
@@ -326,5 +336,29 @@ describe('laboratory placement', () => {
       expect(rows(e, true)[0]).toBe(4);
     }
     for (const e of ['east', 'west'] as const) expect(rows(e, true)).toEqual(rows(e, false));
+  });
+
+  it('gives an advanced class its own health and damage, and a basic class\'s only to heroes still basic', () => {
+    const { rm } = make();
+    const hp = (id: string) => { const sim = rm.getSim()!; return sim.maxHp(sim.getUnits().find((u) => u.name === id)!); };
+    const dmg = (id: string) => rm.getSim()!.getUnits().find((u) => u.name === id)!.stats.get(StatId.Damage);
+    for (const level of [5, 12]) {   // a basic Healer, then a promoted one (the first path is picked above level 10)
+      rm.startLab(combatOnly({ level }));
+      const [h0, d0] = [hp('hlr_01'), dmg('hlr_01')];
+      rm.startLab(combatOnly({ level, numbers: { 'health:BasicHealer': 2, 'damage:BasicHealer': 3 } }));
+      expect(hp('hlr_01'), `basic key at level ${level}`).toBeCloseTo(level === 5 ? h0 * 2 : h0, 3);
+      expect(dmg('hlr_01')).toBeCloseTo(level === 5 ? d0 * 3 : d0, 3);
+      rm.startLab(combatOnly({ level, numbers: { 'health:Priest': 2, 'damage:Priest': 3 } }));
+      expect(hp('hlr_01'), `advanced key at level ${level}`).toBeCloseTo(level === 12 ? h0 * 2 : h0, 3);
+      expect(dmg('hlr_01')).toBeCloseTo(level === 12 ? d0 * 3 : d0, 3);
+    }
+  });
+
+  it('shows a promoted class\'s own cooldown and its stats at the level it starts at', () => {
+    const rows = labNumberRows(data, combatOnly({ level: 3 }), 1.1);
+    const priest = rows.find((r) => r.id === 'Priest')!;
+    expect(priest.cooldowns[0].value).toBe(data.findClassRow('hlr_01', 'Priest')!.ActiveCooldown);
+    expect(priest.range).toBeUndefined();   // reach, attack time and heal rule belong to the basic class
+    expect(priest.health!.value).toBeGreaterThan(0);
   });
 });

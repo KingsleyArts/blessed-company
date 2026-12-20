@@ -4,7 +4,7 @@ import { Behavior, CastKind, CombatSim, FightState, defaultCombatConfig, runFigh
 import { installShippedCastTimes } from '../castTimes';
 import { DamageTag } from '../eventBus';
 import { StatId } from '../statResolver';
-import { CHECK, Cls, Enemy, Freeze, NEAR, Place, StepSeconds, StepTicks, data, dist } from '../combatTestKit';
+import { CHECK, Cls, Enemy, Freeze, Hardy, NEAR, Place, StepSeconds, StepTicks, data, dist } from '../combatTestKit';
 
 function timeToRange(enemyName: string, maxSeconds: number): number {
   const s = new CombatSim(data, 1);
@@ -142,6 +142,7 @@ describe('units: Brute movement and attacks', () => {
       const s = new CombatSim(data, 1);
       const w = s.addPartyUnit('Warrior');
       const b = s.addEnemy('Brute', 1);
+      Hardy(s, b);   // outlasts the Warrior's blows for the whole ten seconds, whatever the shipped health
       Freeze(s, w); Freeze(s, b);
       Place(s, w, 0, 0);
       Place(s, b, 110, 0);
@@ -191,11 +192,11 @@ describe('units: Brute movement and attacks', () => {
     Place(s, b, 1000, 0);
     s.startFight();
     const base = Enemy('Brute').BaseStats.Damage;
-    while (s.getTime() < 44) s.step();
+    while (s.getTime() < 44 && s.getState() === FightState.Running) s.step();
     NEAR(s.getUnit(b)!.stats.get(StatId.Damage), base, 1e-9);
-    while (s.getTime() < 46) s.step();
+    while (s.getTime() < 46 && s.getState() === FightState.Running) s.step();
     NEAR(s.getUnit(b)!.stats.get(StatId.Damage), base * 1.1, 1e-9);
-    while (s.getTime() < 51) s.step();
+    while (s.getTime() < 51 && s.getState() === FightState.Running) s.step();
     NEAR(s.getUnit(b)!.stats.get(StatId.Damage), base * 1.2, 1e-9);
   });
 });
@@ -241,7 +242,7 @@ describe('units: Brute Crushing Blow (director Nov 22)', () => {
     Freeze(s, w);
     Place(s, w, 0, 0);
     const ids: number[] = [];
-    for (let i = 0; i < brutes; i++) { const b = s.addEnemy('Brute', floor); Freeze(s, b); Place(s, b, 60, (i - 1) * 25); ids.push(b); }
+    for (let i = 0; i < brutes; i++) { const b = s.addEnemy('Brute', floor); Hardy(s, b); Freeze(s, b); Place(s, b, 60, (i - 1) * 25); ids.push(b); }
     s.startFight();
     const blows: { t: number; amount: number; src: number }[] = [];
     s.getBus().subscribe('DamageDealt', (e) => { if (e.ability === 'CrushingBlow') blows.push({ t: s.getTime(), amount: e.amount, src: e.source }); });
@@ -272,7 +273,7 @@ describe('units: Brute Crushing Blow (director Nov 22)', () => {
   });
   it('Divine Shield on the target during the telegraph negates it', () => {
     const { s, w, blows } = setup(1);
-    while (s.getTime() < 5.6) s.step();
+    while (s.getTime() < 5.6 && s.getState() === FightState.Running) s.step();
     s.mutableUnit(w)!.shieldLeft = 5;
     StepSeconds(s, 3);
     CHECK(blows.length === 0);
@@ -284,7 +285,7 @@ describe('units: Brute Crushing Blow (director Nov 22)', () => {
   });
   it('a target that dies during the telegraph fizzles the blow', () => {
     const { s, w, blows } = setup(1);
-    while (s.getTime() < 5.6) s.step();
+    while (s.getTime() < 5.6 && s.getState() === FightState.Running) s.step();
     s.debugKill(w);
     StepSeconds(s, 2);
     CHECK(blows.length === 0);
@@ -293,7 +294,8 @@ describe('units: Brute Crushing Blow (director Nov 22)', () => {
     const { s, w, ids, blows } = setup(1);
     const m = s.addPartyUnit('Mage'); Freeze(s, m); Place(s, m, 60, 300);
     const b = ids[0];
-    while (!(s.getUnit(b)!.castKind === CastKind.Ability && s.getUnit(b)!.castAbility === "CrushingBlow")) s.step();
+    for (let i = 0; i < 1800 && !(s.getUnit(b)!.castKind === CastKind.Ability && s.getUnit(b)!.castAbility === 'CrushingBlow'); ++i) s.step();   // bounded: a Brute that died early would otherwise loop forever
+    CHECK(s.getUnit(b)!.castKind === CastKind.Ability, 'the Brute started its blow');
     Place(s, m, s.getUnit(b)!.x - 40, s.getUnit(b)!.y);   // the Mage now stands nearer than the Warrior
     StepSeconds(s, 0.5);
     CHECK(s.getUnit(b)!.castKind === CastKind.Ability, `kind ${s.getUnit(b)!.castKind}`); CHECK(s.getUnit(b)!.target === w, `target ${s.getUnit(b)!.target} w${w} m${m}`);
