@@ -25,7 +25,7 @@ import { TipTracker, type TipContext } from '../core/helpTips';
 import { HelpTipView } from '../ui/helpTipView';
 import { CoachView } from '../ui/coachView';
 import { MeterView } from '../ui/meterView';
-import { HeroTabView } from '../ui/heroTabView';
+import { HeroTabView, kEnemyIcon } from '../ui/heroTabView';
 import { CombatMeter } from '../core/combatMeter';
 import { SlotStore, defaultSlotName, kSlotCount, kSlotsPerPage, type SlotInfo } from './saveSlots';
 import { Music } from './music';
@@ -56,6 +56,7 @@ export class RunScene extends Phaser.Scene {
   private readonly meter = new CombatMeter();
   private meterView!: MeterView;
   private heroTab!: HeroTabView;
+  private enemyTab!: HeroTabView;
   /** The hero panel's state last frame: when it opens (its tab or a portrait tap), the meter closes. One side panel at a time. */
   private heroesWereOpen = false;
   private params!: Params;
@@ -112,6 +113,10 @@ export class RunScene extends Phaser.Scene {
       this.hud.toggleHeroInfo();
       if (this.hud.heroInfoShown()) this.meterView.setOpen(false);   // one side panel at a time, settled at the click
     });
+    this.enemyTab = new HeroTabView(document.getElementById('ui-root')!, () => {
+      this.hud.toggleHeroInfo('enemies');
+      if (this.hud.heroInfoShown()) this.meterView.setOpen(false);
+    }, 'Enemies', kEnemyIcon, 'enemy');
     this.tips = new HelpTipView(document.getElementById('ui-root')!, new TipTracker(loadDismissedTips()), saveDismissedTips);
     this.applyCamera();
     this.registry.events.on('changedata-dpr', () => this.applyCamera());
@@ -459,8 +464,11 @@ export class RunScene extends Phaser.Scene {
     this.meterView.sync(sideTabs, area, tabRight);
     // Both tabs stay together on the left of whichever side panel is open: with the meter open, the Heroes tab lines up under the Meter tab.
     const heroTabRight = this.meterView.isOpen() ? this.meterView.handleRight() ?? tabRight : tabRight;
-    this.heroTab.sync(sideTabs, heroTabRight, (this.meterView.handleBottom() ?? area.y + area.h * 0.12) + 8, heroesOpen);
-    this.meterView.reachDownTo(this.heroTab.bottom() ?? 0);   // the lowest tab: a tab added under Heroes passes its own bottom here
+    const panel = this.hud.sidePanel();
+    this.heroTab.sync(sideTabs, heroTabRight, (this.meterView.handleBottom() ?? area.y + area.h * 0.12) + 8, panel === 'adventurers');
+    const enemies = sideTabs && this.rm.getLab() !== undefined;
+    this.enemyTab.sync(enemies, heroTabRight, (this.heroTab.bottom() ?? 0) + 8, panel === 'enemies');
+    this.meterView.reachDownTo((enemies ? this.enemyTab.bottom() : this.heroTab.bottom()) ?? 0);   // the lowest tab
     const run = this.rm.getFlow().getRun();
     this.music.update(this.rm.getFlow().active(), run.floorNumber);
     this.unitTexts.end();

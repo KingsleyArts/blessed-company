@@ -907,9 +907,12 @@ export class Hud {
   private closeHeroInfo(): void { this.heroInfoOpen = false; }
   /** True while the hero panel is on screen. */
   heroInfoShown(): boolean { return this.heroInfoOpen && this.snap.runActive; }
+  /** Which side tab's panel is on screen. */
+  sidePanel(): 'adventurers' | 'enemies' | undefined { return this.heroInfoShown() ? this.infoTab : undefined; }
   hideHeroInfo(): void { this.closeHeroInfo(); }
-  toggleHeroInfo(): void {
-    if (this.heroInfoOpen) { this.closeHeroInfo(); return; }
+  toggleHeroInfo(tab: 'adventurers' | 'enemies' = 'adventurers'): void {
+    if (this.heroInfoOpen && this.infoTab === tab) { this.closeHeroInfo(); return; }
+    this.infoTab = tab;
     this.heroInfoOpen = true;
     this.sideDirty = true;
   }
@@ -935,7 +938,6 @@ export class Hud {
       if (this.rm.cardsEnabled()) this.drawHeroPanel(LP, S); else this.drawEssence(LP, S);
       this.drawHeroTabs(bottom, S);
     }
-    if (inspecting) this.drawSideSwitch(P, S);
     const R = new Rect(P.right() - 26 * S, P.y + 6 * S, 20 * S, 20 * S);
     const hover = R.contains(this.mouse.x, this.mouse.y);
     plate(this.gTop, R, S, kHud.well, { edge: hover ? kHud.goldLit : kHud.gold, radius: 5 * S, sheen: 0 });
@@ -1155,18 +1157,6 @@ export class Hud {
     this.gTop.lineStyle(Math.max(1.5, 2 * S), 0x2a1a05, 1).strokeTriangle(x - w, y - w * 1.2, x + w, y - w * 1.2, x, y);
   }
 
-  /** Adventurers or Enemies, over the panel's title bar. */
-  private drawSideSwitch(P: Rect, S: number): void {
-    const w = (P.w - 52 * S) / 2;
-    ([['adventurers', 'Adventurers'], ['enemies', 'Enemies']] as const).forEach(([tab, label], i) => {
-      const R = new Rect(P.x + 10 * S + i * (w + 4 * S), P.y + 6 * S, w, 24 * S);
-      const on = this.infoTab === tab;
-      plate(this.gTop, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : R.contains(this.mouse.x, this.mouse.y) ? kHud.gold : kHud.steel, radius: 5 * S, sheen: on ? 0.1 : 0 });
-      this.texts.centered(`side.${tab}`, label, R, kBaseFontPx * 1.2 * S, on ? kHud.gold : kTextDim);
-      this.hit(R, 4, () => { this.infoTab = tab; this.sideDirty = true; });
-    });
-  }
-
   /** An enemy's still picture in `r`; false until its sprite is in the room. */
   private enemyFace(slot: string, id: number, r: Rect, dead: boolean): boolean {
     const sim = this.sim();
@@ -1212,7 +1202,7 @@ export class Hud {
 
   /** The Enemies tab: who it is, its numbers, abilities and behavior, and (in preparation) the behavior buttons. */
   private drawEnemyPanel(P: Rect, S: number): void {
-    this.panel(P, '');
+    this.panel(P, 'Enemies');
     this.skillPanel = undefined;
     this.essLayout = undefined;
     const enemies = this.enemyUnits();
@@ -1271,7 +1261,7 @@ export class Hud {
   private drawHeroPanel(L: Layout, S: number): void {
     const side = this.side;
     const ok = !!side && side.valid;
-    this.panel(L.essence, this.opts.inspect?.on() ? '' : 'Adventurers');
+    this.panel(L.essence, 'Adventurers');
     this.skillPanel = L.essence;
     if (!ok) {
       this.texts.centered('es.none', 'No run', L.essence, kBaseFontPx * 0.95 * S, lin(0.5, 0.48, 0.46), 0.6);
