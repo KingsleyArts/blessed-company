@@ -18,6 +18,8 @@ import { kDefaultGearUpgrade, upgradeChance } from './gearUpgrade';
 import { kSocket } from './sigils';
 import { GearSlot, gearKey, gearOwner } from './temple';
 import { trainingRooms, type TutorialRoom } from './progression';
+import { liveFormation } from './labConfig';
+import { dungeonCast } from './dungeon';
 import { SpawnPattern, kPlacement, rollSpawnPattern, withFlankers } from './placement';
 
 export enum RunOutcome { InProgress, Wiped, Abandoned, Victory }
@@ -202,6 +204,8 @@ export interface SigilEvent { source: 'boss' | 'elite' | 'shop'; roll: number; p
 export class RunFlow {
   /** Where this expedition takes place. */
   site: Dungeon = kHomeDungeon;
+  /** Combat and Elite rooms field the laboratory's formations instead of a random pack (the game itself, director Dec 21). */
+  formations = false;
   /** Set before start(). A dungeon sets how many floors lead to its boss. */
   setSite(d: Dungeon): void { this.site = d; this.cfg.floor = { ...this.cfg.floor, bossInterval: d.floors }; }
   private cfg: RunConfig;
@@ -1098,11 +1102,18 @@ export class RunFlow {
     s.seed = fightRng.nextU64();
     // Placement pass (Dec 13): flankers and the spawn pattern roll on their own streams from the fight seed (no other roll moves).
     const plain = this.tutorialRooms !== undefined || node.type === RoomType.Boss;
-    s.enemies = withFlankers(s.enemies, s.floor, s.seed, plain, this.site.melee, this.site.flanker);
+    const formation = this.formations && !plain && (node.type === RoomType.Combat || node.type === RoomType.Elite)
+      ? liveFormation(node.type === RoomType.Elite ? 'elite' : 'combat', s.floor, new Rng(s.seed ^ 0x5f0a11n).nextDouble(), this.site.flanker !== '') : undefined;
+    if (formation) s.enemies = dungeonCast(this.site, formation.enemies);
+    else s.enemies = withFlankers(s.enemies, s.floor, s.seed, plain, this.site.melee, this.site.flanker);
     s.spawn = rollSpawnPattern(s.floor, s.seed, plain);
     const stage = kPlacement.trainingPincerStage;   // 0 = no pincer room
     if ((stage === 1 || stage === 2) && this.tutorialRooms === trainingRooms(stage) && node.depth === kPlacement.trainingPincerRoom) s.spawn = SpawnPattern.Pincer;
-    if (node.hasReinforcements && node.reinforcements.size > 0) {
+    if (formation && formation.waveEnemies.length > 0) {   // the formation's own second wave
+      s.hasWave = true;
+      s.waveEnemies = dungeonCast(this.site, formation.waveEnemies);
+      s.waveAtSeconds = formation.waveSeconds;
+    } else if (!formation && node.hasReinforcements && node.reinforcements.size > 0) {   // a formation is the only source of its room's waves
       s.hasWave = true;
       this.appendPack(s.waveEnemies, node.reinforcements);
       s.waveAtSeconds = fightRng.nextInt(this.cfg.waveMinSeconds, this.cfg.waveMaxSeconds);

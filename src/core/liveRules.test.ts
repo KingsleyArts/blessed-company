@@ -5,6 +5,7 @@ import { defaultLabConfig, normalizeLab, type LabConfig } from './labConfig';
 import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { parseMeta, serializeMeta } from './metaSave';
+import { liveFormation } from './labConfig';
 
 const make = () => { const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1)); rm.skipTraining(); return rm; };
 const rules = (over: Partial<LabConfig> = {}): LabConfig => normalizeLab({ ...defaultLabConfig(), ...over });
@@ -99,5 +100,37 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
     const counts = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => roll(s).length);
     expect(Math.min(...counts)).toBeLessThan(3);   // some enemies keep the default
     expect(Math.max(...counts)).toBeGreaterThan(0);   // and some get a special one
+  });
+});
+
+describe('the game\'s rooms field the laboratory\'s formations (director Dec 21)', () => {
+  const fights = (floor: number, room: 'combat' | 'elite') => {
+    const out = new Set<string>();
+    for (let roll = 0; roll < 1; roll += 0.05) { const f = liveFormation(room, floor, roll); if (f) out.add(f.id); }
+    return [...out].sort();
+  };
+  it('picks by floor tier and room kind', () => {
+    expect(fights(1, 'combat')).toEqual(['melee', 'swarm']);
+    expect(fights(4, 'combat')).toEqual(['cutthroat', 'mixed', 'ranged', 'shaman']);
+    expect(fights(6, 'combat')).toEqual(['cutthroat', 'mixed', 'ranged', 'shaman']);
+    expect(fights(1, 'elite')).toEqual([]);
+    expect(fights(5, 'elite')).toEqual(['elite', 'reinforced']);
+  });
+
+  it('a live run\'s combat rooms hold a lab formation, dressed for the dungeon; the lab and the bare game keep their packs', () => {
+    const rm = make();
+    rm.setLiveRules(rules());
+    rm.chooseDungeon('InfestedForest');
+    rm.setParty(rm.autoParty());
+    rm.startNewRun(9);
+    const sizes = new Set<number>();
+    const spec = rm.getFlow().pendingFightSpec();
+    sizes.add(spec.enemies.length);
+    expect([3, 6]).toContain(spec.enemies.length);   // a first-floor formation: Small melee pack or Melee swarm
+    expect(spec.enemies.every((e) => e !== 'Grunt')).toBe(true);   // the Forest's own melee enemy
+    const bare = make();
+    bare.setParty(bare.autoParty());
+    bare.startNewRun(9);
+    expect(bare.getFlow().formations).toBe(false);
   });
 });

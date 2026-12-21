@@ -7,14 +7,23 @@ import { pathsOf } from './promotion';
 import { rollSpawnPattern } from './placement';
 import { Rng } from './rng';
 
-export interface LabEncounter { id: string; name: string; floor: number; enemies: string[]; waveEnemies: string[]; waveSeconds: number }
+export interface LabEncounter { id: string; name: string; floor: number; enemies: string[]; waveEnemies: string[]; waveSeconds: number;
+  /** Where the game itself uses it (director Dec 21): in 'combat' rooms, in 'elite' rooms, or nowhere (empty). */
+  live: string }
 
 const list = (v: unknown): string[] => String(v ?? '').split('|').filter((x) => x !== '');
 
 export const kLabEncounters: readonly LabEncounter[] = (LabData as readonly Record<string, unknown>[]).map((r) => ({
   id: String(r.Id), name: String(r.Name), floor: Number(r.Floor) || 1,
-  enemies: list(r.Enemies), waveEnemies: list(r.WaveEnemies), waveSeconds: Number(r.WaveSeconds) || 0,
+  enemies: list(r.Enemies), waveEnemies: list(r.WaveEnemies), waveSeconds: Number(r.WaveSeconds) || 0, live: String(r.Live ?? ''),
 }));
+
+/** The formation a room of the game itself fields (director Dec 21): one of the laboratory's encounters for that kind of room that fits the floor,
+ *  by the room's own roll. Floors 1-2 use the first tier, 3-4 the next, 5 and up that one and the next. Undefined when none fits (the room keeps its pack). */
+export function liveFormation(room: 'combat' | 'elite', floor: number, roll: number, flanker = true): LabEncounter | undefined {   // a dungeon with no flanker skips the ambush: it would be one more melee pack
+  const pool = kLabEncounters.filter((e) => e.live === room && (flanker || !e.enemies.includes('Cutthroat')) && (floor >= 5 ? e.floor >= 3 : floor >= 3 ? e.floor === 3 : e.floor === 1));
+  return pool.length ? pool[Math.floor(roll * pool.length) % pool.length] : undefined;
+}
 
 export interface LabFeatures { positioning: boolean; intents: boolean; wagers: boolean; buffs: boolean; heroTactics: boolean; enemyTactics: boolean;
   /** Behaviors may leave a living target; combat intent lines for each side. */

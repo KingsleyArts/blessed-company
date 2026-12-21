@@ -410,6 +410,7 @@ export class RunManager {
   private liveRules: LabConfig | undefined;
   setLiveRules(rules: LabConfig | undefined): void {
     this.liveRules = rules;
+    this.flow.formations = rules !== undefined && !this.lab;
     if (rules) { this.placementOn = rules.features.positioning; this.wagersOn = rules.features.wagers; }
   }
   getLiveRules(): LabConfig | undefined { return this.liveRules; }
@@ -495,6 +496,7 @@ export class RunManager {
   private newFlow(): RunFlow {
     const f = new RunFlow();
     f.config().championBoss = true;   // floor 10's boss room holds the Goblin Champion
+    f.formations = this.liveRules !== undefined && !this.lab;
     return f;
   }
   private nextSite = kHomeDungeon.id;
