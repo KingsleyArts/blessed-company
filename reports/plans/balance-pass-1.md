@@ -87,3 +87,22 @@ The director asked why the leap would matter when targets are set in the pre-fig
 - The soak bot's placement (`frontRank` in `liveSoak.ts`) puts a Rogue in the front line beside the Fighter, because it is melee. A 125 health, 0 Defense hero at the front takes the hits. Placed with the back line instead, the same party won 15 of 16 (against 4 of 16), the Fighter taking 2,448 and the Rogue 1,047.
 - Rogue parties with the Rogue placed behind, 6 runs each, wins in Temple / Ruins / Sanctum: Fighter, Healer, Caster, Rogue 6, 6, 4; Fighter, Healer, Archer, Rogue 6, 6, 4; Fighter, Caster, Archer, Rogue (no Healer) 5, 6, 3; Healer, Caster, Archer, Rogue (no Fighter) 6, 5, 2. These are as good as the Archer versions.
 So there is no Rogue problem in the game's numbers. The earlier "The Rogue is the weakest third slot" and the "no front line loses" results depend on where the bot stands its heroes, so they are not findings about the heroes. `LiveSoakParams.rogueBack` and `matrix.ts --rogue-back` make the bot place a Rogue behind. The bot is not a player: composition results are only as good as its placement.
+
+## Measured with the director's formation (Dec 21)
+The bot now has `placement: 'director'` (`LiveSoakSession.placeDirector`; `matrix.ts` and `campaign.ts` use it unless `--bot-placement`). Formation, from the director: the Fighter takes the front hex (a second Fighter beside it); the Caster and the Archer stand as far from the enemies as possible and apart from each other, so the others can damage enemies before an Executioner reaches them; the Rogue waits two hexes behind the Fighter, off the line to the enemies; a Healer stands half way back. Not included, because they exist only in the lab: behaviors (Bodyguard and Finish the wounded for the Rogue, hero and enemy targeting), and moving the Fighter aside or the party away to bait Opportunists, putting the Healer to hold a Hunter off the ranged, or the Rogue taking 1 or 2 enemies when they pile up on the Fighter. The formation is a guess at the director's description, not a copy of it.
+
+Four-hero parties, 6 runs each, wins in Temple / Ruins / Sanctum:
+| Party | Temple | Ruins | Sanctum |
+|---|---|---|---|
+| Two Fighters, Healer, Caster | 5 | 6 | 4 |
+| Two Fighters, Healer, Archer | 4 | 6 | 1 |
+| Two Fighters, Caster, Archer (no Healer) | 3 | 5 | 1 |
+| Fighter, Healer, Caster, Rogue | 3 | 5 | 1 |
+| Fighter, Healer, Archer, Rogue | 3 | 3 | 0 |
+| Fighter, Caster, Archer, Rogue (no Healer) | 3 | 3 | 0 |
+| Fighter, Healer, Caster, Archer | 2 | 4 | 0 |
+| Healer, Caster, Archer, Rogue (no Fighter) | 2 | 2 | 1 |
+| Fighter, two Healers, Caster | 1 | 2 | 0 |
+
+Readings: the Healer is worth a slot (two Fighters with a Healer beat the same two Fighters with a second ranged hero in all three, 5/6/4 against 3/5/1); the second Fighter matters; a second Healer is the worst slot; the Rogue is as good as the Archer; the Sanctum is hard for every party at level 16 (0 to 4 of 6). The dungeons 1 to 3 columns are 0 or near 0 at these fixed levels for every party, so they say nothing about composition.
+Pace with this formation (4 chains, 40 runs): first level-10 hero run 23 on average, first advanced class run 24, in the Forgotten Crypt in 3 of 4 chains and the Sunken Temple in 1; the Goblin Cave still takes the bot 17 runs to clear.

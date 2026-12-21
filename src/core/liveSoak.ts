@@ -57,10 +57,12 @@ export interface LiveSoakParams {
   gear: number;
   /** The bot's placement puts a Rogue in the front line beside the Fighter (it is melee); true puts it with the back line, as a person who has seen it soak the hits would. */
   rogueBack: boolean;
+  /** 'director': the director's own formation (Dec 21) instead of the bot's front-to-back order; see placeDirector. */
+  placement: 'bot' | 'director';
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, rogueBack: false, ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, rogueBack: false, placement: 'bot', ...over,
 });
 
 export interface LiveSoakRecord {
@@ -299,6 +301,7 @@ export class LiveSoakSession {
     const rm = this.rm;
     const zone = rm.placementZone(), enemies = rm.placementEnemies();
     if (zone.length === 0 || enemies.length === 0) return;
+    if (this.params.placement === 'director') { this.placeDirector(zone, enemies); return; }
     const near = (h: Hex): number => Math.min(...enemies.map((e) => hexDistance(h, e)));
     const centre = (h: Hex): number => { const c = hexCenter(h); return c.x * 1e-6 + c.y * 1e-9; };   // deterministic tie-break
     const heroes = rm.placementHeroes().map((h) => h.name).sort((a, b) => frontRank(a, this.params.rogueBack) - frontRank(b, this.params.rogueBack) || a.localeCompare(b));
@@ -319,6 +322,56 @@ export class LiveSoakSession {
         pick = [...(pool.length > 0 ? pool : options)].sort((a, b) => near(b) - near(a) || centre(a) - centre(b))[0];
       }
       take(name, pick);
+    }
+  }
+
+  /** The director's formation (Dec 21): the Fighter takes the front hex so enemies meet it first; a second Fighter stands beside it. The Caster and
+   *  the Archer stand as far from the enemies as they can, apart from each other, so the rest can damage enemies before an Executioner arrives.
+   *  The Rogue waits a hex or two behind the Fighter, off the line to the enemies, close enough to engage quickly. A Healer stands half way back.
+   *  Behaviors (Bodyguard, Finish the wounded, enemy targeting) are lab-only and not part of this. */
+  private placeDirector(zone: readonly Hex[], enemies: readonly Hex[]): void {
+    const rm = this.rm;
+    const near = (h: Hex): number => Math.min(...enemies.map((e) => hexDistance(h, e)));
+    const centre = (h: Hex): number => { const c = hexCenter(h); return c.x * 1e-6 + c.y * 1e-9; };
+    const heroes = rm.placementHeroes().map((h) => h.name);
+    const taken = new Set<string>(), placed = new Map<string, Hex>();
+    const free = (): Hex[] => zone.filter((h) => !taken.has(hexKey(h)));
+    const put = (name: string, h: Hex): void => { rm.placeHero(name, h); taken.add(hexKey(h)); placed.set(name, h); };
+    const best = (options: Hex[], score: (h: Hex) => number): Hex => [...options].sort((a, b) => score(a) - score(b) || centre(a) - centre(b))[0];
+    const of = (...classes: string[]): string[] => heroes.filter((n) => classes.includes(characterClass(n))).sort();
+    const fighters = of('BasicFighter');
+    let front: Hex | undefined;
+    for (const f of fighters) {
+      const o = free();
+      if (o.length === 0) return;
+      const h = front ? best(o.filter((x) => hexDistance(x, front!) === 1).length ? o.filter((x) => hexDistance(x, front!) === 1) : o, (x) => near(x)) : best(o, (x) => near(x));
+      front ??= h;
+      put(f, h);
+    }
+    const anchor = front ?? best(free(), (x) => near(x));
+    const far = Math.max(...zone.map(near));
+    for (const r of [...of('BasicCaster'), ...of('BasicArcher')]) {   // as far as possible, and away from the other ranged hero
+      const o = free();
+      if (o.length === 0) return;
+      const others = [...placed].filter(([n]) => ['BasicCaster', 'BasicArcher'].includes(characterClass(n))).map(([, h]) => h);
+      put(r, best(o, (x) => -near(x) * 10 - (others.length ? Math.min(...others.map((h) => hexDistance(x, h))) : 0)));
+    }
+    for (const rg of of('BasicRogue')) {   // two hexes behind the Fighter, off the line to the enemies
+      const o = free();
+      if (o.length === 0) return;
+      const line = (h: Hex): number => Math.abs(hexDistance(h, anchor) - 2);
+      put(rg, best(o, (x) => line(x) * 10 - (near(x) - near(anchor)) * 0.5 + (near(x) < near(anchor) ? 100 : 0)));
+    }
+    for (const hl of of('BasicHealer')) {   // half way back
+      const o = free();
+      if (o.length === 0) return;
+      const aim = (near(anchor) + far) / 2;
+      put(hl, best(o, (x) => Math.abs(near(x) - aim)));
+    }
+    for (const rest of heroes.filter((n) => !placed.has(n))) {
+      const o = free();
+      if (o.length === 0) return;
+      put(rest, best(o, (x) => -near(x)));
     }
   }
 
