@@ -39,6 +39,8 @@ import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, 
 import { installChampion } from './championConfig';
 import type { PlaytestSummary } from './playtestLog';
 import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
+import { kTactics } from './tactics/data';
+import { moveTactic, toggleTactic } from './labConfig';
 import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
@@ -1037,6 +1039,11 @@ export class RunManager {
       const slotted = rules!.features.slots ? ids : ids.slice(0, 1);   // without priority slots only the first applies
       for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, slotted);
     }
+    if (!this.lab && rules?.features.heroTactics) {   // the behaviors the player picked for the party in the game itself (director Dec 21)
+      for (const [cls, ids] of this.meta.heroTactics) {
+        for (const h of ruleHeroes) if (characterById(h.id)?.Class === cls) cfg.tactics.set(h.id, rules.features.slots ? ids : ids.slice(0, 1));
+      }
+    }
     cfg.tacticReassess = rules?.features.reassess === true;
     cfg.tacticMovement = rules?.features.movementTactics === true;
     cfg.tacticHoldHealerException = rules?.features.holdHealerException === true;
@@ -1250,7 +1257,44 @@ export class RunManager {
       m.x = p.x;
       m.y = p.y;
     }
+    this.rollEnemyBehaviors(spec.seed);
     this.placing = true;
+  }
+
+  /** In the game itself every enemy of a fight rolls a behavior at random, the default among the choices, so some fights have none special
+   *  (director Dec 21). From the fight's seed, so a reloaded fight gets the same ones. The laboratory sets its own. */
+  private rollEnemyBehaviors(seed: bigint): void {
+    const sim = this.sim, rules = this.rules();
+    if (!sim || this.lab || !rules?.features.enemyTactics) return;
+    const book = sim.config().tactics;
+    for (const key of [...book.keys()]) if (key.includes('#')) book.delete(key);
+    const pool = ['', ...[...kTactics.values()].filter((t) => t.side !== 'hero').map((t) => t.id)];
+    const rng = new Rng(seed ^ 0x7ac71c5n);
+    for (const u of sim.getUnits()) {
+      if (!u.enemy || u.summon || u.removed || u.wagerExtra) continue;
+      const id = pool[rng.nextInt(0, pool.length - 1)];
+      if (id) book.set(sim.tacticKey(u.id), [id]);
+    }
+  }
+
+  /** The player's pick of an adventurer's behaviors during preparation: with priority slots on it adds or takes out one (or moves it up), else
+   *  it is the one behavior. '' is the default. Kept in the save for every later fight. */
+  setHeroTactic(cls: string, id: string, raise = false): void {
+    const rules = this.rules(), sim = this.sim;
+    if (this.lab || !this.placing || !rules?.features.heroTactics) return;
+    const list = this.meta.heroTactics.get(cls) ?? [];
+    const next = id === '' ? [] : rules.features.slots ? (raise ? moveTactic(list, id, -1) : toggleTactic(list, id)) : [id];
+    if (next.join() === list.join()) return;
+    if (next.length) this.meta.heroTactics.set(cls, next);
+    else this.meta.heroTactics.delete(cls);
+    this.saveMeta();
+    if (!sim) return;
+    for (const h of ownedHeroes(this.meta)) {
+      if (characterById(h)?.Class !== cls) continue;
+      if (next.length) sim.config().tactics.set(h, rules.features.slots ? next : next.slice(0, 1));
+      else sim.config().tactics.delete(h);
+    }
+    this.notify(RunChange.RoomChanged);
   }
 
   /** No entry door (a run or floor start) uses the West zone, so it shares West's formation. */

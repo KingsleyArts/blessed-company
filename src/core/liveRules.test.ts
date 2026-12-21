@@ -4,6 +4,7 @@ import { data } from './combatTestKit';
 import { defaultLabConfig, normalizeLab, type LabConfig } from './labConfig';
 import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
+import { parseMeta, serializeMeta } from './metaSave';
 
 const make = () => { const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1)); rm.skipTraining(); return rm; };
 const rules = (over: Partial<LabConfig> = {}): LabConfig => normalizeLab({ ...defaultLabConfig(), ...over });
@@ -64,5 +65,39 @@ describe('lab rules in playtest runs', () => {
     rm.tuneBases();
     expect(rm.getLiveRules()).toBeTruthy();   // handed back after the shipped read
     expect([...rm.liveCombatConfig().unitStatMult.keys()].some((k) => k.startsWith('health:'))).toBe(true);
+  });
+});
+
+describe('behaviors picked in the game itself (director Dec 21)', () => {
+  const placed = (seed = 5) => {
+    const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1 }));
+    s.rm.setParty(s.rm.autoParty());
+    s.rm.startNewRun(seed);
+    return s.rm;
+  };
+
+  it('keeps the party\'s picks in the save and puts them on the heroes', () => {
+    const rm = placed();
+    expect(rm.isPlacing()).toBe(true);
+    rm.setHeroTactic('BasicRogue', 'bodyguard');
+    rm.setHeroTactic('BasicRogue', 'finish_wounded');
+    expect(rm.getMeta().heroTactics.get('BasicRogue')).toEqual(['bodyguard', 'finish_wounded']);
+    const heroTactics = [...rm.getSim()!.config().tactics.entries()].filter(([k]) => !k.includes('#')).map(([, v]) => v);
+    expect(heroTactics).toContainEqual(['bodyguard', 'finish_wounded']);
+    rm.setHeroTactic('BasicRogue', 'finish_wounded', true);   // up one place
+    expect(rm.getMeta().heroTactics.get('BasicRogue')).toEqual(['finish_wounded', 'bodyguard']);
+    rm.setHeroTactic('BasicRogue', '');
+    expect(rm.getMeta().heroTactics.has('BasicRogue')).toBe(false);
+    rm.setHeroTactic('BasicRogue', 'bodyguard');
+    const again = parseMeta(serializeMeta(rm.getMeta())).meta;
+    expect(again.heroTactics.get('BasicRogue')).toEqual(['bodyguard']);
+  });
+
+  it('rolls enemy behaviors per fight from the seed, some of them the default', () => {
+    const roll = (seed: number) => { const rm = placed(seed); return [...rm.getSim()!.config().tactics.keys()].filter((k) => k.includes('#')); };
+    expect(roll(5)).toEqual(roll(5));
+    const counts = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => roll(s).length);
+    expect(Math.min(...counts)).toBeLessThan(3);   // some enemies keep the default
+    expect(Math.max(...counts)).toBeGreaterThan(0);   // and some get a special one
   });
 });

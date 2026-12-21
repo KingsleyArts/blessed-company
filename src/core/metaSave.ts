@@ -25,6 +25,8 @@ export interface MetaSave {
   unlockedStats: string[];
   /** Class -> promotion branch id (v3, see promotion.ts). */
   heroPath: Map<string, string>;
+  /** Adventurer behaviors the player picked, by basic class, highest priority first (live game, director Dec 21). */
+  heroTactics: Map<string, string[]>;
   /** Sanctum upgrade ranks, unlocked Rare and Epic Essence ids, and the Vows chosen for the next expedition (v3). */
   sanctum: Map<string, number>;
   essenceUnlocks: string[];
@@ -67,7 +69,7 @@ export interface MetaSave {
 
 export function makeMeta(): MetaSave {
   return {
-    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, dungeonBest: new Map(), gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
+    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, dungeonBest: new Map(), gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), heroTactics: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
     tutorialDone: false, training2Done: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
     sigils: new Map(), sockets: new Map(), bossKills: 0,
@@ -76,7 +78,7 @@ export function makeMeta(): MetaSave {
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
-    ...m, dungeonBest: new Map(m.dungeonBest), gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
+    ...m, dungeonBest: new Map(m.dungeonBest), gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), heroTactics: new Map([...m.heroTactics].map(([k, v]) => [k, [...v]])), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
     recruitOffer: [...m.recruitOffer], notices: [...m.notices], sigils: new Map(m.sigils), sockets: new Map(m.sockets),
   };
 }
@@ -108,6 +110,7 @@ export function resetProgress(m: MetaSave): void {
   m.heroXp = new Map();
   m.unlockedStats = [];
   m.heroPath = new Map();
+  m.heroTactics = new Map();
   m.sanctum = new Map();
   m.essenceUnlocks = [];
   m.vows = [];
@@ -126,6 +129,7 @@ export function metaEquals(a: MetaSave, b: MetaSave): boolean {
     arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.recruits, b.recruits) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
     mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
     a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v) &&
+    a.heroTactics.size === b.heroTactics.size && [...a.heroTactics].every(([k, v]) => b.heroTactics.get(k)?.join('+') === v.join('+')) &&
     a.tutorialDone === b.tutorialDone && a.training2Done === b.training2Done && a.tutorialRewarded === b.tutorialRewarded && a.slot4 === b.slot4 && a.permits === b.permits && a.renown === b.renown &&
     a.permitsEarned === b.permitsEarned && arraysEqual(a.recruitOffer, b.recruitOffer) && a.recruitRolls === b.recruitRolls && a.saveSeed === b.saveSeed &&
     arraysEqual(a.notices, b.notices) && a.bossKills === b.bossKills && mapsEqual(a.sigils, b.sigils) &&
@@ -176,6 +180,7 @@ export function serializeMeta(m: MetaSave): string {
   out += `vows=${m.vows.join('|')}
 `;
   out += `heroPath=${[...m.heroPath].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${v}`).join('|')}\n`;
+  if (m.heroTactics.size > 0) out += `heroTactics=${[...m.heroTactics].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${v.join('+')}`).join('|')}\n`;
   out += `unlockedStats=${m.unlockedStats.join('|')}
 `;
   out += `masterVolume=${fmtF(m.masterVolume, 4)}\n`;
@@ -265,6 +270,8 @@ export function parseMeta(text: string): MetaParseResult {
       for (const t of cells(val)) if (t !== '' && !r.meta.vows.includes(t)) r.meta.vows.push(t);
     } else if (key === 'heroPath') {
       for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v); }
+    } else if (key === 'heroTactics') {
+      for (const t of cells(val)) { const [k, v] = t.split(':'); const ids = (v ?? '').split('+').filter((x) => x !== '').slice(0, 5); if (k && ids.length) r.meta.heroTactics.set(k, ids); }
     } else if (key === 'unlockedStats') {
       for (const t of cells(val)) if (t !== '' && !r.meta.unlockedStats.includes(t)) r.meta.unlockedStats.push(t);
     } else if (key === 'recruits') {

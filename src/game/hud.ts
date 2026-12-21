@@ -42,6 +42,11 @@ export interface HudOptions {
   /** The pause menu's Quit: the scene saves and goes back to the title screen. */
   quit?: () => void;
   /** The laboratory: units can be clicked, and the side panel gets an Enemies tab. */
+  /** The game itself: the party's behaviors can be picked during preparation (director Dec 21). */
+  party?: {
+    sheet: (id: number) => UnitSheet | undefined;
+    pick: (cls: string, tactic: string, raise?: boolean) => void;
+  };
   inspect?: {
     /** True during a test fight. */
     on: () => boolean;
@@ -1283,7 +1288,9 @@ export class Hud {
     const top = bottom - Math.ceil(choices.length / 2) * (bh + gap);
     const canPick = this.rm.isPlacing();
     const slotted = sheet.behaviors.map((t) => t.id);
-    const stacking = !sheet.enemy && this.rm.getLab()?.features.slots === true;
+    const lab = this.opts.inspect?.on() === true;
+    const stacking = !sheet.enemy && (this.rm.getLab() ?? this.rm.getLiveRules())?.features.slots === true;
+    const choose = (id: string, raise?: boolean): void => { if (lab) this.opts.inspect!.pick(sheet.key, id, raise); else this.opts.party?.pick(sheet.key, id, raise); };
     choices.forEach(([id, label], i) => {
       const R = new Rect(x + (i % 2) * (bw + gap), top + Math.floor(i / 2) * (bh + gap), bw, bh);
       const slot = slotted.indexOf(id), on = id === '' ? slotted.length === 0 : slot >= 0;
@@ -1291,12 +1298,12 @@ export class Hud {
       plate(this.g, R, S, on ? kHud.banner : kHud.well, { edge: on ? kHud.goldLit : canPick && R.contains(this.mouse.x, this.mouse.y) ? kHud.gold : kHud.steel, radius: 4 * S, sheen: on ? 0.1 : 0 });
       this.texts.centered(`${key}.b${i}`, ranked ? `${slot + 1} · ${label}` : label, R, kBaseFontPx * 1.15 * S, on ? kHud.gold : canPick ? kTextLight : kTextDim);
       // An adventurer's slot comes out with a second click; an enemy's or Default stays put.
-      if (canPick && (!on || (stacking && id !== ''))) this.hit(R, 3, () => this.opts.inspect!.pick(sheet.key, id));
+      if (canPick && (!on || (stacking && id !== ''))) this.hit(R, 3, () => choose(id));
       if (canPick && ranked && slot > 0) {   // one slot up
         const U = new Rect(R.right() - 20 * S, R.y, 20 * S, R.h);
         plate(this.g, U, S, kHud.well, { edge: U.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.steel, radius: 4 * S, sheen: 0 });
         this.texts.centered(`${key}.u${i}`, '↑', U, kBaseFontPx * 1.3 * S, kTextLight);
-        this.hit(U, 4, () => this.opts.inspect!.pick(sheet.key, id, true));
+        this.hit(U, 4, () => choose(id, true));
       }
     });
     const ask = sheet.enemy ? "Set this enemy's behavior:" : !stacking ? "Set this adventurer's behavior:"
@@ -1349,11 +1356,13 @@ export class Hud {
     if (party.length > 0) entries.push({ name: 'Party cards', tag: 'Party', text: 'Taken by the whole party this run.', cards: party.map((id) => `${cardDef(id)?.name ?? id}${cardRanked(id) ? ' ' + cardRankLabel(this.rm.cardRank(id)) : ''}`), extra: party.map((id) => cardText(id, this.rm.cardRank(id))) });
 
     let top = E.portrait.bottom() + 8 * S;
-    const unit = this.opts.inspect?.on() ? this.sim()?.getUnits().find((u) => !u.enemy && !u.summon && u.name === cls) : undefined;
-    const sheet = unit && this.opts.inspect!.sheet(unit.id);
+    const lab = this.opts.inspect?.on() === true;
+    const pickable = lab || (this.opts.party !== undefined && this.rm.getLiveRules()?.features.heroTactics === true);
+    const unit = pickable ? this.sim()?.getUnits().find((u) => !u.enemy && !u.summon && u.name === cls) : undefined;
+    const sheet = unit && (lab ? this.opts.inspect!.sheet(unit.id) : this.opts.party!.sheet(unit.id));
     let end = L.essence.bottom() - 12 * S;
     if (sheet) {   // the laboratory: numbers on top, the behavior first in the list and its buttons at the foot
-      top = this.drawStats(sheet, E.portrait.x, top, E.gearSlot.right() - E.portrait.x, S);
+      if (lab) top = this.drawStats(sheet, E.portrait.x, top, E.gearSlot.right() - E.portrait.x, S);
       end = this.behaviorButtons('hp', sheet, E.portrait.x, end, E.gearSlot.right() - E.portrait.x, S) - 28 * S;
       const t = sheet.behaviors[0];
       const many = sheet.behaviors.length > 1;

@@ -106,6 +106,10 @@ export class RunScene extends Phaser.Scene {
     this.units = new UnitView(this, this.rm, this.room, this.unitTexts, createGoblinAnims(this));
     this.hud = new Hud(this, this.rm, this.room, this.units, this.hudTexts, {
       testing: this.params.testing,
+      party: {
+        sheet: (id) => { const sim = this.rm.getSim(); return sim ? unitSheet(sim, this.combatData, id, 1) : undefined; },
+        pick: (cls, tactic, raise) => this.rm.setHeroTactic(cls, tactic, raise),
+      },
       inspect: {
         on: () => this.rm.getLab() !== undefined,
         sheet: (id) => { const sim = this.rm.getSim(), lab = this.rm.getLab(); return sim && lab ? unitSheet(sim, this.combatData, id, lab.level) : undefined; },
