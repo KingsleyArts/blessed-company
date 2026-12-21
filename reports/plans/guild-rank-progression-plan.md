@@ -183,9 +183,56 @@ The brief's identities mapped to the nearest built class. The mapping is my draf
 | Priestess (Healer) | Priest, plus one from the Oracle | Divine Sanctuary, Second Dawn, **Astral Convergence** | decided Dec 21: Astral Convergence replaces Sacred Covenant (sustain, emergency, amplify); Sacred Covenant, Foresight and Threads of Fate are parked, no Oracle class |
 | Summoner (Healer) | Summoner | Grand Familiar, Spirit Legion, Soul Convergence | stays under Healer; the brief put it under Caster |
 | Mage (Caster) | Sorcerer | Meteorfall, Arcane Overload, Mana Singularity | |
-| Stormcaller (Caster) | none in the brief | **drafted Dec 21** in `advanced-class-drafts-dec21.md` (Thunderhead, Chain Storm, Stormbind) | the brief's Caster slot went to Summoner, so Stormcaller has no signatures; needs a design (storm and chain themes) |
+| Stormcaller (Caster) | none in the brief | **approved Dec 21** (drafted in in `advanced-class-drafts-dec21.md` (Thunderhead, Chain Storm, Stormbind) | the brief's Caster slot went to Summoner, so Stormcaller has no signatures; needs a design (storm and chain themes) |
 | Sharpshooter (Archer) | Marksman | Piercing Horizon, Deadeye, Suppressing Volley | |
 | Trapper (Archer, provisional) | Ranger (partly) | Arrow Tempest, Hunter's Mark, Wild Pursuit | * Ranger is mobile pursuit, Trapper is traps; drafted Dec 21 (Web of Snares, Powder Keg, Safe Ground); a full Ranger build is drafted as the alternative; the Trapper is still provisional |
 | Assassin (Rogue) | Assassin | Phantom Assault, Death Sentence, Shadow Dance | |
 | Duelist (Rogue) | Duelist | Perfect Counter, Blade Storm, Champion's Challenge | |
 Dropped for now: the Oracle's Foresight and Threads of Fate, and the Priest's Sacred Covenant, have no home (Astral Convergence went to the Priestess); they could return as ideas for a later Healer branch or support signatures. Signatures to draft: Stormcaller (3) and Trapper (3). Phase 3 and 4 (Rogue first) are unaffected.
+
+## 16b. Decisions of Dec 21 (later), by the director
+
+1. **Stormcaller signatures approved:** Thunderhead, Chain Storm, Stormbind (drafts in `advanced-class-drafts-dec21.md`).
+2. **Archer second path: Ranger.** The Ranger build in the drafts file is the Archer's second advanced class. The Trapper is built today and stays in the game until the Ranger is built, then it is retired (its three drafted signatures are dropped). This is the Phase 3 work for Archer.
+3. **No promotion fee.** The advanced class comes with the rank (B, level 10); no Faith. `PromotionFee` becomes 0 (or the fee check is removed) in Phase 3; the choice of which advanced class stays the player's, made in the guild. The "no XP stored while stuck at level 10" rule and the level cap of 10 until promoted stay as built.
+4. **Behavior pools: fixed first two, then the player picks.** Each class has two fixed starter behaviors (its F-rank pool, Available 2). Every later unlock is a pick: reaching a rank that adds behaviors to the pool lets the player choose which behaviors from the class's list join the pool (the count is the table's Available), so two heroes of the same class can know different behaviors. This replaces the fixed schedule of conflict 4 (so `BehaviorUnlockData.csv` becomes a class's eligible list per rank, not a schedule).
+5. **Pool rules from the director:**
+   - **Bodyguard** is an option (in the eligible list) for every tank and every dps class: Fighter, Caster, Archer, Rogue.
+   - **Finish the wounded** is an option for every dps class: Caster, Archer, Rogue.
+   - **Default** is always present for every class.
+   - The Healer gets starters proposed by me that do not push toward Priestess or Summoner (section 16c).
+
+Assumption to confirm: *Default* is a tile that is always there and does not count toward the two fixed behaviors, the slots or the Available count (the Party column is built this way today: slots above the Default tile are the active ones).
+
+## 16c. Proposed starters (DRAFT, for the director's approval)
+
+Eligible behaviors in the library today, hero side (10): Focus ranged, Focus healers, Finish the wounded, Rescue, Bodyguard, Hold the front, Stay near allies, Focus an ally's target, Save for clusters, Emergency healing. (Guardian, Hunter, Executioner and Opportunist are enemy behaviors.)
+
+| Class | Role | Fixed starters (F rank) | Always eligible (picked later) | Notes |
+|---|---|---|---|---|
+| Fighter | tank | Bodyguard, Stay near allies | Rescue, Hold the front (draft rule), Focus an ally's target | Bodyguard is the tank's first instinct; Stay near keeps it with the party |
+| Caster | dps | Finish the wounded, Save for clusters | Bodyguard, Stay near allies, Focus an ally's target, Focus healers, Focus ranged | Save for clusters pairs with Mage's area active |
+| Archer | dps | Finish the wounded, Stay near allies | Bodyguard, Focus healers, Focus ranged, Focus an ally's target | Stay near keeps the archer behind the party |
+| Rogue | dps | Finish the wounded, Focus healers | Bodyguard, Focus ranged, Focus an ally's target, Stay near allies | Priority-target elimination |
+| Healer | support | **Stay near allies, Emergency healing** | see below | |
+
+### Healer: why these two, and how to avoid early specialization
+- Between F and C rank a healer is the basic Healer, and both advanced paths are reached only at B (level 10): the Priestess heals the whole party and shields on overheal; the Summoner attacks with Spirit Bolt while a spirit heals. A starter that changes *who the healer hits* (Rescue, Finish the wounded, Focus ...) pushes toward the Summoner's damage style; a starter that changes *who the healer heals* pushes toward the Priestess's. Position and safety do neither.
+- **Stay near allies** (position channel): keeps the healer within reach of the party. Neutral to both paths.
+- **Emergency healing** (healing channel): the basic healing rule (heals the most hurt ally below 35% first). It is core competence for both paths, because the Summoner's spirit also heals the party and the basic Mend is the healer's own action until promotion; it does not reward damage or heal style. It also pairs with the one rule the healer already has (heal the most hurt ally).
+- Neither starter touches the smite target, so the Healer is not nudged toward the Summoner style early.
+
+**Healer picks after F (E to C, before promotion)** must also stay neutral. The library has only these healer-neutral behaviors today: Hold the front (position, but a healer holding the line is odd; I would not offer it), Focus an ally's target (smite follows allies; mild damage lean), Rescue (smite leans damage), Save for clusters (not applicable to Healer abilities: its heal is not a damage ability). So **the library is short for the Healer**: pools of 4, 6 and 9 by E, D and C need 7 more behaviors than the two starters. Proposal for new healer-neutral behaviors (names only, to be designed when approved):
+
+| Behavior | Channel | What it would do | Leans |
+|---|---|---|---|
+| Heal the front line first | healing | Prefers the nearest hurt ally in the front | neither |
+| Heal the weakest | healing | Prefers the ally with the lowest share of health | neither |
+| Keep to the back | position | Stands behind the allies | neither |
+| Keep out of reach | position | Steps away from enemies within 2 hexes | neither |
+| Save the big heal | ability | Holds Soothing Wave until 2 or more allies are hurt (like Save for clusters, for heals) | neither |
+At B, advanced-class behaviors arrive in pairs (Priestess-only: for example Overheal shield first; Summoner-only: for example Spirit follows the weakest), so specialization starts at promotion and not before.
+
+These new behaviors are Phase 2 content (the library is built only after the framework is checked).
+
+Open for the director: approve the five starter pairs above, or change any; confirm the Default assumption; confirm the Trapper is retired once the Ranger is built.
