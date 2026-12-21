@@ -40,7 +40,7 @@ import { installChampion } from './championConfig';
 import type { PlaytestSummary } from './playtestLog';
 import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
 import { kTactics } from './tactics/data';
-import { moveTactic, toggleTactic } from './labConfig';
+import { activeTactics, kDefaultTile, kLabMaxTactics, moveTactic, partyOrder } from './labConfig';
 import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
@@ -1045,8 +1045,9 @@ export class RunManager {
       for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, slotted);
     }
     if (!this.lab && rules?.features.heroTactics) {   // the behaviors the player picked for the party in the game itself (director Dec 21)
-      for (const [cls, ids] of this.meta.heroTactics) {
-        for (const h of ruleHeroes) if (characterById(h.id)?.Class === cls) cfg.tactics.set(h.id, rules.features.slots ? ids : ids.slice(0, 1));
+      for (const cls of this.meta.heroTactics.keys()) {
+        const ids = this.heroActive(cls);
+        for (const h of ruleHeroes) if (characterById(h.id)?.Class === cls && ids.length) cfg.tactics.set(h.id, ids);
       }
     }
     cfg.tacticReassess = rules?.features.reassess === true;
@@ -1282,24 +1283,50 @@ export class RunManager {
     }
   }
 
-  /** The player's pick of an adventurer's behaviors during preparation: with priority slots on it adds or takes out one (or moves it up), else
-   *  it is the one behavior. '' is the default. Kept in the save for every later fight. */
-  setHeroTactic(cls: string, id: string, raise = false): void {
-    const rules = this.rules(), sim = this.sim;
-    if (this.lab || !this.placing || !rules?.features.heroTactics) return;
-    const list = this.meta.heroTactics.get(cls) ?? [];
-    const next = id === '' ? [] : rules.features.slots ? (raise ? moveTactic(list, id, -1) : toggleTactic(list, id)) : [id];
-    if (next.join() === list.join()) return;
-    if (next.length) this.meta.heroTactics.set(cls, next);
-    else this.meta.heroTactics.delete(cls);
+  /** The behaviors a hero can have in the game: every one of its side (the laboratory's list). */
+  heroChoices(): string[] { return [...kTactics.values()].filter((t) => t.side !== 'enemy').map((t) => t.id); }
+  /** How many behaviors a hero uses at once: the open slots (more come with ranks later), one without priority slots. */
+  heroSlots(): number { return this.rules()?.features.slots ? kLabMaxTactics : 1; }
+  /** The party's column for a class, top to bottom, with 'default' as a tile of its own. */
+  heroOrder(cls: string): string[] { return partyOrder(this.meta.heroTactics.get(cls) ?? [], this.heroChoices()); }
+  /** The behaviors in use for a class: those above 'default', the first open slots of them. */
+  heroActive(cls: string): string[] { return activeTactics(this.heroOrder(cls), this.heroSlots()); }
+
+  /** Sets a class's column (during preparation); the saved order and the live preparation both change. */
+  private storeHeroOrder(cls: string, order: readonly string[]): void {
+    const sim = this.sim, next = [...order];
+    const same = next.join() === this.heroOrder(cls).join();
+    if (same) return;
+    if (next.join() === partyOrder([], this.heroChoices()).join()) this.meta.heroTactics.delete(cls);
+    else this.meta.heroTactics.set(cls, next);
     this.saveMeta();
     if (!sim) return;
+    const ids = activeTactics(next, this.heroSlots());
     for (const h of ownedHeroes(this.meta)) {
       if (characterById(h)?.Class !== cls) continue;
-      if (next.length) sim.config().tactics.set(h, rules.features.slots ? next : next.slice(0, 1));
+      if (ids.length) sim.config().tactics.set(h, ids);
       else sim.config().tactics.delete(h);
     }
     this.notify(RunChange.RoomChanged);
+  }
+
+  /** Moves a behavior one tile up or down the party's column (director Dec 21). */
+  moveHeroTactic(cls: string, id: string, by: -1 | 1): void {
+    if (this.lab || !this.placing || !this.rules()?.features.heroTactics) return;
+    this.storeHeroOrder(cls, moveTactic(this.heroOrder(cls), id, by));
+  }
+
+  /** Switches a behavior on (just above 'default', if a slot is free) or off (just under it); '' puts the column back as it started. */
+  setHeroTactic(cls: string, id: string, raise = false): void {
+    if (this.lab || !this.placing || !this.rules()?.features.heroTactics) return;
+    if (raise) { this.moveHeroTactic(cls, id, -1); return; }
+    const order = this.heroOrder(cls);
+    if (id === '') { this.storeHeroOrder(cls, partyOrder([], this.heroChoices())); return; }
+    const without = order.filter((x) => x !== id), d = without.indexOf(kDefaultTile);
+    if (order.indexOf(id) < order.indexOf(kDefaultTile)) { this.storeHeroOrder(cls, [...without.slice(0, d + 1), id, ...without.slice(d + 1)]); return; }   // off
+    const slots = this.heroSlots();
+    if (d >= slots) { if (slots === 1) this.storeHeroOrder(cls, [id, ...without]); return; }   // a full column takes no more (one slot: swap)
+    this.storeHeroOrder(cls, [...without.slice(0, d), id, ...without.slice(d)]);
   }
 
   /** No entry door (a run or floor start) uses the West zone, so it shares West's formation. */

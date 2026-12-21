@@ -46,6 +46,10 @@ export interface HudOptions {
   party?: {
     sheet: (id: number) => UnitSheet | undefined;
     pick: (cls: string, tactic: string, raise?: boolean) => void;
+    /** Moves a behavior one tile up (-1) or down (+1) in the class's column. */
+    move: (cls: string, tactic: string, by: -1 | 1) => void;
+    /** The column top to bottom ('default' is a tile too) and how many of the tiles above it are in use. */
+    column: (cls: string) => { order: string[]; slots: number };
   };
   inspect?: {
     /** True during a test fight. */
@@ -438,6 +442,7 @@ export class Hud {
     if (p.moved) this.essScroll = Math.max(0, Math.min(E.maxFirst, p.scroll0 - (y - p.y0) / Math.max(1, E.slotH)));
   }
   pointerUp(): void {
+    this.tileHold = undefined;
     this.placementUp();
     const tp = this.tunePress;
     this.tunePress = undefined;
@@ -1282,6 +1287,68 @@ export class Hud {
     return switches || positionOnly ? '' : ' It keeps that target until it dies.';
   }
 
+  /** Press and hold on a behavior tile: which one, since when, and where the press began. */
+  private tileHold: { id: string; since: number; x: number; y: number } | undefined;
+
+  /** The party's behavior column (director Dec 21): one tile per behavior with arrows at its side to move it up or down. The tiles above
+   *  'Default' are the active ones; the first open slots of them are used, top to bottom. A header over the column shows the icons in use;
+   *  pressing and holding a tile explains it. Returns the top of the header. */
+  private behaviorColumn(cls: string, sheet: UnitSheet, x: number, bottom: number, w: number, S: number): number {
+    const col = this.opts.party!.column(cls);
+    const canPick = this.rm.isPlacing();
+    const th = 32 * S, gap = 3 * S, aw = 36 * S;
+    const top = bottom - col.order.length * (th + gap);
+    const defaultAt = col.order.indexOf('default');
+    let held: { id: string; rect: Rect } | undefined;
+    col.order.forEach((id, i) => {
+      const R = new Rect(x, top + i * (th + gap), w, th);
+      const isDefault = id === 'default';
+      const tactic = kTactics.get(id);
+      const active = !isDefault && i < defaultAt && i < col.slots;
+      const off = !isDefault && !active;   // under 'Default', or above it beyond the open slots
+      plate(this.g, R, S, active ? kHud.banner : kHud.well, { edge: active ? kHud.goldLit : isDefault ? kHud.gold : kHud.steel, radius: 4 * S, sheen: active ? 0.1 : 0.02 });
+      const label = isDefault ? 'Default' : tactic?.name ?? id;
+      const lx = R.x + 8 * S + (tactic ? 24 * S : 0);
+      if (tactic) tacticIcon(this.gTop, tactic.icon, R.x + 20 * S, R.y + R.h / 2, 10 * S, off ? 0.45 : 1);
+      this.texts.fit(`bc.n${i}`, active ? `${i + 1} · ${label}` : label, new Rect(lx, R.y, R.w - aw - (lx - R.x) - 6 * S, R.h), kBaseFontPx * 1.1 * S, active ? kHud.goldLit : off ? kTextDim : kTextLight);
+      // The arrows at the side of the column.
+      for (const dir of [-1, 1] as const) {
+        const A = new Rect(R.right() - aw + 2 * S, R.y + (dir < 0 ? 2 * S : R.h / 2), aw - 6 * S, R.h / 2 - 2 * S);
+        const can = canPick && i + dir >= 0 && i + dir < col.order.length;
+        plate(this.g, A, S, kHud.well, { edge: can && A.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.steel, radius: 3 * S, sheen: 0 });
+        const cx = A.x + A.w / 2, cy = A.y + A.h / 2, hw = A.w * 0.3, hh = A.h * 0.22;
+        this.gTop.lineStyle(Math.max(1.5, 1.8 * S), can ? kHud.goldLit : 0x4a4150, 1).lineBetween(cx - hw, cy + dir * hh, cx, cy - dir * hh).lineBetween(cx, cy - dir * hh, cx + hw, cy + dir * hh);
+        if (can) this.hit(A, 5, () => this.opts.party!.move(cls, id, dir));
+      }
+      const body = new Rect(R.x, R.y, R.w - aw, R.h);
+      this.hit(body, 3, () => { this.tileHold = { id, since: performance.now(), x: this.mouse.x, y: this.mouse.y }; });
+      if (this.tileHold?.id === id) held = { id, rect: R };
+    });
+    // The header: the icons of the behaviors in use, no explanation.
+    const hy = top - 30 * S;
+    this.texts.fit('bc.head', canPick ? 'Behavior' : 'Behavior (changed in preparation)', new Rect(x + 4 * S, hy, w * 0.6, 26 * S), kBaseFontPx * 1.3 * S, kTextLight);
+    const shown = col.order.slice(0, Math.max(0, defaultAt)).slice(0, col.slots).flatMap((id) => { const k = kTactics.get(id); return k ? [k] : []; });
+    if (shown.length === 0) this.texts.fit('bc.none', 'Default', new Rect(x + w - 90 * S, hy, 86 * S, 26 * S), kBaseFontPx * 1.1 * S, kTextDim);
+    else this.hideText('bc.none');
+    shown.forEach((b, i) => tacticIcon(this.gTop, b.icon, x + w - 14 * S - i * 28 * S, hy + 13 * S, 11 * S));
+    // Press and hold (a mouse button or a finger) explains the tile.
+    const hold = this.tileHold;
+    if (hold && held && performance.now() - hold.since > 450 && Math.hypot(this.mouse.x - hold.x, this.mouse.y - hold.y) < 14 * S) {
+      const tactic = kTactics.get(held.id);
+      const text = held.id === 'default' ? 'Picks targets as its class normally does. Behaviors under this tile are switched off.' : tactic?.text ?? '';
+      const name = held.id === 'default' ? 'Default' : tactic?.name ?? held.id;
+      const px = kBaseFontPx * 1.0 * S, tw = 280 * S;
+      // Beside the panel, over the room, so no tile's text shows through it.
+      const tx = Math.max(4 * S, x - 14 * S - tw);
+      const body = this.wrap('bc.tip', text, tx + 10 * S, -9999, tw - 20 * S, px, kTextLight);
+      const th2 = 36 * S + body, ty = Math.max(70 * S, Math.min(held.rect.y, bottom - th2));
+      plate(this.gTop, new Rect(tx, ty, tw, th2), S, 0x120a1c, { edge: kHud.goldLit, radius: 5 * S, sheen: 0.05 });
+      this.texts.fit('bc.tipn', name, new Rect(tx + 10 * S, ty + 4 * S, tw - 20 * S, 24 * S), kBaseFontPx * 1.2 * S, kHud.goldLit);
+      this.wrap('bc.tip', text, tx + 10 * S, ty + 30 * S, tw - 20 * S, px, kTextLight);
+    } else { this.hideText('bc.tip'); this.hideText('bc.tipn'); }
+    return hy;
+  }
+
   /** One button per behavior a unit's side can have, two to a row and ending at `bottom`, under a line saying whether they can be
    *  changed now; returns the top of the buttons. */
   private behaviorButtons(key: 'en' | 'hp', sheet: UnitSheet, x: number, bottom: number, w: number, S: number): number {
@@ -1364,7 +1431,9 @@ export class Hud {
     const unit = pickable ? this.sim()?.getUnits().find((u) => !u.enemy && !u.summon && u.name === cls) : undefined;
     const sheet = unit && (lab ? this.opts.inspect!.sheet(unit.id) : this.opts.party!.sheet(unit.id));
     let end = L.essence.bottom() - 12 * S;
-    if (sheet) {   // the laboratory: numbers on top, the behavior first in the list and its buttons at the foot
+    if (sheet && !lab) {   // the game: the behavior column at the foot, a header over it with the icons of the ones in use (director Dec 21)
+      end = this.behaviorColumn(cls, sheet, E.portrait.x, end, E.gearSlot.right() - E.portrait.x, S) - 6 * S;
+    } else if (sheet) {   // the laboratory: numbers on top, the behavior first in the list and its buttons at the foot
       if (lab) top = this.drawStats(sheet, E.portrait.x, top, E.gearSlot.right() - E.portrait.x, S);
       end = this.behaviorButtons('hp', sheet, E.portrait.x, end, E.gearSlot.right() - E.portrait.x, S) - 28 * S;
       const t = sheet.behaviors[0];

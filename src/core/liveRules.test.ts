@@ -5,7 +5,7 @@ import { defaultLabConfig, normalizeLab, type LabConfig } from './labConfig';
 import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { parseMeta, serializeMeta } from './metaSave';
-import { liveFormation } from './labConfig';
+import { activeTactics, liveFormation, partyOrder } from './labConfig';
 
 const make = () => { const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1)); rm.skipTraining(); return rm; };
 const rules = (over: Partial<LabConfig> = {}): LabConfig => normalizeLab({ ...defaultLabConfig(), ...over });
@@ -80,18 +80,31 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
   it('keeps the party\'s picks in the save and puts them on the heroes', () => {
     const rm = placed();
     expect(rm.isPlacing()).toBe(true);
+    expect(rm.heroOrder('BasicRogue')[0]).toBe('default');   // nothing in use to begin with
+    expect(rm.heroActive('BasicRogue')).toEqual([]);
     rm.setHeroTactic('BasicRogue', 'bodyguard');
     rm.setHeroTactic('BasicRogue', 'finish_wounded');
-    expect(rm.getMeta().heroTactics.get('BasicRogue')).toEqual(['bodyguard', 'finish_wounded']);
+    expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard', 'finish_wounded']);
     const heroTactics = [...rm.getSim()!.config().tactics.entries()].filter(([k]) => !k.includes('#')).map(([, v]) => v);
     expect(heroTactics).toContainEqual(['bodyguard', 'finish_wounded']);
-    rm.setHeroTactic('BasicRogue', 'finish_wounded', true);   // up one place
-    expect(rm.getMeta().heroTactics.get('BasicRogue')).toEqual(['finish_wounded', 'bodyguard']);
+    rm.moveHeroTactic('BasicRogue', 'finish_wounded', -1);   // up one tile
+    expect(rm.heroActive('BasicRogue')).toEqual(['finish_wounded', 'bodyguard']);
+    rm.moveHeroTactic('BasicRogue', 'bodyguard', 1);   // down under Default: off
+    expect(rm.heroActive('BasicRogue')).toEqual(['finish_wounded']);
+    const again = parseMeta(serializeMeta(rm.getMeta())).meta;
+    expect(again.heroTactics.get('BasicRogue')).toEqual(rm.heroOrder('BasicRogue'));
     rm.setHeroTactic('BasicRogue', '');
     expect(rm.getMeta().heroTactics.has('BasicRogue')).toBe(false);
-    rm.setHeroTactic('BasicRogue', 'bodyguard');
-    const again = parseMeta(serializeMeta(rm.getMeta())).meta;
-    expect(again.heroTactics.get('BasicRogue')).toEqual(['bodyguard']);
+  });
+
+  it('uses only the first tile when one slot is open, and the open slots top to bottom otherwise', () => {
+    const order = ['a', 'b', 'c', 'default', 'd'];
+    expect(activeTactics(order, 1)).toEqual(['a']);
+    expect(activeTactics(order, 2)).toEqual(['a', 'b']);
+    expect(activeTactics(order, 5)).toEqual(['a', 'b', 'c']);
+    expect(activeTactics(['default', 'a'], 5)).toEqual([]);
+    expect(partyOrder(['b', 'ghost'], ['a', 'b', 'c'])).toEqual(['b', 'default', 'a', 'c']);   // an old save: its picks stay on top
+    expect(partyOrder([], ['a', 'b'])).toEqual(['default', 'a', 'b']);
   });
 
   it('rolls enemy behaviors per fight from the seed, some of them the default', () => {

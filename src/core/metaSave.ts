@@ -271,7 +271,7 @@ export function parseMeta(text: string): MetaParseResult {
     } else if (key === 'heroPath') {
       for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v); }
     } else if (key === 'heroTactics') {
-      for (const t of cells(val)) { const [k, v] = t.split(':'); const ids = (v ?? '').split('+').filter((x) => x !== '').slice(0, 5); if (k && ids.length) r.meta.heroTactics.set(k, ids); }
+      for (const t of cells(val)) { const [k, v] = t.split(':'); const ids = (v ?? '').split('+').filter((x) => x !== '').slice(0, 24); if (k && ids.length) r.meta.heroTactics.set(k, ids); }
     } else if (key === 'unlockedStats') {
       for (const t of cells(val)) if (t !== '' && !r.meta.unlockedStats.includes(t)) r.meta.unlockedStats.push(t);
     } else if (key === 'recruits') {

@@ -119,6 +119,27 @@ export function moveTactic(list: readonly string[], id: string, by: -1 | 1): str
   return out;
 }
 
+/** The game's behavior column (director Dec 21): every behavior a hero can have, in the order the player set, with 'default' as a tile of its
+ *  own. The ones above 'default' are the active ones, the first `slots` of them are used, highest first; 'default' and everything under it is off. */
+export const kDefaultTile = 'default';
+
+/** The full column for a stored order: unknown ids dropped, 'default' placed under the stored (active) ones when the save never had it, and
+ *  every other behavior of `all` added at the bottom. */
+export function partyOrder(stored: readonly string[], all: readonly string[]): string[] {
+  const known = new Set([...all, kDefaultTile]);
+  const out: string[] = [];
+  for (const id of stored) if (known.has(id) && !out.includes(id)) out.push(id);
+  if (!out.includes(kDefaultTile)) out.push(kDefaultTile);
+  for (const id of all) if (!out.includes(id)) out.push(id);
+  return out;
+}
+
+/** The behaviors in use: those above 'default', the first `slots` of them. */
+export function activeTactics(order: readonly string[], slots: number): string[] {
+  const i = order.indexOf(kDefaultTile);
+  return (i < 0 ? [...order] : order.slice(0, i)).slice(0, Math.max(1, slots));
+}
+
 export type LabPresetId = 'combat' | 'tactical';
 export const kLabPresets: readonly { id: LabPresetId; name: string; features: LabFeatures }[] = [
   { id: 'combat', name: 'Combat Only', features: { positioning: false, intents: false, wagers: false, buffs: false, heroTactics: false, enemyTactics: false, reassess: false, heroLines: false, enemyLines: false, extraRow: false, movementTactics: false, holdHealerException: false, slots: false } },
