@@ -1,0 +1,174 @@
+# Guild rank and adventurer progression: implementation plan (Dec 21)
+
+Planning only. Nothing in this plan is built beyond what section 1 lists as already in place. Source: the director's brief "Guild Rank and Adventurer Progression" of Dec 21.
+Tags used: **[REQ]** established by the brief, **[PROP]** proposed content from the brief (needs approval), **[REC]** my technical recommendation, **[CONFLICT]** the brief disagrees with something already approved or built.
+
+Supersedes `reports/plans/rank-progression.md` (my earlier rank sketch): the level thresholds there were taken from the same table and match; its "player picks learned behaviors" idea is replaced by section 4 below.
+
+## 1. Current leveling and progression architecture (assessment)
+
+| Part | State today | File |
+|---|---|---|
+| Hero level | XP per hero id (`MetaSave.heroXp`); curve `60 x level^1.35`; cap 10 until promoted, then 20 with levels 11 to 20 costing 6x; XP is not saved while stuck at 10 | `heroLevel.ts`, `economyData` |
+| Level growth | flat per-level growth in damage, health, attack speed; unlocked tier 1 stats scale per level | `heroLevel.ts` |
+| Roster | 20 heroes, 4 per basic class (Fighter, Healer, Caster, Archer, Rogue), each with a personal passive | `data/CharacterData.csv`, `roster.ts` |
+| Guild rank | **in code since Dec 21**: `data/RankData.csv` (rank, min level, slots, available), `rank.ts`; a class shows the highest rank among its heroes; slots feed the Party column | `rank.ts`, `runManager.ts` |
+| Behaviors | `data/TacticData.csv` (14 rows: 10 hero, 4 enemy), channels target/position/ability/healing, priority order, fall back to default AI. Columns `Classes` and `MinRank` exist and are **read but never enforced** and empty in every row | `src/core/tactics/*` |
+| Behavior storage | `MetaSave.heroTactics`, keyed by **basic class**, full ordered column including a `default` tile | `metaSave.ts`, `labConfig.ts` |
+| Editing | party column is draggable between fights and in the placement pause, never mid-fight | `runManager.ts` `behaviorsEditable()` |
+| Lab | free pick list, 5-slot cap, `slots` and `heroTactics` feature toggles; no rank, level, class or signature controls | `labConfig.ts`, `labView.ts` |
+
+Assessment: the numbers (levels, slots) are already data-driven. What is missing is everything per-hero (behaviors, pools), any pool eligibility, and signatures.
+
+## 2. Existing class promotion system (assessment)
+
+Built (`promotion.ts`, `data/AdvancedClassData.csv`): at level 10 a hero may take 1 of 2 advanced classes of its basic class, permanent, between runs, **for 400 Faith** (`PromotionFee`). The hero keeps name, personal passive, basic attack and class passive; gains the advanced class stats and passive and swaps its active ability. Promotion lifts the level cap to 20. Saved as `heroPath` (hero id to advanced class id). Ten advanced classes are built; the Trapper is provisional.
+
+What it already does that the brief wants: promotion outside expeditions, level and personal passive kept, per-hero choice.
+
+### [CONFLICT] 1. The advanced class roster
+Built and approved on Dec 16, against the brief's proposed table:
+
+| Basic class | Built (approved Dec 16) | Brief (proposed) |
+|---|---|---|
+| Fighter | Warrior, Barbarian | Guardian, Berserker |
+| Healer | Priestess, Summoner | Priest, Oracle |
+| Caster | Mage, Stormcaller | Sorcerer, Summoner |
+| Archer | Sharpshooter, Trapper (provisional) | Ranger, Marksman |
+| Rogue | Assassin, Duelist | Assassin, Duelist |
+
+Only Assassin and Duelist match. The Summoner is a Healer branch today (a spirit heals the party) and a Caster branch in the brief. The brief says "retain previously approved classes where applicable", so I did not rename anything; the signature library (section 9 of the brief) is written against the brief's names and would need mapping.
+
+### [CONFLICT] 2. The 400 Faith promotion fee
+The brief says no "additional promotion currencies or mandatory trials without approval". The 400 Faith fee and the "no XP saved at level 10" rule already exist and were approved. I keep both as built unless told otherwise.
+
+### [CONFLICT] 3. "One promotion, then Signature instead of a second promotion"
+Consistent with what is built (only one promotion exists), so nothing to remove. The previously considered second promotion was never built.
+
+### Level cap interaction (new finding, no conflict)
+Today a hero cannot pass level 10 without promoting. So "level 14 without choosing an advanced class" cannot happen: a Signature can only be chosen by a promoted hero. A never-promoted hero tops out at B rank. This answers two of the brief's edge cases for free; I recommend keeping it.
+
+## 3. Guild rank data structure [REQ table, REC structure]
+
+Already built as `RankData.csv` (Rank, MinLevel, Slots, Available). The brief's table matches it exactly (F1/E3/D5/C7/B10/A14/S18; slots 1,2,2,3,3,4,5; available 2,4,6,9,12,15,18). Additions:
+- `Unlocks` column per rank: flags read by code, `AdvancedClass` at B, `Signature` at A, `Mastery` at S.
+- Levels 19 and 20 carry no rank (already true: rank is the highest threshold at or under the level).
+- A load-time check that every rank has Available greater than Slots (the brief's invariant) and that ranks are in order.
+- [REC] Rank stays derived from level (nothing stored), so migration and the lab can simulate it by overriding the level.
+
+## 4. Behavior unlock and eligibility architecture
+
+### Pool generation [REQ]
+A hero's pool = universal behaviors + behaviors for its basic class + behaviors for its advanced class (once promoted) + behaviors tied to its chosen Signature, each filtered by rank. Size per rank follows `Available`.
+
+### [CONFLICT] 4. Fixed pools versus learning
+On Dec 21 you chose "fixed starter, then the player picks" for rank unlocks. The brief says the pool is "generated from rank, class and signature" and the counts are cumulative, which reads as a fixed schedule, with the player only choosing which of the pool to equip. These differ: learning means the player also shapes the pool. Options in section 15.
+
+### [REC] Data
+One new table `BehaviorUnlockData.csv`: `Behavior, Scope (Universal|BasicClass|AdvancedClass|Signature), Scope Id, MinRank`. The `Classes` and `MinRank` columns already in `TacticData.csv` can carry this without a new table: enforce them (pool filter) and add `Scope`. A load-time check proves for each hero kind and each rank that pool size equals `Available` (never more slots than pool).
+
+### Library size gap
+Hero behaviors today: 10. The target pool at S is 18 for one hero, drawn from universal plus class plus advanced plus signature. Rough need: about 6 universal, 3 per basic class (15), 2 per advanced class (20), 3 per signature (90 if all 30 existed; a few for the lab). The 10 existing behaviors cover roughly the universal tier and a little of each class. Do not write the library before the framework is validated (brief phase 9); the lab test uses the existing 10 plus the 3 added in step 8.
+
+### Storage per hero [CONFLICT] 5
+The column is stored per basic class; four Fighters share one. The brief wants an individual pool and slots per adventurer, so the store must move to the hero id.
+- [REC] `heroTactics` keyed by hero id. Migration: on load, each old class entry is copied to every owned hero of that class (hero ids from `CharacterData.csv`); the old keys are dropped. The Party column then shows the party's heroes, not classes. My Dec 21 "highest rank in the class" rule is removed (it was a stopgap).
+- `heroSlots(heroId)`, `heroRank(heroId)` read that hero's level and path. Combat applies per hero (`combatConfig` currently applies per class).
+
+### Equip rules [REQ]
+Behaviors in slots only; order is priority; conflicts resolve in priority order, as built; different channels run together; fallback to default AI; core competence never needs a slot (already true: the `default` tile and class defaults).
+
+### Editing restrictions (brief asks to evaluate)
+Allowed today: the guild, the placement pause, between fights. Not mid-fight. [REC] keep exactly that. Rest points inside an expedition are the "between fights" window already; no extra rule is needed. Changing the configuration never costs rank or level (true: nothing stores spent progress).
+
+### Class change and incompatible behaviors
+On promotion, on Signature change: re-filter the hero's saved order against the new pool. Behaviors still in the pool stay; behaviors that are not are removed from the order and the hero is told in a notice listing what was removed ("Bram lost: Stay near allies"). The `default` tile and order of survivors are kept. Nothing is deleted from the save beyond the equipped list; the pool is recomputed each time.
+
+## 5. Advanced class integration [REC]
+Reuse `promotion.ts`. Changes: gate promotion on `rankOfLevel(level).unlocks` including `AdvancedClass`; keep the fee as built (conflict 2); add the advanced class's behavior scope (section 4); the promotion happens only in the guild screen (the current Heroes screen) and the lab. Promotion keeps level, rank (derived), personal passive and compatible behaviors. Initially test the Rogue (Assassin and Duelist: both built, Duelist has art in progress), as the brief asks for one basic class and its two advanced classes.
+
+## 6. Signature Ability architecture [REC]
+A Signature is an extra ability: the sim already supports `extraAbilities` on a unit besides its class ability, with a per-ability timer, and ability rows already carry a `TriggerModes` list.
+- Data: `SignatureData.csv` (Id, AdvancedClass, Name, Text, AbilityId, TriggerCondition, TriggerValue, TriggerRadius, Cooldown, OncePerFight, Notes) plus rows in `AbilityData.csv` and `AbilityEffectData.csv` for the effects. Conditions reuse the behavior system's condition set (`FoesClustered`, ally below health, and so on) so an automatic trigger is data, not code.
+- Save: `heroSignature: Map<heroId, signatureId>`, validated on load against the hero's advanced class (an invalid id is dropped).
+- Sim: a hero with a signature gets it appended to `extraAbilities` at fight start; the existing cast pipeline, timers and the per-ability hold clock from step 8 apply. It never occupies a behavior slot.
+- Default logic: every signature has a built-in trigger condition so it works with no behavior equipped [REQ]; signature behaviors (section 11 of the brief) only change the condition or the target selection through the existing target/ability/healing channels.
+- Mechanics that need new sim support (to be confirmed per ability when built): barriers and damage redirection (Last Bastion, Threads of Fate), survive-a-fatal-hit (Death Defiance, Perfect Counter), pull (Mana Singularity), persistent areas (Meteorfall mastery), marks (Hunter's Mark), a temporary companion. About half of the 30 need a new effect kind; this is the main cost of the whole feature. That is why the brief's "start with three for one advanced class" is the right shape.
+
+## 7. Mastery architecture [REC]
+At S rank an ability gets its enhancement. Data: a `Mastery` ability-effect set per signature (`SignatureData.csv` column `MasteryEffectIds`), applied when rank is S or the lab's mastery toggle is on. Prefer "adds an effect" over "multiplies numbers" as the brief asks. Changing signature never loses anything because mastery is rank-derived and per signature, so the new signature is simply mastered if the hero is S (the brief asks how mastery transfers: it does not need to).
+
+## 8. Character progression interface (guild screen) [REQ list, REC layout]
+Per hero panel in the Heroes screen: level and XP, class, rank, next rank and its level, slots used of total, pool count, locked slots with the rank that opens them, promotion status and choices at level 10, signature choice at A, mastery status at S, and an "upcoming" list as in the brief's example. Changes live in `src/ui/` (DOM) and are UI-layout work (no review gate). The Party column in a run stays as built and gains the per-hero rank on each hero's behavior list.
+The notice shown when a new rank, class or signature choice is waiting: a badge on the hero in the guild (section 13).
+
+## 9. Gameplay Lab testing controls [REQ list]
+Extend `LabConfig` (`labConfig.ts`, `labView.ts`):
+- Per hero: level, rank (derived, with an override "simulated rank" that sets slots and pool without changing stats, as the brief wants to compare F and S with equal stats), advanced class, signature, mastery on or off.
+- Behavior: slot count override, pool override (all or rank-filtered), the existing pick list.
+- Signature: activation threshold and cooldown overrides (reading the same data keys).
+- Feature toggles per system (`ranks`, `advancedClass`, `signatures`, `mastery`) next to the existing `slots` and `heroTactics`.
+- Repeatable scenarios: the lab already has seeds and encounter reset; add "same party, flip one control, re-run N seeds" as the existing `matrix` tool does.
+The lab must hold stats constant: its fights use fixed stats today, so the rank override only changes tactics.
+
+## 10. Save data and migration
+| Field | Change | Migration |
+|---|---|---|
+| `heroTactics` | key class to hero id | copy the class entry to each owned hero of that class; keep the column order |
+| `heroPath` | unchanged | none |
+| `heroSignature` | new | absent means none |
+| `heroXp` | unchanged | none |
+| rank | derived | none |
+A hero already past a milestone (for example a level 14 promoted hero in an old save) has the choice pending, not lost: the guild shows "Signature available". Behaviors saved that fall outside the new pool are removed with a notice the first time the save loads. Bump the save format version and keep the old reader.
+
+## 11. Affected files
+`data/RankData.csv`, `TacticData.csv`, new `BehaviorUnlockData.csv`, new `SignatureData.csv`, `AbilityData.csv`, `AbilityEffectData.csv`; `src/core/rank.ts`, `promotion.ts`, `metaSave.ts`, `runManager.ts`, `labConfig.ts`, `combatSim.ts` (signature ability slot, new effect kinds), `tactics/*` (pool filter); `src/ui` (guild screen), `src/game/hud.ts` (per-hero column); tests next to each. `docs/` is the director's and is not touched.
+
+## 12. Dependencies and risks
+- Per-hero store (conflict 5) is the biggest refactor; do it first, in its own commit, with the migration test.
+- New sim effect kinds are the biggest cost; each needs the review gate (`src/core/`).
+- Balance: signatures on top of behaviors raise power; the dungeon multipliers just lowered (balance pass 1) will need a re-measure after Phase 5.
+- Trademark-adjacent names in the proposal: "Hunter's Mark", "Shadow Dance", "Blade Storm", "Death Defiance", "Titan Cleave". CLAUDE.md says no trademarks or third-party names in game text; I would rename on build and flag it per ability. Names such as "Divine Sanctuary" and "Sacred Covenant" also clash with the guild theme rename list (`theme-references.md`).
+- Art: five signatures in the lab can use existing effect placeholders [REQ].
+- Portability: all rank, pool and signature definitions are CSV; rules stay in `src/core`, free of Phaser, so the Unreal port reads the same tables.
+
+## 13. Rank advancement and expedition handling
+| Situation | Handling [REC] |
+|---|---|
+| Reaches a rank mid-expedition | Rank is derived, so slots and pool rise at once but the equipped column does not change; an unlocked slot appears empty (default) until the guild |
+| Several levels at once | Same: rank is recomputed from the level; every milestone passed is a pending item |
+| Level 10 without choosing an advanced class | Cannot pass 10 (cap); stays B rank with promotion pending |
+| Level 14 without a signature | Pending; the signature slot is empty and the hero fights without one; no behavior needs it |
+| Level 18 with a pending choice | Mastery applies only to a chosen signature; with none, S still gives the slot and pool |
+| Changes advanced class | Not allowed (permanent, as built); if ever allowed, the section 4 re-filter runs |
+| Changes signature | Allowed at the guild; re-filter signature behaviors; mastery carries |
+| Old saves | Section 10 |
+Choices are made only in the guild (outside an expedition); a "waiting" badge on the hero marks pending choices.
+
+## 14. Respecialization [REC, not final]
+Behaviors: free, any time between fights. Signature: free in the lab; in the game recommend a small Faith cost (value for the director to set; none drafted) or free at first. Advanced class: permanent as built. Mastery transfers (section 7). Removed behaviors are announced (section 4). The architecture does not lock choices: all of them are map entries re-validated on load.
+
+## 15. Phased roadmap and acceptance criteria
+Each phase ends playable in the lab or test build, tested, committed, shown to you.
+
+| Phase | Work | Accept |
+|---|---|---|
+| 1 Rank architecture (partly built Dec 21) | add `Unlocks`, load checks, per-hero rank and slots; **per-hero behavior store and migration** | old save loads with each hero holding its class column; rank test over levels 1 to 20; Available > Slots check |
+| 2 Behavior progression | enforce `Classes` and `MinRank`, `BehaviorUnlockData`, pool per hero, re-filter notices | pool size equals the table at every rank for every class; lab F vs S with equal stats shows a result gap (measured over 30 seeds); fingerprints unchanged with no behaviors |
+| 3 Advanced class | rank-gated promotion, advanced behavior scope, Rogue first | promotion keeps level, passive, compatible behaviors; incompatible ones removed with a notice; Assassin and Duelist both testable |
+| 4 Signature foundation | `SignatureData`, extra ability slot, conditions, three abilities for one advanced class | each fires by default, never when its condition is false, never takes a slot; combat tests per ability |
+| 5 Signature selection | `heroSignature`, A-rank gate, guild and lab pick | three picks on identical heroes give different outcomes (win rate, health, time) in the lab; balance re-measure |
+| 6 Signature behaviors | a few behaviors tied to a signature | they compete with others for slots; measured effect |
+| 7 Mastery | S-rank effect per built signature | mastery changes results without invalidating encounters or beating lower ranks by more than an agreed margin |
+| 8 Guild interface | the panel in section 8, notices, badges | screenshots reviewed by you; pending-choice states shown |
+| 9 Content | more classes, behaviors, signatures | only after 1 to 8 are signed off |
+Behavior step 9 (ranks) is Phase 1 to 2 here; step 10 (combined) is Phase 8.
+
+## 16. Open design decisions (multiple choice, recommended first)
+1. **Advanced class roster** (conflict 1): (a) keep the ten built classes and write the signatures against them, mapping the brief's identities to the nearest built class (recommended); (b) rename to the brief's roster, adding Guardian, Berserker, Oracle, Sorcerer, Ranger, Marksman and retiring the built ones; (c) a mix, class by class.
+2. **Promotion fee** (conflict 2): (a) keep 400 Faith (recommended); (b) free; (c) lower fee.
+3. **Pool rule** (conflict 4): (a) fixed schedule per class and rank, the player only chooses what to equip (recommended: matches the brief and keeps balance testable); (b) the player also picks what to learn (your Dec 21 answer, more guild activity, needs a learning screen and a pick budget); (c) fixed starters plus picks at C and above.
+4. **Behavior store per hero** (conflict 5): (a) per hero (recommended); (b) keep per class and give all heroes of a class the same column.
+5. **Signature respec cost**: (a) free (recommended for testing); (b) a Faith cost you set.
+6. **Names**: rename the trademark-adjacent signature names listed in section 12 (recommended), or keep as written.
+7. **Plan B (7 to 10 dungeons)** from the earlier rank plan stays deferred; the ranks in this brief are final for 6 dungeons.
