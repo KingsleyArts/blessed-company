@@ -13,6 +13,8 @@ export interface Dungeon {
   floors: number;
   /** Enemy health and damage here, on top of the floor growth and the game's enemy multiplier (balance pass, data/DungeonData.csv). */
   healthMult: number; damageMult: number;
+  /** Enemy attack rate here, with each hit's damage divided by it: more, smaller hits for the same damage per second. */
+  haste: number;
   /** Expedition XP paid here, as a multiple; and the hero level past which this dungeon pays no more XP (stops farming the early dungeons). */
   xpMult: number; xpLevelLimit: number;
 }
@@ -25,7 +27,7 @@ export const kDungeons: readonly Dungeon[] = (DungeonData as readonly Record<str
   melee: String(r.Melee), heavy: String(r.Heavy), ranged: String(r.Ranged), support: String(r.Support), flanker: String(r.Flanker ?? ''),
   boss: String(r.Boss), bossMinions: Array.isArray(r.BossMinions) ? r.BossMinions.map(String) : String(r.BossMinions).split('|'),
   floors: Number(r.Floors),
-  healthMult: num(r.EnemyHealthMult, 1), damageMult: num(r.EnemyDamageMult, 1),
+  healthMult: num(r.EnemyHealthMult, 1), damageMult: num(r.EnemyDamageMult, 1), haste: num(r.EnemyHaste, 1),
   xpMult: num(r.XpMult, 1), xpLevelLimit: num(r.XpLevelLimit, 10),
 }));
 /** Where Training and every expedition without another choice take place. */

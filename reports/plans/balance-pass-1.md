@@ -44,3 +44,16 @@ Party matrix (10 parties, 5 runs each, bot, hero and gear level set per dungeon,
 - No gear, no Sanctum spending, no sigils in these measurements (on hold).
 - Dungeons 4 to 6 not tuned beyond the first guess; their enemy kinds are still stand-ins.
 - Faith was not examined as a limit: the first promotion came within 1 to 2 runs of the first level-10 hero in every chain, so Faith did not visibly hold it back. `FaithMult` and `GemMult` stay out until needed.
+
+## Trial: steadier enemy damage (Dec 20, director's choice for the Healer question)
+New `EnemyHaste` column in `data/DungeonData.csv` (neutral 1): enemies of that dungeon attack that many times faster and each hit's damage is divided by it, so damage per second is the same and the hits are smaller. Tried in Temple, Ruins and Sanctum at 2, 3.5 and 7 (5 parties, 6 runs, bot):
+
+| Party | Haste 1 | 2 | 3.5 | 7 (Temple / Ruins / Sanctum wins of 6) |
+|---|---|---|---|---|
+| Fighter, Healer, Caster | 1-2/5 | 0, 1, 0 | 2, 2, 1 | 5, 6, 6 |
+| Fighter, Caster, Archer (no Healer) | 2-3/5 | 4, 6, 2 | 5, 6, 4 | 6, 6, 6 |
+| Two Fighters, Healer | 2-3/5 | 0, 0, 0 | 3, 2, 2 | 3, 3, 6 |
+| Fighter, two Healers | 0/5 | 0, 0, 0 | 0, 0, 0 | 0, 0, 2 |
+| Fighter, Healer, Caster, Archer | 4-5/5 | 4, 6, 3 | 5, 6, 6 | 6, 6, 6 |
+
+Result: smaller, steadier hits make every party win more, the Healer parties included, but the party without a Healer keeps its lead at every step. Steadier damage does not make a Healer worth more than a third damage dealer. Left at 1 everywhere; the column stays as a knob.

@@ -62,9 +62,9 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
   // ---- enemies: floor agnostic. Each is read on floor 1, where floor growth has not started (it is the same rule for every enemy, applied in the fight);
   // each dungeon's own strength and the enemy multiplier are in.
   const sim = probe({});
-  const cfg = sim.config() as { dungeonHealthMult: number; dungeonDamageMult: number };
+  const cfg = sim.config() as { dungeonHealthMult: number; dungeonDamageMult: number; dungeonHaste: number };
   for (const d of kDungeons) {
-    Object.assign(cfg, { dungeonHealthMult: d.healthMult, dungeonDamageMult: d.damageMult });
+    Object.assign(cfg, { dungeonHealthMult: d.healthMult, dungeonDamageMult: d.damageMult, dungeonHaste: d.haste });
     for (const n of new Set(dungeonCast(d, kEnemyOrder))) {
       const u = sim.getUnits()[sim.addEnemy(n, 1)];
       rows.push(unitRow(data, sim, u, n, n, d.id, {}));

@@ -85,6 +85,8 @@ export interface CombatConfig {
   /** The dungeon's own enemy health and damage (data/DungeonData.csv), on top of enemyStatMult. */
   dungeonHealthMult: number;
   dungeonDamageMult: number;
+  /** The dungeon's enemy attack rate; each hit's damage is divided by it, so damage per second stays and the hits get smaller and steadier (data/DungeonData.csv EnemyHaste). */
+  dungeonHaste: number;
   /** Vows (director Nov 30): enemy attack speed, elite and boss health, Brute and Champion damage multipliers (Heavy Blows also scales the Crushing Blow's health share). */
   vowEnemyHaste: number;
   vowEliteHealth: number;
@@ -283,6 +285,7 @@ export function defaultCombatConfig(): CombatConfig {
     enemyStatMult: 1.0,
     dungeonHealthMult: 1.0,
     dungeonDamageMult: 1.0,
+    dungeonHaste: 1.0,
     vowEnemyHaste: 1.0,
     vowEliteHealth: 1.0,
     vowHeavyBlows: 1.0,
@@ -927,6 +930,10 @@ export class CombatSim {
     if (floorNumber > 1 || this.cfg.enemyStatMult !== 1.0 || this.cfg.dungeonHealthMult !== 1.0 || this.cfg.dungeonDamageMult !== 1.0 || (row.IsBoss && (this.cfg.bossHealthMult !== 1.0 || this.cfg.bossDamageMult !== 1.0))) {
       u.stats.addModifier(StatId.Health, ModKind.Multiplier, hpScale, ModSource.FloorScaling);
       u.stats.addModifier(StatId.Damage, ModKind.Multiplier, scale, ModSource.FloorScaling);
+    }
+    if (this.cfg.dungeonHaste !== 1.0) {
+      u.stats.addModifier(StatId.AttackSpeed, ModKind.Multiplier, this.cfg.dungeonHaste, ModSource.FloorScaling);
+      u.stats.addModifier(StatId.Damage, ModKind.Multiplier, 1.0 / this.cfg.dungeonHaste, ModSource.FloorScaling);
     }
     if (this.cfg.vowEnemyHaste !== 1.0) u.stats.addModifier(StatId.AttackSpeed, ModKind.Multiplier, this.cfg.vowEnemyHaste, ModSource.FloorScaling);
     if (this.cfg.vowEliteHealth !== 1.0 && (row.IsElite || row.IsBoss)) u.stats.addModifier(StatId.Health, ModKind.Multiplier, this.cfg.vowEliteHealth, ModSource.FloorScaling);

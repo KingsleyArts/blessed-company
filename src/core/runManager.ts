@@ -966,6 +966,7 @@ export class RunManager {
     cfg.enemyStatMult = Math.fround(this.opts.enemyMult * (this.tutorial ? kProgression.tutorialEnemyMult : 1));
     cfg.dungeonHealthMult = this.flow.site.healthMult;
     cfg.dungeonDamageMult = this.flow.site.damageMult;
+    cfg.dungeonHaste = this.flow.site.haste;
     cfg.miracle.capacity += kGaugePerRank * sanctumRank(this.meta, 'Gauge');   // Sanctum: Deeper Gauge
     if (!this.debugRun) {   // Vows (director Nov 30)
       const vf = vowEffects(this.meta);
