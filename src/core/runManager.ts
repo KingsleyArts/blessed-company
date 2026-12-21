@@ -414,6 +414,9 @@ export class RunManager {
     if (rules) { this.placementOn = rules.features.positioning; this.wagersOn = rules.features.wagers; }
   }
   getLiveRules(): LabConfig | undefined { return this.liveRules; }
+  /** Measurement tools only: off, rooms keep their random packs even with the game's rules. */
+  private formationsOn = true;
+  setFormations(on: boolean): void { this.formationsOn = on; this.flow.formations = on && this.liveRules !== undefined && !this.lab; }
   /** The configuration that shapes this fight: the test fight's own, or the setup a playtest run carries. */
   private rules(): LabConfig | undefined { return this.lab ?? this.liveRules; }
   getLabResult(): LabResult | undefined { return this.labResult; }
@@ -496,7 +499,7 @@ export class RunManager {
   private newFlow(): RunFlow {
     const f = new RunFlow();
     f.config().championBoss = true;   // floor 10's boss room holds the Goblin Champion
-    f.formations = this.liveRules !== undefined && !this.lab;
+    f.formations = this.liveRules !== undefined && !this.lab && this.formationsOn;
     return f;
   }
   private nextSite = kHomeDungeon.id;

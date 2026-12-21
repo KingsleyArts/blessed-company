@@ -112,3 +112,22 @@ The lab's setup (behaviors, switches, changed numbers, floor growth) now applies
 These measurements used a setup assembled from the lab config in the browser pane plus the Rogue behaviors you described (Bodyguard then Finish the wounded) with Hero behaviors, Enemy behaviors and Slots on: enemy behaviors Grunt 1 Opportunist, Grunt 2 and Archer 1 Executioner, Brute 1 and Grunt 3 Hunter. It is my assembly, not your exact setup.
 - Pace (4 chains, 40 runs): first level-10 hero at run 22, first advanced class at run 23, in the Forgotten Crypt in 3 of 4 chains.
 - Four-hero parties, wins of 6 in Temple / Ruins / Sanctum: Two Fighters, Healer, Caster 6 / 6 / 3; Two Fighters, Caster, Archer (no Healer) 3 / 6 / 1; Two Fighters, Healer, Archer 4 / 4 / 1; Fighter, Healer, Caster, Rogue 1 / 4 / 1; Fighter, two Healers, Caster 1 / 1 / 0; Fighter, Caster, Archer, Rogue (no Healer) 0 / 1 / 0. The shape is the same as without behaviors: the second Fighter and the Healer carry the late dungeons, a second Healer is the worst slot. The Rogue does not do better with Bodyguard and Finish the wounded in this setup.
+
+## With the lab's formations in live rooms and the game's own rules (Dec 21)
+Live rooms now field the lab's formations by floor, the Shop is off, buffs are off, enemies roll random behaviors, and the party has no picked behaviors (the bot never picks). Bot (not a player), 4 chains x 24 runs, Goblin Cave > Forest > Crypt, director's placement, four-hero parties:
+
+| Setup | Goblin Cave cleared | Avg floor reached there | First advanced class |
+|---|---|---|---|
+| Shop on, no formations, enemy behaviors rolled (the Dec 21 baseline) | 4/4 chains, run 12.8 | 7.7 | run 17.7 |
+| Shop on, formations, no enemy behaviors | 1/4, run 20 | 7.4 | never in 24 runs |
+| Shop on, formations and enemy behaviors | 0/4 | 7.4 | never in 24 runs |
+| Shop off, no formations, no enemy behaviors | 0/4 | 7.1 | never in 24 runs |
+| Shop off, formations and enemy behaviors (what the game is now) | 0/4 | 6.0 | never in 24 runs |
+(Shop on, no formations, no enemy behaviors: 3/4 at run 12, first advanced class run 21.)
+
+Readings:
+- The formations are the largest single change (3 to 6 enemies per room against the old 2 to 4, with Brutes and Shamans from floor 3). Enemy behaviors cost little by themselves.
+- Taking the Shop out costs almost as much: with no gold or gems spent the bot loses its potions and buys.
+- Together the bot does not clear the Goblin Cave in 24 runs. Four-hero parties at the later dungeons' levels win 0 of 6 in every cell (Temple, Ruins, Sanctum, and the first three dungeons at their levels), so the dungeon multipliers on the curve (1.0 to 1.8) were set against the old packs and are now too high.
+- These are bot numbers, with no picked behaviors and no gold spending, so they read worse than a player's results. They are the right direction, not the size, of the change.
+Tools: `--no-formations` and `--shop` on `npm run campaign`, `--no-formations` on `npm run matrix`; `--lab file.json` for the enemy-behaviors-off runs.

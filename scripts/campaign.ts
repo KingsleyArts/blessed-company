@@ -26,7 +26,7 @@ interface Chain { records: LiveSoakRecord[]; firstL10: number; firstPromoted: nu
 const all: Chain[] = [];
 const t0 = Date.now();
 for (let c = 0; c < chains; ++c) {
-  const session = new LiveSoakSession(data, makeLiveSoakParams({ seed: 1 + c * 1000, maxRuns: runs, enemyMult: Number(arg('mult') ?? '1.1'), temple: true, promotePath: promote, campaign: dungeons, placement: process.argv.includes('--bot-placement') ? 'bot' : 'director', rules }));
+  const session = new LiveSoakSession(data, makeLiveSoakParams({ seed: 1 + c * 1000, maxRuns: runs, enemyMult: Number(arg('mult') ?? '1.1'), temple: true, promotePath: promote, campaign: dungeons, placement: process.argv.includes('--bot-placement') ? 'bot' : 'director', formations: !process.argv.includes('--no-formations'), shop: process.argv.includes('--shop'), rules }));
   const records = session.runAll();
   const chain: Chain = { records, firstL10: -1, firstPromoted: -1, clearedAt: {} };
   for (const r of records) {

@@ -59,6 +59,8 @@ export interface LiveSoakParams {
   gear: number;
   /** The bot's placement puts a Rogue in the front line beside the Fighter (it is melee); true puts it with the back line, as a person who has seen it soak the hits would. */
   rogueBack: boolean;
+  /** The laboratory's formations in combat and elite rooms (default); off keeps the random packs, to compare. */
+  formations: boolean;
   /** 'director': the director's own formation (Dec 21) instead of the bot's front-to-back order; see placeDirector. */
   placement: 'bot' | 'director';
   /** The Shop room with its gold and gems: off in the game for now (director Dec 21), on for the tests of the shop. */
@@ -68,7 +70,7 @@ export interface LiveSoakParams {
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, rogueBack: false, placement: 'bot', shop: false, ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, rogueBack: false, formations: true, placement: 'bot', shop: false, ...over,
 });
 
 export interface LiveSoakRecord {
@@ -128,6 +130,7 @@ export class LiveSoakSession {
   constructor(data: CombatData, readonly params: LiveSoakParams) {
     this.rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(params.enemyMult, params.castTimes), shop: params.shop });
     this.rm.setProvisionalClasses(params.provisional);
+    this.rm.setFormations(params.formations);
     this.rm.setLiveRules(normalizeLab(params.rules ?? kLiveRules));   // the game's own switches unless a laboratory setup is given
     this.rm.setPlacementMode(true);
     this.rm.skipTraining();
