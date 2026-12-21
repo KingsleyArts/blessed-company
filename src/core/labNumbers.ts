@@ -2,9 +2,9 @@
 // test fight (hero level, floor and enemy multiplier applied), so nothing here repeats the stat maths.
 import type { CombatData } from './combatData';
 import { kBasicClasses, kCharacters } from './characters';
-import { dungeonCast, kDungeons, kHomeDungeon, type Dungeon } from './dungeon';
+import { dungeonCast, kDungeons, kHomeDungeon } from './dungeon';
 import { skillOf } from './heroSheet';
-import { kLabEncounters, labFloor, normalizeLab, type LabConfig } from './labConfig';
+import { normalizeLab, type LabConfig } from './labConfig';
 import { kAdvancedClasses, kPromotionLevel, type AdvancedClass } from './promotion';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { StatId } from './statResolver';
@@ -12,7 +12,6 @@ import { StatId } from './statResolver';
 /** `seconds`: a cast time, stored as typed (LabConfig.castTimes) and not as a multiplier, so an instant ability can be given one. */
 export interface LabNumber { key: string; value: number; max?: number; whole?: boolean; seconds?: boolean }
 export interface LabNumberRow { /** 'heroes', or the id of the dungeon whose enemy this is. */ section: string; /** A promoted class's row: the basic class it comes from. */ base?: string; advanced?: boolean; /** A hero row's class, an enemy row's name: what the number keys end in. */ id: string; /** The unit the values were read from (the sprite size is its own). */ unit: string; name: string; enemy: boolean; size?: LabNumber;   // size is filled in by the game, which owns the sprites
-   /** Set for an enemy the picked encounter does not field: the floor its values were read at. */ otherFloor?: number;
    health?: LabNumber; damage?: LabNumber; healBelow?: LabNumber; range?: LabNumber; attackCast?: LabNumber; healCast?: LabNumber; cooldowns: (LabNumber & { ability: string; cast?: LabNumber })[] }
 
 /** Every number the lab can change, as shipped (the configuration's own changes are left out; hero level, floor and enemy multiplier applied):
@@ -60,33 +59,15 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
     for (const a of advancedAll.filter((x) => x.baseClass === c)) rows.push(advancedRows.get(a.id)!);
   }
 
-  // ---- enemies: the test fight's own, so that the picked encounter's enemies stand in it; the others are added at the floor they fight on
+  // ---- enemies: floor agnostic. Each is read on floor 1, where floor growth has not started (it is the same rule for every enemy, applied in the fight);
+  // each dungeon's own strength and the enemy multiplier are in.
   const sim = probe({});
-  const enc = kLabEncounters.find((e) => e.id === base.encounter)!;
-  const site = kDungeons.find((d) => d.id === base.dungeon) ?? kHomeDungeon;
-  const cast = (d: Dungeon, names: readonly string[]): string[] => dungeonCast(d, names);
-  const fielded = new Set(cast(site, enc.enemies));
-  const list = (d: Dungeon): string[] => [...new Set(cast(d, kEnemyOrder))];
-  const floors = new Map<string, number>(), away = new Set<string>();
+  const cfg = sim.config() as { dungeonHealthMult: number; dungeonDamageMult: number };
   for (const d of kDungeons) {
-    for (const n of list(d)) {
-      if (d.id === site.id && fielded.has(n)) continue;
-      const own = d.id === site.id && cast(d, enc.waveEnemies).includes(n) ? enc : kLabEncounters.find((e) => cast(d, [...e.enemies, ...e.waveEnemies]).includes(n)) ?? enc;
-      floors.set(n, labFloor({ ...base, encounter: own.id }));
-      if (own !== enc) away.add(n);
-      // Each dungeon's own strength (the sim's configuration is read-only to everything but this read-out of a scratch fight).
-      Object.assign(sim.config() as { dungeonHealthMult: number; dungeonDamageMult: number }, { dungeonHealthMult: d.healthMult, dungeonDamageMult: d.damageMult });
-      sim.addEnemy(n, floors.get(n)!);   // not in this fight, or its wave has not arrived
-      Object.assign(sim.config() as { dungeonHealthMult: number; dungeonDamageMult: number }, { dungeonHealthMult: 1, dungeonDamageMult: 1 });
-    }
-  }
-  for (const d of kDungeons) {
-    for (const n of list(d)) {
-      const u = sim.getUnits().find((x) => x.enemy && x.name === n && !x.removed);
-      if (!u) continue;
-      const row = unitRow(data, sim, u, n, n, d.id, {});
-      if (away.has(n)) row.otherFloor = floors.get(n);
-      rows.push(row);
+    Object.assign(cfg, { dungeonHealthMult: d.healthMult, dungeonDamageMult: d.damageMult });
+    for (const n of new Set(dungeonCast(d, kEnemyOrder))) {
+      const u = sim.getUnits()[sim.addEnemy(n, 1)];
+      rows.push(unitRow(data, sim, u, n, n, d.id, {}));
     }
   }
   return rows;

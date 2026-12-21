@@ -124,10 +124,9 @@ describe('Gameplay Laboratory', () => {
     }
   });
 
-  it('reads an enemy the encounter does not field at the floor it does fight on', () => {
-    const shaman = (encounter: string) => labNumberRows(data, combatOnly({ encounter }), 1.1).find((r) => r.id === 'Shaman')!;
-    const away = shaman('melee'), home = shaman('mixed');
-    expect([away.otherFloor, home.otherFloor]).toEqual([3, undefined]);
+  it('shows every enemy on floor 1, whatever encounter or floor is picked', () => {
+    const shaman = (encounter: string, floor = 0) => labNumberRows(data, combatOnly({ encounter, floor }), 1.1).find((r) => r.id === 'Shaman')!;
+    const away = shaman('melee'), home = shaman('mixed', 5);
     expect([away.health!.value, away.damage!.value]).toEqual([home.health!.value, home.damage!.value]);
   });
 
@@ -186,7 +185,7 @@ describe('Gameplay Laboratory', () => {
     rm.startLab(combatOnly({ floor: 4, healthPerFloor: 50, damagePerFloor: 0 }));
     expect(grunt()[0]).toBeCloseTo(hp * 1.5 ** 3, 3);
     expect(grunt()[1]).toBeCloseTo(bite, 3);
-    expect(labNumberRows(data, combatOnly({ floor: 4, healthPerFloor: 50 }), 1.1).find((r) => r.name === 'Grunt')!.health!.value).toBeCloseTo(hp * 1.5 ** 3, 3);
+    expect(labNumberRows(data, combatOnly({ floor: 4, healthPerFloor: 50 }), 1.1).find((r) => r.name === 'Grunt')!.health!.value).toBeCloseTo(hp, 3);   // the Numbers table is floor agnostic
     rm.startRunWithFights(3);
     expect(rm.getSim()!.config().floorHealthScaling).toBe(defaultCombatConfig().floorHealthScaling);
     expect(rm.getSim()!.config().floorDamageScaling).toBe(defaultCombatConfig().floorDamageScaling);

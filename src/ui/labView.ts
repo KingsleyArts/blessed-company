@@ -420,7 +420,7 @@ export class LabView {
         const tr = el('tr');
         // Two rows that share a shown name (a flanker looks like the melee enemy) are told apart by their ids.
         const shown = shownNames.filter((n) => n === shownNames[i]).length > 1 ? `${shownNames[i]} [${r.name}]` : shownNames[i];
-        tr.appendChild(nameCell(r.otherFloor === undefined ? shown : `${shown} (floor ${r.otherFloor})`));
+        tr.appendChild(nameCell(shown));
         cells(tr, r, enemyKinds);
         enemyTable.appendChild(tr);
       }

@@ -8,7 +8,7 @@ const data = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityE
 
 describe('the director\'s baseline numbers', () => {
   it('gives each enemy and everything built on it the tested health', () => {
-    const health: Record<string, number> = { Grunt: 12.8281, Archer: 10.8036, Brute: 27.5644, Shaman: 17.643 };
+    const health: Record<string, number> = { Grunt: 26.56, Archer: 23.24, Brute: 66.41, Shaman: 39.85 };
     for (const e of data.enemies) {
       const want = health[e.Base || e.Name];
       if (want !== undefined) expect(e.BaseStats.HP, e.Name).toBeCloseTo(want, 4);

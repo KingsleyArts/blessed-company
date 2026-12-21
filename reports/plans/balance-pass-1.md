@@ -8,39 +8,39 @@ Draft numbers, measured with the soak bot. Not a playtest: the bot plays one fix
 - `scripts/matrix.ts` (`npm run matrix`): party makeups x dungeons at a fixed hero level and gear level.
 - `LiveSoakSession` takes `campaign`, `party`, `level` and `gear`.
 
-## Draft values
+## Draft values (second version, after the director's correction of Dec 20)
+The Infested Forest's numbers are the intended base: the goblin rows went back to Grunt 26.56, Brute 66.41, Archer 23.24, Shaman 39.85, the same as the variants. Every dungeon is now one set of enemy numbers times its own multiplier, rising from dungeon 1 to 6. The lab's enemy rows are floor agnostic (read on floor 1; floor growth is applied in the fight).
+
 | Dungeon | Enemy health and damage | XP | Pays up to hero level |
 |---|---|---|---|
-| Goblin Cave | 1.0 | 0.8x | 6 |
-| Infested Forest | 1.0 | 0.5x | 8 |
-| Forgotten Crypt | 1.15 | 0.5x | 10 |
-| Sunken Temple | 1.3 | 2x | 14 |
-| Arcane Ruins | 1.5 | 2x | 17 |
-| Dragon's Sanctum | 1.7 | 2x | 20 |
+| Goblin Cave | 1.0 | 1.5x | 7 |
+| Infested Forest | 1.15 | 1.5x | 9 |
+| Forgotten Crypt | 1.3 | 1.2x | 10 |
+| Sunken Temple | 1.45 | 1.5x | 14 |
+| Arcane Ruins | 1.6 | 1.5x | 17 |
+| Dragon's Sanctum | 1.8 | 1.5x | 20 |
 
-## Pace (campaign, 6 chains x 24 runs, bot, temple on, on the director's Dec 20 baseline numbers)
-- First hero at level 10: run 13 to 20 (average 16.8). First advanced class: run 15 to 22 (average 18.2). Both happen in the Forgotten Crypt in all 6 chains, so the advanced class arrives at the end of dungeon 3 as planned.
-- Each dungeon takes about: Goblin Cave 8 runs, Infested Forest 7 more, Forgotten Crypt 3 more (to first clear).
-- Without the XP limits (first measurement) heroes were level 10 by run 3 in the Goblin Cave itself; the limits are what holds them back.
-- Dungeons 4 to 6: first clear in 1 to 2 attempts once the advanced class exists. They are too soft for a promoted party with this bot; the multipliers there are a first guess only.
+## Pace (campaign, 4 chains x 40 runs, bot, temple on)
+- First hero at level 10: run 17 to 30 (average 22). First advanced class: run 18 to 31 (average 23.5). In all 4 chains both happen in the Forgotten Crypt, so the advanced class arrives at the end of dungeon 3 as planned.
+- Average runs to first clear: Goblin Cave 13, Forest 8 more, Crypt 4.5 more. Most of the time is the bot failing the Goblin Cave at low level; a person plays the first dungeon better than the bot, so read the run counts as an upper bound.
+- The level limits are what gates progress: heroes sit at the limit until the dungeon is cleared. Raising the Cave limit from 6 to 7 and the Forest from 8 to 9 cut the average advanced class run from 27 to 23.5. XP multipliers barely moved the pace because the limit, not the XP, is the cap.
+- Dungeons 4 to 6 fall in 1 to 3 attempts for a promoted party with gear: they need to be harder (first guess only).
 
 ## Where composition, not numbers, causes trouble
-From the party matrix (10 parties, 5 runs each, bot, no Sanctum spending, hero level and gear set per dungeon):
-1. **A second healer does not help; a second front-liner does.** Fighter + two Healers is the worst or near-worst party in every dungeon (Temple 0/5, Ruins 0/5, floor 7 to 8). Two Fighters + Healer wins 4/5 in Temple and Ruins. Healing past one healer has no value because the dungeons hurt through burst, not through a long grind.
-2. **Healer-less parties do as well or better in the later dungeons.** Fighter + Caster + Archer won 5/5 in Temple and Ruins, the same as the best four-hero party and more than every three-hero party with a Healer (best: 4/5). Healing is not carrying its slot there. (Design question below.)
-3. **No front line loses.** Healer + Caster + Archer: 0/5 in Temple and Ruins, killed by the Hydra and the Arcane Guardian.
-4. **The four-hero party with Fighter, Healer, Caster, Archer is the best everywhere** (5/5 in Temple and Ruins, 3/5 in the Sanctum). A fourth slot is worth more than any swap among three.
-5. **Rogue is the weakest third slot** (Fighter + Healer + Rogue: 0/5 in Temple and Ruins; Animated Armor kills it 4 of 5 runs). The Rogue has no answer to armored enemies.
-6. **Killers by dungeon:** Goblin Cave: Cutthroat (it slips past the front line and hits the back line); Infested Forest: Dire Wolf in nearly every lost run, whatever the party; Crypt: Skeleton Warriors; Temple: Reef Raiders; Ruins: Animated Armor; Sanctum: Kobold Warriors. The Dire Wolf in the Forest kills every makeup, so that is a number problem (or the wolf pack's stalker), not a composition one.
+Party matrix (10 parties, 5 runs each, bot, hero and gear level set per dungeon, no Sanctum spending):
+1. **A second healer does not help.** Fighter + two Healers is the worst or near-worst party in every dungeon (0/5 in Temple, Ruins and Sanctum; floors 7 to 8).
+2. **A second front-liner helps as much as a Healer does.** Two Fighters + Healer: 2/5 Temple, 3/5 Ruins; Fighter + Healer + Caster: 1/5 and 2/5.
+3. **No front line loses.** Healer + Caster + Archer: 0/5 in every dungeon from the Temple on (killed by the Spined Crab and the Arcane Guardian).
+4. **The four-hero Fighter, Healer, Caster, Archer is the best everywhere** (4/5 Temple, 5/5 Ruins, 2/5 Sanctum). A fourth hero is worth more than any swap among three.
+5. **The Rogue is the weakest third slot**: Fighter + Healer + Rogue is 0/5 from the Temple on; Animated Armor kills it 5 of 5 times in the Ruins. It has no answer to armor.
+6. **Healing is not decisive**: the party without a Healer (Fighter + Caster + Archer) ties or beats the one with a Healer in the Temple and Ruins (2/5 and 3/5 against 1/5 and 2/5). Design question below.
+7. **Killers:** Goblin Cave: Cutthroat (a flanker that gets past the front line); Forest: the Dire Wolf in every lost run (it now has the same health as a Grunt, so this is the wolf's damage and speed); Crypt: Skeleton Warriors and Revenants; Temple: Reef Raiders; Ruins: Animated Armor; Sanctum: Kobold Warriors and the Drake.
 
 ## Open questions for the director
-- Is the Healer meant to be optional by dungeon 4 and later? (Result 2.) If not, the later dungeons need damage that is spread out and long, not spiked, so healing matters.
-- The Dire Wolf is the top killer of every party in the Infested Forest, even when the Forest has the same strength as the Goblin Cave. Tune it down, or keep it as the Forest's wall?
+- Is the Healer meant to be about as good as a second damage dealer or front-liner by dungeon 4 and later? Today it is not clearly better. If it should be, enemy damage in the later dungeons needs to come steadier (less burst) so healing can keep up.
+- The Dire Wolf kills every party in the Forest at 1.15x. Tune the wolf down, or leave it as the Forest's wall?
 
 ## Not done
 - No gear, no Sanctum spending, no sigils in these measurements (on hold).
 - Dungeons 4 to 6 not tuned beyond the first guess; their enemy kinds are still stand-ins.
-- Faith was not examined as a limit: in every chain the first promotion came within 1 to 2 runs of the first level-10 hero, so Faith did not visibly hold it back. `FaithMult` stays out until it is needed.
-
-## Found while testing: enemy variants did not follow the new baseline
-The lab's "Set as baseline" (Dec 20, 18:31) halved only the four goblin base rows (Grunt, Brute, Archer, Shaman). The 26 variant rows of the other dungeons (Dire Wolf, Skeleton Warrior, Reef Raider, Animated Armor, Kobold Warrior and so on) keep their old health, about twice a goblin's. Two tests that say variants fight like their base (`baselineNumbers` health, `ui/dungeonArt` variants) now fail for that reason and are left failing until the director decides. The pace numbers above for dungeons 2 to 6 were measured with those variants at the old health; the Dire Wolf being the top killer in the Infested Forest is probably this.
+- Faith was not examined as a limit: the first promotion came within 1 to 2 runs of the first level-10 hero in every chain, so Faith did not visibly hold it back. `FaithMult` and `GemMult` stay out until needed.
