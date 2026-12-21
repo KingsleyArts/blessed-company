@@ -137,12 +137,14 @@ export class RunScene extends Phaser.Scene {
     this.registry.events.on('changedata-dpr', () => this.applyCamera());
     this.scale.on('resize', () => this.applyCamera());
 
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.hud.pointerMove(p.worldX, p.worldY));
-    this.input.on('pointerup', () => this.hud.pointerUp());
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => { p.updateWorldPoint(this.cameras.main); this.hud.pointerMove(p.worldX, p.worldY); });   // worldX is refreshed first: a press with no move before it would read the last one's
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => { p.updateWorldPoint(this.cameras.main); this.hud.pointerUp(p.worldX, p.worldY); });
+    this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => { p.updateWorldPoint(this.cameras.main); this.hud.pointerUp(p.worldX, p.worldY); });   // a drag let go outside the window ends too
     this.input.on('wheel', (p: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => { this.hud.wheel(p.worldX, p.worldY, dy); });
     // A run-over card or the Temple covers the room view only (the DOM takes those clicks), so the HUD around it still works, as in
     // Unreal where the card's blocker hit box covers the room area only.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      p.updateWorldPoint(this.cameras.main);
       const sim = this.rm.getSim();   // in the laboratory a click on a unit also selects it (a hero is still picked up)
       if (this.params.lab && sim && !this.hud.overlayOpen && !this.hud.ui.paused && !this.hud.overButton(p.worldX, p.worldY)) {
         const id = this.units.unitAt(sim, p.worldX, p.worldY);

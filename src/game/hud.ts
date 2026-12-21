@@ -443,10 +443,15 @@ export class Hud {
     if (!p.moved && Math.abs(y - p.y0) > 8 * this.scale) p.moved = true;
     if (p.moved) this.essScroll = Math.max(0, Math.min(E.maxFirst, p.scroll0 - (y - p.y0) / Math.max(1, E.slotH)));
   }
-  pointerUp(): void {
+  pointerUp(x?: number, y?: number): void {
+    if (x !== undefined && y !== undefined) this.pointerMove(x, y);   // the release point counts as a last move
     const td = this.tileDrag;
     this.tileDrag = undefined;
-    if (td?.moved && this.rm.isPlacing()) this.opts.party?.reorder(td.cls, td.id, td.to);
+    const g = this.tileGeo;
+    if (td?.moved && g && g.cls === td.cls && this.rm.isPlacing()) {
+      const to = Math.max(0, Math.min(g.n - 1, Math.round((this.mouse.y - td.grab - g.top) / g.step)));
+      this.opts.party?.reorder(td.cls, td.id, to);
+    }
     this.placementUp();
     const tp = this.tunePress;
     this.tunePress = undefined;
@@ -1296,6 +1301,8 @@ export class Hud {
   /** Where each tile is drawn, so a tile slides to its place instead of jumping. */
   private tileY = new Map<string, number>();
   private tileClock = 0;
+  /** Where the column was last drawn: its top, the tile spacing and the tile count, so a drop is read from the pointer itself, not from the last frame. */
+  private tileGeo: { cls: string; top: number; step: number; n: number } | undefined;
 
   /** The party's behavior column (director Dec 21): one tile per behavior. A tile is dragged up and down and the others slide aside, switching
    *  places as it passes. The tiles above 'Default' are the active ones; the first open slots of them are used, top to bottom. A header over
@@ -1305,6 +1312,7 @@ export class Hud {
     const canPick = this.rm.isPlacing();
     const th = 32 * S, gap = 3 * S, step = th + gap;
     const top = bottom - col.order.length * step;
+    this.tileGeo = { cls, top, step, n: col.order.length };
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - this.tileClock) / 1000));
     this.tileClock = now;
     const ease = 1 - Math.exp(-dt * 20);
