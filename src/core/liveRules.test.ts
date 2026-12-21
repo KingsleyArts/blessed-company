@@ -5,9 +5,11 @@ import { defaultLabConfig, normalizeLab, type LabConfig } from './labConfig';
 import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { parseMeta, serializeMeta } from './metaSave';
-import { activeTactics, liveFormation, partyOrder } from './labConfig';
+import { activeTactics, kLabMaxTactics, liveFormation, partyOrder } from './labConfig';
 import { kRanks, nextRank, rankOfLevel } from './rank';
 import { xpForLevel } from './heroLevel';
+import { characterById } from './characters';
+import { ownedHeroes } from './roster';
 
 const make = () => { const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1)); rm.skipTraining(); return rm; };
 const rules = (over: Partial<LabConfig> = {}): LabConfig => normalizeLab({ ...defaultLabConfig(), ...over });
@@ -105,12 +107,14 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
 
   it('reads a class\'s rank from its level, and its slots from the rank (data/RankData.csv)', () => {
     expect(kRanks.map((r) => r.id).join('')).toBe('FEDCBAS');
+    expect(kRanks.every((r) => r.slots >= 1 && r.slots <= kLabMaxTactics)).toBe(true);
     expect([1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 14, 17, 18, 20].map((l) => rankOfLevel(l).id).join('')).toBe('FFEEDDCCBBAASS');
     expect(rankOfLevel(10).slots).toBe(3);
     expect(nextRank(rankOfLevel(18))).toBeUndefined();
     expect(nextRank(rankOfLevel(1))?.id).toBe('E');
     const rm = placed();
-    rm.getMeta().heroXp.set('BasicRogue', xpForLevel(5));
+    const rogue = ownedHeroes(rm.getMeta()).find((h) => characterById(h)?.Class === 'BasicRogue')!;
+    rm.getMeta().heroXp.set(rogue, xpForLevel(5));   // XP is the hero's, keyed by its id
     expect(rm.heroRank('BasicRogue').id).toBe('D');
     expect(rm.heroSlots('BasicRogue')).toBe(2);
     rm.setHeroTactic('BasicRogue', 'bodyguard');

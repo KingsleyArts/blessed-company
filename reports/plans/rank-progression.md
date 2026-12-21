@@ -44,3 +44,7 @@ What would have to change if funding supports four more dungeons. Not for now; i
 Why not build for it now: stretching ranks changes how fast the early game feels, and that part is the one players meet first. Keeping the early thresholds and moving only A and S later means Plan A's numbers are unchanged inside Plan B, so nothing built now has to be redone.
 
 Open for Plan B only: whether ranks above S exist, and whether a hero past level 20 keeps gaining slots (the table stops at 5, which is also the lab's maximum).
+
+## Review notes (Dec 21)
+
+Phase 1 review found a blocker, fixed: XP and promotion are kept per hero (its id), while the behavior column is per class, so a class now shows the highest rank among the heroes of that class in the company. Rank slots are capped at the lab's five, and a missing rank table fails loudly. Still open for phase 2: a column per class means two heroes of one class share their behaviors and their slots; a per-hero column would be a larger change.

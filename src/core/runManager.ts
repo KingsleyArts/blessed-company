@@ -1290,8 +1290,13 @@ export class RunManager {
   heroChoices(): string[] { return [...kTactics.values()].filter((t) => t.side !== 'enemy').map((t) => t.id); }
   /** How many behaviors a class uses at once: the slots of its guild rank, one without priority slots. */
   heroSlots(cls: string): number { return this.rules()?.features.slots ? this.heroRank(cls).slots : 1; }
-  /** The guild rank of a class, read from its level (director Dec 21). */
-  heroRank(cls: string): Rank { return rankOfLevel(heroLevel(this.meta, cls)); }
+  /** The guild rank of a class: that of its highest-level hero in the company (director Dec 21: rank follows level). */
+  heroRank(cls: string): Rank {
+    // XP and promotion belong to the hero (its id), the column to the class: the class shows the highest rank among the heroes it owns.
+    let level = 1;
+    for (const h of ownedHeroes(this.meta)) if (characterById(h)?.Class === cls) level = Math.max(level, heroLevel(this.meta, h));
+    return rankOfLevel(level);
+  }
   /** The party's column for a class, top to bottom, with 'default' as a tile of its own. */
   heroOrder(cls: string): string[] { return partyOrder(this.meta.heroTactics.get(cls) ?? [], this.heroChoices()); }
   /** The behaviors in use for a class: those above 'default', the first open slots of them. */
