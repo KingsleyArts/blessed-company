@@ -178,14 +178,14 @@ The brief's identities mapped to the nearest built class. The mapping is my draf
 
 | Built class | Takes the brief's signatures of | Signatures | Note |
 |---|---|---|---|
-| Warrior (Fighter) | Guardian | Last Bastion, Aegis Domain, Shield Breaker | * assumes Warrior is the defensive branch |
+| Warrior (Fighter) | Guardian | Last Bastion, Aegis Domain, Shield Breaker | confirmed by the director Dec 21: Warrior is the defensive Fighter path |
 | Barbarian (Fighter) | Berserker | Blood Frenzy, Titan Cleave, Death Defiance | |
 | Priestess (Healer) | Priest | Divine Sanctuary, Second Dawn, Sacred Covenant | |
 | Summoner (Healer) | Summoner | Grand Familiar, Spirit Legion, Soul Convergence | stays under Healer; the brief put it under Caster |
 | Mage (Caster) | Sorcerer | Meteorfall, Arcane Overload, Mana Singularity | |
-| Stormcaller (Caster) | none in the brief | **three to be drafted** | the brief's Caster slot went to Summoner, so Stormcaller has no signatures; needs a design (storm and chain themes) |
+| Stormcaller (Caster) | none in the brief | **drafted Dec 21** in `advanced-class-drafts-dec21.md` (Thunderhead, Chain Storm, Stormbind) | the brief's Caster slot went to Summoner, so Stormcaller has no signatures; needs a design (storm and chain themes) |
 | Sharpshooter (Archer) | Marksman | Piercing Horizon, Deadeye, Suppressing Volley | |
-| Trapper (Archer, provisional) | Ranger (partly) | Arrow Tempest, Hunter's Mark, Wild Pursuit | * Ranger is mobile pursuit, Trapper is traps; **three to be drafted** that fit traps, and the Trapper is still provisional |
+| Trapper (Archer, provisional) | Ranger (partly) | Arrow Tempest, Hunter's Mark, Wild Pursuit | * Ranger is mobile pursuit, Trapper is traps; drafted Dec 21 (Web of Snares, Powder Keg, Safe Ground); a full Ranger build is drafted as the alternative; the Trapper is still provisional |
 | Assassin (Rogue) | Assassin | Phantom Assault, Death Sentence, Shadow Dance | |
 | Duelist (Rogue) | Duelist | Perfect Counter, Blade Storm, Champion's Challenge | |
 Dropped for now: the Oracle's three (Foresight, Astral Convergence, Threads of Fate) have no built class; they could return as ideas for a later Healer branch or support signatures. Signatures to draft: Stormcaller (3) and Trapper (3). Phase 3 and 4 (Rogue first) are unaffected.
