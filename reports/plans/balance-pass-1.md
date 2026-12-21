@@ -57,3 +57,20 @@ New `EnemyHaste` column in `data/DungeonData.csv` (neutral 1): enemies of that d
 | Fighter, Healer, Caster, Archer | 4-5/5 | 4, 6, 3 | 5, 6, 6 | 6, 6, 6 |
 
 Result: smaller, steadier hits make every party win more, the Healer parties included, but the party without a Healer keeps its lead at every step. Steadier damage does not make a Healer worth more than a third damage dealer. Left at 1 everywhere; the column stays as a knob.
+
+## Correction (Dec 20): four-hero parties
+Most of the matrix above used three heroes, but only the start of the game has three. Re-run with four heroes (6 runs per cell, bot; wins in Temple / Ruins / Sanctum, hero level 11 / 13 / 16):
+
+| Party | Temple | Ruins | Sanctum |
+|---|---|---|---|
+| Two Fighters, Caster, Archer (no Healer) | 6 | 6 | 6 |
+| Two Fighters, Healer, Caster | 6 | 6 | 4 |
+| Two Fighters, Healer, Archer | 6 | 6 | 4 |
+| Fighter, Healer, Caster, Archer | 5 | 6 | 2 |
+| Fighter, two Healers, Caster | 3 | 6 | 1 |
+| Fighter, Caster, Archer, Rogue (no Healer) | 2 | 1 | 0 |
+| Healer, Caster, Archer, Rogue (no front) | 1 | 1 | 1 |
+| Fighter, Healer, Archer, Rogue | 0 | 0 | 0 |
+| Fighter, Healer, Caster, Rogue | 1 | 2 | 0 |
+
+With four heroes the second front-liner is what matters most: both Fighter-pair parties win everywhere; the Healer is a small plus or minus (the no-Healer Fighter pair wins the Sanctum 6/6 against 4/6 with a Healer). A Rogue in the party is the clearest problem: every party with the Rogue loses from the Temple on, with or without a Healer. A single Fighter is not enough from the Sanctum on. In dungeons 1 to 3 at these fixed levels almost nothing wins (the bot at low level), so no composition result is drawn from them.

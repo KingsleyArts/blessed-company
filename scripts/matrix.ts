@@ -2,7 +2,7 @@
 // expeditions (no gear, no Sanctum spending), so a party's results differ only by who is in it.
 //   npm run matrix -- --dungeons GoblinCave:5:6,InfestedForest:8:12,ForgottenCrypt:10:18 --runs 6
 // Options: --dungeons id:level:gear,... (hero level and gear level at the start of each run; default the first three at levels 5, 8, 10), --runs N per cell (default 6), --mult X (1.1),
-//          --only 0,3,6 (party numbers from kAll, in order), --json <file>
+//          --only 0,3,6 (party numbers from kAll, in order; 8 and 9 and 10 to 16 are the four-hero ones), --json <file>
 import { writeFileSync } from 'node:fs';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../src/data/generated';
 import { loadCombatData } from '../src/core/combatData';
@@ -20,6 +20,10 @@ const kAll: [string, string[]][] = [
   ['Fighter Healer Caster', [F, H, C]], ['Fighter Healer Archer', [F, H, A]], ['Fighter Healer Rogue', [F, H, R]],
   ['Fighter Caster Archer (no healer)', [F, C, A]], ['Healer Caster Archer (no front)', [H, C, A]], ['Fighter Rogue Caster (no healer)', [F, R, C]],
   ['Two Fighters Healer', [F, F2, H]], ['Fighter Two Healers', [F, H, H2]], ['Fighter Healer Caster Archer', [F, H, C, A]], ['Fighter Healer Caster Rogue', [F, H, C, R]],
+  // Four-hero parties (the real size once the fourth slot is open)
+  ['4: Two Fighters Healer Caster', [F, F2, H, C]], ['4: Fighter Healer Archer Rogue', [F, H, A, R]], ['4: Fighter Two Healers Caster', [F, H, H2, C]],
+  ['4: Fighter Caster Archer Rogue (no healer)', [F, C, A, R]], ['4: Two Fighters Caster Archer (no healer)', [F, F2, C, A]], ['4: Healer Caster Archer Rogue (no front)', [H, C, A, R]],
+  ['4: Two Fighters Healer Archer', [F, F2, H, A]],
 ];
 const only = arg('only');
 const kParties = only ? kAll.filter((_, i) => only.split(',').includes(String(i))) : kAll;
