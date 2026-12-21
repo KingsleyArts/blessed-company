@@ -55,10 +55,12 @@ export interface LiveSoakParams {
   level: number;
   /** With `level`: the gear level of every class's weapon and armor at the start of each run (gear is earned in the dungeons and kept). */
   gear: number;
+  /** The bot's placement puts a Rogue in the front line beside the Fighter (it is melee); true puts it with the back line, as a person who has seen it soak the hits would. */
+  rogueBack: boolean;
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, rogueBack: false, ...over,
 });
 
 export interface LiveSoakRecord {
@@ -111,7 +113,7 @@ export interface LiveSoakEcon {
 
 const kDt = 1 / 30;
 /** Lower goes nearer the enemies. */
-const frontRank = (id: string): number => ({ BasicFighter: 0, BasicRogue: 1, BasicArcher: 2, BasicCaster: 3, BasicHealer: 4 } as Record<string, number>)[characterClass(id)] ?? 2;
+const frontRank = (id: string, rogueBack = false): number => ({ BasicFighter: 0, BasicRogue: rogueBack ? 3.5 : 1, BasicArcher: 2, BasicCaster: 3, BasicHealer: 4 } as Record<string, number>)[characterClass(id)] ?? 2;
 
 export class LiveSoakSession {
   readonly rm: RunManager;
@@ -299,7 +301,7 @@ export class LiveSoakSession {
     if (zone.length === 0 || enemies.length === 0) return;
     const near = (h: Hex): number => Math.min(...enemies.map((e) => hexDistance(h, e)));
     const centre = (h: Hex): number => { const c = hexCenter(h); return c.x * 1e-6 + c.y * 1e-9; };   // deterministic tie-break
-    const heroes = rm.placementHeroes().map((h) => h.name).sort((a, b) => frontRank(a) - frontRank(b) || a.localeCompare(b));
+    const heroes = rm.placementHeroes().map((h) => h.name).sort((a, b) => frontRank(a, this.params.rogueBack) - frontRank(b, this.params.rogueBack) || a.localeCompare(b));
     const taken = new Set<string>();
     const take = (name: string, h: Hex): void => { rm.placeHero(name, h); taken.add(hexKey(h)); };
     const free = (): Hex[] => zone.filter((h) => !taken.has(hexKey(h)));
@@ -308,7 +310,7 @@ export class LiveSoakSession {
       const options = free();
       if (options.length === 0) return;
       let pick: Hex;
-      if (frontRank(name) <= 1 || !front) {
+      if (frontRank(name, this.params.rogueBack) <= 1 || !front) {
         pick = [...options].sort((a, b) => near(a) - near(b) || centre(a) - centre(b))[0];
         front ??= pick;
       } else {

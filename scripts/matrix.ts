@@ -37,7 +37,7 @@ console.log(head);
 for (const [name, heroes] of kParties) {
   const row: string[] = [name.padEnd(36)];
   for (const cell of cells) {
-    const session = new LiveSoakSession(data, makeLiveSoakParams({ seed: 7, maxRuns: runs, enemyMult: mult, noBuy: false, temple: false, noSigils: true, campaign: [cell.dungeon], party: heroes, level: cell.level, gear: cell.gear }));
+    const session = new LiveSoakSession(data, makeLiveSoakParams({ seed: 7, maxRuns: runs, enemyMult: mult, noBuy: false, temple: false, noSigils: true, campaign: [cell.dungeon], party: heroes, level: cell.level, gear: cell.gear, rogueBack: process.argv.includes('--rogue-back') }));
     const rs = session.runAll();
     const won = rs.filter((r) => r.results.victory).length, floor = rs.reduce((a, r) => a + r.results.floorReached, 0) / rs.length;
     const kills = new Map<string, number>();
