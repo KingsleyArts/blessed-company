@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { loadCombatData, type CombatData } from '../core/combatData';
 import { MemoryMetaStore, RunChange, RunManager, liveRunManagerOptions } from '../core/runManager';
-import { LabView, type BaselineReply } from '../ui/labView';
+import { LabView, loadLabSetup, type BaselineReply } from '../ui/labView';
 import { PlaytestView } from '../ui/playtestView';
 import { emptyPlaytestLog, parsePlaytestLog, recordPlaytestRun, type PlaytestLog } from '../core/playtestLog';
 import { labNumberRows } from '../core/labNumbers';
@@ -92,6 +92,7 @@ export class RunScene extends Phaser.Scene {
     this.combatData = data;
     this.rm = new RunManager(data, this.params.lab ? new MemoryMetaStore() : this.store, liveRunManagerOptions(this.params.enemyMult, this.params.castTimes));
     this.rm.setPlaytest(this.params.playtest);
+    if (this.params.playtest) this.rm.setPlaytestRules(loadLabSetup());   // the laboratory's behaviors, switches and numbers apply to every fight of a playtest run (director Dec 21)
     this.rm.setPlacementMode(true);   // fight rooms pause on a hex grid so the party can be placed (director Dec 8)
     this.rm.setWagerMode(true);   // trial, Dec 18: one optional wager per fight; the tuning menu can turn it off
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());

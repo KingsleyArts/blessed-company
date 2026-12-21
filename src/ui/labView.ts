@@ -757,6 +757,14 @@ export class LabView {
   }
 }
 
+/** The laboratory's saved setup (what the playtest carries into its runs); undefined when the laboratory was never used, so the game's own rules stand. */
+export function loadLabSetup(): LabConfig | undefined {
+  try {
+    return window.localStorage.getItem(kConfigKey) ? load() : undefined;
+  } catch {
+    return undefined;
+  }
+}
 function load(): LabConfig {
   try {
     const raw = window.localStorage.getItem(kConfigKey);

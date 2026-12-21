@@ -10,6 +10,7 @@
 //     afford, cheapest first, keeping a shop sigil's price in gold for later floors (`saveForSigils`), close it
 //   * buffs: any ready slot is used during a fight (`noBuy` turns buffs, shop and Sanctum spending off)
 import { characterClass } from './characters';
+import { normalizeLab, type LabConfig } from './labConfig';
 import { kHomeDungeon } from './dungeon';
 import { heroLevel, xpForLevel } from './heroLevel';
 import { kCharacterIds } from './characters';
@@ -59,6 +60,8 @@ export interface LiveSoakParams {
   rogueBack: boolean;
   /** 'director': the director's own formation (Dec 21) instead of the bot's front-to-back order; see placeDirector. */
   placement: 'bot' | 'director';
+  /** The laboratory's setup (a saved lab configuration) carried into every fight, as a playtest run carries it (director Dec 21). Undefined: the bare game. */
+  rules?: LabConfig;
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
@@ -122,6 +125,7 @@ export class LiveSoakSession {
   constructor(data: CombatData, readonly params: LiveSoakParams) {
     this.rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(params.enemyMult, params.castTimes));
     this.rm.setProvisionalClasses(params.provisional);
+    if (params.rules) this.rm.setPlaytestRules(normalizeLab(params.rules));
     this.rm.setPlacementMode(true);
     this.rm.skipTraining();
   }

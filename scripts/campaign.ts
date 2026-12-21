@@ -2,8 +2,8 @@
 // first dungeon it has not yet won. Prints, for several chains of runs, where heroes reach level 10 and when the first advanced class appears.
 //   npm run campaign -- --chains 6 --runs 24 --dungeons GoblinCave,InfestedForest,ForgottenCrypt
 // Options: --chains N (default 6, seeds 1000 apart), --runs N per chain (default 24), --dungeons a,b,c (default the first three),
-//          --mult X (enemy multiplier, default 1.1), --promote 0|1|2 (default 1), --verbose (every run), --json <file>
-import { writeFileSync } from 'node:fs';
+//          --lab file.json (the laboratory's setup, the localStorage value of 'blessed-company.lab'), --mult X (enemy multiplier, default 1.1), --promote 0|1|2 (default 1), --verbose (every run), --json <file>
+import { readFileSync, writeFileSync } from 'node:fs';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../src/data/generated';
 import { loadCombatData } from '../src/core/combatData';
 import { LiveSoakSession, makeLiveSoakParams, type LiveSoakRecord } from '../src/core/liveSoak';
@@ -14,6 +14,8 @@ const flag = (name: string): boolean => process.argv.includes(`--${name}`);
 const data = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv);
 if (!data) { console.error('campaign: cannot load data/*.csv (run `npm run data` first)'); process.exit(2); }
 
+const labFile = arg('lab');
+const rules = labFile ? JSON.parse(readFileSync(labFile, 'utf-8')) : undefined;   // the laboratory's saved setup (localStorage 'blessed-company.lab'): behaviors, switches, numbers
 const chains = Number(arg('chains') ?? '6'), runs = Number(arg('runs') ?? '24');
 const dungeons = (arg('dungeons') ?? kDungeons.slice(0, 3).map((d) => d.id).join(',')).split(',');
 const promote = (Math.max(0, Math.min(2, Number(arg('promote') ?? '1'))) | 0) as 0 | 1 | 2;
@@ -24,7 +26,7 @@ interface Chain { records: LiveSoakRecord[]; firstL10: number; firstPromoted: nu
 const all: Chain[] = [];
 const t0 = Date.now();
 for (let c = 0; c < chains; ++c) {
-  const session = new LiveSoakSession(data, makeLiveSoakParams({ seed: 1 + c * 1000, maxRuns: runs, enemyMult: Number(arg('mult') ?? '1.1'), temple: true, promotePath: promote, campaign: dungeons, placement: process.argv.includes('--bot-placement') ? 'bot' : 'director' }));
+  const session = new LiveSoakSession(data, makeLiveSoakParams({ seed: 1 + c * 1000, maxRuns: runs, enemyMult: Number(arg('mult') ?? '1.1'), temple: true, promotePath: promote, campaign: dungeons, placement: process.argv.includes('--bot-placement') ? 'bot' : 'director', rules }));
   const records = session.runAll();
   const chain: Chain = { records, firstL10: -1, firstPromoted: -1, clearedAt: {} };
   for (const r of records) {

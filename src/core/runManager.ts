@@ -403,6 +403,16 @@ export class RunManager {
   private lab: LabConfig | undefined;
   private labResult: LabResult | undefined;
   getLab(): LabConfig | undefined { return this.lab; }
+  /** The laboratory's setup carried into whole expeditions (playtest, director Dec 21): its behaviors, switches and changed numbers apply to every
+   *  fight of a run. Nothing else of a test fight comes along (encounter, party, level, seed, rewards): the run keeps its own. */
+  private playtestRules: LabConfig | undefined;
+  setPlaytestRules(rules: LabConfig | undefined): void {
+    this.playtestRules = rules;
+    if (rules) { this.placementOn = rules.features.positioning; this.wagersOn = rules.features.wagers; }
+  }
+  getPlaytestRules(): LabConfig | undefined { return this.playtestRules; }
+  /** The configuration that shapes this fight: the test fight's own, or the setup a playtest run carries. */
+  private rules(): LabConfig | undefined { return this.lab ?? this.playtestRules; }
   getLabResult(): LabResult | undefined { return this.labResult; }
   /** Casters and healers of the test fight with their wasted casts so far (enemies of one type added together). */
   labFizzles(): LabFizzles[] {
@@ -990,19 +1000,23 @@ export class RunManager {
     cfg.flankerBonus = 0.3;   // director Nov 23, Assassin passive Flanker: +30% damage to an enemy attacking a different hero (DRAFT)
     cfg.momentum = { perStack: 0.05, max: 5 };   // director Nov 23, Mage passive Arcane Momentum: each bolt on the same target adds 5%, up to 5 stacks (DRAFT)
     cfg.mercy = { fraction: 1.0, capFraction: 0.15, seconds: 10 };   // director Nov 23, Priest passive Mercy: overheal becomes a shield (DRAFT)
-    for (const [key, mult] of Object.entries(this.lab?.numbers ?? {})) {
+    const rules = this.rules();
+    // Who the rules' class names and advanced classes reach: a test fight's heroes, or a run's owned heroes with the classes they hold.
+    const ruleHeroes = this.lab ? this.lab.heroes : ownedHeroes(this.meta).map((id) => ({ id }));
+    const rulePaths: Record<string, string> = this.lab ? labPaths(this.lab) : Object.fromEntries(heroPathIds(this.meta));
+    for (const [key, mult] of Object.entries(rules?.numbers ?? {})) {
       const [kind, name] = key.split(':');
       if (kind === 'cooldown') cfg.abilityCooldownMult.set(name, (cfg.abilityCooldownMult.get(name) ?? 1) * mult);
       else if (kind !== 'size') {   // sprite size is drawing only (unitView); a class's number goes to each of its heroes
         // An advanced class's own health and damage go to the heroes that fight as it; a basic class's, to those still basic (director, Dec 20).
-        const paths = labPaths(this.lab!);
+        const paths = rulePaths;
         const statKind = kind === 'health' || kind === 'damage';
         const advanced = advancedClassById(name) !== undefined;
-        const heroes = this.lab!.heroes.filter((h) => advanced ? paths[h.id] === name : characterById(h.id)?.Class === name && !(statKind && paths[h.id]));
+        const heroes = ruleHeroes.filter((h) => advanced ? paths[h.id] === name : characterById(h.id)?.Class === name && !(statKind && paths[h.id]));
         for (const unit of heroes.length ? heroes.map((h) => h.id) : advanced ? [] : [name]) cfg.unitStatMult.set(`${kind}:${unit}`, mult);
       }
     }
-    for (const [key, v] of Object.entries(this.lab?.castTimes ?? {})) {
+    for (const [key, v] of Object.entries(rules?.castTimes ?? {})) {
       const [kind, name] = key.split(':');
       if (kind === 'all') cfg.castTimeScale = v;
       else if (kind === 'ability') cfg.abilityCastTimes.set(name, v);
@@ -1010,22 +1024,22 @@ export class RunManager {
       else {
         const table = cfg.autoCastTimes.has(name) ? cfg.autoCastTimes : cfg.autoWindups;
         // The damage cast alone: a healer's heal keeps its shipped time unless it was changed too.
-        if (this.lab!.castTimes[`healcast:${name}`] === undefined) cfg.autoHealCastTimes.set(name, table.get(name) ?? 0);
+        if (rules!.castTimes[`healcast:${name}`] === undefined) cfg.autoHealCastTimes.set(name, table.get(name) ?? 0);
         // A caster or healer stays cast-bound: at 0 a healer's heal would fall back to the swing timer too.
         table.set(name, table === cfg.autoCastTimes ? Math.max(0.1, v) : v);
       }
     }
-    if (this.lab?.healthPerFloor !== undefined) cfg.floorHealthScaling = 1 + this.lab.healthPerFloor / 100;
-    if (this.lab?.damagePerFloor !== undefined) cfg.floorDamageScaling = 1 + this.lab.damagePerFloor / 100;
-    for (const [key, ids] of Object.entries(this.lab?.tactics ?? {})) {   // behaviors: the laboratory only, each side by its own switch
-      const heroes = this.lab!.heroes.filter((h) => characterById(h.id)?.Class === key).map((h) => h.id);
-      if (heroes.length ? !this.lab!.features.heroTactics : !this.lab!.features.enemyTactics) continue;
-      const slotted = this.lab!.features.slots ? ids : ids.slice(0, 1);   // without priority slots only the first applies
+    if (rules?.healthPerFloor !== undefined) cfg.floorHealthScaling = 1 + rules.healthPerFloor / 100;
+    if (rules?.damagePerFloor !== undefined) cfg.floorDamageScaling = 1 + rules.damagePerFloor / 100;
+    for (const [key, ids] of Object.entries(rules?.tactics ?? {})) {   // behaviors, each side by its own switch (the laboratory and playtest runs)
+      const heroes = ruleHeroes.filter((h) => characterById(h.id)?.Class === key).map((h) => h.id);
+      if (heroes.length ? !rules!.features.heroTactics : !rules!.features.enemyTactics) continue;
+      const slotted = rules!.features.slots ? ids : ids.slice(0, 1);   // without priority slots only the first applies
       for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, slotted);
     }
-    cfg.tacticReassess = this.lab?.features.reassess === true;
-    cfg.tacticMovement = this.lab?.features.movementTactics === true;
-    cfg.tacticHoldHealerException = this.lab?.features.holdHealerException === true;
+    cfg.tacticReassess = rules?.features.reassess === true;
+    cfg.tacticMovement = rules?.features.movementTactics === true;
+    cfg.tacticHoldHealerException = rules?.features.holdHealerException === true;
     installChampion(cfg, this.flow.site.bossMinions);   // the boss fight (made as the Goblin Champion): Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;
@@ -1051,10 +1065,12 @@ export class RunManager {
    *  before enemy defense): per hero its auto damage, swing or cast seconds and heal amount; per ability its cooldown, cast seconds and strength
    *  (damage per target, heal per ally, Rage's attack-speed bonus, a spirit's heal). */
   tuneBases(): TuneBases {
-    const lab = this.lab;
+    const lab = this.lab, carried = this.playtestRules;
     this.lab = undefined;   // the shipped numbers, even while a test fight is on
+    this.playtestRules = undefined;
     const cfg = this.combatConfig();
     this.lab = lab;
+    this.playtestRules = carried;
     const sim = new CombatSim(this.data, 1, cfg);
     const heroes: TuneBases['heroes'] = {};
     for (const cls of [...kHeroOrder, ...kBasicClassIds]) {   // the roster characters tune under their basic class
@@ -1101,8 +1117,8 @@ export class RunManager {
   }
 
   // ------------------------------------------------------------------------------------------ hex placement (director Dec 8)
-  setPlacementMode(on: boolean): void { this.placementOn = on; }
-  setWagerMode(on: boolean): void { if (!this.lab) this.wagersOn = on; }   // a test fight's switch wins over the tuning menu
+  setPlacementMode(on: boolean): void { this.placementOn = this.playtestRules ? this.playtestRules.features.positioning : on; }
+  setWagerMode(on: boolean): void { if (!this.lab && !this.playtestRules) this.wagersOn = on; }   // a test fight's switch wins over the tuning menu
   /** The wager on offer at this placement pause (none in Training or boss rooms). */
   wagerOffer(): { wager: Wager; taken: boolean } | undefined {
     return this.placing && this.wagersOn && this.wager ? { wager: this.wager, taken: this.wagerTaken } : undefined;
@@ -1129,7 +1145,7 @@ export class RunManager {
 
   /** Intent lines (director Dec 8): from each enemy to the hero it would attack first, in world units, from where everyone stands now. */
   placementIntents(): { from: { x: number; y: number }; to: { x: number; y: number }; hero: string }[] {
-    if (this.lab && !this.lab.features.intents) return [];
+    if (this.rules() && !this.rules()!.features.intents) return [];
     const sim = this.sim;
     if (!sim || !this.placing) return [];
     const out: { from: { x: number; y: number }; to: { x: number; y: number }; hero: string }[] = [];
@@ -1141,7 +1157,7 @@ export class RunManager {
   }
   /** Hero intent lines (director Dec 8): from each hero to the enemy it would attack first, in world units. */
   placementHeroIntents(): { from: { x: number; y: number }; to: { x: number; y: number } }[] {
-    if (this.lab && !this.lab.features.intents) return [];
+    if (this.rules() && !this.rules()!.features.intents) return [];
     const sim = this.sim;
     if (!sim || !this.placing) return [];
     const out: { from: { x: number; y: number }; to: { x: number; y: number } }[] = [];
@@ -1192,7 +1208,7 @@ export class RunManager {
   /** Snaps the room's enemies and the party onto hexes and holds the fight until confirmPlacement. */
   private beginPlacement(): void {
     const sim = this.sim!, cfg = sim.config();
-    this.zone = partyZone(this.entryDoor, cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin, kHexSize, this.lab?.features.extraRow === true);
+    this.zone = partyZone(this.entryDoor, cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin, kHexSize, this.rules()?.features.extraRow === true);
     this.grid = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin, kHexSize, true);
     const inZone = new Set(this.zone.map(hexKey));
     const enemyHexes = roomHexes(cfg.arenaW, cfg.arenaH, cfg.enemyEdgeMargin).filter((h) => !inZone.has(hexKey(h)));
@@ -1550,6 +1566,7 @@ export class RunManager {
     this.auto = false;
     this.despawnedParty.clear();
     this.resetBuffs(seed);
+    if (this.playtestRules && !this.playtestRules.features.buffs) this.buffOffers = [];
     if (!this.debugRun && this.opts.cards) for (let i = 0; i < sanctumRank(this.meta, 'Opening'); ++i) this.flow.grantPick(0);   // Sanctum: Opening Blessing
     if (this.armedShop) {
       this.armedShop = false;
@@ -2230,6 +2247,7 @@ export class RunManager {
     this.pushBuffsToSim();
   }
   private refillBuffSlots(): void {
+    if (this.playtestRules && !this.playtestRules.features.buffs) return;   // the lab's switch holds after Continue too
     for (let i = 0; i < kBuffSlots; ++i) {
       if (this.buffOffers[i]) continue;
       const skip = [...this.buffOffers.filter((o): o is BuffOffer => !!o).map((o) => o.id), ...this.buffActive.map((b) => b.id)];
