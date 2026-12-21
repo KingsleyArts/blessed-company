@@ -204,7 +204,7 @@ Dropped for now: the Oracle's Foresight and Threads of Fate, and the Priest's Sa
 
 Assumption to confirm: *Default* is a tile that is always there and does not count toward the two fixed behaviors, the slots or the Available count (the Party column is built this way today: slots above the Default tile are the active ones).
 
-## 16c. Proposed starters (DRAFT, for the director's approval)
+## 16c. Starters (APPROVED Dec 21 by the director: all five pairs and the Default assumption)
 
 Eligible behaviors in the library today, hero side (10): Focus ranged, Focus healers, Finish the wounded, Rescue, Bodyguard, Hold the front, Stay near allies, Focus an ally's target, Save for clusters, Emergency healing. (Guardian, Hunter, Executioner and Opportunist are enemy behaviors.)
 
@@ -235,4 +235,4 @@ At B, advanced-class behaviors arrive in pairs (Priestess-only: for example Over
 
 These new behaviors are Phase 2 content (the library is built only after the framework is checked).
 
-Open for the director: approve the five starter pairs above, or change any; confirm the Default assumption; confirm the Trapper is retired once the Ranger is built.
+Approved Dec 21: the five starter pairs and the Default assumption. Trapper retirement: recorded in 16b item 2. Still open: the five new healer behaviors (names only, design when Phase 2 starts) and the plan's remaining decisions (behavior store per hero, signature respec cost, signature names).
