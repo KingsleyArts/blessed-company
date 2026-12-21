@@ -539,7 +539,7 @@ export class RunScene extends Phaser.Scene {
     const heroTabRight = this.meterView.isOpen() ? this.meterView.handleRight() ?? tabRight : tabRight;
     const panel = this.hud.sidePanel();
     this.heroTab.sync(sideTabs, heroTabRight, (this.meterView.handleBottom() ?? area.y + area.h * 0.12) + 8, panel === 'adventurers');
-    const enemies = sideTabs && this.rm.getLab() !== undefined;
+    const enemies = sideTabs;   // the Enemies tab is in the game as well as the laboratory (director Dec 21)
     this.enemyTab.sync(enemies, heroTabRight, (this.heroTab.bottom() ?? 0) + 8, panel === 'enemies');
     this.meterView.reachDownTo((enemies ? this.enemyTab.bottom() : this.heroTab.bottom()) ?? 0);   // the lowest tab
     const run = this.rm.getFlow().getRun();

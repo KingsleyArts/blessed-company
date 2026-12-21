@@ -945,8 +945,6 @@ export class Hud {
     const P = new Rect(L.essence.x, L.essence.y, L.essence.w, L.essence.h - tabH - tabGap);
     const LP: Layout = { ...L, essence: P };
     const bottom = new Rect(P.x, P.bottom() + tabGap, P.w, tabH);
-    const inspecting = !!this.opts.inspect?.on();
-    if (!inspecting) this.infoTab = 'adventurers';
     if (this.infoTab === 'enemies') {
       this.drawEnemyPanel(P, S);
       this.drawEnemyTabs(bottom, S);
@@ -1227,7 +1225,8 @@ export class Hud {
     this.essLayout = undefined;
     const enemies = this.enemyUnits();
     if (!enemies.some((e) => e.id === this.infoEnemy)) this.infoEnemy = enemies[0]?.id ?? -1;
-    const sheet = this.opts.inspect!.sheet(this.infoEnemy);
+    const lab = this.opts.inspect?.on() === true;
+    const sheet = lab ? this.opts.inspect!.sheet(this.infoEnemy) : this.opts.party?.sheet(this.infoEnemy);
     if (!sheet) { this.texts.centered('en.none', 'No enemies', P, kBaseFontPx * 1.1 * S, kTextDim); return; }
     const E = computeEssenceLayout(P, 0, S, 0);
     plate(this.g, E.portrait, S, kHud.well, { edge: kHud.gold, radius: 5 * S, sheen: 0 });
@@ -1239,14 +1238,18 @@ export class Hud {
     let y = this.drawStats(sheet, x, E.portrait.bottom() + 8 * S, w, S);
 
     // The behavior buttons sit at the foot, so they never scroll out of reach.
-    const canPick = this.rm.isPlacing();
-    const bh = 30 * S, gap = 6 * S;
-    const bottom = P.bottom() - 12 * S - (bh + gap);   // the "all enemies" button sits under the choices
-    const foot = this.behaviorButtons('en', sheet, x, bottom, w, S);
-    const all = new Rect(x, bottom, w, bh);
-    plate(this.g, all, S, kHud.well, { edge: canPick && all.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.gold, radius: 4 * S, sheen: 0.04 });
-    this.texts.centered('en.all', 'Randomize all enemies', all, kBaseFontPx * 1.15 * S, canPick ? kTextLight : kTextDim);
-    if (canPick) this.hit(all, 3, () => this.opts.inspect!.randomize());
+    // In the game the enemies' behaviors are rolled for each fight and only shown; the pickers belong to the laboratory.
+    let foot = P.bottom() - 8 * S;
+    if (lab) {
+      const canPick = this.rm.isPlacing();
+      const bh = 30 * S, gap = 6 * S;
+      const bottom = P.bottom() - 12 * S - (bh + gap);   // the "all enemies" button sits under the choices
+      foot = this.behaviorButtons('en', sheet, x, bottom, w, S);
+      const all = new Rect(x, bottom, w, bh);
+      plate(this.g, all, S, kHud.well, { edge: canPick && all.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.gold, radius: 4 * S, sheen: 0.04 });
+      this.texts.centered('en.all', 'Randomize all enemies', all, kBaseFontPx * 1.15 * S, canPick ? kTextLight : kTextDim);
+      if (canPick) this.hit(all, 3, () => this.opts.inspect!.randomize());
+    }
 
     const limit = foot - 28 * S;
     const px = kBaseFontPx * 1.0 * S, hpx = kBaseFontPx * 1.2 * S, hh = hpx * 1.5;
@@ -1270,7 +1273,7 @@ export class Hud {
 
   /** What a behavior's text ends with: whether this unit can leave a living target. */
   private keepsTarget(equipped: readonly { id: string }[]): string {
-    const features = this.rm.getLab()?.features;
+    const features = (this.rm.getLab() ?? this.rm.getLiveRules())?.features;
     const switches = equipped.some((e) => {
       const t = kTactics.get(e.id);
       return !!t?.reassess && (features?.reassess === true || (features?.movementTactics === true && t.channels.includes('position')));
