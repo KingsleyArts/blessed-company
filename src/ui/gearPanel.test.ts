@@ -7,7 +7,7 @@ import { gearChanceText, gearPanelChance, gearPanelTitle } from './gearPanel';
 
 describe('the gear panel', () => {
   it('a shop piece reads "Bought" and 100%, even where found gear would roll low', () => {
-    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     rm.startNewRun(5);
     expect(rm.getFlow().debugEnterShop()).toBe(true);

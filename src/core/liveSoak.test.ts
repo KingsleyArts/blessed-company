@@ -4,14 +4,18 @@ import { data, expectRecord } from './combatTestKit';
 import { hexDistance } from './hexGrid';
 import { kPlacement } from './placement';
 import { kSocket } from './sigils';
+import { kLiveRules } from './liveRules';
 import { LiveSoakSession, makeLiveSoakParams, type LiveSoakRecord } from './liveSoak';
 
 const floors = (rs: LiveSoakRecord[]): string => rs.map((r) => `F${r.results.floorReached}`).join(' ');
 
+// Buffs and the shop are off in the game (director Dec 21); this test turns them on to see the whole live system work.
+const withBuffs = { ...kLiveRules, features: { ...kLiveRules.features, buffs: true } };
+
 describe('live soak (the game\'s own RunManager and options, director Dec 14)', () => {
   it('plays whole runs to the end, the same for the same seeds, and uses the live systems', () => {
-    const a = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 8 })).runAll();
-    const b = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 8 })).runAll();
+    const a = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 8, shop: true, rules: withBuffs })).runAll();
+    const b = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 8, shop: true, rules: withBuffs })).runAll();
     expect(floors(a)).toBe(floors(b));
     expect(a.every((r) => !r.stuck && !!r.results.outcome)).toBe(true);
     expect(a.reduce((n, r) => n + r.essencesTaken, 0)).toBeGreaterThan(0);
@@ -22,7 +26,7 @@ describe('live soak (the game\'s own RunManager and options, director Dec 14)', 
   });
 
   it('fights with the game\'s percentage Crushing Blow (the --legacy bot keeps the old flat one on purpose)', () => {
-    const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1 }));
+    const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, shop: true }));
     s.rm.startNewRun(1);
     const cfg = s.rm.getSim()!.config();
     expect(cfg.swingAbilities).toContain('CrushingBlow');
@@ -34,7 +38,7 @@ describe('live soak (the game\'s own RunManager and options, director Dec 14)', 
       const chance = kSocket.shopChance;
       kSocket.shopChance = 0;   // no sigil in stock: only the reserve decides
         try {
-        const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, saveForSigils: save }));
+        const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, saveForSigils: save, shop: true }));
         const rm = s.rm;
         rm.setParty(rm.autoParty());
         expect(rm.startRunWithFights(5)).toBe(true);
@@ -54,7 +58,7 @@ describe('live soak (the game\'s own RunManager and options, director Dec 14)', 
   });
 
   it('places the Fighter nearer the enemies than the Healer, from the first fight', () => {
-    const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1 }));
+    const s = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, shop: true }));
     const rm = s.rm;
     rm.setParty(rm.autoParty());
     rm.startNewRun(5);

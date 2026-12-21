@@ -12,7 +12,7 @@ export class HeroTabView {
   private handle: HTMLButtonElement | undefined;
   private shownOpen: boolean | undefined;
 
-  constructor(private readonly root: HTMLElement, private readonly toggle: () => void, private readonly label = 'Adventurers',
+  constructor(private readonly root: HTMLElement, private readonly toggle: () => void, private readonly label = 'Party',
     private readonly icon: readonly string[] = kHeroIcon, private readonly panel = 'adventurer') {}
 
   /** Screen y of the tab's bottom edge, or undefined while it is not shown. */

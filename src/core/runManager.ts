@@ -274,7 +274,7 @@ export const makeRunManagerOptions = (over: Partial<RunManagerOptions> = {}): Ru
 /** The options the game itself runs with (RunScene), shared with the live soak so the two cannot drift apart (director Dec 14). The game
  *  also turns placement on (setPlacementMode(true)). */
 export const liveRunManagerOptions = (enemyMult: number, castTimes = true): RunManagerOptions => makeRunManagerOptions({
-  enemyMult, castTimes, priestFromStart: true, companyRoster: true, gearChoice: true, permanentGear: true, treasureChest: true, cards: true, shop: true,
+  enemyMult, castTimes, priestFromStart: true, companyRoster: true, gearChoice: true, permanentGear: true, treasureChest: true, cards: true, shop: false,   // the Shop room and its gold and gems are hidden for now (director Dec 21); the code stays
 });
 
 /** The test setup of the next playable run (one shot): start floor and the Priest already in the party (tol.NextRun). */
@@ -403,16 +403,16 @@ export class RunManager {
   private lab: LabConfig | undefined;
   private labResult: LabResult | undefined;
   getLab(): LabConfig | undefined { return this.lab; }
-  /** The laboratory's setup carried into whole expeditions (playtest, director Dec 21): its behaviors, switches and changed numbers apply to every
+  /** The laboratory's setup carried into whole expeditions (the game itself, director Dec 21): its behaviors, switches and changed numbers apply to every
    *  fight of a run. Nothing else of a test fight comes along (encounter, party, level, seed, rewards): the run keeps its own. */
-  private playtestRules: LabConfig | undefined;
-  setPlaytestRules(rules: LabConfig | undefined): void {
-    this.playtestRules = rules;
+  private liveRules: LabConfig | undefined;
+  setLiveRules(rules: LabConfig | undefined): void {
+    this.liveRules = rules;
     if (rules) { this.placementOn = rules.features.positioning; this.wagersOn = rules.features.wagers; }
   }
-  getPlaytestRules(): LabConfig | undefined { return this.playtestRules; }
+  getLiveRules(): LabConfig | undefined { return this.liveRules; }
   /** The configuration that shapes this fight: the test fight's own, or the setup a playtest run carries. */
-  private rules(): LabConfig | undefined { return this.lab ?? this.playtestRules; }
+  private rules(): LabConfig | undefined { return this.lab ?? this.liveRules; }
   getLabResult(): LabResult | undefined { return this.labResult; }
   /** Casters and healers of the test fight with their wasted casts so far (enemies of one type added together). */
   labFizzles(): LabFizzles[] {
@@ -1065,12 +1065,12 @@ export class RunManager {
    *  before enemy defense): per hero its auto damage, swing or cast seconds and heal amount; per ability its cooldown, cast seconds and strength
    *  (damage per target, heal per ally, Rage's attack-speed bonus, a spirit's heal). */
   tuneBases(): TuneBases {
-    const lab = this.lab, carried = this.playtestRules;
+    const lab = this.lab, carried = this.liveRules;
     this.lab = undefined;   // the shipped numbers, even while a test fight is on
-    this.playtestRules = undefined;
+    this.liveRules = undefined;
     const cfg = this.combatConfig();
     this.lab = lab;
-    this.playtestRules = carried;
+    this.liveRules = carried;
     const sim = new CombatSim(this.data, 1, cfg);
     const heroes: TuneBases['heroes'] = {};
     for (const cls of [...kHeroOrder, ...kBasicClassIds]) {   // the roster characters tune under their basic class
@@ -1117,8 +1117,8 @@ export class RunManager {
   }
 
   // ------------------------------------------------------------------------------------------ hex placement (director Dec 8)
-  setPlacementMode(on: boolean): void { this.placementOn = this.playtestRules ? this.playtestRules.features.positioning : on; }
-  setWagerMode(on: boolean): void { if (!this.lab && !this.playtestRules) this.wagersOn = on; }   // a test fight's switch wins over the tuning menu
+  setPlacementMode(on: boolean): void { this.placementOn = this.liveRules ? this.liveRules.features.positioning : on; }
+  setWagerMode(on: boolean): void { if (!this.lab && !this.liveRules) this.wagersOn = on; }   // a test fight's switch wins over the tuning menu
   /** The wager on offer at this placement pause (none in Training or boss rooms). */
   wagerOffer(): { wager: Wager; taken: boolean } | undefined {
     return this.placing && this.wagersOn && this.wager ? { wager: this.wager, taken: this.wagerTaken } : undefined;
@@ -1566,7 +1566,7 @@ export class RunManager {
     this.auto = false;
     this.despawnedParty.clear();
     this.resetBuffs(seed);
-    if (this.playtestRules && !this.playtestRules.features.buffs) this.buffOffers = [];
+    if (this.liveRules && !this.liveRules.features.buffs) this.buffOffers = [];
     if (!this.debugRun && this.opts.cards) for (let i = 0; i < sanctumRank(this.meta, 'Opening'); ++i) this.flow.grantPick(0);   // Sanctum: Opening Blessing
     if (this.armedShop) {
       this.armedShop = false;
@@ -2247,7 +2247,7 @@ export class RunManager {
     this.pushBuffsToSim();
   }
   private refillBuffSlots(): void {
-    if (this.playtestRules && !this.playtestRules.features.buffs) return;   // the lab's switch holds after Continue too
+    if (this.liveRules && !this.liveRules.features.buffs) return;   // the lab's switch holds after Continue too
     for (let i = 0; i < kBuffSlots; ++i) {
       if (this.buffOffers[i]) continue;
       const skip = [...this.buffOffers.filter((o): o is BuffOffer => !!o).map((o) => o.id), ...this.buffActive.map((b) => b.id)];

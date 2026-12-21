@@ -3,7 +3,8 @@
 import Phaser from 'phaser';
 import { loadCombatData, type CombatData } from '../core/combatData';
 import { MemoryMetaStore, RunChange, RunManager, liveRunManagerOptions } from '../core/runManager';
-import { LabView, loadLabSetup, type BaselineReply } from '../ui/labView';
+import { LabView, type BaselineReply } from '../ui/labView';
+import { kLiveRules } from '../core/liveRules';
 import { PlaytestView } from '../ui/playtestView';
 import { emptyPlaytestLog, parsePlaytestLog, recordPlaytestRun, type PlaytestLog } from '../core/playtestLog';
 import { labNumberRows } from '../core/labNumbers';
@@ -56,7 +57,6 @@ export class RunScene extends Phaser.Scene {
   private lab: LabView | undefined;
   private playtest: PlaytestView | undefined;
   private playtestLog: PlaytestLog = emptyPlaytestLog();
-  private playtestEnter: HTMLButtonElement | undefined;
   private combatData!: CombatData;
   private tips!: HelpTipView;
   private coach!: CoachView;
@@ -92,7 +92,7 @@ export class RunScene extends Phaser.Scene {
     this.combatData = data;
     this.rm = new RunManager(data, this.params.lab ? new MemoryMetaStore() : this.store, liveRunManagerOptions(this.params.enemyMult, this.params.castTimes));
     this.rm.setPlaytest(this.params.playtest);
-    if (this.params.playtest) this.rm.setPlaytestRules(loadLabSetup());   // the laboratory's behaviors, switches and numbers apply to every fight of a playtest run (director Dec 21)
+    if (!this.params.lab) this.rm.setLiveRules(kLiveRules);   // the laboratory's switches as the game runs them: what the director has tested is on, the rest off (Dec 21)
     this.rm.setPlacementMode(true);   // fight rooms pause on a hex grid so the party can be placed (director Dec 8)
     this.rm.setWagerMode(true);   // trial, Dec 18: one optional wager per fight; the tuning menu can turn it off
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());
@@ -238,23 +238,6 @@ export class RunScene extends Phaser.Scene {
     if (!summary) return;
     recordPlaytestRun(this.playtestLog, summary);
     this.savePlaytestLog();
-  }
-
-  /** The title screen's way into the playtest saves and back (developer builds). */
-  private showPlaytestEntry(on: boolean): void {
-    if (on && !this.playtestEnter) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'lab-enter';
-      b.style.bottom = '56px';
-      b.textContent = this.params.playtest ? 'Leave playtest (dev)' : 'Playtest saves (dev)';
-      b.addEventListener('click', () => this.reloadWith(this.params.playtest ? 'game' : 'playtest'));
-      document.getElementById('ui-root')!.appendChild(b);
-      this.playtestEnter = b;
-    } else if (!on && this.playtestEnter) {
-      this.playtestEnter.remove();
-      this.playtestEnter = undefined;
-    }
   }
 
   /** The title screen: New Game (a fresh slot), Continue (the Load Save Data screen), Settings (music), Quit. */
@@ -507,7 +490,6 @@ export class RunScene extends Phaser.Scene {
     const labPage = this.lab?.isOpen() ?? false;
     this.lab?.showFizzles(this.rm.isPlacing() ? [] : this.rm.labFizzles());   // nothing to count yet, and the box would cover the hexes
     this.lab?.showEntry(this.overlay.kind === 'title', () => this.reloadWith('lab'));
-    if (kDebugBuild) this.showPlaytestEntry(this.overlay.kind === 'title');
     // The playtest's clock is real time with the page in view, menus included: how long a level takes to sit through.
     if (this.params.playtest && this.store.slot !== undefined && this.overlay.kind !== 'title' && this.overlay.kind !== 'saves' && !document.hidden) {
       const passed = Math.min(2, Math.max(0, deltaMs / 1000));

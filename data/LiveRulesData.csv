@@ -1,0 +1,14 @@
+Key,On,Notes
+positioning,true,Gameplay Laboratory feature carried into the game (director Dec 21): the placement pause on the hex grid.
+extraRow,true,4th placement row (North and South).
+intents,true,Intent lines at the placement pause.
+wagers,false,Left off: not part of what the director has tested in the laboratory. The code stays.
+buffs,false,Left off: not shown in the game. The code stays.
+heroTactics,true,Adventurer behaviors.
+enemyTactics,true,Enemy behaviors.
+movementTactics,true,Positioning behaviors.
+slots,true,Behavior priority slots.
+holdHealerException,true,Hold the front does not wait while an enemy healer lives.
+reassess,true,Behaviors may leave a living target.
+heroLines,true,Adventurer lines in combat.
+enemyLines,true,Enemy lines in combat.

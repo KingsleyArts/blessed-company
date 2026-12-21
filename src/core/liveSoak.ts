@@ -11,6 +11,7 @@
 //   * buffs: any ready slot is used during a fight (`noBuy` turns buffs, shop and Sanctum spending off)
 import { characterClass } from './characters';
 import { normalizeLab, type LabConfig } from './labConfig';
+import { kLiveRules } from './liveRules';
 import { kHomeDungeon } from './dungeon';
 import { heroLevel, xpForLevel } from './heroLevel';
 import { kCharacterIds } from './characters';
@@ -60,12 +61,14 @@ export interface LiveSoakParams {
   rogueBack: boolean;
   /** 'director': the director's own formation (Dec 21) instead of the bot's front-to-back order; see placeDirector. */
   placement: 'bot' | 'director';
-  /** The laboratory's setup (a saved lab configuration) carried into every fight, as a playtest run carries it (director Dec 21). Undefined: the bare game. */
+  /** The Shop room with its gold and gems: off in the game for now (director Dec 21), on for the tests of the shop. */
+  shop: boolean;
+  /** A laboratory setup (a saved lab configuration) to carry into every fight in place of the game's own switches (data/LiveRulesData.csv). */
   rules?: LabConfig;
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, rogueBack: false, placement: 'bot', ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, rogueBack: false, placement: 'bot', shop: false, ...over,
 });
 
 export interface LiveSoakRecord {
@@ -123,9 +126,9 @@ const frontRank = (id: string, rogueBack = false): number => ({ BasicFighter: 0,
 export class LiveSoakSession {
   readonly rm: RunManager;
   constructor(data: CombatData, readonly params: LiveSoakParams) {
-    this.rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(params.enemyMult, params.castTimes));
+    this.rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(params.enemyMult, params.castTimes), shop: params.shop });
     this.rm.setProvisionalClasses(params.provisional);
-    if (params.rules) this.rm.setPlaytestRules(normalizeLab(params.rules));
+    this.rm.setLiveRules(normalizeLab(params.rules ?? kLiveRules));   // the game's own switches unless a laboratory setup is given
     this.rm.setPlacementMode(true);
     this.rm.skipTraining();
   }

@@ -18,7 +18,7 @@ describe('lab rules in playtest runs', () => {
 
   it('gives every hero of a class its behaviors, and the enemy its own, each side by its switch', () => {
     const rm = make();
-    rm.setPlaytestRules(rules({ tactics: { BasicRogue: ['bodyguard', 'finish_wounded'], 'Grunt#1': ['hunter'] }, features: { ...defaultLabConfig().features, ...on } }));
+    rm.setLiveRules(rules({ tactics: { BasicRogue: ['bodyguard', 'finish_wounded'], 'Grunt#1': ['hunter'] }, features: { ...defaultLabConfig().features, ...on } }));
     const cfg = rm.liveCombatConfig();
     const rogue = [...cfg.tactics.entries()].find(([k]) => k !== 'Grunt#1');
     expect(rogue?.[1]).toEqual(['bodyguard', 'finish_wounded']);
@@ -26,17 +26,17 @@ describe('lab rules in playtest runs', () => {
     expect([cfg.tacticReassess, cfg.tacticMovement, cfg.tacticHoldHealerException]).toEqual([true, true, true]);
 
     const off = make();
-    off.setPlaytestRules(rules({ tactics: { BasicRogue: ['bodyguard'], 'Grunt#1': ['hunter'] }, features: { ...defaultLabConfig().features, heroTactics: false, enemyTactics: false } }));
+    off.setLiveRules(rules({ tactics: { BasicRogue: ['bodyguard'], 'Grunt#1': ['hunter'] }, features: { ...defaultLabConfig().features, heroTactics: false, enemyTactics: false } }));
     expect(off.liveCombatConfig().tactics.size).toBe(0);
 
     const first = make();   // without priority slots only the first behavior applies
-    first.setPlaytestRules(rules({ tactics: { BasicRogue: ['bodyguard', 'finish_wounded'] }, features: { ...defaultLabConfig().features, heroTactics: true, slots: false } }));
+    first.setLiveRules(rules({ tactics: { BasicRogue: ['bodyguard', 'finish_wounded'] }, features: { ...defaultLabConfig().features, heroTactics: true, slots: false } }));
     expect([...first.liveCombatConfig().tactics.values()]).toEqual([['bodyguard']]);
   });
 
   it('applies the lab\'s changed numbers to the run\'s heroes by class', () => {
     const rm = make();
-    rm.setPlaytestRules(rules({ numbers: { 'health:BasicFighter': 2, 'cooldown:ShieldBrace': 0.5 } }));
+    rm.setLiveRules(rules({ numbers: { 'health:BasicFighter': 2, 'cooldown:ShieldBrace': 0.5 } }));
     const cfg = rm.liveCombatConfig();
     expect([...cfg.unitStatMult.entries()].filter(([k]) => k.startsWith('health:')).map(([, v]) => v)).toContain(2);
     expect(cfg.abilityCooldownMult.get('ShieldBrace')).toBe(0.5);
@@ -44,9 +44,9 @@ describe('lab rules in playtest runs', () => {
 
   it('takes placement from the rules, not from the page', () => {
     const rm = make();
-    rm.setPlaytestRules(rules({ features: { ...defaultLabConfig().features, positioning: false } }));
+    rm.setLiveRules(rules({ features: { ...defaultLabConfig().features, positioning: false } }));
     rm.setPlacementMode(true);
-    expect(rm.getPlaytestRules()?.features.positioning).toBe(false);
+    expect(rm.getLiveRules()?.features.positioning).toBe(false);
     const soak = new LiveSoakSession(data, makeLiveSoakParams({ seed: 3, maxRuns: 1, rules: rules({ features: { ...defaultLabConfig().features, positioning: false } }) }));
     expect(soak.runAll()[0].results.floorReached).toBeGreaterThan(0);   // no placement pause, and the run still plays through
   });
@@ -59,10 +59,10 @@ describe('lab rules in playtest runs', () => {
 
   it('keeps the lab\'s numbers out of the shipped baseline the tuning menu reads, and its buffs switch after a refill', () => {
     const rm = make();
-    rm.setPlaytestRules(rules({ numbers: { 'health:BasicFighter': 2 }, features: { ...defaultLabConfig().features, buffs: false } }));
-    expect(rm.getPlaytestRules()).toBeTruthy();
+    rm.setLiveRules(rules({ numbers: { 'health:BasicFighter': 2 }, features: { ...defaultLabConfig().features, buffs: false } }));
+    expect(rm.getLiveRules()).toBeTruthy();
     rm.tuneBases();
-    expect(rm.getPlaytestRules()).toBeTruthy();   // handed back after the shipped read
+    expect(rm.getLiveRules()).toBeTruthy();   // handed back after the shipped read
     expect([...rm.liveCombatConfig().unitStatMult.keys()].some((k) => k.startsWith('health:'))).toBe(true);
   });
 });

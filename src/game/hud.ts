@@ -1309,7 +1309,7 @@ export class Hud {
   private drawHeroPanel(L: Layout, S: number): void {
     const side = this.side;
     const ok = !!side && side.valid;
-    this.panel(L.essence, 'Adventurers');
+    this.panel(L.essence, 'Party');
     this.skillPanel = L.essence;
     if (!ok) {
       this.texts.centered('es.none', 'No run', L.essence, kBaseFontPx * 0.95 * S, lin(0.5, 0.48, 0.46), 0.6);

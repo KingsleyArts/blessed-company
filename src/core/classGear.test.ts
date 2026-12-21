@@ -37,7 +37,7 @@ describe('class gear (director Dec 14)', () => {
     const old = makeMeta();
     old.gearLevels.set(`${fighter}.Weapon`, 25);
     store.save(serializeMeta(old));
-    const rm = new RunManager(data, store, liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, store, { ...liveRunManagerOptions(1.1), shop: true });
     expect(rm.getMeta().gearLevels.get('BasicFighter.Weapon')).toBe(bandCap(kDungeonsOpen));
     expect(rm.gearBonusPerLevel()).toBeCloseTo(0.05);
     const items = rm.getTempleSnapshot().items.filter((i) => i.id.startsWith('Gear:'));
@@ -52,7 +52,7 @@ describe('class gear (director Dec 14)', () => {
   });
 
   it('a piece for a capped class goes elsewhere; the boss reward levels each class once; capped gear is not for sale', () => {
-    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     rm.setParty([fighter, healer, kStarterIds.find((id) => id.startsWith('cst'))!]);
     rm.startNewRun(3);
@@ -84,7 +84,7 @@ describe('class gear (director Dec 14)', () => {
   });
 
   it('a bought piece is a sure upgrade where found gear would roll (director Dec 15)', () => {
-    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     rm.setParty([fighter, healer, kStarterIds.find((id) => id.startsWith('cst'))!]);
     rm.startNewRun(3);
@@ -104,7 +104,7 @@ describe('class gear (director Dec 14)', () => {
 
   it('with hero choice off, a bought piece goes straight to a hero who can gain and lands for sure', () => {
     for (let seed = 1; seed <= 12; ++seed) {
-      const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), gearChoice: false });
+      const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), gearChoice: false, shop: true });
       rm.skipTraining();
       rm.setParty([fighter, healer, kStarterIds.find((id) => id.startsWith('cst'))!]);
       rm.startNewRun(seed);
@@ -120,7 +120,7 @@ describe('class gear (director Dec 14)', () => {
   });
 
   it('a bought piece waiting on the panel is still sure after a save and reload', () => {
-    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     rm.startNewRun(3);
     const flow = rm.getFlow();

@@ -145,7 +145,7 @@ describe('shop sigils (Phase 8, DRAFT chance and price)', () => {
     const chance = kSocket.shopChance;
     kSocket.shopChance = 1;
     try {
-      const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+      const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), shop: true });
       rm.skipTraining();
       expect(rm.startRunWithFights(5)).toBe(true);
       expect(rm.getFlow().debugEnterShop()).toBe(true);   // the flow's own helper: not a debug run, so it pays out
@@ -219,7 +219,7 @@ describe('copies and merging (director Dec 14)', () => {
     const c1 = grantSigil(m0, 'Rooted');
     grantSigil(m0, 'Rooted');
     store.save(serializeMeta(m0));
-    const rm = new RunManager(data, store, liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, store, { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     const card = () => rm.getTempleSnapshot().items.find((i) => i.id === `MergeSigil:${c1}`);
     expect(card()?.action).toBe('Merge');
@@ -421,7 +421,7 @@ describe('in the live game', () => {
     m0.sigils.set(top, kSocket.roomsPerRank * (kSocket.maxRank - 1));
     expect(mergeSourceFor(m0, low)).toBeUndefined();
     store.save(serializeMeta(m0));
-    const rm = new RunManager(data, store, liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, store, { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     const item = (id: string) => rm.getTempleSnapshot().items.find((i) => i.id === id)!;
     expect(item('Gear:BasicRogue:0').detail).toBe('Damage +100%. Level 24/24 (cap). Levels past 20 make up for sockets');
@@ -440,7 +440,7 @@ describe('in the live game', () => {
 
   it('the shop test room pays nothing into the save (review Dec 16)', async () => {
     const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
-    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     rm.getMeta().bestFloor = 10;
     rm.getMeta().vows = ['NoShop'];   // the Vow does not close the test room
@@ -459,7 +459,7 @@ describe('in the live game', () => {
 
   it("the floor 10 test loadout's levels come on top of capped gear (review Dec 16)", async () => {
     const { MemoryMetaStore, RunManager, liveRunManagerOptions } = await import('./runManager');
-    const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, new MemoryMetaStore(), { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     rm.getMeta().gearLevels.set('BasicFighter.Weapon', 20);
     rm.armFloor10();   // its gear is +8
@@ -477,7 +477,7 @@ describe('in the live game', () => {
     openSocket(m0, 'rog_01', GearSlot.Weapon);
     setSocket(m0, socketKey('rog_01', GearSlot.Weapon, 1), se2);
     store.save(serializeMeta(m0));
-    const rm = new RunManager(data, store, liveRunManagerOptions(1.1));
+    const rm = new RunManager(data, store, { ...liveRunManagerOptions(1.1), shop: true });
     rm.skipTraining();
     rm.setParty(['rog_01', 'rog_02', 'hlr_01']);
     rm.startNewRun(5);
