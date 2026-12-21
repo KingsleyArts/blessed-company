@@ -5,6 +5,7 @@ import { data } from '../combatTestKit';
 import { defaultLabConfig } from '../labConfig';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from '../runManager';
 import { kTactics } from './data';
+import { kRules, type TacticContext, type TacticUnit } from './rules';
 
 const kClasses = ['BasicFighter', 'BasicHealer', 'BasicCaster'];
 
@@ -114,5 +115,33 @@ describe('Emergency healing', () => {
     sim.getBus().subscribe('HealApplied', (e) => { if (e.source === healer.id && e.kind === 'basic') heals.push(e.target); });
     for (let tick = 0; tick < 120 && heals.length === 0; ++tick) sim.step();
     expect(heals[0]).toBe(hurt[1].id);
+  });
+});
+
+describe('step 8 rules and review fixes', () => {
+  const u = (id: number, x: number, extra: Partial<TacticUnit> = {}): TacticUnit => ({ id, enemy: false, hp: 100, x, y: 0, healer: false, archer: false, target: -1, ...extra });
+  const ctx = (self: TacticUnit, foes: TacticUnit[], allies: TacticUnit[]): TacticContext => ({
+    self, foes, allies, maxHp: () => 100, distance: (a) => Math.abs(a.x - self.x), ranged: () => false, alone: () => false, hexes: (a, b) => Math.abs(a.x - b.x),
+  });
+
+  it('does not count summons or objectives as a pack, nor follow or heal a summon', () => {
+    const real = [u(1, 0, { enemy: true }), u(2, 10, { enemy: true })];
+    const spirits = [u(3, 20, { enemy: true, summon: true }), u(4, 21, { enemy: true, summon: true }), u(5, 22, { enemy: true, objective: true })];
+    expect(kRules.conditions.FoesClustered(ctx(u(9, 0), [...real, ...spirits], []), 3, 2)).toBe(false);   // only two real enemies, far apart
+    expect(kRules.conditions.FoesClustered(ctx(u(9, 0), [...real.slice(0, 1), ...spirits], []), 3, 2)).toBe(true);   // one real enemy left: nothing to wait for
+    const spirit = u(6, 1, { summon: true, hp: 5, target: 1 });
+    const hero = u(7, 5, { hp: 30, target: 2 });
+    const self = u(8, 0);
+    expect(kRules.selectors.MostHurtBelow(ctx(self, real, [spirit, hero]), 35)).toBe(hero);
+    expect(kRules.selectors.AllyTarget(ctx(self, real, [spirit, hero]), 0)).toBe(real[1]);
+  });
+
+  it('a hold clock from an earlier fight does not stretch the wait', () => {
+    const rm = start('swarm', all('save_clusters'), 5);
+    const sim = rm.getSim()!;
+    rm.confirmPlacement();
+    for (const unit of sim.getUnits()) if (!unit.enemy) unit.holdSince.set('Whatever', 9999);
+    for (const unit of sim.getUnits()) sim.resetTransientState(unit);
+    expect([...sim.getUnits()].every((unit) => unit.holdSince.size === 0)).toBe(true);
   });
 });

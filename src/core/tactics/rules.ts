@@ -2,6 +2,8 @@
 
 /** What a rule may look at of a unit. */
 export interface TacticUnit { id: number; enemy: boolean; hp: number; x: number; y: number; healer: boolean; archer: boolean;
+  /** A summon or an objective (the War Banner) is not company, and not a pack. */
+  summon?: boolean; objective?: boolean;
   /** The unit it is going for now. */
   target: number }
 
@@ -68,7 +70,10 @@ export const kRules: TacticRules = {
   conditions: {
     Always: () => true, HasTarget: (ctx) => ctx.self.target >= 0,
     // Save for clusters: some enemy has `value` enemies (itself included) within `radius` hexes of it; with fewer than `value` left, all of them.
-    FoesClustered: (ctx, value, radius) => { const need = Math.min(value, ctx.foes.length); return ctx.foes.some((f) => ctx.foes.filter((g) => ctx.hexes(f, g) <= radius).length >= need); },
+    FoesClustered: (ctx, value, radius) => {
+      const pack = ctx.foes.filter((f) => !f.summon && !f.objective), need = Math.min(value, pack.length);
+      return pack.length === 0 || pack.some((f) => pack.filter((g) => ctx.hexes(f, g) <= radius).length >= need);
+    },
   },
   selectors: {
     WardAttacker: (ctx) => { const w = ward(ctx); return w && lowest(ctx.foes.filter((f) => f.target === w.id), (f) => ctx.distance(f)); },
@@ -86,6 +91,7 @@ export const kRules: TacticRules = {
     AllyTarget: (ctx) => {
       let best: { d: number; ally: number; foe: (typeof ctx.foes)[number] } | undefined;
       for (const a of ctx.allies) {
+        if (a.summon) continue;
         const foe = ctx.foes.find((x) => x.id === a.target);
         if (!foe) continue;
         const d = ctx.distance(a);
@@ -94,7 +100,7 @@ export const kRules: TacticRules = {
       return best?.foe;
     },
     // Emergency healing: the most hurt of the unit itself and its allies below `percent` health.
-    MostHurtBelow: (ctx, percent) => lowest([ctx.self, ...ctx.allies].filter((a) => share(ctx, a) < percent / 100), (a) => share(ctx, a)),
+    MostHurtBelow: (ctx, percent) => lowest([ctx.self, ...ctx.allies].filter((a) => !a.summon && share(ctx, a) < percent / 100), (a) => share(ctx, a)),
     // At full health every share is equal, so the frailest is the one to go for.
     LowestHealth: (ctx) => lowest(ctx.foes, (f) => Math.round((1000 * f.hp) / Math.max(1, ctx.maxHp(f))), (f) => f.hp),
   },

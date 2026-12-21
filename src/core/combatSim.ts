@@ -477,8 +477,8 @@ export class Unit {
   healFloorMult = 1.0;
   /** A party healer that has someone to heal but no safe way to reach them stands its ground and fights instead of shuffling (healerSmitesWhenIdle). */
   holdForHeal = false;
-  /** When a ready ability began to be held back by an ability behavior (-1: not held). */
-  holdSince = -1;
+  /** When each ready ability (by id) began to be held back by an ability behavior; absent: not held. Cleared with the rest of the fight state. */
+  holdSince = new Map<string, number>();
   allowedTargets: TargetType[] = [];
   allowedTriggers: TriggerMode[] = [];
   behavior = Behavior.Melee;
@@ -1138,6 +1138,7 @@ export class CombatSim {
   }
   /** Clears every transient combat field (goalTimer deliberately kept). Shared by prepareNextFight and reviveUnit. */
   resetTransientState(u: Unit): void {
+    u.holdSince.clear();
     u.target = kNoUnit;
     u.hasGoal = false;
     u.attackTimer = 0.0;
@@ -2990,7 +2991,8 @@ export class CombatSim {
     }
     return out;
   }
-  /** Intent lines for the party: the foe each living hero would pick first from where everyone stands now (no change to real targets). */
+  /** Intent lines for the party: the foe each living hero would pick first from where everyone stands now (no change to real targets). For the
+   *  preparation only: it asks for a fresh pick, which a fight in hex mode does not make once a target is held. */
   heroIntents(): { hero: UnitId; target: UnitId }[] {
     const out: { hero: UnitId; target: UnitId }[] = [], was = new Map<UnitId, UnitId>();
     for (const u of this.units) {
@@ -4046,9 +4048,10 @@ export class CombatSim {
     if (!held || !this.sortedEffects(abilityId).some((e) => e.Type === 'Damage')) return true;
     const foes = this.foes(u);
     if (foes.length === 0) return true;
-    if (this.cfg.tacticBook.rules.conditions[held.trigger]?.(this.tacticContext(u, foes), held.triggerValue, held.triggerRadius)) { u.holdSince = -1; return true; }
-    if (u.holdSince < 0) u.holdSince = this.time;
-    if (this.time - u.holdSince >= held.holdSeconds - 1e-9) { u.holdSince = -1; return true; }
+    if (this.cfg.tacticBook.rules.conditions[held.trigger]?.(this.tacticContext(u, foes), held.triggerValue, held.triggerRadius)) { u.holdSince.delete(abilityId); return true; }
+    const since = Math.min(this.time, u.holdSince.get(abilityId) ?? this.time);   // a clock left from a longer-gone fight never reads in the future
+    u.holdSince.set(abilityId, since);
+    if (this.time - since >= held.holdSeconds - 1e-9) { u.holdSince.delete(abilityId); return true; }
     return false;
   }
 
