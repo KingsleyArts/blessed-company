@@ -165,10 +165,27 @@ Each phase ends playable in the lab or test build, tested, committed, shown to y
 Behavior step 9 (ranks) is Phase 1 to 2 here; step 10 (combined) is Phase 8.
 
 ## 16. Open design decisions (multiple choice, recommended first)
-1. **Advanced class roster** (conflict 1): (a) keep the ten built classes and write the signatures against them, mapping the brief's identities to the nearest built class (recommended); (b) rename to the brief's roster, adding Guardian, Berserker, Oracle, Sorcerer, Ranger, Marksman and retiring the built ones; (c) a mix, class by class.
+1. **Advanced class roster** (conflict 1): **DECIDED Dec 21 by the director: keep the ten built classes** (see section 16a). Options were: (a) keep the ten built classes and write the signatures against them, mapping the brief's identities to the nearest built class (recommended); (b) rename to the brief's roster, adding Guardian, Berserker, Oracle, Sorcerer, Ranger, Marksman and retiring the built ones; (c) a mix, class by class.
 2. **Promotion fee** (conflict 2): (a) keep 400 Faith (recommended); (b) free; (c) lower fee.
 3. **Pool rule** (conflict 4): (a) fixed schedule per class and rank, the player only chooses what to equip (recommended: matches the brief and keeps balance testable); (b) the player also picks what to learn (your Dec 21 answer, more guild activity, needs a learning screen and a pick budget); (c) fixed starters plus picks at C and above.
 4. **Behavior store per hero** (conflict 5): (a) per hero (recommended); (b) keep per class and give all heroes of a class the same column.
 5. **Signature respec cost**: (a) free (recommended for testing); (b) a Faith cost you set.
 6. **Names**: rename the trademark-adjacent signature names listed in section 12 (recommended), or keep as written.
 7. **Plan B (7 to 10 dungeons)** from the earlier rank plan stays deferred; the ranks in this brief are final for 6 dungeons.
+
+## 16a. Decision 1 applied: the brief's signatures against the ten built classes (Dec 21)
+The brief's identities mapped to the nearest built class. The mapping is my draft; every row marked * needs your confirmation before any signature is written.
+
+| Built class | Takes the brief's signatures of | Signatures | Note |
+|---|---|---|---|
+| Warrior (Fighter) | Guardian | Last Bastion, Aegis Domain, Shield Breaker | * assumes Warrior is the defensive branch |
+| Barbarian (Fighter) | Berserker | Blood Frenzy, Titan Cleave, Death Defiance | |
+| Priestess (Healer) | Priest | Divine Sanctuary, Second Dawn, Sacred Covenant | |
+| Summoner (Healer) | Summoner | Grand Familiar, Spirit Legion, Soul Convergence | stays under Healer; the brief put it under Caster |
+| Mage (Caster) | Sorcerer | Meteorfall, Arcane Overload, Mana Singularity | |
+| Stormcaller (Caster) | none in the brief | **three to be drafted** | the brief's Caster slot went to Summoner, so Stormcaller has no signatures; needs a design (storm and chain themes) |
+| Sharpshooter (Archer) | Marksman | Piercing Horizon, Deadeye, Suppressing Volley | |
+| Trapper (Archer, provisional) | Ranger (partly) | Arrow Tempest, Hunter's Mark, Wild Pursuit | * Ranger is mobile pursuit, Trapper is traps; **three to be drafted** that fit traps, and the Trapper is still provisional |
+| Assassin (Rogue) | Assassin | Phantom Assault, Death Sentence, Shadow Dance | |
+| Duelist (Rogue) | Duelist | Perfect Counter, Blade Storm, Champion's Challenge | |
+Dropped for now: the Oracle's three (Foresight, Astral Convergence, Threads of Fate) have no built class; they could return as ideas for a later Healer branch or support signatures. Signatures to draft: Stormcaller (3) and Trapper (3). Phase 3 and 4 (Rogue first) are unaffected.
