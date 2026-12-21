@@ -32,7 +32,7 @@ Party matrix (10 parties, 5 runs each, bot, hero and gear level set per dungeon,
 2. **A second front-liner helps as much as a Healer does.** Two Fighters + Healer: 2/5 Temple, 3/5 Ruins; Fighter + Healer + Caster: 1/5 and 2/5.
 3. **No front line loses.** Healer + Caster + Archer: 0/5 in every dungeon from the Temple on (killed by the Spined Crab and the Arcane Guardian).
 4. **The four-hero Fighter, Healer, Caster, Archer is the best everywhere** (4/5 Temple, 5/5 Ruins, 2/5 Sanctum). A fourth hero is worth more than any swap among three.
-5. **The Rogue is the weakest third slot**: Fighter + Healer + Rogue is 0/5 from the Temple on; Animated Armor kills it 5 of 5 times in the Ruins. It has no answer to armor.
+5. **The Rogue is the weakest third slot** (Fighter + Healer + Rogue is 0/5 from the Temple on). Earlier text said Animated Armor kills it: wrong, the killer column names whoever killed the first hero to fall, and Animated Armor is an ordinary melee enemy (Grunt numbers, 0 Defense, no ability). See the Rogue section below.
 6. **Healing is not decisive**: the party without a Healer (Fighter + Caster + Archer) ties or beats the one with a Healer in the Temple and Ruins (2/5 and 3/5 against 1/5 and 2/5). Design question below.
 7. **Killers:** Goblin Cave: Cutthroat (a flanker that gets past the front line); Forest: the Dire Wolf in every lost run (it now has the same health as a Grunt, so this is the wolf's damage and speed); Crypt: Skeleton Warriors and Revenants; Temple: Reef Raiders; Ruins: Animated Armor; Sanctum: Kobold Warriors and the Drake.
 
@@ -74,3 +74,9 @@ Most of the matrix above used three heroes, but only the start of the game has t
 | Fighter, Healer, Caster, Rogue | 1 | 2 | 0 |
 
 With four heroes the second front-liner is what matters most: both Fighter-pair parties win everywhere; the Healer is a small plus or minus (the no-Healer Fighter pair wins the Sanctum 6/6 against 4/6 with a Healer). A Rogue in the party is the clearest problem: every party with the Rogue loses from the Temple on, with or without a Healer. A single Fighter is not enough from the Sanctum on. In dungeons 1 to 3 at these fixed levels almost nothing wins (the bot at low level), so no composition result is drawn from them.
+
+## The Rogue (Dec 20, measured in the Sunken Temple, level 11, gear 15, 16 runs each)
+Fighter, Healer, Caster + Rogue won 4/16; the same party with the Archer instead won 12/16.
+- It is not damage: the Rogue deals as much per run as the Archer (about 9,300 against 9,400).
+- It is where the hits land. Damage taken per run: with the Archer the Fighter takes 2,793 and the Archer 288 (as designed, the Fighter's 30% Defense and 250 health soak it). With the Rogue the Rogue takes 3,514 and the Fighter only 1,378. Backstab leaps the Rogue three hexes into the enemies; with 125 health and 0 Defense it becomes the target instead of the Fighter, the Healer cannot keep a 125 health unit up under that, and the Caster and Healer fall next.
+- Enemies in this game pick close targets, so a melee hero without Defense draws fire away from the one built to take it.
