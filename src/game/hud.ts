@@ -46,8 +46,8 @@ export interface HudOptions {
   party?: {
     sheet: (id: number) => UnitSheet | undefined;
     pick: (cls: string, tactic: string, raise?: boolean) => void;
-    /** Moves a behavior one tile up (-1) or down (+1) in the class's column. */
-    move: (cls: string, tactic: string, by: -1 | 1) => void;
+    /** Drops a behavior on tile `to` (0 is the top) of the class's column. */
+    reorder: (cls: string, tactic: string, to: number) => void;
     /** The column top to bottom ('default' is a tile too) and how many of the tiles above it are in use. */
     column: (cls: string) => { order: string[]; slots: number };
   };
@@ -423,6 +423,8 @@ export class Hud {
   // ------------------------------------------------------------------------------------------ input
   pointerMove(x: number, y: number): void {
     this.mouse = { x, y };
+    const td = this.tileDrag;
+    if (td && !td.moved && Math.hypot(x - td.x, y - td.y) > 8 * this.scale) td.moved = true;
     const held = this.placeSel;
     if (held?.down && !held.dragged && Math.hypot(x - held.x, y - held.y) > 8 * this.scale) held.dragged = true;
     const TL = this.tuneLayout;
@@ -442,7 +444,9 @@ export class Hud {
     if (p.moved) this.essScroll = Math.max(0, Math.min(E.maxFirst, p.scroll0 - (y - p.y0) / Math.max(1, E.slotH)));
   }
   pointerUp(): void {
-    this.tileHold = undefined;
+    const td = this.tileDrag;
+    this.tileDrag = undefined;
+    if (td?.moved && this.rm.isPlacing()) this.opts.party?.reorder(td.cls, td.id, td.to);
     this.placementUp();
     const tp = this.tunePress;
     this.tunePress = undefined;
@@ -1287,53 +1291,74 @@ export class Hud {
     return switches || positionOnly ? '' : ' It keeps that target until it dies.';
   }
 
-  /** Press and hold on a behavior tile: which one, since when, and where the press began. */
-  private tileHold: { id: string; since: number; x: number; y: number } | undefined;
+  /** The behavior tile under the pointer: a press that stays still shows its text after a moment, one that moves drags the tile. */
+  private tileDrag: { cls: string; id: string; since: number; x: number; y: number; grab: number; moved: boolean; to: number } | undefined;
+  /** Where each tile is drawn, so a tile slides to its place instead of jumping. */
+  private tileY = new Map<string, number>();
+  private tileClock = 0;
 
-  /** The party's behavior column (director Dec 21): one tile per behavior with arrows at its side to move it up or down. The tiles above
-   *  'Default' are the active ones; the first open slots of them are used, top to bottom. A header over the column shows the icons in use;
-   *  pressing and holding a tile explains it. Returns the top of the header. */
+  /** The party's behavior column (director Dec 21): one tile per behavior. A tile is dragged up and down and the others slide aside, switching
+   *  places as it passes. The tiles above 'Default' are the active ones; the first open slots of them are used, top to bottom. A header over
+   *  the column shows the icons in use; pressing and holding a tile without moving explains it. Returns the top of the header. */
   private behaviorColumn(cls: string, sheet: UnitSheet, x: number, bottom: number, w: number, S: number): number {
     const col = this.opts.party!.column(cls);
     const canPick = this.rm.isPlacing();
-    const th = 32 * S, gap = 3 * S, aw = 36 * S;
-    const top = bottom - col.order.length * (th + gap);
-    const defaultAt = col.order.indexOf('default');
+    const th = 32 * S, gap = 3 * S, step = th + gap;
+    const top = bottom - col.order.length * step;
+    const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - this.tileClock) / 1000));
+    this.tileClock = now;
+    const ease = 1 - Math.exp(-dt * 20);
+    const drag = this.tileDrag?.cls === cls ? this.tileDrag : undefined;
+    const dragging = !!drag && drag.moved && canPick && col.order.includes(drag.id);
+    // The order as shown: the dragged tile sits at the slot its centre is over.
+    let shown = col.order;
+    if (dragging) {
+      const rest = col.order.filter((id) => id !== drag!.id);
+      drag!.to = Math.max(0, Math.min(rest.length, Math.round((this.mouse.y - drag!.grab - top) / step)));
+      shown = [...rest.slice(0, drag!.to), drag!.id, ...rest.slice(drag!.to)];
+    }
+    const defaultAt = shown.indexOf('default');
     let held: { id: string; rect: Rect } | undefined;
-    col.order.forEach((id, i) => {
-      const R = new Rect(x, top + i * (th + gap), w, th);
+    const rects: { id: string; i: number; R: Rect }[] = [];
+    shown.forEach((id, i) => {
+      const goal = top + i * step;
+      const isDragged = dragging && id === drag!.id;
+      let yy = this.tileY.get(id) ?? goal;
+      if (isDragged) yy = Math.max(top, Math.min(top + (shown.length - 1) * step, this.mouse.y - drag!.grab));
+      else yy += (goal - yy) * ease;
+      this.tileY.set(id, yy);
+      rects.push({ id, i, R: new Rect(x, yy, w, th) });
+    });
+    // The dragged tile is drawn last, over the others.
+    rects.sort((a, b) => Number(dragging && a.id === drag!.id) - Number(dragging && b.id === drag!.id));
+    for (const { id, i, R } of rects) {
       const isDefault = id === 'default';
       const tactic = kTactics.get(id);
       const active = !isDefault && i < defaultAt && i < col.slots;
       const off = !isDefault && !active;   // under 'Default', or above it beyond the open slots
-      plate(this.g, R, S, active ? kHud.banner : kHud.well, { edge: active ? kHud.goldLit : isDefault ? kHud.gold : kHud.steel, radius: 4 * S, sheen: active ? 0.1 : 0.02 });
+      const lifted = dragging && id === drag!.id;
+      plate(this.g, R, S, active ? kHud.banner : kHud.well, { edge: lifted || active ? kHud.goldLit : isDefault ? kHud.gold : kHud.steel, radius: 4 * S, sheen: active ? 0.1 : 0.02 });
       const label = isDefault ? 'Default' : tactic?.name ?? id;
-      const lx = R.x + 8 * S + (tactic ? 24 * S : 0);
-      if (tactic) tacticIcon(this.gTop, tactic.icon, R.x + 20 * S, R.y + R.h / 2, 10 * S, off ? 0.45 : 1);
-      this.texts.fit(`bc.n${i}`, active ? `${i + 1} · ${label}` : label, new Rect(lx, R.y, R.w - aw - (lx - R.x) - 6 * S, R.h), kBaseFontPx * 1.1 * S, active ? kHud.goldLit : off ? kTextDim : kTextLight);
-      // The arrows at the side of the column.
-      for (const dir of [-1, 1] as const) {
-        const A = new Rect(R.right() - aw + 2 * S, R.y + (dir < 0 ? 2 * S : R.h / 2), aw - 6 * S, R.h / 2 - 2 * S);
-        const can = canPick && i + dir >= 0 && i + dir < col.order.length;
-        plate(this.g, A, S, kHud.well, { edge: can && A.contains(this.mouse.x, this.mouse.y) ? kHud.goldLit : kHud.steel, radius: 3 * S, sheen: 0 });
-        const cx = A.x + A.w / 2, cy = A.y + A.h / 2, hw = A.w * 0.3, hh = A.h * 0.22;
-        this.gTop.lineStyle(Math.max(1.5, 1.8 * S), can ? kHud.goldLit : 0x4a4150, 1).lineBetween(cx - hw, cy + dir * hh, cx, cy - dir * hh).lineBetween(cx, cy - dir * hh, cx + hw, cy + dir * hh);
-        if (can) this.hit(A, 5, () => this.opts.party!.move(cls, id, dir));
+      const lx = R.x + 8 * S + (tactic ? 28 * S : 0);
+      if (tactic) tacticIcon(this.gTop, tactic.icon, R.x + 22 * S, R.y + R.h / 2, 11 * S, off ? 0.45 : 1);
+      this.texts.fit(`bc.n.${id}`, active ? `${i + 1} · ${label}` : label, new Rect(lx, R.y, R.w - (lx - R.x) - 28 * S, R.h), kBaseFontPx * 1.1 * S, active ? kHud.goldLit : off ? kTextDim : kTextLight);
+      if (canPick) {   // a grip on the right says the tile can be moved
+        this.gTop.lineStyle(Math.max(1.5, 1.8 * S), lifted ? kHud.goldLit : 0x7b6f86, 1);
+        for (const o of [-4, 0, 4]) this.gTop.lineBetween(R.right() - 22 * S, R.y + R.h / 2 + o * S, R.right() - 10 * S, R.y + R.h / 2 + o * S);
       }
-      const body = new Rect(R.x, R.y, R.w - aw, R.h);
-      this.hit(body, 3, () => { this.tileHold = { id, since: performance.now(), x: this.mouse.x, y: this.mouse.y }; });
-      if (this.tileHold?.id === id) held = { id, rect: R };
-    });
+      if (!dragging) this.hit(R, 3, () => { this.tileDrag = { cls, id, since: performance.now(), x: this.mouse.x, y: this.mouse.y, grab: this.mouse.y - R.y, moved: false, to: i }; });
+      if (this.tileDrag?.id === id && this.tileDrag.cls === cls) held = { id, rect: R };
+    }
     // The header: the icons of the behaviors in use, no explanation.
     const hy = top - 30 * S;
     this.texts.fit('bc.head', canPick ? 'Behavior' : 'Behavior (changed in preparation)', new Rect(x + 4 * S, hy, w * 0.6, 26 * S), kBaseFontPx * 1.3 * S, kTextLight);
-    const shown = col.order.slice(0, Math.max(0, defaultAt)).slice(0, col.slots).flatMap((id) => { const k = kTactics.get(id); return k ? [k] : []; });
-    if (shown.length === 0) this.texts.fit('bc.none', 'Default', new Rect(x + w - 90 * S, hy, 86 * S, 26 * S), kBaseFontPx * 1.1 * S, kTextDim);
+    const inUse = shown.slice(0, Math.max(0, defaultAt)).slice(0, col.slots).flatMap((id) => { const k = kTactics.get(id); return k ? [k] : []; });
+    if (inUse.length === 0) this.texts.fit('bc.none', 'Default', new Rect(x + w - 90 * S, hy, 86 * S, 26 * S), kBaseFontPx * 1.1 * S, kTextDim);
     else this.hideText('bc.none');
-    shown.forEach((b, i) => tacticIcon(this.gTop, b.icon, x + w - 14 * S - i * 28 * S, hy + 13 * S, 11 * S));
-    // Press and hold (a mouse button or a finger) explains the tile.
-    const hold = this.tileHold;
-    if (hold && held && performance.now() - hold.since > 450 && Math.hypot(this.mouse.x - hold.x, this.mouse.y - hold.y) < 14 * S) {
+    inUse.forEach((b, i) => tacticIcon(this.gTop, b.icon, x + w - 14 * S - i * 28 * S, hy + 13 * S, 11 * S));
+    // Press and hold (a mouse button or a finger) without moving explains the tile.
+    const hold = this.tileDrag;
+    if (hold && held && !hold.moved && performance.now() - hold.since > 450) {
       const tactic = kTactics.get(held.id);
       const text = held.id === 'default' ? 'Picks targets as its class normally does. Behaviors under this tile are switched off.' : tactic?.text ?? '';
       const name = held.id === 'default' ? 'Default' : tactic?.name ?? held.id;

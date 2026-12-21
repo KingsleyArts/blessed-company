@@ -1,5 +1,5 @@
 // Gameplay Laboratory (developer builds only): what one test fight is made of. Encounters live in data/LabData.csv. Pure rules code.
-import { LabData } from '../data/generated';
+import { LabData, RankData } from '../data/generated';
 import { characterById, kCharacters } from './characters';
 import { kDungeons, kHomeDungeon } from './dungeon';
 import { kLevelCapBase, kLevelCapPromoted } from './heroLevel';
@@ -122,6 +122,12 @@ export function moveTactic(list: readonly string[], id: string, by: -1 | 1): str
 /** The game's behavior column (director Dec 21): every behavior a hero can have, in the order the player set, with 'default' as a tile of its
  *  own. The ones above 'default' are the active ones, the first `slots` of them are used, highest first; 'default' and everything under it is off. */
 export const kDefaultTile = 'default';
+
+/** The behavior slots the party has: the rank marked Party in data/RankData.csv (F, 1 slot, until ranks are built). */
+export function rankSlots(): number {
+  const row = (RankData as readonly Record<string, unknown>[]).find((r) => String(r.Party) === 'true');
+  return Math.max(1, Math.min(kLabMaxTactics, Number(row?.Slots ?? 1) | 0));
+}
 
 /** The full column for a stored order: unknown ids dropped, 'default' placed under the stored (active) ones when the save never had it, and
  *  every other behavior of `all` added at the bottom. */

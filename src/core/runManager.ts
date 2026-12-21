@@ -40,7 +40,7 @@ import { installChampion } from './championConfig';
 import type { PlaytestSummary } from './playtestLog';
 import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
 import { kTactics } from './tactics/data';
-import { activeTactics, kDefaultTile, kLabMaxTactics, moveTactic, partyOrder } from './labConfig';
+import { activeTactics, kDefaultTile, moveTactic, partyOrder, rankSlots } from './labConfig';
 import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
@@ -1285,8 +1285,8 @@ export class RunManager {
 
   /** The behaviors a hero can have in the game: every one of its side (the laboratory's list). */
   heroChoices(): string[] { return [...kTactics.values()].filter((t) => t.side !== 'enemy').map((t) => t.id); }
-  /** How many behaviors a hero uses at once: the open slots (more come with ranks later), one without priority slots. */
-  heroSlots(): number { return this.rules()?.features.slots ? kLabMaxTactics : 1; }
+  /** How many behaviors a hero uses at once: the slots of the party's rank (F, 1 slot, until ranks are built), one without priority slots. */
+  heroSlots(): number { return this.rules()?.features.slots ? rankSlots() : 1; }
   /** The party's column for a class, top to bottom, with 'default' as a tile of its own. */
   heroOrder(cls: string): string[] { return partyOrder(this.meta.heroTactics.get(cls) ?? [], this.heroChoices()); }
   /** The behaviors in use for a class: those above 'default', the first open slots of them. */
@@ -1314,6 +1314,15 @@ export class RunManager {
   moveHeroTactic(cls: string, id: string, by: -1 | 1): void {
     if (this.lab || !this.placing || !this.rules()?.features.heroTactics) return;
     this.storeHeroOrder(cls, moveTactic(this.heroOrder(cls), id, by));
+  }
+
+  /** Drops a behavior on tile `to` of the party's column (0 is the top), the others shifting (director Dec 21). */
+  reorderHeroTactic(cls: string, id: string, to: number): void {
+    if (this.lab || !this.placing || !this.rules()?.features.heroTactics) return;
+    const rest = this.heroOrder(cls).filter((x) => x !== id);
+    if (!this.heroOrder(cls).includes(id)) return;
+    rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id);
+    this.storeHeroOrder(cls, rest);
   }
 
   /** Switches a behavior on (just above 'default', if a slot is free) or off (just under it); '' puts the column back as it started. */

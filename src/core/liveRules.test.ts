@@ -82,15 +82,18 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
     expect(rm.isPlacing()).toBe(true);
     expect(rm.heroOrder('BasicRogue')[0]).toBe('default');   // nothing in use to begin with
     expect(rm.heroActive('BasicRogue')).toEqual([]);
+    expect(rm.heroSlots()).toBe(1);   // every party member is F rank for now: one slot
     rm.setHeroTactic('BasicRogue', 'bodyguard');
-    rm.setHeroTactic('BasicRogue', 'finish_wounded');
-    expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard', 'finish_wounded']);
+    expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard']);
     const heroTactics = [...rm.getSim()!.config().tactics.entries()].filter(([k]) => !k.includes('#')).map(([, v]) => v);
-    expect(heroTactics).toContainEqual(['bodyguard', 'finish_wounded']);
-    rm.moveHeroTactic('BasicRogue', 'finish_wounded', -1);   // up one tile
-    expect(rm.heroActive('BasicRogue')).toEqual(['finish_wounded', 'bodyguard']);
-    rm.moveHeroTactic('BasicRogue', 'bodyguard', 1);   // down under Default: off
+    expect(heroTactics).toContainEqual(['bodyguard']);
+    rm.reorderHeroTactic('BasicRogue', 'finish_wounded', 0);   // dragged to the top: it takes the one slot
     expect(rm.heroActive('BasicRogue')).toEqual(['finish_wounded']);
+    expect(rm.heroOrder('BasicRogue').slice(0, 3)).toEqual(['finish_wounded', 'bodyguard', 'default']);
+    rm.reorderHeroTactic('BasicRogue', 'finish_wounded', 2);   // dragged to the foot: nothing in use
+    expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard']);
+    rm.reorderHeroTactic('BasicRogue', 'default', 0);   // Default on top: everything is off
+    expect(rm.heroActive('BasicRogue')).toEqual([]);
     const again = parseMeta(serializeMeta(rm.getMeta())).meta;
     expect(again.heroTactics.get('BasicRogue')).toEqual(rm.heroOrder('BasicRogue'));
     rm.setHeroTactic('BasicRogue', '');

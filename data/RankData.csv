@@ -1,0 +1,2 @@
+Rank,Slots,Party,Notes
+F,1,true,"Behavior slots a hero has at each rank (director Dec 21). Ranks are not built yet: every party member is treated as F rank, which has 1 slot. Party marks the rank the game uses for the party now."
