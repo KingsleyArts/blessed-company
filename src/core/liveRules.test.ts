@@ -6,6 +6,8 @@ import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { parseMeta, serializeMeta } from './metaSave';
 import { activeTactics, liveFormation, partyOrder } from './labConfig';
+import { kRanks, nextRank, rankOfLevel } from './rank';
+import { xpForLevel } from './heroLevel';
 
 const make = () => { const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1)); rm.skipTraining(); return rm; };
 const rules = (over: Partial<LabConfig> = {}): LabConfig => normalizeLab({ ...defaultLabConfig(), ...over });
@@ -82,7 +84,8 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
     expect(rm.isPlacing()).toBe(true);
     expect(rm.heroOrder('BasicRogue')[0]).toBe('default');   // nothing in use to begin with
     expect(rm.heroActive('BasicRogue')).toEqual([]);
-    expect(rm.heroSlots()).toBe(1);   // every party member is F rank for now: one slot
+    expect(rm.heroRank('BasicRogue').id).toBe('F');   // a new hero is F rank: one slot
+    expect(rm.heroSlots('BasicRogue')).toBe(1);
     rm.setHeroTactic('BasicRogue', 'bodyguard');
     expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard']);
     const heroTactics = [...rm.getSim()!.config().tactics.entries()].filter(([k]) => !k.includes('#')).map(([, v]) => v);
@@ -98,6 +101,21 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
     expect(again.heroTactics.get('BasicRogue')).toEqual(rm.heroOrder('BasicRogue'));
     rm.setHeroTactic('BasicRogue', '');
     expect(rm.getMeta().heroTactics.has('BasicRogue')).toBe(false);
+  });
+
+  it('reads a class\'s rank from its level, and its slots from the rank (data/RankData.csv)', () => {
+    expect(kRanks.map((r) => r.id).join('')).toBe('FEDCBAS');
+    expect([1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 14, 17, 18, 20].map((l) => rankOfLevel(l).id).join('')).toBe('FFEEDDCCBBAASS');
+    expect(rankOfLevel(10).slots).toBe(3);
+    expect(nextRank(rankOfLevel(18))).toBeUndefined();
+    expect(nextRank(rankOfLevel(1))?.id).toBe('E');
+    const rm = placed();
+    rm.getMeta().heroXp.set('BasicRogue', xpForLevel(5));
+    expect(rm.heroRank('BasicRogue').id).toBe('D');
+    expect(rm.heroSlots('BasicRogue')).toBe(2);
+    rm.setHeroTactic('BasicRogue', 'bodyguard');
+    rm.setHeroTactic('BasicRogue', 'finish_wounded');
+    expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard', 'finish_wounded']);   // two slots at D rank
   });
 
   it('uses only the first tile when one slot is open, and the open slots top to bottom otherwise', () => {

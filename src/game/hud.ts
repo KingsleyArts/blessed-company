@@ -49,7 +49,7 @@ export interface HudOptions {
     /** Drops a behavior on tile `to` (0 is the top) of the class's column. */
     reorder: (cls: string, tactic: string, to: number) => void;
     /** The column top to bottom ('default' is a tile too) and how many of the tiles above it are in use. */
-    column: (cls: string) => { order: string[]; slots: number };
+    column: (cls: string) => { order: string[]; slots: number; rank: string };
   };
   inspect?: {
     /** True during a test fight. */
@@ -1359,9 +1359,9 @@ export class Hud {
     }
     // The header: the icons of the behaviors in use, no explanation.
     const hy = top - 30 * S;
-    this.texts.fit('bc.head', canPick ? 'Behavior' : 'Behavior (changed between fights)', new Rect(x + 4 * S, hy, w * 0.6, 26 * S), kBaseFontPx * 1.3 * S, kTextLight);
+    this.texts.fit('bc.head', `Behavior · ${col.rank} rank, ${col.slots} ${col.slots === 1 ? 'slot' : 'slots'}${canPick ? '' : ' (set between fights)'}`, new Rect(x + 4 * S, hy, w * 0.78, 26 * S), kBaseFontPx * 1.3 * S, kTextLight);
     const inUse = shown.slice(0, Math.max(0, defaultAt)).slice(0, col.slots).flatMap((id) => { const k = kTactics.get(id); return k ? [k] : []; });
-    if (inUse.length === 0) this.texts.fit('bc.none', 'Default', new Rect(x + w - 90 * S, hy, 86 * S, 26 * S), kBaseFontPx * 1.1 * S, kTextDim);
+    if (inUse.length === 0) this.texts.fit('bc.none', 'Default', new Rect(x + w - 70 * S, hy, 66 * S, 26 * S), kBaseFontPx * 1.1 * S, kTextDim);
     else this.hideText('bc.none');
     inUse.forEach((b, i) => tacticIcon(this.gTop, b.icon, x + w - 14 * S - i * 28 * S, hy + 13 * S, 11 * S));
     // Press and hold (a mouse button or a finger) without moving explains the tile.

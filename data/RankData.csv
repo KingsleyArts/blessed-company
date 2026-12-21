@@ -1,2 +1,8 @@
-Rank,Slots,Party,Notes
-F,1,true,"Behavior slots a hero has at each rank (director Dec 21). Ranks are not built yet: every party member is treated as F rank, which has 1 slot. Party marks the rank the game uses for the party now."
+Rank,MinLevel,Slots,Available,Notes
+F,1,1,2,"Behavior slots a hero uses at once and behaviors it may know, by guild rank (director Dec 20 table). A hero's rank is read from its level (director Dec 21): MinLevel is the first level of the rank. Levels are DRAFT; plan in reports/plans/rank-progression.md"
+E,3,2,4,
+D,5,2,6,
+C,7,3,9,
+B,10,3,12,"Level 10 is the promotion level: the advanced class arrives at the end of dungeon 3."
+A,14,4,15,
+S,18,5,18,

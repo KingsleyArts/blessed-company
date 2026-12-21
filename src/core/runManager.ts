@@ -40,7 +40,8 @@ import { installChampion } from './championConfig';
 import type { PlaytestSummary } from './playtestLog';
 import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
 import { kTactics } from './tactics/data';
-import { activeTactics, kDefaultTile, moveTactic, partyOrder, rankSlots } from './labConfig';
+import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
+import { rankOfLevel, type Rank } from './rank';
 import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
@@ -1287,12 +1288,14 @@ export class RunManager {
 
   /** The behaviors a hero can have in the game: every one of its side (the laboratory's list). */
   heroChoices(): string[] { return [...kTactics.values()].filter((t) => t.side !== 'enemy').map((t) => t.id); }
-  /** How many behaviors a hero uses at once: the slots of the party's rank (F, 1 slot, until ranks are built), one without priority slots. */
-  heroSlots(): number { return this.rules()?.features.slots ? rankSlots() : 1; }
+  /** How many behaviors a class uses at once: the slots of its guild rank, one without priority slots. */
+  heroSlots(cls: string): number { return this.rules()?.features.slots ? this.heroRank(cls).slots : 1; }
+  /** The guild rank of a class, read from its level (director Dec 21). */
+  heroRank(cls: string): Rank { return rankOfLevel(heroLevel(this.meta, cls)); }
   /** The party's column for a class, top to bottom, with 'default' as a tile of its own. */
   heroOrder(cls: string): string[] { return partyOrder(this.meta.heroTactics.get(cls) ?? [], this.heroChoices()); }
   /** The behaviors in use for a class: those above 'default', the first open slots of them. */
-  heroActive(cls: string): string[] { return activeTactics(this.heroOrder(cls), this.heroSlots()); }
+  heroActive(cls: string): string[] { return activeTactics(this.heroOrder(cls), this.heroSlots(cls)); }
 
   /** Sets a class's column (during preparation); the saved order and the live preparation both change. */
   private storeHeroOrder(cls: string, order: readonly string[]): void {
@@ -1303,7 +1306,7 @@ export class RunManager {
     else this.meta.heroTactics.set(cls, next);
     this.saveMeta();
     if (!sim) return;
-    const ids = activeTactics(next, this.heroSlots());
+    const ids = activeTactics(next, this.heroSlots(cls));
     for (const h of ownedHeroes(this.meta)) {
       if (characterById(h)?.Class !== cls) continue;
       if (ids.length) sim.config().tactics.set(h, ids);
@@ -1335,7 +1338,7 @@ export class RunManager {
     if (id === '') { this.storeHeroOrder(cls, partyOrder([], this.heroChoices())); return; }
     const without = order.filter((x) => x !== id), d = without.indexOf(kDefaultTile);
     if (order.indexOf(id) < order.indexOf(kDefaultTile)) { this.storeHeroOrder(cls, [...without.slice(0, d + 1), id, ...without.slice(d + 1)]); return; }   // off
-    const slots = this.heroSlots();
+    const slots = this.heroSlots(cls);
     if (d >= slots) { if (slots === 1) this.storeHeroOrder(cls, [id, ...without]); return; }   // a full column takes no more (one slot: swap)
     this.storeHeroOrder(cls, [...without.slice(0, d), id, ...without.slice(d)]);
   }
