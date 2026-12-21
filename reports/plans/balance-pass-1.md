@@ -131,3 +131,18 @@ Readings:
 - Together the bot does not clear the Goblin Cave in 24 runs. Four-hero parties at the later dungeons' levels win 0 of 6 in every cell (Temple, Ruins, Sanctum, and the first three dungeons at their levels), so the dungeon multipliers on the curve (1.0 to 1.8) were set against the old packs and are now too high.
 - These are bot numbers, with no picked behaviors and no gold spending, so they read worse than a player's results. They are the right direction, not the size, of the change.
 Tools: `--no-formations` and `--shop` on `npm run campaign`, `--no-formations` on `npm run matrix`; `--lab file.json` for the enemy-behaviors-off runs.
+
+## Dungeon multipliers lowered for the lab formations (Dec 21, director's decision)
+
+Health and damage multipliers in `data/DungeonData.csv` (both columns, same value): Goblin Cave 1.0 -> 0.7, Infested Forest 1.15 -> 0.75, Forgotten Crypt 1.3 -> 0.8, Sunken Temple 1.45 -> 0.9, Arcane Ruins 1.6 -> 1.0, Dragon's Sanctum 1.8 -> 1.15. XP multipliers and level limits unchanged.
+
+Campaign (bot, shop off, formations and enemy behaviors on, director's placement, 4 chains x 24 runs, Goblin Cave > Forest > Crypt):
+
+| Curve (GC / Forest / Crypt / Temple / Ruins / Sanctum) | Goblin Cave cleared | Forest | Crypt | first level 10 | first advanced class |
+|---|---|---|---|---|---|
+| 1.0 / 1.15 / 1.3 / 1.45 / 1.6 / 1.8 (before) | 0/4 | - | - | - | - |
+| 0.8 / 0.9 / 1.0 / 1.1 / 1.2 / 1.35 | 3/4 at run 19.7 | 0/4 | - | - | - |
+| 0.7 / 0.8 / 0.9 / 1.0 / 1.1 / 1.25 | 4/4 at run 13.8 | 4/4 at 19.3 | 4/4 at 21.8 | run 20.3 | run 21.5 |
+| **0.7 / 0.75 / 0.8 / 0.9 / 1.0 / 1.15 (chosen)** | 4/4 at run 13.8 | 4/4 at 17.5 | 4/4 at 19.0 | run 18.5 | run 19.5 |
+
+The pre-formation baseline was Goblin Cave at run 12.8, Forest 15.3, Crypt 18.3, advanced class run 17.7, so the chosen curve lands about 1-2 runs later per dungeon. The Temple, Ruins and Sanctum values were scaled by the same ratio and are not measured (a bot without picked behaviors or gold spending reads low, so a player should find them easier). Control records re-recorded (12 of 24 changed, all dungeon fights).
