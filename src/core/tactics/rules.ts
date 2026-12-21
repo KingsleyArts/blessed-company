@@ -17,9 +17,12 @@ export interface TacticContext<U extends TacticUnit = TacticUnit> {
   ranged(u: U): boolean;
   /** Whether `u` has none of its own side within `hexes`. */
   alone(u: U, hexes: number): boolean;
+  /** Hexes between two units. */
+  hexes(a: U, b: U): number;
 }
 
-export type Condition = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => boolean;
+/** `value` is the behavior's TriggerValue, `radius` its TriggerRadius. */
+export type Condition = <U extends TacticUnit>(ctx: TacticContext<U>, value: number, radius: number) => boolean;
 /** The foe to go for, or undefined to leave the choice to the next behavior. No randomness: the preparation preview must agree. */
 /** `value` is the behavior's TriggerValue, for a selector with a number of its own. */
 export type Selector = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => U | undefined;
@@ -62,7 +65,11 @@ export const kRules: TacticRules = {
     AllyAttacker: (ctx, _next, current, percent) => !ctx.allies.some((a) => a.id === current.target && share(ctx, a) < percent / 100),
   },
   // HasTarget: not for the opening pick, which the preparation lines must be able to show before anyone has chosen.
-  conditions: { Always: () => true, HasTarget: (ctx) => ctx.self.target >= 0 },
+  conditions: {
+    Always: () => true, HasTarget: (ctx) => ctx.self.target >= 0,
+    // Save for clusters: some enemy has `value` enemies (itself included) within `radius` hexes of it; with fewer than `value` left, all of them.
+    FoesClustered: (ctx, value, radius) => { const need = Math.min(value, ctx.foes.length); return ctx.foes.some((f) => ctx.foes.filter((g) => ctx.hexes(f, g) <= radius).length >= need); },
+  },
   selectors: {
     WardAttacker: (ctx) => { const w = ward(ctx); return w && lowest(ctx.foes.filter((f) => f.target === w.id), (f) => ctx.distance(f)); },
     NearestRanged: (ctx) => lowest(ctx.foes.filter((f) => ctx.ranged(f)), (f) => ctx.distance(f)),
@@ -75,6 +82,19 @@ export const kRules: TacticRules = {
       const hurt = lowest(ctx.allies.filter((a) => share(a) < percent / 100 && ctx.foes.some((f) => f.target === a.id)), share);
       return hurt && lowest(ctx.foes.filter((f) => f.target === hurt.id), (f) => ctx.distance(f));
     },
+    // Focus an ally's target: the foe held by the nearest ally that holds one (lower id on a tie).
+    AllyTarget: (ctx) => {
+      let best: { d: number; ally: number; foe: (typeof ctx.foes)[number] } | undefined;
+      for (const a of ctx.allies) {
+        const foe = ctx.foes.find((x) => x.id === a.target);
+        if (!foe) continue;
+        const d = ctx.distance(a);
+        if (!best || d < best.d - 1e-9 || (Math.abs(d - best.d) <= 1e-9 && a.id < best.ally)) best = { d, ally: a.id, foe };
+      }
+      return best?.foe;
+    },
+    // Emergency healing: the most hurt of the unit itself and its allies below `percent` health.
+    MostHurtBelow: (ctx, percent) => lowest([ctx.self, ...ctx.allies].filter((a) => share(ctx, a) < percent / 100), (a) => share(ctx, a)),
     // At full health every share is equal, so the frailest is the one to go for.
     LowestHealth: (ctx) => lowest(ctx.foes, (f) => Math.round((1000 * f.hp) / Math.max(1, ctx.maxHp(f))), (f) => f.hp),
   },

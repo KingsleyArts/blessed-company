@@ -477,6 +477,8 @@ export class Unit {
   healFloorMult = 1.0;
   /** A party healer that has someone to heal but no safe way to reach them stands its ground and fights instead of shuffling (healerSmitesWhenIdle). */
   holdForHeal = false;
+  /** When a ready ability began to be held back by an ability behavior (-1: not held). */
+  holdSince = -1;
   allowedTargets: TargetType[] = [];
   allowedTriggers: TriggerMode[] = [];
   behavior = Behavior.Melee;
@@ -2990,12 +2992,17 @@ export class CombatSim {
   }
   /** Intent lines for the party: the foe each living hero would pick first from where everyone stands now (no change to real targets). */
   heroIntents(): { hero: UnitId; target: UnitId }[] {
-    const out: { hero: UnitId; target: UnitId }[] = [];
+    const out: { hero: UnitId; target: UnitId }[] = [], was = new Map<UnitId, UnitId>();
     for (const u of this.units) {
       if (u.enemy || !u.alive || u.removed || u.summon) continue;
       const t = this.pickTarget(u, kNoUnit).id;
-      if (t !== kNoUnit) out.push({ hero: u.id, target: t });
+      if (t !== kNoUnit) {
+        out.push({ hero: u.id, target: t });
+        was.set(u.id, u.target);   // a hero after it may follow its pick (Focus an ally's target), as in the fight, where picks are made in this order
+        u.target = t;
+      }
     }
+    for (const [id, target] of was) { const u = this.getUnit(id); if (u) u.target = target; }   // the preview changes nothing
     return out;
   }
   /** Takes up the target pickTarget chooses; returns the behavior that chose it, '' for the default AI. */
@@ -3044,6 +3051,7 @@ export class CombatSim {
       distance: (o: Unit) => dist(u, o),
       ranged: (o: Unit) => this.rangeOf(o) > this.cfg.tankMeleeFirstRange,
       alone: (o: Unit, hexes: number) => !this.units.some((a) => a !== o && a.enemy === o.enemy && !a.summon && a.alive && !a.removed && apart(a, o) <= hexes),   // a summon is not company
+      hexes: apart,
     };
   }
 
@@ -3154,7 +3162,7 @@ export class CombatSim {
     if (foes.length === 0) return;
     const ctx = this.tacticContext(u, foes), rules = this.cfg.tacticBook.rules;
     for (const t of this.tacticsOf(u)) {
-      if (!t.channels.includes('target') || (t.side !== 'both' && (t.side === 'enemy') !== u.enemy) || !rules.conditions[t.trigger]?.(ctx, t.triggerValue)) continue;
+      if (!t.channels.includes('target') || (t.side !== 'both' && (t.side === 'enemy') !== u.enemy) || !rules.conditions[t.trigger]?.(ctx, t.triggerValue, t.triggerRadius)) continue;
       const next = rules.selectors[t.selector]?.(ctx, t.triggerValue);
       if (u.pendingSwitch.has(t.id) && this.time - u.targetSince >= t.commitSeconds - 1e-9) {
         u.pendingSwitch.delete(t.id);
@@ -3310,6 +3318,9 @@ export class CombatSim {
   /** Who the party healer works on: a Tank-role ally below the low-health threshold first, else the most hurt ally below her smite threshold,
    *  in Range or not (director, Nov 22). */
   private healPriority(u: Unit): Unit | undefined {
+    // Emergency healing (behavior step 8): an equipped behavior on the healing channel names who comes first.
+    const first = this.tacticsOf(u).some((x) => x.channels.includes('healing')) ? pickByTactics(this.tacticsOf(u), 'healing', this.tacticContext(u, this.foes(u)), this.cfg.tacticBook.rules) : undefined;
+    if (first) return first.unit;
     const needy = this.allies(u).filter((a) => a.hp / this.maxHp(a) < u.smiteThreshold);
     const low = (a: Unit): boolean => a.behavior === Behavior.Frontline && a.hp / this.maxHp(a) < this.cfg.allyLowThreshold;
     const pool = needy.some(low) ? needy.filter(low) : needy;
@@ -4028,6 +4039,19 @@ export class CombatSim {
     return true;
   }
 
+  /** An ability behavior (step 8, Save for clusters) holds a ready damaging ability until its condition is true, and lets it go once it
+   *  has waited `holdSeconds`, so no ability sits idle for good. The first equipped ability behavior decides. */
+  private tacticAllowsAbility(u: Unit, abilityId: string): boolean {
+    const held = this.tacticsOf(u).find((x) => x.channels.includes('ability') && (x.side === 'both' || (x.side === 'enemy') === u.enemy));
+    if (!held || !this.sortedEffects(abilityId).some((e) => e.Type === 'Damage')) return true;
+    const foes = this.foes(u);
+    if (foes.length === 0) return true;
+    if (this.cfg.tacticBook.rules.conditions[held.trigger]?.(this.tacticContext(u, foes), held.triggerValue, held.triggerRadius)) { u.holdSince = -1; return true; }
+    if (u.holdSince < 0) u.holdSince = this.time;
+    if (this.time - u.holdSince >= held.holdSeconds - 1e-9) { u.holdSince = -1; return true; }
+    return false;
+  }
+
   /** A negative value is "not configured" (-1 = TBD in data): warns once and the effect is skipped. */
   private resolveValue(eff: AbilityEffectRow): { value: number; duration: number } | undefined {
     const value = eff.Value;
@@ -4247,6 +4271,7 @@ export class CombatSim {
     if (!force) {
       if (this.getTimer(u, slot) < this.cooldownOf(abilityId, u) - 1e-9) return false;
       if (!this.triggerAllows(u)) return false;
+      if (!this.tacticAllowsAbility(u, abilityId)) return false;
       if (abilityId === 'GreaterSpirit' && u.spiritHeals && !this.someoneNeedsHealing(u)) return false; // a healing spirit is only worth calling when someone is hurt
     }
     const effects = this.sortedEffects(abilityId);

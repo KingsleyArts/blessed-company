@@ -47,5 +47,14 @@ export function tacticIcon(g: Phaser.GameObjects.Graphics, icon: string, x: numb
   } else if (icon === 'guard') {   // a watchtower
     g.fillRect(x - r * 0.3, y - r * 0.2, r * 0.6, r * 0.82);
     g.fillRect(x - r * 0.46, y - r * 0.62, r * 0.24, r * 0.36).fillRect(x - r * 0.12, y - r * 0.62, r * 0.24, r * 0.36).fillRect(x + r * 0.22, y - r * 0.62, r * 0.24, r * 0.36);
+  } else if (icon === 'burst') {   // a blast over a crowd: rays from the middle
+    g.fillCircle(x, y, r * 0.2);
+    for (let k = 0; k < 8; ++k) { const a = (k * Math.PI) / 4; g.lineBetween(x + Math.cos(a) * r * 0.32, y + Math.sin(a) * r * 0.32, x + Math.cos(a) * r * 0.72, y + Math.sin(a) * r * 0.72); }
+  } else if (icon === 'heart') {
+    g.fillCircle(x - r * 0.25, y - r * 0.15, r * 0.3).fillCircle(x + r * 0.25, y - r * 0.15, r * 0.3);
+    g.fillTriangle(x - r * 0.52, y - r * 0.02, x + r * 0.52, y - r * 0.02, x, y + r * 0.62);
+  } else if (icon === 'focus') {   // two arrows meeting on one mark
+    g.fillCircle(x + r * 0.45, y, r * 0.2);
+    g.lineBetween(x - r * 0.65, y - r * 0.45, x + r * 0.3, y - r * 0.05).lineBetween(x - r * 0.65, y + r * 0.45, x + r * 0.3, y + r * 0.05);
   } else g.fillCircle(x, y, r * 0.3);
 }

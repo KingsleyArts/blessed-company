@@ -23,6 +23,8 @@ export interface Tactic {
   position: string; maxExtraWalk: number;
   /** A unit that has had nothing in reach this long gives its position up for the fight, so no fight can stall. */
   idleSeconds: number;
+  /** An ability behavior's trigger: how many hexes apart the units counted may stand, and the longest a ready ability is held back. */
+  triggerRadius: number; holdSeconds: number;
 }
 
 const list = (cell: string): string[] => cell.split('|').map((s) => s.trim()).filter((s) => s !== '');
@@ -44,6 +46,7 @@ export function loadTactics(rows: readonly Record<string, unknown>[]): Map<strin
       commitSeconds: Number(cell('CommitSeconds')) || 0, switchMargin: Number(cell('SwitchMargin')) || 0, maxWalk: Number(cell('MaxWalk')) || 0,
       position: cell('Position'), maxExtraWalk: Number(cell('MaxExtraWalk')) || 0,
       idleSeconds: Number(cell('IdleSeconds')) || 0,
+      triggerRadius: Number(cell('TriggerRadius')) || 0, holdSeconds: Number(cell('HoldSeconds')) || 0,
     });
   }
   return out;

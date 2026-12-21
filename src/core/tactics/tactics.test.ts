@@ -21,7 +21,7 @@ const row = (id: string, over: Record<string, string> = {}): Record<string, stri
 const book = (...rows: Record<string, string>[]) => loadTactics(rows);
 const unit = (id: number, hp: number, over: Partial<TacticUnit> = {}): TacticUnit => ({ id, enemy: false, hp, x: 0, y: 0, healer: false, archer: false, target: -1, ...over });
 const ctx = (...foes: TacticUnit[]) => ({ self: unit(9, 100), foes, allies: [], maxHp: () => 100,
-  distance: (u: TacticUnit) => Math.abs(u.x), ranged: (u: TacticUnit) => u.archer, alone: (u: TacticUnit) => u.healer });
+  distance: (u: TacticUnit) => Math.abs(u.x), ranged: (u: TacticUnit) => u.archer, alone: (u: TacticUnit) => u.healer, hexes: (a: TacticUnit, b: TacticUnit) => Math.abs(a.x - b.x) });
 
 describe('behavior resolver', () => {
   it('ships only behaviors whose condition and selector exist', () => {
