@@ -98,6 +98,7 @@ describe('Stormcaller Essences', () => {
     at(sim, c, 0, 0); at(sim, a, -1, 0);
     foes.forEach((f, i) => at(sim, f, 2 + i, 0));   // a line one hex apart
     for (const id of [c, a, ...foes]) Freeze(sim, id);
+    for (const id of foes) Hardy(sim, id);   // whole hits are dealt, whatever the shipped health
     give(sim, c, card, rank);
     sim.startFight();
     sim.step();   // Eager Spark casts the first Arc Lightning here: clear what it left
@@ -184,6 +185,7 @@ describe('Sharpshooter Essences', () => {
     const a = sim.addPartyUnit('arc_01'), b = sim.addEnemy('Brute', 6), g = sim.addEnemy('Grunt', 1);
     at(sim, a, 0, 0); at(sim, b, 3, 0); at(sim, g, 9, 3);
     for (const id of [a, b, g]) Freeze(sim, id);
+    for (const id of [b, g]) Hardy(sim, id);   // outlast the shots, whatever the shipped health
     sim.mutableUnit(b)!.stats.setBase(StatId.Damage, 0.01);
     sim.mutableUnit(g)!.stats.setBase(StatId.Damage, 0.01);
     give(sim, a, card, rank);
@@ -281,6 +283,7 @@ describe('Trapper Essences', () => {
     const g = sim.addEnemy('Grunt', 3), g2 = sim.addEnemy('Grunt', 3);
     at(sim, a, 0, 0); at(sim, h, 0, 2); at(sim, g, 6, 2); at(sim, g2, 7, 2);
     for (const id of [a, h, g, g2]) Freeze(sim, id);
+    for (const id of [g, g2]) Hardy(sim, id);   // outlast the trap's hit, whatever the shipped health
     sim.mutableUnit(a)!.stats.setBase(StatId.CritChance, 0);
     give(sim, a, card, rank);
     sim.startFight();
@@ -351,6 +354,7 @@ describe('Duelist Essences', () => {
     const r = sim.addPartyUnit('rog_01'), brute = sim.addEnemy('Brute', 1);
     at(sim, r, 0, 0); at(sim, brute, 1, 0);
     Freeze(sim, r); Freeze(sim, brute);
+    Hardy(sim, brute);   // outlasts Challenge's strike, whatever the shipped health
     const d = sim.mutableUnit(r)!, b = sim.mutableUnit(brute)!;
     d.stats.setBase(StatId.CritChance, 0);
     b.stats.setBase(StatId.CritChance, 0);

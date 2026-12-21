@@ -418,7 +418,7 @@ describe('combat: lifecycle', () => {
     CHECK(r.logText.includes('WIN'));
   });
   it('FightEndsInWipeWhenPartyDiesAndNamesCauseOfDeath', () => {
-    const r = runFightHeadless(data, 3, ['Mage'], Array.from({ length: 30 }, (_, i) => (i % 2 ? 'Grunt' : 'Brute')));   // enough foes that one Mage falls, whatever the shipped health
+    const r = runFightHeadless(data, 3, ['Mage'], Array.from({ length: 90 }, (_, i) => (i % 2 ? 'Grunt' : 'Brute')));   // enough foes that one Mage falls, whatever the shipped health
     CHECK(r.state === FightState.Wiped);
     CHECK(r.partyAlive === 0);
     CHECK(r.firstDeath.valid && r.firstDeath.victim === 0);
@@ -707,12 +707,12 @@ describe('combat: percentage Crushing Blow', () => {
     const cfg = defaultCombatConfig();
     installShippedCastTimes(cfg);
     cfg.vowHeavyBlows = heavyBlows;
-    cfg.enemyStatMult = 4;   // enemy health was halved in the pacing trial (Dec 17); keep the Brute alive until its cast lands
     cfg.swingAbilities = ['CrushingBlow'];
     cfg.percentBlows = new Map([['CrushingBlow', 0.25]]);
     const s = new CombatSim(data, 1, cfg);
     const t = s.addPartyUnit(cls);
     const b = s.addEnemy('Brute', 1);
+    Hardy(s, b);   // keeps the Brute alive until its cast lands, whatever the shipped health
     s.startFight();
     for (let i = 0; i < 600 && s.getUnit(b)!.castAbility !== 'CrushingBlow'; ++i) s.step();
     CHECK(s.getUnit(b)!.castKind === CastKind.Ability);

@@ -164,7 +164,7 @@ describe('Stormcaller', () => {
     for (const id of [c, a, ...foes]) Freeze(sim, id);
     sim.startFight();
     sim.step();   // Eager Spark makes the active ready at once, so the first Arc Lightning has been cast here: clear what it left
-    for (const id of foes) { const f = sim.mutableUnit(id)!; f.shockLeft = 0; f.hp = sim.maxHp(f); }
+    for (const id of foes) { sim.mutableUnit(id)!.shockLeft = 0; Hardy(sim, id); }   // whole hits are dealt, whatever the shipped health
     return { sim, c, a, foes };
   };
 
@@ -201,6 +201,7 @@ describe('Stormcaller', () => {
     const c = sim.addPartyUnit('cst_01'), g = sim.addEnemy('Brute', 5);
     at(sim, c, 0, 0); at(sim, g, 2, 0);
     Freeze(sim, c); Freeze(sim, g);
+    Hardy(sim, g);   // outlasts the bolts, whatever the shipped health
     sim.mutableUnit(g)!.stats.setBase(StatId.Damage, 0.01);
     const hits = hitsOf(sim);
     sim.startFight();
@@ -264,6 +265,7 @@ describe('Sharpshooter', () => {
     const sim2 = new CombatSim(data, 2, hexCfg([['arc_01', 'Sharpshooter']]));
     const a2 = sim2.addPartyUnit('arc_01'), b2 = sim2.addEnemy('Brute', 3);
     at(sim2, a2, 0, 0); at(sim2, b2, 3, 0);
+    Hardy(sim2, b2);   // outlasts the shot, so the whole hit is dealt
     sim2.mutableUnit(a2)!.stats.setBase(StatId.CritChance, 0);
     sim2.mutableUnit(b2)!.stats.setBase(StatId.DefensePercent, 50);
     sim2.startFight();
@@ -303,6 +305,7 @@ describe('Duelist', () => {
     const grunt = sim.addEnemy('Grunt', 1), brute = sim.addEnemy('Brute', 1), far = sim.addEnemy('Brute', 9);
     at(sim, r, 0, 0); at(sim, grunt, 1, 0); at(sim, brute, 3, 0); at(sim, far, 7, 0);
     for (const id of [grunt, brute, far]) Freeze(sim, id);
+    Hardy(sim, brute);   // outlasts the strike, and stays the one with the most health
     const d = sim.mutableUnit(r)!;
     d.stats.setBase(StatId.CritChance, 0);
     d.parryLeft = 99;   // keep Parry out of this test
@@ -371,6 +374,7 @@ describe('Trapper (provisional)', () => {
     const g = sim.addEnemy('Grunt', 3), g2 = sim.addEnemy('Grunt', 3);
     at(sim, a, 0, 0); at(sim, h, 0, 2); at(sim, g, 6, 2); at(sim, g2, 7, 2);
     for (const id of [a, h, g, g2]) Freeze(sim, id);
+    for (const id of [g, g2]) Hardy(sim, id);   // outlast the trap's hit, whatever the shipped health
     sim.mutableUnit(a)!.stats.setBase(StatId.CritChance, 0);
     sim.startFight();
     sim.step();

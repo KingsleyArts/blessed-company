@@ -20,6 +20,7 @@ import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, type RunRe
 import { botRecovery, exitRoomRevive, partyHpFraction } from './runSim';
 import { GearSlot, buyGear, defaultTempleConfig, gearNextCost, gearTempleLevel, kGearSlotCount } from './temple';
 import { applyLevelsToSim, awardXp, expeditionXp } from './heroLevel';
+import { kHomeDungeon } from './dungeon';
 import { ownedHeroes } from './roster';
 
 export interface AutoRunParams {
@@ -263,7 +264,7 @@ export class AutoRunSession {
     const r = this.flow.getResults();
     if (r.floorReached > this.meta.bestFloor) this.meta.bestFloor = r.floorReached;
     const party = this.runParty;
-    awardXp(this.meta, party, ownedHeroes(this.meta), expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart));
+    awardXp(this.meta, party, ownedHeroes(this.meta), expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart) * kHomeDungeon.xpMult, kHomeDungeon.xpLevelLimit);
     const rec: AutoRunRecord = {
       run: this.records.length + 1, seed: Number(r.seed), results: r, fights: this.fights, faithAfterRun: this.meta.gold,
     };

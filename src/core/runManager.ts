@@ -964,6 +964,8 @@ export class RunManager {
     const cfg = defaultCombatConfig();
     cfg.heroPaths = heroPathIds(this.meta);
     cfg.enemyStatMult = Math.fround(this.opts.enemyMult * (this.tutorial ? kProgression.tutorialEnemyMult : 1));
+    cfg.dungeonHealthMult = this.flow.site.healthMult;
+    cfg.dungeonDamageMult = this.flow.site.damageMult;
     cfg.miracle.capacity += kGaugePerRank * sanctumRank(this.meta, 'Gauge');   // Sanctum: Deeper Gauge
     if (!this.debugRun) {   // Vows (director Nov 30)
       const vf = vowEffects(this.meta);
@@ -2067,9 +2069,9 @@ export class RunManager {
   private awardRunXp(r: RunResults): void {
     const base = this.runParty.length > 0 ? this.runParty : activeParty(this.meta);
     const party = base;
-    const xp = expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart) * vowMultiplier(this.meta);
-    const a = awardXp(this.meta, party, ownedHeroes(this.meta), xp);
-    this.lastXp = { gained: Math.round(xp), levelUps: a.levelUps.map((l) => `${heroLabel(l.className)} reached level ${l.to}`) };
+    const xp = expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart) * vowMultiplier(this.meta) * this.flow.site.xpMult;
+    const a = awardXp(this.meta, party, ownedHeroes(this.meta), xp, this.flow.site.xpLevelLimit);
+    this.lastXp = { gained: Math.max(0, ...[...a.gained.values()], 0), levelUps: a.levelUps.map((l) => `${heroLabel(l.className)} reached level ${l.to}`) };
     this.playtestSummary = {
       dungeon: this.flow.site.id, victory: r.outcome === RunOutcome.Victory, floor: r.floorReached, xp: this.lastXp.gained,
       heroes: party.map((id) => ({ id, level: heroLevel(this.meta, id) })),

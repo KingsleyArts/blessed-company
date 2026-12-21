@@ -15,6 +15,8 @@
     "soak": "npm run data --silent && tsx scripts/soak.ts",
     "lab-baseline": "npm run data --silent && tsx scripts/lab-baseline.ts",
     "rerecord": "npm run data --silent && tsx scripts/rerecord.ts",
+    "campaign": "npm run data --silent && tsx scripts/campaign.ts",
+    "matrix": "npm run data --silent && tsx scripts/matrix.ts",
     "fight": "npm run data && tsx scripts/fight.ts",
     "assets": "tsx scripts/copy-assets.ts"
   },

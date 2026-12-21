@@ -74,7 +74,10 @@ export function labNumberRows(data: CombatData, config: LabConfig, enemyMult: nu
       const own = d.id === site.id && cast(d, enc.waveEnemies).includes(n) ? enc : kLabEncounters.find((e) => cast(d, [...e.enemies, ...e.waveEnemies]).includes(n)) ?? enc;
       floors.set(n, labFloor({ ...base, encounter: own.id }));
       if (own !== enc) away.add(n);
+      // Each dungeon's own strength (the sim's configuration is read-only to everything but this read-out of a scratch fight).
+      Object.assign(sim.config() as { dungeonHealthMult: number; dungeonDamageMult: number }, { dungeonHealthMult: d.healthMult, dungeonDamageMult: d.damageMult });
       sim.addEnemy(n, floors.get(n)!);   // not in this fight, or its wave has not arrived
+      Object.assign(sim.config() as { dungeonHealthMult: number; dungeonDamageMult: number }, { dungeonHealthMult: 1, dungeonDamageMult: 1 });
     }
   }
   for (const d of kDungeons) {

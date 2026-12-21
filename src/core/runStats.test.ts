@@ -1,12 +1,12 @@
 import { describe, it } from 'vitest';
 import { CombatSim, FightState } from './combatSim';
 import { RunStats } from './runStats';
-import { CHECK, NEAR, data } from './combatTestKit';
+import { CHECK, Hardy, NEAR, data } from './combatTestKit';
 
 function fight(): { stats: RunStats; sim: CombatSim } {
   const sim = new CombatSim(data, 5);
   for (const c of ['Warrior', 'Mage', 'Barbarian', 'Summoner']) sim.addPartyUnit(c);
-  for (const e of ['Grunt', 'Grunt', 'Brute']) sim.addEnemy(e, 1);
+  for (const e of ['Grunt', 'Grunt', 'Brute']) Hardy(sim, sim.addEnemy(e, 1), 5);   // a fight long enough for every hero to deal damage and for the room to change, whatever the shipped health
   const stats = new RunStats();
   let room = { floor: 1, node: 2, type: 'Combat' };
   stats.attach(sim, data, () => room);

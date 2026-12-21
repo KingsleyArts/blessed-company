@@ -106,6 +106,7 @@ describe('units: Brute movement and attacks', () => {
     const s = new CombatSim(data, 1);
     const w = s.addPartyUnit('Warrior');
     const b = s.addEnemy('Brute', 1);
+    Hardy(s, b);   // still alive after the fight's first 10 s, whatever the shipped health
     Freeze(s, w);
     Place(s, w, 0, 0);
     Place(s, b, 1000, 0);

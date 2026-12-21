@@ -1,7 +1,7 @@
 // Hex-locked movement (director Dec 8): units stand on hexes, walk hex to hex, reach a whole number of hexes, and ranged units stand their ground.
 import { describe, expect, it } from 'vitest';
 import { CombatSim, FightState, defaultCombatConfig, kHexSpacing, type CombatConfig } from './combatSim';
-import { data } from './combatTestKit';
+import { Hardy, data } from './combatTestKit';
 import { StatId } from './statResolver';
 import { hexCenter, hexDistance, hexKey, worldToHex } from './hexGrid';
 
@@ -136,6 +136,7 @@ describe('hex movement', () => {
       at(s, g, q, r);
       s.mutableUnit(g)!.moveSpeed = 0;
       s.mutableUnit(g)!.stats.setBase(StatId.Damage, 0);   // they only block
+      Hardy(s, g, 100);   // and they stay standing for the whole wait, whatever the shipped health
       return g;
     });
     s.mutableUnit(far)!.moveSpeed = 0;

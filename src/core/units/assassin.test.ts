@@ -515,7 +515,7 @@ describe('units: Assassin fights', () => {
     const longDuel = (seed: number) => {
       const s = new CombatSim(data, seed);
       s.addPartyUnit('Assassin');
-      Hardy(s, s.addEnemy('Brute', 1), 4);
+      Hardy(s, s.addEnemy('Brute', 1), 10);
       s.startFight();
       const state = s.runToEnd();
       return { state, text: s.getLog().toText(), seconds: s.getTime() };

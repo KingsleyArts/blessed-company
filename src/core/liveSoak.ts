@@ -10,6 +10,10 @@
 //     afford, cheapest first, keeping a shop sigil's price in gold for later floors (`saveForSigils`), close it
 //   * buffs: any ready slot is used during a fight (`noBuy` turns buffs, shop and Sanctum spending off)
 import { characterClass } from './characters';
+import { kHomeDungeon } from './dungeon';
+import { heroLevel, xpForLevel } from './heroLevel';
+import { kCharacterIds } from './characters';
+import { pathsOf } from './promotion';
 import type { CombatData } from './combatData';
 import { FightState } from './combatSim';
 import { GearSlot } from './temple';
@@ -43,10 +47,18 @@ export interface LiveSoakParams {
   sigilMoveFee: number;
   /** Safety cap per run, in 1/30 s ticks of game time. */
   maxTicksPerRun: number;
+  /** The dungeons in the order the player works through them (balance pass): each run goes to the first one not yet won, else the last. Empty: Goblin Cave only. */
+  campaign: readonly string[];
+  /** A fixed party (hero ids; empty = the bot's own pick) and level (0 = the levels the company has earned): every run starts with all
+   *  heroes owned at that level, and from level 11 on in their first advanced class. For the composition trials of the balance pass. */
+  party: readonly string[];
+  level: number;
+  /** With `level`: the gear level of every class's weapon and armor at the start of each run (gear is earned in the dungeons and kept). */
+  gear: number;
 }
 
 export const makeLiveSoakParams = (over: Partial<LiveSoakParams> = {}): LiveSoakParams => ({
-  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, ...over,
+  seed: 1, maxRuns: 40, enemyMult: 1.1, castTimes: true, noBuy: false, temple: false, noSigils: false, saveForSigils: true, promotePath: 1, provisional: false, socketFee: 0, sigilMoveFee: 0, maxTicksPerRun: 30 * 60 * 60, campaign: [], party: [], level: 0, gear: 0, ...over,
 });
 
 export interface LiveSoakRecord {
@@ -72,6 +84,10 @@ export interface LiveSoakRecord {
   socketsOpen: number;
   /** The economy review (Dec 15): where this run's money came from and went. */
   econ: LiveSoakEcon;
+  /** The dungeon this run was in, and the party's levels and promotions after it (balance pass). */
+  dungeon: string;
+  levels: number[];
+  promoted: number;
 }
 
 /** One run's money: run gold (banked as Faith as it is earned, times the Vow multiplier) and gems by floor, shop spending by item kind, Faith spent between runs. */
@@ -116,6 +132,26 @@ export class LiveSoakSession {
     return out;
   }
 
+  /** Every character owned and at `level` (an advanced class from level 11), with the fourth slot open. */
+  private fixLevels(level: number): void {
+    const m = this.rm.getMeta();
+    m.tutorialDone = m.training2Done = true;
+    m.slot4 = true;
+    for (const c of ['BasicFighter', 'BasicHealer', 'BasicCaster', 'BasicArcher', 'BasicRogue']) for (const k of ['Weapon', 'Armor']) m.gearLevels.set(`${c}.${k}`, this.params.gear);
+    for (const id of kCharacterIds) {
+      if (!m.recruits.includes(id)) m.recruits.push(id);
+      m.heroXp.set(id, xpForLevel(level));
+      const path = level > 10 ? pathsOf(id).find((a) => !a.provisional) : undefined;
+      if (path) m.heroPath.set(id, path.id); else m.heroPath.delete(id);
+    }
+  }
+
+  private won = new Set<string>();
+  private pickDungeon(): string {
+    const list = this.params.campaign;
+    return list.length === 0 ? kHomeDungeon.id : list.find((d) => !this.won.has(d)) ?? list[list.length - 1];
+  }
+
   /** Shop spending so far this run (the income tally adds it back). */
   private spentGold = 0;
   private spentGems = 0;
@@ -135,9 +171,12 @@ export class LiveSoakSession {
     if (fees && !this.params.noSigils) this.equipSigils(true);
     if (this.params.temple && !this.params.noBuy) { this.promoteHeroes(); this.visitSanctum(); }
     if (!fees && !this.params.noSigils) this.equipSigils(false);
-    rm.setParty(rm.autoParty());
-    const party = [...rm.autoParty()];
+    if (this.params.level > 0) this.fixLevels(this.params.level);
+    rm.setParty(this.params.party.length > 0 ? this.params.party : rm.autoParty());
+    const party = this.params.party.length > 0 ? [...this.params.party] : [...rm.autoParty()];
+    if (this.params.campaign.length > 0) rm.chooseDungeon(this.pickDungeon());   // no campaign: keep the dungeon the caller chose (Goblin Cave by default)
     rm.startNewRun(seed);
+    const dungeon = rm.getFlow().site.id;
     if (rm.isPlacing()) { this.place(); rm.confirmPlacement(); }   // the first fight: setAuto would take the default formation
     rm.setAuto(true);
     let essencesTaken = 0, buffsUsed = 0, shopBuys = 0, shopSigils = 0, shopsVisited = 0, recoveries = 0, ticks = 0;
@@ -174,8 +213,10 @@ export class LiveSoakSession {
     econ.permitsEarned = rm.getMeta().permitsEarned - permits0;
     const levels = ['BasicFighter', 'BasicRogue', 'BasicArcher', 'BasicCaster', 'BasicHealer'].flatMap((c) => ['Weapon', 'Armor'].map((k) => rm.getMeta().gearLevels.get(`${c}.${k}`) ?? 0));
     econ.gearAvg = levels.reduce((a, b) => a + b, 0) / levels.length;
+    const results = rm.getRunResults();
+    if (results.victory) this.won.add(dungeon);
     return {
-      run, seed, results: rm.getRunResults(), stuck, party, essencesTaken, buffsUsed, shopBuys, shopSigils, shopsVisited, recoveries, faithAfterRun: rm.getMeta().gold,
+      run, seed, results, stuck, party, dungeon, levels: party.map((id) => heroLevel(rm.getMeta(), id)), promoted: party.filter((id) => rm.getMeta().heroPath.has(id)).length, essencesTaken, buffsUsed, shopBuys, shopSigils, shopsVisited, recoveries, faithAfterRun: rm.getMeta().gold,
       owned: rm.getRecruitView().owned, sigilsFound: rm.sigilsFound.length, sigilsOwned: rm.getMeta().sigils.size, socketsOpen: rm.getMeta().sockets.size, econ,
     };
   }

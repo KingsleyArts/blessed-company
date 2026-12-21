@@ -2,7 +2,7 @@
 // characters as party units, and the company roster mode (owned starters, Faith recruits, saved recruits).
 import { describe, expect, it } from 'vitest';
 import { CombatSim, FightState, defaultCombatConfig, runFightHeadless } from './combatSim';
-import { data } from './combatTestKit';
+import { Hardy, data } from './combatTestKit';
 import { kCharacters, kDefaultCompanyParty, kPassives, kPassiveTriggers, kStarterIds, characterById, passiveById, skillTextById } from './characters';
 import { makeMeta, parseMeta, serializeMeta, cloneMeta, metaEquals } from './metaSave';
 import { activeParty, ownedHeroes, hireDirect, hireRefusal, heroPool } from './roster';
@@ -77,6 +77,14 @@ describe('passive engine', () => {
           const { text } = fightLog(party, [...enemies], seed, floor);   // the hard fight drops allies low enough for the low-health triggers
           for (const p of kPassives) if (text.includes(`passive ${p.Name}`)) seen.add(p.Id);
         }
+        // A long fight: the enemies' own data health times ten, so every ability is cast more than once whatever the shipped health.
+        const sim = new CombatSim(data, seed, defaultCombatConfig());
+        for (const c of party) sim.addPartyUnit(c);
+        for (const e of ['Grunt', 'Grunt', 'Brute', 'Archer', 'Grunt']) Hardy(sim, sim.addEnemy(e, 2), 10);
+        sim.startFight();
+        sim.runToEnd();
+        const text = sim.getLog().toText();
+        for (const p of kPassives) if (text.includes(`passive ${p.Name}`)) seen.add(p.Id);
       }
     }
     // Last Prayer needs an ally to fall; it is checked on its own below. Aura passives are quiet (no log line): newPlayer.test.ts checks them.

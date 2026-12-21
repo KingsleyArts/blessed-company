@@ -66,7 +66,12 @@ describe('RunManager (live)', () => {
     rm.startRunWithFights(3);
     rm.setCombatSpeed(10);
     rm.setAuto(true);
-    runFor(rm, 3600, () => !rm.getFlow().active());
+    // Auto never picks a card or takes a Recovery itself (director Nov 29): the player does, here as the soak does, so a run that survives to one still reaches its end.
+    runFor(rm, 3600, () => {
+      while (rm.getCardOffer().ids.length > 0 && rm.pickCard(0)) { /* next offer */ }
+      if (rm.inRecovery()) { const f = rm.recoveryFallen(); rm.chooseRecovery(f.length > 0 ? f[0].id : undefined); }
+      return !rm.getFlow().active();
+    });
     expect(rm.getFlow().active()).toBe(false);
     const r = rm.getRunResults();
     expect(r.valid).toBe(true);

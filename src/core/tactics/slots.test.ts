@@ -59,7 +59,7 @@ describe('behavior slots', () => {
 
   it('changes outcomes when two that disagree swap places, without wobbling or shared hexes', () => {
     // The last number: how much sturdier than its data health the enemies are made, for a pair that needs a longer fight to show.
-    const pairs: [string, string, string, number][] = [['focus_ranged', 'focus_healers', 'mixed', 1], ['guard_ally', 'focus_healers', 'shaman', 2],
+    const pairs: [string, string, string, number][] = [['focus_ranged', 'focus_healers', 'mixed', 1], ['guard_ally', 'focus_healers', 'shaman', 4],
       ['bodyguard', 'finish_wounded', 'cutthroat', 1], ['hold_front', 'stay_near', 'cutthroat', 1]];
     for (const [a, b, encounter, sturdy] of pairs) {
       let differ = 0;

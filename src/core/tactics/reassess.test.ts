@@ -106,6 +106,7 @@ describe('reassessment', () => {
     rm.startLab({ ...base, encounter: 'ranged', features: { ...base.features, heroTactics: true, reassess: true }, tactics: { BasicCaster: ['focus_ranged', 'finish_wounded'] } });
     const sim = rm.getSim()!;
     rm.confirmPlacement();
+    for (const u of sim.getUnits()) if (u.enemy) Hardy(sim, u.id, 4);   // the held Archer outlives the wait, whatever the shipped health
     for (let i = 0; i < Math.round(3 / sim.config().dt); ++i) sim.step();
     const self = sim.getUnits().find((u) => sim.equippedTactics(u.id).length > 0)!;
     const held = self.target, low = sim.getUnits().find((u) => u.enemy && u.name === 'Grunt')!;

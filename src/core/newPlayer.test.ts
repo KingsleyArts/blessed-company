@@ -121,6 +121,7 @@ describe('basic class kits', () => {
       const g = sim.addEnemy('Grunt', 1);
       const ph = hexCenter({ q: 0, r: 0 }), pe = hexCenter({ q: 2, r: 0 });
       Place(sim, h, ph.x, ph.y); Place(sim, g, pe.x, pe.y);
+      Hardy(sim, g);   // outlasts the hero's own attacks, whatever the shipped health
       sim.startFight();
       sim.step();
       expect(sim.forceCastAbility(h), ability).toBe(true);
@@ -152,7 +153,7 @@ describe('basic class kits', () => {
         sim.addPartyUnit(hero);   // a three-hero party (the real party size), so the hero lives past its first cooldown
         sim.addPartyUnit(hero === 'ftr_01' ? 'hlr_02' : 'ftr_02');
         sim.addPartyUnit(hero === 'hlr_01' || hero === 'ftr_01' ? 'ftr_03' : 'hlr_02');
-        for (const e of hero === 'hlr_01' ? ['Brute', 'Brute', 'Brute', 'Brute'] : ['Grunt', 'Grunt', 'Brute', 'Grunt']) sim.addEnemy(e, 2);
+        for (const e of hero === 'hlr_01' ? ['Brute', 'Brute', 'Brute', 'Brute'] : ['Grunt', 'Grunt', 'Brute', 'Grunt']) Hardy(sim, sim.addEnemy(e, 2), 3);   // the fight outlasts the first cooldown, whatever the shipped health
         sim.getBus().subscribe('AbilityCast', (ev) => { if (sim.getUnit(ev.caster)?.name === hero) fired = true; });
         sim.startFight();
         for (let i = 0; i < 30 * 120 && sim.getState() === FightState.Running; i++) {

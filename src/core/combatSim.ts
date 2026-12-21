@@ -82,6 +82,9 @@ export interface CombatConfig {
   enrageBonusPerStep: number;
   runawayGuardSeconds: number;
   enemyStatMult: number;
+  /** The dungeon's own enemy health and damage (data/DungeonData.csv), on top of enemyStatMult. */
+  dungeonHealthMult: number;
+  dungeonDamageMult: number;
   /** Vows (director Nov 30): enemy attack speed, elite and boss health, Brute and Champion damage multipliers (Heavy Blows also scales the Crushing Blow's health share). */
   vowEnemyHaste: number;
   vowEliteHealth: number;
@@ -278,6 +281,8 @@ export function defaultCombatConfig(): CombatConfig {
     enrageBonusPerStep: 0.1,
     runawayGuardSeconds: 1800.0,
     enemyStatMult: 1.0,
+    dungeonHealthMult: 1.0,
+    dungeonDamageMult: 1.0,
     vowEnemyHaste: 1.0,
     vowEliteHealth: 1.0,
     vowHeavyBlows: 1.0,
@@ -917,9 +922,9 @@ export class CombatSim {
     const floors = Math.max(0, floorNumber - 1);
     const hpGrowth = this.cfg.floorHealthScaling >= 0.0 ? this.cfg.floorHealthScaling : this.cfg.floorScaling;
     const dmgGrowth = this.cfg.floorDamageScaling >= 0.0 ? this.cfg.floorDamageScaling : this.cfg.floorScaling;
-    const hpScale = this.cfg.enemyStatMult * Math.pow(hpGrowth, floors) * (row.IsBoss ? this.cfg.bossHealthMult : 1.0);
-    const scale = this.cfg.enemyStatMult * Math.pow(dmgGrowth, floors) * (row.IsBoss ? this.cfg.bossDamageMult : 1.0); // damage (and enemy heal) scale
-    if (floorNumber > 1 || this.cfg.enemyStatMult !== 1.0 || (row.IsBoss && (this.cfg.bossHealthMult !== 1.0 || this.cfg.bossDamageMult !== 1.0))) {
+    const hpScale = this.cfg.enemyStatMult * this.cfg.dungeonHealthMult * Math.pow(hpGrowth, floors) * (row.IsBoss ? this.cfg.bossHealthMult : 1.0);
+    const scale = this.cfg.enemyStatMult * this.cfg.dungeonDamageMult * Math.pow(dmgGrowth, floors) * (row.IsBoss ? this.cfg.bossDamageMult : 1.0); // damage (and enemy heal) scale
+    if (floorNumber > 1 || this.cfg.enemyStatMult !== 1.0 || this.cfg.dungeonHealthMult !== 1.0 || this.cfg.dungeonDamageMult !== 1.0 || (row.IsBoss && (this.cfg.bossHealthMult !== 1.0 || this.cfg.bossDamageMult !== 1.0))) {
       u.stats.addModifier(StatId.Health, ModKind.Multiplier, hpScale, ModSource.FloorScaling);
       u.stats.addModifier(StatId.Damage, ModKind.Multiplier, scale, ModSource.FloorScaling);
     }

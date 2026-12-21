@@ -56,14 +56,14 @@ export interface XpAward { gained: Map<string, number>; levelUps: { className: s
 /** The most XP this hero can hold: an unpromoted hero stops at level 10's total (nothing is saved up for after promotion). */
 export const heroXpLimit = (m: MetaSave, className: string): number => (isPromoted(m, className) ? 2000000000 : xpForLevel(kLevelCapBase));
 
-/** Adds `xp` to every participant and `benchedShare` of it to every other owned hero, up to each hero's limit. Returns what each gained and who levelled up. */
-export function awardXp(m: MetaSave, participants: readonly string[], owned: readonly string[], xp: number): XpAward {
+/** Adds `xp` to every participant and `benchedShare` of it to every other owned hero, up to each hero's limit and to `levelLimit` (the dungeon's: it pays nothing past that level). Returns what each gained and who levelled up. */
+export function awardXp(m: MetaSave, participants: readonly string[], owned: readonly string[], xp: number, levelLimit: number = kLevelCapPromoted): XpAward {
   const out: XpAward = { gained: new Map(), levelUps: [] };
   if (xp <= 0) return out;
   for (const c of owned) {
     const part = participants.includes(c);
     const had = heroXp(m, c);
-    const gain = Math.min(part ? Math.round(xp) : Math.round(xp * kXp.benchedShare), Math.max(0, heroXpLimit(m, c) - had));
+    const gain = Math.min(part ? Math.round(xp) : Math.round(xp * kXp.benchedShare), Math.max(0, Math.min(heroXpLimit(m, c), xpForLevel(levelLimit)) - had));
     if (gain <= 0) continue;
     const before = heroLevel(m, c);
     m.heroXp.set(c, had + gain);

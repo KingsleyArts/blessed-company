@@ -203,6 +203,7 @@ describe('combat: Warrior Steel Arc (passive, the Cleave rows)', () => {
   });
   it('SteelArcFightsAreDeterministicAndStillWin', () => {
     const cfg = arcConfig(3);
+    cfg.enemyStatMult = 2;   // the Grunts must outlast three swings, whatever the shipped health
     for (const seed of [1, 9, 42]) {
       const a = runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt'], 1, [], cfg);
       const b = runFightHeadless(data, seed, ['Warrior', 'Mage'], ['Grunt', 'Grunt', 'Grunt'], 1, [], cfg);
