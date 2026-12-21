@@ -180,7 +180,7 @@ The brief's identities mapped to the nearest built class. The mapping is my draf
 |---|---|---|---|
 | Warrior (Fighter) | Guardian | Last Bastion, Aegis Domain, Shield Breaker | confirmed by the director Dec 21: Warrior is the defensive Fighter path |
 | Barbarian (Fighter) | Berserker | Blood Frenzy, Titan Cleave, Death Defiance | |
-| Priestess (Healer) | Priest | Divine Sanctuary, Second Dawn, Sacred Covenant | |
+| Priestess (Healer) | Priest, plus one from the Oracle | Divine Sanctuary, Second Dawn, **Astral Convergence** | decided Dec 21: Astral Convergence replaces Sacred Covenant (sustain, emergency, amplify); Sacred Covenant, Foresight and Threads of Fate are parked, no Oracle class |
 | Summoner (Healer) | Summoner | Grand Familiar, Spirit Legion, Soul Convergence | stays under Healer; the brief put it under Caster |
 | Mage (Caster) | Sorcerer | Meteorfall, Arcane Overload, Mana Singularity | |
 | Stormcaller (Caster) | none in the brief | **drafted Dec 21** in `advanced-class-drafts-dec21.md` (Thunderhead, Chain Storm, Stormbind) | the brief's Caster slot went to Summoner, so Stormcaller has no signatures; needs a design (storm and chain themes) |
@@ -188,4 +188,4 @@ The brief's identities mapped to the nearest built class. The mapping is my draf
 | Trapper (Archer, provisional) | Ranger (partly) | Arrow Tempest, Hunter's Mark, Wild Pursuit | * Ranger is mobile pursuit, Trapper is traps; drafted Dec 21 (Web of Snares, Powder Keg, Safe Ground); a full Ranger build is drafted as the alternative; the Trapper is still provisional |
 | Assassin (Rogue) | Assassin | Phantom Assault, Death Sentence, Shadow Dance | |
 | Duelist (Rogue) | Duelist | Perfect Counter, Blade Storm, Champion's Challenge | |
-Dropped for now: the Oracle's three (Foresight, Astral Convergence, Threads of Fate) have no built class; they could return as ideas for a later Healer branch or support signatures. Signatures to draft: Stormcaller (3) and Trapper (3). Phase 3 and 4 (Rogue first) are unaffected.
+Dropped for now: the Oracle's Foresight and Threads of Fate, and the Priest's Sacred Covenant, have no home (Astral Convergence went to the Priestess); they could return as ideas for a later Healer branch or support signatures. Signatures to draft: Stormcaller (3) and Trapper (3). Phase 3 and 4 (Rogue first) are unaffected.

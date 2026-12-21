@@ -87,6 +87,8 @@ Strategies: constant pressure, a big opening or reset against spread packs, and 
 
 ## 4. Priestess against Oracle
 
+**DECIDED Dec 21 by the director: option B.** The Priestess takes Divine Sanctuary, Second Dawn and Astral Convergence. Sacred Covenant, Foresight and Threads of Fate are parked; no Oracle class.
+
 Built Priestess (`AdvancedClassData`): health 150, Healing Chorus (one great heal to the whole party every 7 s, 1.88 x the base heal), passive: healing past full health becomes a shield. Built Healer paths: Priestess and Summoner. The Oracle is only in the brief ("preventive support, buffs, battlefield utility"; no stats, active or passive yet).
 
 | | Priestess (built) | Oracle (brief only) |
