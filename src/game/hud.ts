@@ -448,7 +448,7 @@ export class Hud {
     const td = this.tileDrag;
     this.tileDrag = undefined;
     const g = this.tileGeo;
-    if (td?.moved && g && g.cls === td.cls && this.rm.isPlacing()) {
+    if (td?.moved && g && g.cls === td.cls && this.rm.behaviorsEditable()) {
       const to = Math.max(0, Math.min(g.n - 1, Math.round((this.mouse.y - td.grab - g.top) / g.step)));
       this.opts.party?.reorder(td.cls, td.id, to);
     }
@@ -1309,7 +1309,7 @@ export class Hud {
    *  the column shows the icons in use; pressing and holding a tile without moving explains it. Returns the top of the header. */
   private behaviorColumn(cls: string, sheet: UnitSheet, x: number, bottom: number, w: number, S: number): number {
     const col = this.opts.party!.column(cls);
-    const canPick = this.rm.isPlacing();
+    const canPick = this.rm.behaviorsEditable();
     const th = 32 * S, gap = 3 * S, step = th + gap;
     const top = bottom - col.order.length * step;
     this.tileGeo = { cls, top, step, n: col.order.length };
@@ -1359,7 +1359,7 @@ export class Hud {
     }
     // The header: the icons of the behaviors in use, no explanation.
     const hy = top - 30 * S;
-    this.texts.fit('bc.head', canPick ? 'Behavior' : 'Behavior (changed in preparation)', new Rect(x + 4 * S, hy, w * 0.6, 26 * S), kBaseFontPx * 1.3 * S, kTextLight);
+    this.texts.fit('bc.head', canPick ? 'Behavior' : 'Behavior (changed between fights)', new Rect(x + 4 * S, hy, w * 0.6, 26 * S), kBaseFontPx * 1.3 * S, kTextLight);
     const inUse = shown.slice(0, Math.max(0, defaultAt)).slice(0, col.slots).flatMap((id) => { const k = kTactics.get(id); return k ? [k] : []; });
     if (inUse.length === 0) this.texts.fit('bc.none', 'Default', new Rect(x + w - 90 * S, hy, 86 * S, 26 * S), kBaseFontPx * 1.1 * S, kTextDim);
     else this.hideText('bc.none');

@@ -385,6 +385,8 @@ export class RunManager {
   isTransitioning(): boolean { return this.transitioning; }
   isStaged(): boolean { return this.staged; }
   isPlacing(): boolean { return this.placing; }
+  /** The party's behaviors can be set during preparation and between fights, never while enemies are fighting (director Dec 21). */
+  behaviorsEditable(): boolean { return this.placing || !this.sim || !this.sim.getUnits().some((u) => u.enemy && u.alive && !u.removed && !u.summon); }
   getPartyEntry(): number { return this.entryDoor; }
   time(): number { return this.clock; }
   setTransitionHook(h: TransitionHook | undefined): void { this.hook = h; }
@@ -1312,13 +1314,13 @@ export class RunManager {
 
   /** Moves a behavior one tile up or down the party's column (director Dec 21). */
   moveHeroTactic(cls: string, id: string, by: -1 | 1): void {
-    if (this.lab || !this.placing || !this.rules()?.features.heroTactics) return;
+    if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return;
     this.storeHeroOrder(cls, moveTactic(this.heroOrder(cls), id, by));
   }
 
   /** Drops a behavior on tile `to` of the party's column (0 is the top), the others shifting (director Dec 21). */
   reorderHeroTactic(cls: string, id: string, to: number): void {
-    if (this.lab || !this.placing || !this.rules()?.features.heroTactics) return;
+    if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return;
     const rest = this.heroOrder(cls).filter((x) => x !== id);
     if (!this.heroOrder(cls).includes(id)) return;
     rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id);
@@ -1327,7 +1329,7 @@ export class RunManager {
 
   /** Switches a behavior on (just above 'default', if a slot is free) or off (just under it); '' puts the column back as it started. */
   setHeroTactic(cls: string, id: string, raise = false): void {
-    if (this.lab || !this.placing || !this.rules()?.features.heroTactics) return;
+    if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return;
     if (raise) { this.moveHeroTactic(cls, id, -1); return; }
     const order = this.heroOrder(cls);
     if (id === '') { this.storeHeroOrder(cls, partyOrder([], this.heroChoices())); return; }
