@@ -7,6 +7,7 @@ import { fmtF } from './printf';
 import { legacyIsEmpty, legacyRefund, makeLegacy } from './legacyBlessings';
 import { kProgression } from './progression';
 import { characterById, kCharacters } from './characters';
+import { kSignatures } from './signature';
 
 export interface MetaSave {
   /** Permanent currency, shown as FAITH, saved as "faith" (v1: "gold"). */
@@ -29,6 +30,8 @@ export interface MetaSave {
   heroTactics: Map<string, string[]>;
   /** Behaviors a hero learned beyond its two starters (director Dec 21), by hero id. */
   heroKnown: Map<string, string[]>;
+  /** Hero id -> the signature it chose (signature.ts); absent means none. Validated when it is used, against the hero's advanced class and rank. */
+  heroSignature: Map<string, string>;
   /** Sanctum upgrade ranks, unlocked Rare and Epic Essence ids, and the Vows chosen for the next expedition (v3). */
   sanctum: Map<string, number>;
   essenceUnlocks: string[];
@@ -71,7 +74,7 @@ export interface MetaSave {
 
 export function makeMeta(): MetaSave {
   return {
-    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, dungeonBest: new Map(), gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), heroTactics: new Map(), heroKnown: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
+    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, dungeonBest: new Map(), gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), heroTactics: new Map(), heroKnown: new Map(), heroSignature: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
     tutorialDone: false, training2Done: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
     sigils: new Map(), sockets: new Map(), bossKills: 0,
@@ -80,7 +83,7 @@ export function makeMeta(): MetaSave {
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
-    ...m, dungeonBest: new Map(m.dungeonBest), gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), heroTactics: new Map([...m.heroTactics].map(([k, v]) => [k, [...v]])), heroKnown: new Map([...m.heroKnown].map(([k, v]) => [k, [...v]])), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
+    ...m, dungeonBest: new Map(m.dungeonBest), gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), heroTactics: new Map([...m.heroTactics].map(([k, v]) => [k, [...v]])), heroKnown: new Map([...m.heroKnown].map(([k, v]) => [k, [...v]])), heroSignature: new Map(m.heroSignature), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
     recruitOffer: [...m.recruitOffer], notices: [...m.notices], sigils: new Map(m.sigils), sockets: new Map(m.sockets),
   };
 }
@@ -114,6 +117,7 @@ export function resetProgress(m: MetaSave): void {
   m.heroPath = new Map();
   m.heroTactics = new Map();
   m.heroKnown = new Map();
+  m.heroSignature = new Map();
   m.sanctum = new Map();
   m.essenceUnlocks = [];
   m.vows = [];
@@ -132,6 +136,7 @@ export function metaEquals(a: MetaSave, b: MetaSave): boolean {
     arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.recruits, b.recruits) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
     mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
     a.heroPath.size === b.heroPath.size && [...a.heroPath].every(([k, v]) => b.heroPath.get(k) === v) &&
+    a.heroSignature.size === b.heroSignature.size && [...a.heroSignature].every(([k, v]) => b.heroSignature.get(k) === v) &&
     a.heroKnown.size === b.heroKnown.size && [...a.heroKnown].every(([k, v]) => b.heroKnown.get(k)?.join('+') === v.join('+')) &&
     a.heroTactics.size === b.heroTactics.size && [...a.heroTactics].every(([k, v]) => b.heroTactics.get(k)?.join('+') === v.join('+')) &&
     a.tutorialDone === b.tutorialDone && a.training2Done === b.training2Done && a.tutorialRewarded === b.tutorialRewarded && a.slot4 === b.slot4 && a.permits === b.permits && a.renown === b.renown &&
@@ -184,6 +189,7 @@ export function serializeMeta(m: MetaSave): string {
   out += `vows=${m.vows.join('|')}
 `;
   out += `heroPath=${[...m.heroPath].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${v}`).join('|')}\n`;
+  if (m.heroSignature.size > 0) out += `heroSignature=${[...m.heroSignature].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${v}`).join('|')}\n`;
   if (m.heroKnown.size > 0) out += `heroKnown=${[...m.heroKnown].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${v.join('+')}`).join('|')}\n`;
   if (m.heroTactics.size > 0) out += `heroTactics=${[...m.heroTactics].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}:${v.join('+')}`).join('|')}\n`;
   out += `unlockedStats=${m.unlockedStats.join('|')}
@@ -275,6 +281,8 @@ export function parseMeta(text: string): MetaParseResult {
       for (const t of cells(val)) if (t !== '' && !r.meta.vows.includes(t)) r.meta.vows.push(t);
     } else if (key === 'heroPath') {
       for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v === 'Trapper' ? 'Ranger' : v); }   // the Trapper (testing builds only) became the Ranger, Dec 22
+    } else if (key === 'heroSignature') {
+      for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v && characterById(k) && kSignatures.has(v)) r.meta.heroSignature.set(k, v); }
     } else if (key === 'heroKnown') {
       for (const t of cells(val)) { const [k, v] = t.split(':'); const ids = (v ?? '').split('+').filter((x) => x !== '').slice(0, 24); if (k && characterById(k) && ids.length) r.meta.heroKnown.set(k, ids); }
     } else if (key === 'heroTactics') {

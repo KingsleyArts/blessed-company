@@ -4,6 +4,7 @@ import { characterById, kCharacters } from './characters';
 import { kDungeons, kHomeDungeon } from './dungeon';
 import { kLevelCapBase, kLevelCapPromoted } from './heroLevel';
 import { pathsOf } from './promotion';
+import { kSignatures } from './signature';
 import { rollSpawnPattern } from './placement';
 import { Rng } from './rng';
 
@@ -57,6 +58,8 @@ export interface LabConfig {
   dungeon: string;
   /** The advanced class picked for a hero (by hero id). labPaths says what each hero fights as. */
   paths: Record<string, string>;
+  /** The signature picked for a hero (by hero id); it counts only at the level of A rank and above, and only if it belongs to the hero's advanced class. */
+  signatures: Record<string, string>;
   /** 3 or 4 different characters. */
   heroes: LabHero[];
   features: LabFeatures;
@@ -147,7 +150,7 @@ export const kLabPresets: readonly { id: LabPresetId; name: string; features: La
 ];
 
 export const defaultLabConfig = (): LabConfig => ({
-  encounter: 'mixed', seed: 42, level: 5, dungeon: kHomeDungeon.id, paths: {}, gauge: 0, entry: 'west', randomEncounter: false, randomBehaviors: false, lineSeconds: 2, numbers: {}, castTimes: {}, floor: 0,
+  encounter: 'mixed', seed: 42, level: 5, dungeon: kHomeDungeon.id, paths: {}, signatures: {}, gauge: 0, entry: 'west', randomEncounter: false, randomBehaviors: false, lineSeconds: 2, numbers: {}, castTimes: {}, floor: 0,
   heroes: [{ id: 'ftr_01' }, { id: 'hlr_01' }, { id: kCharacters.find((c) => c.Class === 'BasicCaster')!.Id }],
   features: { ...kLabPresets[1].features },
   currencies: labCurrencies(undefined),
@@ -189,6 +192,11 @@ export function normalizeLab(raw: unknown): LabConfig {
     const picked = pathsOf(h.id).find((a) => a.id === o.paths?.[h.id]);
     if (picked) paths[h.id] = picked.id;
   }
+  const signatures: Record<string, string> = {};
+  for (const h of heroes) {
+    const s = o.signatures?.[h.id];
+    if (typeof s === 'string' && kSignatures.has(s)) signatures[h.id] = s;
+  }
   const growth: Pick<LabConfig, 'healthPerFloor' | 'damagePerFloor'> = {};
   for (const k of ['healthPerFloor', 'damagePerFloor'] as const) {
     const v = o[k];
@@ -210,6 +218,7 @@ export function normalizeLab(raw: unknown): LabConfig {
     level,
     dungeon: kDungeons.some((x) => x.id === o.dungeon) ? o.dungeon! : d.dungeon,
     paths,
+    signatures,
     gauge: int(o.gauge, d.gauge, 0, 100),
     lineSeconds: int(o.lineSeconds, d.lineSeconds, 1, 10),
     entry: kLabEntries.includes(o.entry as LabEntry) ? o.entry! : d.entry,

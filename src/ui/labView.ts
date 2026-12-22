@@ -4,6 +4,8 @@ import { kBasicClasses, kCharacters, characterById } from '../core/characters';
 import { dungeonById, dungeonCast, kDungeons } from '../core/dungeon';
 import { kLevelCapBase, kLevelCapPromoted } from '../core/heroLevel';
 import { pathsOf } from '../core/promotion';
+import { levelOfUnlock } from '../core/rank';
+import { signaturesOf } from '../core/signature';
 import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, normalizeLab, kLabMaxTactics, toggleTactic, moveTactic, labPaths, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
@@ -731,6 +733,10 @@ export class LabView {
         (v) => { const paths = { ...this.config.paths }; if (v) paths[hero.id] = v; else delete paths[hero.id]; this.change({ paths }); });
       classSelects.set(hero.id, path);
       field(`Hero ${i + 1} class`, path);
+      const picked = labPaths(c)[hero.id];
+      const sigs = picked && c.level >= (levelOfUnlock('Signature') ?? 14) ? signaturesOf(picked) : [];
+      if (sigs.length > 0) field(`Hero ${i + 1} signature`, select([['', 'None'], ...sigs.map((s): [string, string] => [s.id, s.name])], c.signatures[hero.id] ?? '',
+        (v) => { const signatures = { ...this.config.signatures }; if (v) signatures[hero.id] = v; else delete signatures[hero.id]; this.change({ signatures }); }));
     });
     const size = c.heroes.length > kLabMinHeroes
       ? button('Remove fourth hero', () => this.change({ heroes: c.heroes.slice(0, kLabMinHeroes) }))

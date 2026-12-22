@@ -4,6 +4,8 @@
 export interface TacticUnit { id: number; enemy: boolean; hp: number; x: number; y: number; healer: boolean; archer: boolean;
   /** A summon or an objective (the War Banner) is not company, and not a pack. */
   summon?: boolean; objective?: boolean;
+  /** A boss or an elite (Hunter's Mark's condition). */
+  boss?: boolean; elite?: boolean;
   /** The unit it is going for now. */
   target: number }
 
@@ -80,12 +82,13 @@ export const kRules: TacticRules = {
   conditions: {
     Always: () => true, HasTarget: (ctx) => ctx.self.target >= 0,
     // Save for clusters: some enemy has `value` enemies (itself included) within `radius` hexes of it; with fewer than `value` left, all of them.
-    // Signatures (Dec 22): an enemy within `hexes` of this unit; an enemy whose health is over `percent` of the party's average.
+    // Signatures (Dec 22): an enemy within `hexes` of this unit; a boss or an elite, or an enemy whose health is over `percent` of the enemies' average.
     FoeNear: (ctx, hexes) => ctx.foes.some((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= hexes),
     FoeStrong: (ctx, percent) => {
-      const mine = [ctx.self, ...ctx.allies].filter((a) => !a.summon);
-      const avg = mine.reduce((s, a) => s + ctx.maxHp(a), 0) / Math.max(1, mine.length);
-      return ctx.foes.some((f) => !f.summon && !f.objective && ctx.maxHp(f) > (percent / 100) * avg);
+      const pack = ctx.foes.filter((f) => !f.summon && !f.objective);
+      if (pack.some((f) => f.boss || f.elite)) return true;
+      const avg = pack.reduce((s, f) => s + ctx.maxHp(f), 0) / Math.max(1, pack.length);
+      return pack.length > 1 && pack.some((f) => ctx.maxHp(f) > (percent / 100) * avg);
     },
     FoesClustered: (ctx, value, radius) => {
       const pack = ctx.foes.filter((f) => !f.summon && !f.objective), need = Math.min(value, pack.length);

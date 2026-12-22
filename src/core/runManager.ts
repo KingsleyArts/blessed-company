@@ -41,7 +41,7 @@ import type { PlaytestSummary } from './playtestLog';
 import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
 import { kTactics } from './tactics/data';
 import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
-import { levelHasUnlock, rankOfLevel, type Rank } from './rank';
+import { levelHasUnlock, levelOfUnlock, rankOfLevel, type Rank } from './rank';
 import { eligibleFor, learnable, poolOf } from './behaviorPool';
 import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
@@ -61,6 +61,7 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
 import { kCardPool, cardDef, cardRarityLabel, cardRetired, ownerInParty, type CardWho } from './cards';
+import { chooseSignature, signatureChoicesOf, signatureIds } from './signatureChoice';
 import { advancedClassById, heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, offeredPathsOf, pathsOf, promote } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress, kLevelCapBase, kLevelCapPromoted, xpForLevel } from './heroLevel';
@@ -455,6 +456,7 @@ export class RunManager {
     m.activeParty = lab.heroes.map((h) => h.id);
     for (const h of lab.heroes) m.heroXp.set(h.id, xpForLevel(lab.level));
     for (const [hero, path] of Object.entries(labPaths(lab))) m.heroPath.set(hero, path);
+    for (const [hero, sig] of Object.entries(lab.signatures)) m.heroSignature.set(hero, sig);   // used only when the lab level reaches the signature rank
     this.meta = m;
     this.metaLoaded = true;
     this.lab = lab;
@@ -976,6 +978,10 @@ export class RunManager {
   private pickWaiting(): boolean { return this.flow.cardsEnabled() && this.flow.active() && this.flow.currentOffer().length > 0; }
 
   // ------------------------------------------------------------------------------------------ the combat manager part
+  /** The signatures a hero may choose from now (none before it is promoted and at A rank). */
+  signatureChoices(heroId: string): ReturnType<typeof signatureChoicesOf> { this.ensureMetaLoaded(); return signatureChoicesOf(this.meta, heroId); }
+  /** The signature id a hero has chosen ('' for none or one that no longer fits). */
+  chosenSignatureId(heroId: string): string { this.ensureMetaLoaded(); return signatureIds(this.meta).get(heroId) ?? ''; }
   /** A hero's class row as it stands now: a promoted roster hero's has its advanced class's stats, active and passive. */
   private heroRow(id: string): ClassDataRow | undefined { return this.data.findClassRow(id, heroPath(this.meta, id)?.id ?? ''); }
 
@@ -984,6 +990,7 @@ export class RunManager {
   private combatConfig(): CombatConfig {
     const cfg = defaultCombatConfig();
     cfg.heroPaths = heroPathIds(this.meta);
+    cfg.heroSignatures = signatureIds(this.meta);
     cfg.enemyStatMult = Math.fround(this.opts.enemyMult * (this.tutorial ? kProgression.tutorialEnemyMult : 1));
     cfg.dungeonHealthMult = this.flow.site.healthMult;
     cfg.dungeonDamageMult = this.flow.site.damageMult;
@@ -2536,6 +2543,9 @@ export class RunManager {
       if (!rosterOwns(this.meta, parts[1])) return false;
       ok = promote(this.meta, parts[1], parts[2], heroLevel(this.meta, parts[1]), kPromotionFee, this.provisionalClasses) === '';
       if (ok) { this.behaviorNotices.push(...this.takeBehaviorNotices()); this.syncHeroTactics(parts[1]); }   // a promoted hero keeps the behaviors its new class still allows
+    } else if (parts.length === 3 && parts[0] === 'Signature') {   // 'Signature:<hero>:<signature id>', '' clears; free to change between fights
+      if (!rosterOwns(this.meta, parts[1])) return false;
+      ok = chooseSignature(this.meta, parts[1], parts[2]) === '';
     } else if (parts.length === 2 && parts[0] === 'Recruit') {
       ok = hireDirect(this.meta, parts[1]) === '';
     } else if (parts.length === 1 && parts[0] === 'RecruitDraw') {
@@ -2631,6 +2641,7 @@ export class RunManager {
           atLevel: kPromotionLevel, fee: kPromotionFee,
           canPromote: owned && !isPromoted(this.meta, cls) && levelHasUnlock(heroLevel(this.meta, cls), 'AdvancedClass') && this.meta.gold >= kPromotionFee && this.promotionPaths(cls).length > 0,
         },
+        signatures: { options: signatureChoicesOf(this.meta, cls).map((s) => ({ id: s.id, name: s.name, text: s.text })), chosen: signatureIds(this.meta).get(cls) ?? '', atLevel: levelOfUnlock('Signature') ?? 14 },
       });
     }
     return out;

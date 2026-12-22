@@ -46,6 +46,8 @@ export interface HeroSheet {
   canRecruit?: boolean;
   /** Promotion: the advanced classes this hero can become (shown locked from level 1 so the choice is a goal), the chosen one, and what it costs. */
   promotion: HeroPromotion;
+  /** Signatures (A rank): what the hero may choose from now (empty before promotion and A rank) and the one chosen ('' for none). */
+  signatures: { options: { id: string; name: string; text: string }[]; chosen: string; atLevel: number };
 }
 
 export interface HeroPromotion {

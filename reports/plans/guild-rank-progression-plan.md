@@ -318,3 +318,15 @@ Ranger signatures as drafted: **Arrow Tempest** (25 s; 150% to every enemy withi
 Not wired yet (Phase 5): the A-rank gate, saving the choice (`heroSignature`), and the guild and lab picks. Tests configure `heroSignatures` directly. No control record moved.
 Review fixes (Dec 22): Hunter's Mark now ends on time with Essences off (its countdown moved out of the Essence tick); Arrow Tempest covers 2 hex rings in hex mode (`AbilityHexRadiusArrowTempest` in `PlacementData.csv`); a hold release with nothing in reach is kept until a target appears; a signature is ready at the start of each room even with cooldowns held between rooms; `signatureOfAbility` is indexed. Left alone: the area strike counts summons and objectives when it picks its centre (the same shared selector as Arcane Bloom).
 Signature drafts for the other eight advanced classes: `reports/plans/signature-drafts-dec22.md`.
+
+## Phase 5 results (Dec 22): choosing a signature (Ranger)
+Built: `MetaSave.heroSignature` (saved; an old save has none), `src/core/signatureChoice.ts` (open at A rank, level 14, and only for a promoted hero; choices are the hero's advanced class's three; a stored pick that no longer fits is not used), Temple action `Signature:<hero>:<id>` (empty id clears; free to change between fights), a Signature block on the Heroes card, `LabConfig.signatures` and a lab picker (shown at level 14 or more for a hero with an advanced class), `CombatConfig.heroSignatures` filled from the save. `scripts/signatureTrial.ts` compares the picks.
+Changed: Hunter's Mark's trigger. "150% of the party's average health" never fired (enemies have 33 to 160 health, heroes 146 to 318). It now fires when a boss or elite is on the field, or an enemy has over 150% of the enemies' average health.
+Trial (Ranger level 14, others level 10, floor 6, 40 seeds, enemy x1.1, no Essences): wins and hero health left, none / Arrow Tempest / Hunter's Mark / Wild Pursuit.
+| Pack | None | Arrow Tempest | Hunter's Mark | Wild Pursuit |
+|---|---|---|---|---|
+| mixed | 100%, 76% | 100%, 83% | 100%, 78% | 100%, 80% |
+| swarm | 60%, 39% | 98%, 55% | 60%, 39% | 88%, 44% |
+| heavy | 100%, 79% | 100%, 84% | 100%, 79% | 100%, 82% |
+| boss (lone Champion) | 100%, 88% | 100%, 88% | 100%, 86% | 100%, 88% |
+The picks do play differently: Arrow Tempest is the best against groups (swarm 60% to 98%), Wild Pursuit helps next, Hunter's Mark does nothing until a boss or elite stands with others (the test packs have no elite besides the lone boss, which is won anyway). Hunter's Mark may need a bigger bonus or a place in harder fights; undecided.

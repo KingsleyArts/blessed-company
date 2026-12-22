@@ -805,6 +805,17 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
     }
     card.appendChild(box);
   }
+  const sg = h.signatures;
+  if (pr.chosen !== '') {
+    card.appendChild(el('h4', '', 'Signature'));
+    if (sg.options.length === 0) card.appendChild(el('div', 'hr-cap', h.level >= sg.atLevel ? 'No signature abilities for this class yet.' : `At level ${sg.atLevel} (A rank) this hero can choose a signature ability. It fires on its own and takes no behavior slot.`));
+    else {
+      card.appendChild(el('div', 'hr-cap', 'One signature ability. It fires on its own and takes no behavior slot; you can change it between fights.'));
+      const sbox = el('div', 'hr-promo');
+      for (const s of sg.options) sbox.appendChild(btn(`hr-br${s.id === sg.chosen ? ' chosen' : ''}`, () => a.buy(`Signature:${h.className}:${s.id === sg.chosen ? '' : s.id}`), el('b', '', s.name), ` ${s.text}`));
+      card.appendChild(sbox);
+    }
+  }
   let label = 'Add to Party';
   let ok = true;
   if (!h.owned) { label = h.note; ok = false; }
