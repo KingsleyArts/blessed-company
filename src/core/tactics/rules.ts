@@ -80,6 +80,13 @@ export const kRules: TacticRules = {
   conditions: {
     Always: () => true, HasTarget: (ctx) => ctx.self.target >= 0,
     // Save for clusters: some enemy has `value` enemies (itself included) within `radius` hexes of it; with fewer than `value` left, all of them.
+    // Signatures (Dec 22): an enemy within `hexes` of this unit; an enemy whose health is over `percent` of the party's average.
+    FoeNear: (ctx, hexes) => ctx.foes.some((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= hexes),
+    FoeStrong: (ctx, percent) => {
+      const mine = [ctx.self, ...ctx.allies].filter((a) => !a.summon);
+      const avg = mine.reduce((s, a) => s + ctx.maxHp(a), 0) / Math.max(1, mine.length);
+      return ctx.foes.some((f) => !f.summon && !f.objective && ctx.maxHp(f) > (percent / 100) * avg);
+    },
     FoesClustered: (ctx, value, radius) => {
       const pack = ctx.foes.filter((f) => !f.summon && !f.objective), need = Math.min(value, pack.length);
       return pack.length === 0 || pack.some((f) => pack.filter((g) => ctx.hexes(f, g) <= radius).length >= need);

@@ -22,3 +22,6 @@ ArcLightning,7.2,ArcLightning_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIs
 AimedShot,10,AimedShot_1,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,Sharpshooter active (Dec 16): one heavy arrow at the enemy healer then an archer then the enemy with the most health; cast time AdvancedTuneData AimedShotCast. DRAFT.
 RunDown,8,RunDown_1|RunDown_2|RunDown_3|RunDown_4|RunDown_5,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,"Ranger active (Dec 22; DRAFT): steps up to 3 hexes to the enemy healer, then an archer, then the one farthest away, looses 3 arrows at 75% each and sets Relentless to its most stacks on it."
 Challenge,10,Challenge_1|Challenge_2|Challenge_3|Challenge_4,OnCooldown|SaveForBossOrElite|PackIsLarge|AllyIsLow,Duelist active (Dec 16): steps to the strongest enemy in reach and strikes it; it deals less damage and the Duelist takes less for a time. DRAFT.
+ArrowTempest,25,ArrowTempest_1,OnCooldown,"Ranger signature (Dec 22; DRAFT): an area strike on the enemy with the most enemies around it. Fired by its own condition (SignatureData), never by a behavior slot."
+HuntersMark,20,HuntersMark_1,OnCooldown,"Ranger signature (Dec 22; DRAFT): the most dangerous enemy takes more damage from every hero."
+WildPursuit,22,WildPursuit_1|WildPursuit_2,OnCooldown,"Ranger signature (Dec 22; DRAFT): the Ranger moves and attacks faster for a while."

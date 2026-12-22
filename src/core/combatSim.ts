@@ -26,6 +26,7 @@ import { kTactics, type Tactic } from './tactics/data';
 import { kPositionRules, type PositionUnit, type StepLimit } from './tactics/positions';
 import { pickByTactics } from './tactics/resolve';
 import { kRules, type TacticContext, type TacticRules } from './tactics/rules';
+import { signatureFor, signatureOfAbility } from './signature';
 
 /** data/EnemyScalingData.csv FloorGrowth: enemy Health and Damage growth per floor (director Dec 14: 1.17, was 1.25). */
 export const kEnemyFloorGrowth = ((): number => {
@@ -226,6 +227,8 @@ export interface CombatConfig {
   momentum?: { perStack: number; max: number };
   /** Promoted roster heroes (promotion.ts): hero id -> the advanced class it took. addPartyUnit builds such a hero from both class rows. */
   heroPaths: Map<string, string>;
+  /** Hero id -> the signature it chose (signature.ts); ignored when it does not belong to the hero's advanced class. */
+  heroSignatures: Map<string, string>;
   /** Priest Mercy: healing beyond what an ally is missing becomes a damage-absorbing shield. fraction of the overheal, capped at capFraction of the ally's max HP, lasting seconds. Undefined = off. */
   mercy?: { fraction: number; capFraction: number; seconds: number };
   /** Enemy swing abilities (Brute Crushing Blow): the first use is this many seconds into the fight, plus the stagger for each same-name enemy already on the field. */
@@ -379,6 +382,7 @@ export function defaultCombatConfig(): CombatConfig {
     flankerBonus: 0,
     holdCooldowns: false,
     heroPaths: new Map(),
+    heroSignatures: new Map(),
     enemyOpenerSeconds: 5.0,
     enemyOpenerStagger: 2.0,
     abilityRecovery: new Map(),
@@ -411,6 +415,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     lowHealthPassives: new Map(c.lowHealthPassives),
     mercy: c.mercy ? { ...c.mercy } : undefined,
     heroPaths: new Map(c.heroPaths),
+    heroSignatures: new Map(c.heroSignatures),
     abilityRecovery: new Map(c.abilityRecovery),
     abilityOpener: new Map(c.abilityOpener),
     bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
@@ -595,6 +600,8 @@ export class Unit {
   shieldLeft = 0;
   rageLifesteal = 0;
   rageLifestealLeft = 0;
+  /** The signature ability this hero fires by its own condition (an id in extraAbilities), '' for none. */ signatureAbility = '';
+  /** Wild Pursuit and its like: a share more move speed for `hasteLeft` seconds. */ hasteAmt = 0; hasteLeft = 0;
   /** Bloodrush in progress: the enemy being rushed, seconds left before it gives up, its damage scale and the ability that started it. */
   rushTarget: UnitId = kNoUnit;
   rushLeft = 0;
@@ -874,6 +881,8 @@ export class CombatSim {
       if (p) u.passives.push(newPassiveState(p));
     }
     for (const x of row.ExtraAbilityIds) u.extraAbilities.push({ id: x, timer: 0 });
+    const sig = signatureFor(this.cfg.heroSignatures.get(className), u.advancedClass);   // a promoted hero's signature: one more ability, fired by its own condition
+    if (sig && this.data.findAbility(sig.abilityId)) { u.extraAbilities.push({ id: sig.abilityId, timer: 0 }); u.signatureAbility = sig.abilityId; }
     this.initAbilityTimers(u);
     u.hasWeaponSpirit = this.abilitySummons(u.abilityId);
     for (const x of u.extraAbilities) if (this.abilitySummons(x.id)) u.hasWeaponSpirit = true;
@@ -1172,6 +1181,7 @@ export class CombatSim {
     for (let i = 0; i < u.passives.length; ++i) u.passives[i] = newPassiveState(u.passives[i].row);
     u.momentumStacks = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
+    u.hasteAmt = u.hasteLeft = 0.0;
     u.rushTarget = kNoUnit;
     u.rushLeft = 0.0;
     u.buffRefs = [];
@@ -1402,6 +1412,7 @@ export class CombatSim {
       }
     }
     if (tgt.shockLeft > 0.0 && tgt.enemy && !src.enemy) dmg *= 1.0 + (tgt.shockAmt > 0.0 ? tgt.shockAmt : ADV.shockBonus);   // Shock: more from every hero
+    if (tgt.ess.markLeft > 0.0 && tgt.enemy && !src.enemy) dmg *= 1.0 + tgt.ess.markAmt;   // Marked Prey, Hunter's Mark: more from every hero (cards on or off)
     if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg, tags);
     if (!src.enemy) dmg *= this.sigilOut(src, tgt, tags);
     if (!src.enemy && !src.summon) dmg *= (1.0 + this.partyBuff.damage) * (1.0 + this.buffFx.damage);
@@ -1520,7 +1531,7 @@ export class CombatSim {
     const readyAtStart = (id: string): boolean => this.cfg.readyAtStartAbilities.includes(id);
     const cooldownOf = (id: string): number => this.cooldownOf(id);
     if (u.abilityId !== '' && readyAtStart(u.abilityId)) u.abilityTimer = this.cooldownOf(u.abilityId, u);
-    for (const x of u.extraAbilities) if (readyAtStart(x.id)) x.timer = cooldownOf(x.id);
+    for (const x of u.extraAbilities) if (readyAtStart(x.id) || x.id === u.signatureAbility) x.timer = cooldownOf(x.id);   // a signature is ready from the start: its condition decides when
   }
 
   private finishUnit(u: Unit): void {
@@ -1799,6 +1810,7 @@ export class CombatSim {
       u.dmgReductionLeft -= dt;
       if (u.dmgReductionLeft <= 0.0) u.dmgReduction = 0.0;
     }
+    if (u.hasteLeft > 0.0) { u.hasteLeft -= dt; if (u.hasteLeft <= 0.0) u.hasteAmt = 0.0; }
     if (u.rageLifestealLeft > 0.0) {
       u.rageLifestealLeft -= dt;
       if (u.rageLifestealLeft <= 0.0) u.rageLifesteal = 0.0;
@@ -2348,7 +2360,6 @@ export class CombatSim {
     if (!src.summon) {   // Shoulder to Shoulder: a hero next to a Fighter who has it
       for (const f of this.heroesOf('BasicFighter')) if (f.id !== src.id && f.cards.has('f_shoulder_to_shoulder') && this.adjacent(f, src)) { m *= 1.0 + ESS.shoulderBonus * this.rk(f, 'f_shoulder_to_shoulder'); break; }
     }
-    if (tgt.ess.markLeft > 0.0) m *= 1.0 + tgt.ess.markAmt;   // Marked Prey: more from every hero
     const P = this.partyCards;
     if (P.size > 0) {
       if (P.has('tight_formation') && !src.summon) m *= 1.0 + ESS.tightStep * this.partyRk('tight_formation') * Math.min(ESS.tightMax, this.heroesNextTo(src));
@@ -3459,7 +3470,7 @@ export class CombatSim {
     u.hexFromY = from.y;
     u.hexToX = to.x;
     u.hexToY = to.y;
-    u.hexStepTotal = u.hexStepLeft = kHexSpacing / Math.max(1e-6, u.moveSpeed * slow);
+    u.hexStepTotal = u.hexStepLeft = kHexSpacing / Math.max(1e-6, u.moveSpeed * slow * (1.0 + u.hasteAmt));
     u.x = from.x;
     u.y = from.y;
   }
@@ -3511,7 +3522,7 @@ export class CombatSim {
       }
     }
     if (!u.hasGoal) return;
-    const step = u.moveSpeed * this.cfg.dt * (u.slowLeft > 0.0 ? 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction) : 1.0);
+    const step = u.moveSpeed * (1.0 + u.hasteAmt) * this.cfg.dt * (u.slowLeft > 0.0 ? 1.0 - (u.slowAmt > 0 ? u.slowAmt : N.slowFraction) : 1.0);
     const vx = u.goalX - u.x;
     const vy = u.goalY - u.y;
     const len = hypot(vx, vy);
@@ -4017,6 +4028,18 @@ export class CombatSim {
 
   /** An ability behavior (step 8, Save for clusters) holds a ready damaging ability until its condition is true, and lets it go once it
    *  has waited `holdSeconds`, so no ability sits idle for good. The first equipped ability behavior decides. */
+  /** A signature fires when its condition holds, or once it has waited ready for its HoldSeconds (0: never); never with no enemy on the field. */
+  private signatureAllows(u: Unit, abilityId: string): boolean {
+    const sig = signatureOfAbility(abilityId);
+    const foes = this.foes(u).filter((f) => !f.removed);
+    if (!sig || foes.length === 0) return false;
+    if (this.cfg.tacticBook.rules.conditions[sig.trigger]?.(this.tacticContext(u, foes), sig.triggerValue, sig.triggerRadius)) { u.holdSince.delete(abilityId); return true; }
+    if (sig.holdSeconds <= 0.0) return false;
+    const since = Math.min(this.time, u.holdSince.get(abilityId) ?? this.time);
+    u.holdSince.set(abilityId, since);
+    if (this.time - since >= sig.holdSeconds - 1e-9) { u.holdSince.delete(abilityId); return true; }
+    return false;
+  }
   private tacticAllowsAbility(u: Unit, abilityId: string): boolean {
     const held = this.tacticsOf(u).find((x) => x.channels.includes('ability') && (x.side === 'both' || (x.side === 'enemy') === u.enemy));
     if (!held || !this.sortedEffects(abilityId).some((e) => e.Type === 'Damage')) return true;
@@ -4098,6 +4121,12 @@ export class CombatSim {
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
+    if (sel === 'DangerousFoe') {   // Hunter's Mark: a boss, else an elite, else the enemy with the most health
+      let best: Unit | undefined;
+      const rank = (f: Unit): number => (f.boss ? 2 : f.elite ? 1 : 0);
+      for (const f of this.foes(u)) if (!f.removed && !f.summon && !f.objective && (!best || rank(f) > rank(best) || (rank(f) === rank(best) && f.hp > best.hp + 1e-9))) best = f;
+      return best ? [best] : [];
+    }
     if (sel === 'RunDownTarget') {   // Run Down: the enemy healer, else an archer, else the one farthest from the Ranger, among those it can reach by stepping
       const reach = this.rangeOf(u) + this.runDownHexes(u, eff) * kHexSpacing * 1.001;
       const hexes = this.runDownHexes(u, eff);
@@ -4255,8 +4284,11 @@ export class CombatSim {
     if (!ab || ab.EffectIds.length === 0) return false;
     if (!force) {
       if (this.getTimer(u, slot) < this.cooldownOf(abilityId, u) - 1e-9) return false;
-      if (!this.triggerAllows(u)) return false;
-      if (!this.tacticAllowsAbility(u, abilityId)) return false;
+      if (abilityId === u.signatureAbility) { if (!this.signatureAllows(u, abilityId)) return false; }   // its own condition, not the unit's trigger mode or a behavior's hold
+      else {
+        if (!this.triggerAllows(u)) return false;
+        if (!this.tacticAllowsAbility(u, abilityId)) return false;
+      }
       if (abilityId === 'GreaterSpirit' && u.spiritHeals && !this.someoneNeedsHealing(u)) return false; // a healing spirit is only worth calling when someone is hurt
     }
     const effects = this.sortedEffects(abilityId);
@@ -4507,6 +4539,14 @@ export class CombatSim {
         this.note(`${this.label(u)} runs down ${this.label(t)}`);
         break;
       }
+      case 'Mark':   // Hunter's Mark: every hero deals Value more to the target for Duration seconds (a stronger or longer mark is kept)
+        for (const id of ids) {
+          const t = this.getUnit(id);
+          if (!t || !t.alive) continue;
+          t.ess.markAmt = Math.max(t.ess.markLeft > 0.0 ? t.ess.markAmt : 0.0, value);
+          t.ess.markLeft = Math.max(t.ess.markLeft, duration);
+        }
+        break;
       case 'Quarry':   // Run Down: the target is fully Quarried: Relentless starts at its most stacks
         for (const id of ids) { const t = this.getUnit(id); if (t && t.alive) { u.ess.relTarget = t.id; u.ess.relStacks = this.relentlessMax(u); } }
         break;
@@ -4536,6 +4576,9 @@ export class CombatSim {
             if (t.dmgReductionLeft > 0.0 && t.dmgReduction > value + 1e-9) continue;
             t.dmgReductionLeft = t.dmgReductionLeft > 0.0 && Math.abs(t.dmgReduction - value) < 1e-9 ? Math.max(t.dmgReductionLeft, duration) : duration;
             t.dmgReduction = value;
+          } else if (eff.Stat === 'MoveSpeed') {   // Wild Pursuit: a share more move speed for a while
+            t.hasteAmt = Math.max(t.hasteLeft > 0.0 ? t.hasteAmt : 0.0, value);
+            t.hasteLeft = Math.max(t.hasteLeft, duration);
           } else if (eff.Stat === 'Lifesteal') {
             t.rageLifesteal = value;
             t.rageLifestealLeft = duration;

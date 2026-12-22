@@ -62,3 +62,7 @@ Challenge_1,Challenge,0,Leap,ChallengeTarget,,1,3,DRAFT Dec 16: Duration = reach
 Challenge_2,Challenge,1,Damage,AttackTarget,,1.8,0,DRAFT Dec 16: Value = damage scale
 Challenge_3,Challenge,2,ApplyModifier,AttackTarget,Damage,-0.25,4,DRAFT Dec 16: the challenged enemy deals 25% less damage for Duration seconds
 Challenge_4,Challenge,3,ApplyModifier,Self,DamageTakenReduction,0.3,4,DRAFT Dec 16: the Duelist takes 30% less damage for Duration seconds
+ArrowTempest_1,ArrowTempest,0,Damage,AreaAtPoint,,1.5,380,"DRAFT Dec 22: Value = damage scale; Duration = area radius in units (2 hexes)"
+HuntersMark_1,HuntersMark,0,Mark,DangerousFoe,,0.2,8,"DRAFT Dec 22: Value = extra damage every hero deals to the target; Duration = seconds"
+WildPursuit_1,WildPursuit,0,ApplyModifier,Self,MoveSpeed,0.4,6,"DRAFT Dec 22: Value = share more move speed; Duration = seconds"
+WildPursuit_2,WildPursuit,1,ApplyModifier,Self,AttackSpeed,0.25,6,"DRAFT Dec 22"
