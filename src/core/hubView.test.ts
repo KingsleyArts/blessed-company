@@ -14,7 +14,7 @@ describe('guild hall view', () => {
   it('lists each pending choice of an owned hero and none for others', () => {
     const h = sheet('a', {
       promotion: { paths: [{ id: 'x', name: 'Ranger', blurb: '' }], chosen: '', atLevel: 10, fee: 0, canPromote: true },
-      signatures: { options: [{ id: 's', name: 'S', text: '' }], chosen: '', atLevel: 14 },
+      signatures: { options: [{ id: 's', name: 'S', text: '', behavior: false }], chosen: '', atLevel: 14 },
       behaviors: { slots: 1, available: 4, rows: [], options: [{ id: 'b', name: 'B', text: '' }], pending: 2 },
     });
     expect(heroWaiting(h).map((w) => [w.kind, w.tab])).toEqual([['promotion', 'overview'], ['signature', 'skills'], ['behavior', 'behaviors']]);

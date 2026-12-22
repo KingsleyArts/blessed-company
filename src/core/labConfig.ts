@@ -6,7 +6,7 @@ import { kLevelCapBase, kLevelCapPromoted } from './heroLevel';
 import { pathsOf } from './promotion';
 import { levelHasUnlock } from './rank';
 import { kSignatures, signaturesOf } from './signature';
-import { kTactics } from './tactics/data';
+import { kDisabledTactics, kTactics } from './tactics/data';
 import { rollSpawnPattern } from './placement';
 import { Rng } from './rng';
 
@@ -220,7 +220,7 @@ export function normalizeLab(raw: unknown): LabConfig {
   for (const [k, v] of Object.entries(o.tactics ?? {})) {
     const live = labSignatureIds({ heroes, paths, signatures, level }, k);   // a signature behavior goes with its signature
     const usable = (id: string): boolean => { const s = kTactics.get(id)?.signature; return !s || live.has(s); };
-    const ids = Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && id !== '' && usable(id)))].slice(0, kLabMaxTactics) : [];
+    const ids = Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !kDisabledTactics.has(id) && usable(id)))].slice(0, kLabMaxTactics) : [];
     if (ids.length) tactics[k] = ids;
   }
   return {

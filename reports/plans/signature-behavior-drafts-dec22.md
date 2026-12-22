@@ -70,6 +70,9 @@ The director said to build all ten, with the recommended choices: offered automa
 
 No values were tuned after measuring.
 
+## Switched off (Dec 22)
+The director: disable the ones not working, fix or remove them later. Shelter the back line, Legion for the swarm, Sentence the back line and Keep it for the big one have `Disabled` = true in `data/TacticData.csv`; their rules stay in the code and their tests are skipped. Six behaviors are on.
+
 ## Second pass (Dec 22, director: "make those changes")
 1. **Divine Sanctuary** is now laid under the most hurt front-line ally by default.
 2. **Deadeye** readies Aimed Shot when it is used. **Perfect Counter** blocks a hit of 10% of max health or more (was 25%).

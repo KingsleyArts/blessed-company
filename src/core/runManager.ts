@@ -2724,7 +2724,7 @@ export class RunManager {
           atLevel: kPromotionLevel, fee: kPromotionFee,
           canPromote: owned && !isPromoted(this.meta, cls) && levelHasUnlock(heroLevel(this.meta, cls), 'AdvancedClass') && this.meta.gold >= kPromotionFee && this.promotionPaths(cls).length > 0,
         },
-        signatures: { options: signatureChoicesOf(this.meta, cls).map((s) => ({ id: s.id, name: s.name, text: s.text })), chosen: signatureIds(this.meta).get(cls) ?? '', atLevel: levelOfUnlock('Signature') ?? 14 },
+        signatures: { options: signatureChoicesOf(this.meta, cls).map((s) => ({ id: s.id, name: s.name, text: s.text, behavior: signatureBehaviors(s.id).length > 0 })), chosen: signatureIds(this.meta).get(cls) ?? '', atLevel: levelOfUnlock('Signature') ?? 14 },
         rank: this.heroRank(cls).id, basicClass: characterById(cls)?.Class ?? '', behaviors: this.heroBehaviors(cls),
       });
     }

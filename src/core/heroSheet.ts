@@ -47,7 +47,7 @@ export interface HeroSheet {
   /** Promotion: the advanced classes this hero can become (shown locked from level 1 so the choice is a goal), the chosen one, and what it costs. */
   promotion: HeroPromotion;
   /** Signatures (A rank): what the hero may choose from now (empty before promotion and A rank) and the one chosen ('' for none). */
-  signatures: { options: { id: string; name: string; text: string }[]; chosen: string; atLevel: number };
+  signatures: { options: { id: string; name: string; text: string; behavior: boolean }[]; chosen: string; atLevel: number };
   /** Guild rank (read from the level) and the basic class id ('' for a shipped hero). */
   rank: string;
   basicClass: string;

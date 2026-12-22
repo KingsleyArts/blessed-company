@@ -46,9 +46,9 @@ const setup = (hero: string, path: string, sig: string, behavior: string, heroHe
 
 describe('the table', () => {
   const mine = [...kTactics.values()].filter((t) => t.signature !== '');
-  it('one behavior for each advanced class, tied to one of its signatures', () => {
-    expect(mine.length).toBe(10);
-    expect(new Set(mine.map((t) => t.classes.join())).size).toBe(10);
+  it('six are on, each tied to a signature of its own advanced class', () => {
+    expect(mine.length).toBe(6);
+    expect(new Set(mine.map((t) => t.classes.join())).size).toBe(6);
     for (const t of mine) {
       expect(t.channels, t.id).toEqual(['signature']);
       expect(kSignatures.get(t.signature)?.advancedClass, t.id).toBe(t.classes[0]);
@@ -61,6 +61,7 @@ describe('the table', () => {
   });
 });
 
+// The skipped ones are switched off in TacticData (Disabled): they never beat the default in the measured fights.
 describe('each changes its signature', () => {
   it('Bastion for the back: a ranged ally at 40% health', () => {
     for (const [behavior, fires] of [['', false], ['bastion_back', true]] as const) {
@@ -76,7 +77,7 @@ describe('each changes its signature', () => {
       expect(s.run(2), `${behavior} ${share}`).toBe(fires);
     }
   });
-  it('Shelter the back line: the sanctuary moves from the front to the ranged ally', () => {
+  it.skip('Shelter the back line: the sanctuary moves from the front to the ranged ally', () => {
     for (const [behavior, under] of [['', 'front'], ['shelter_back', 'back']] as const) {
       const s = setup('hlr_01', 'Priest', 'divine_sanctuary', behavior, -3, [['Grunt', 4]], [['ftr_01', 1], ['cst_01', -6]]);
       s.health(s.allies[0], 0.5);
@@ -86,14 +87,14 @@ describe('each changes its signature', () => {
     }
   });
   it('Divine Sanctuary goes to the hurt ally when its own line is healthy', () => {
-    for (const [behavior, hurt] of [['', 1], ['shelter_back', 0]] as const) {
+    for (const [behavior, hurt] of [['', 1]] as const) {
       const s = setup('hlr_01', 'Priest', 'divine_sanctuary', behavior, -3, [['Grunt', 4]], [['ftr_01', 1], ['cst_01', -6]]);
       s.health(s.allies[hurt], 0.5);
       expect(s.run(2)).toBe(true);
       expect(s.casts[0].x, behavior).toBeCloseTo(s.sim.getUnit(s.allies[hurt])!.x, 3);
     }
   });
-  it('Legion for the swarm: 3 enemies are not enough, 5 are', () => {
+  it.skip('Legion for the swarm: 3 enemies are not enough, 5 are', () => {
     const three: At[] = [['Grunt', 1], ['Grunt', 1, 1], ['Grunt', 2]];
     expect(setup('hlr_01', 'Summoner', 'spirit_legion', '', -3, three).run(2)).toBe(true);
     expect(setup('hlr_01', 'Summoner', 'spirit_legion', 'legion_swarm', -3, three).run(2)).toBe(false);
@@ -112,7 +113,7 @@ describe('each changes its signature', () => {
       expect(s.run(2), `${behavior} ${shocked}`).toBe(fires);
     }
   });
-  it('Keep it for the big one: a healer alone does not draw the shot', () => {
+  it.skip('Keep it for the big one: a healer alone does not draw the shot', () => {
     expect(setup('arc_01', 'Sharpshooter', 'deadeye', '', -3, [['Shaman', 1], ['Grunt', 2]]).run(3)).toBe(true);
     expect(setup('arc_01', 'Sharpshooter', 'deadeye', 'keep_big', -3, [['Shaman', 1], ['Grunt', 2]]).run(3)).toBe(false);
     expect(setup('arc_01', 'Sharpshooter', 'deadeye', 'keep_big', -3, [['Champion', 1], ['Grunt', 2]]).run(3)).toBe(true);
@@ -137,7 +138,7 @@ describe('each changes its signature', () => {
     expect(normalizeLab({ ...on, signatures: { [hero]: 'aegis_domain' } }).tactics.BasicFighter).toBeUndefined();
     expect(normalizeLab({ ...on, level: 10 }).tactics.BasicFighter).toBeUndefined();
   });
-  it('Sentence the back line: with no healer or archer left, it is used as usual', () => {
+  it.skip('Sentence the back line: with no healer or archer left, it is used as usual', () => {
     const s = setup('rog_01', 'Assassin', 'death_sentence', 'sentence_back', -1, [['Grunt', 1]]);
     s.health(s.ids[0], 0.3);
     expect(s.run(2)).toBe(true);
@@ -150,7 +151,7 @@ describe('each changes its signature', () => {
     expect(s.sim.getUnit(s.ids[0])!.hp).toBeLessThan(before);
     expect(s.sim.getUnit(s.h)!.sureShot).toBe(0);
   });
-  it('Sentence the back line: the healer at 45% over the grunt at 30%', () => {
+  it.skip('Sentence the back line: the healer at 45% over the grunt at 30%', () => {
     for (const [behavior, victim] of [['', 0], ['sentence_back', 1]] as const) {
       const s = setup('rog_01', 'Assassin', 'death_sentence', behavior, -1, [['Grunt', 1], ['Shaman', 3]]);
       s.health(s.ids[0], 0.3); s.health(s.ids[1], 0.45);

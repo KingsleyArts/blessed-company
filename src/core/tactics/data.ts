@@ -36,7 +36,7 @@ export function loadTactics(rows: readonly Record<string, unknown>[]): Map<strin
   for (const r of rows) {
     const cell = (k: string): string => String(r[k] ?? '').trim();
     const id = cell('Id');
-    if (!id) continue;
+    if (!id || cell('Disabled').toLowerCase() === 'true') continue;   // a row switched off stays in the data, to be fixed or removed later
     out.set(id, {
       id, name: cell('Name'), text: cell('Text'), icon: cell('Icon'),
       channels: list(cell('Channels')) as TacticChannel[],
@@ -55,4 +55,6 @@ export function loadTactics(rows: readonly Record<string, unknown>[]): Map<strin
   return out;
 }
 
+/** Behaviors switched off in the data. */
+export const kDisabledTactics: ReadonlySet<string> = new Set((TacticData as readonly Record<string, unknown>[]).filter((r) => String(r.Disabled ?? '').trim().toLowerCase() === 'true').map((r) => String(r.Id)));
 export const kTactics: ReadonlyMap<string, Tactic> = loadTactics(TacticData as readonly Record<string, unknown>[]);
