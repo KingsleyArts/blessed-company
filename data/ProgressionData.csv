@@ -14,5 +14,8 @@ RenownPerBoss,10,Extra Renown for a boss room.
 RenownPerVictory,10,Extra Renown for a victory.
 RenownBase,20,Renown for the first earned permit.
 RenownStep,8,Each permit earned needs this much more Renown than the last.
+QuestOfferSize,3,Guild requests offered after each expedition. DRAFT.
+QuestMaxAccepted,3,Guild requests that can be accepted at once. DRAFT.
+QuestRepeatPayPct,0.5,Share of its pay a request gives once it has been done before. DRAFT.
 TutorialParty,ftr_01|hlr_01|cst_01,The Training party (starter ids joined by |).
 TutorialEnemyMult,0.8,"Enemy health and damage in Training, against the normal game."

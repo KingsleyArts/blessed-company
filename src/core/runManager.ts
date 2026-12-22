@@ -34,11 +34,14 @@ import { RunStats, type DamageReport, type RoomDamage } from './runStats';
 import { EntryKind, FightResult, RunFlow, RunOutcome, TeleportResult, roomTypeName, runOutcomeName, type PendingGear, type RoomEntry, type RunResults, type ShopItem } from './runFlow';
 import { buildMapView, type MapView } from './runMapView';
 import { parseRunSave, serializeRunSave } from './runSave';
+import { acceptQuest, dropQuest, finishQuests, partyRankIndex, questById, questOffer, questPay, type MetQuest, type Quest } from './quests';
+import { addLogEntry, readLog, type LogEntry } from './guildLog';
+import { rankGains } from './hubView';
 import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClassIds, kCharacterIds, passiveById, pronounOf } from './characters';
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import type { PlaytestSummary } from './playtestLog';
-import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
+import { dungeonCast, dungeonById, kDungeons, kHomeDungeon } from './dungeon';
 import { kTactics } from './tactics/data';
 import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
 import { levelHasUnlock, levelOfUnlock, rankOfLevel, type Rank } from './rank';
@@ -138,6 +141,9 @@ export interface RunResultsView {
   xp: { gained: number; levelUps: string[] };
   /** Company roster: Renown this expedition earned, permits it brought, and the progress toward the next permit. Training: tutorial. */
   renown?: RenownResult;
+  /** Guild requests this expedition met, and the guild ranks its heroes reached. */
+  quests?: MetQuest[];
+  rankUps?: string[];
   tutorial?: boolean;
   /** Training: which one (1 = fixed party, 2 = the changed party). */
   trainingStage?: 1 | 2;
@@ -147,9 +153,15 @@ export interface RunResultsView {
 }
 
 /** What an expedition paid toward recruitment (company roster). */
+/** The guild board: what is offered and what is accepted, with what each pays this company now. */
+export interface QuestView { id: string; name: string; text: string; faith: number; renown: number; done: number }
+export interface QuestBoard { valid: boolean; offer: QuestView[]; accepted: QuestView[]; max: number }
+/** The Archive: each dungeon's deepest floor and the last expeditions, newest first. */
+export interface ArchiveView { bests: { name: string; floor: number }[]; entries: LogEntry[] }
+
 export interface RenownResult { gained: number; permits: number; have: number; need: number; slotUnlocked: boolean; lines: string[] }
 
-/** The Recruit tab: permits, Renown, the saved offer and every recruit's state. */
+/** The Recruitment room: permits, Renown, the saved offer and every recruit's state. */
 export interface RecruitCard {
   id: string; name: string; classLabel: string; passiveName: string; passiveText: string;
   state: 'owned' | 'available' | 'locked'; lockText: string; inOffer: boolean; canHire: boolean; hireWhy: string;
@@ -289,7 +301,7 @@ const kAutoFirstStepDelay = 0.25;   // seconds before the first Auto step after 
 const kMaxStepsPerFrame = 128;
 const kTempleClasses = ['Warrior', 'Mage'];   // the classes the Temple sells gear for (as in Unreal)
 /** The Heroes screen note for a recruit that is not in the company yet. */
-const recruitNote = (id: string): string => { const c = characterById(id); return !c ? 'Not owned yet' : c.Starter ? 'Joins the company after Training' : recruitLockText(id) || 'Recruit with permits (Recruit tab)'; };
+const recruitNote = (id: string): string => { const c = characterById(id); return !c ? 'Not owned yet' : c.Starter ? 'Joins the company after Training' : recruitLockText(id) || 'Recruit with permits (Recruitment)'; };
 
 export interface LabFizzles { name: string; enemy: boolean; fizzled: number; lost: number }
 
@@ -495,6 +507,11 @@ export class RunManager {
   /** Training: the fight was lost; the room waits for tutorialRetry() with this explanation. */
   private tutorialFail: string | undefined;
   private lastRenown: RenownResult | undefined;
+  private lastQuests: MetQuest[] = [];
+  private lastRankUps: string[] = [];
+  /** The requests accepted when this run began, and the first floor a hero was knocked out on (0: none). */
+  private runQuests: string[] = [];
+  private downFloor = 0;
   private lastRunTutorial = false;
   private lastRunStage: 0 | 1 | 2 = 0;
   /** The fourth slot unlocked during this run (the HUD shows it once: consumeSlotUnlock). */
@@ -637,7 +654,7 @@ export class RunManager {
       const name = sigilById(id)?.name ?? id;
       const copies = copiesOf(this.meta, id).length;
       const verb = e.source === 'shop' ? 'bought' : 'found';
-      this.lastGearDropText = copies === 1 ? `Sigil ${verb}: ${name}! Socket it in the Office` : `Sigil ${verb}: ${name} (you have ${copies}): another hero can carry it, or merge it`;
+      this.lastGearDropText = copies === 1 ? `Sigil ${verb}: ${name}! Socket it in the Guild Hall` : `Sigil ${verb}: ${name} (you have ${copies}): another hero can carry it, or merge it`;
       this.lastGearDropTime = this.clock;
       this.sigilsFound.push(id);
       changed = true;
@@ -900,6 +917,10 @@ export class RunManager {
     this.tutorial = this.tutorialStage > 0;
     this.tutorialFail = undefined;
     this.lastRenown = undefined;
+    this.lastQuests = [];
+    this.lastRankUps = [];
+    this.runQuests = [...this.meta.quests];
+    this.downFloor = 0;
     this.flow.setTutorial(this.tutorial ? trainingRooms(this.tutorialStage) : undefined);
     if (this.tutorial) this.flow.setShopMode(false);
     this.flow.setSite(dungeonById(this.tutorial ? kHomeDungeon.id : this.lab ? this.lab.dungeon : this.nextSite));
@@ -1757,7 +1778,7 @@ export class RunManager {
       for (const u of this.sim.getUnits()) if (!u.enemy && !u.summon && !u.removed) units.push({ name: u.name, hp: u.hp, alive: u.alive });
     }
     const gauge = withUnits && this.sim ? this.sim.getGauge().value() : 0;
-    this.runSaveText = serializeRunSave({ flow: this.flow.checkpoint(), units, gauge, groupBuffs: { offers: this.buffOffers.map((o) => o ?? null), active: this.buffActive.map((b) => ({ ...b })), rng: this.buffRng.getState() }, bestAtStart: this.bestAtStart, renownOk: this.renownOk,
+    this.runSaveText = serializeRunSave({ flow: this.flow.checkpoint(), units, gauge, groupBuffs: { offers: this.buffOffers.map((o) => o ?? null), active: this.buffActive.map((b) => ({ ...b })), rng: this.buffRng.getState() }, bestAtStart: this.bestAtStart, renownOk: this.renownOk, quests: { ids: this.runQuests, downFloor: this.downFloor },
       formations: [...this.formations].map(([side, heroes]) => [side, [...heroes].map(([name, h]) => [name, h.q, h.r] as [string, number, number])] as [number, [string, number, number][]]) });
     this.notify(RunChange.RunSaved);
   }
@@ -1791,6 +1812,7 @@ export class RunManager {
       this.flow = this.newFlow();
       return false;
     }
+    this.runParty = [...flow.getRun().party];   // whoever set out: this session's last party may be another save's
     this.roomsSynced = flow.roomsClearedNow();   // the restored run's rooms already counted toward sigil ranks
     this.sigilsFound = [];
     // The best floor when the run began (saved with the run since Dec 9): without it every floor of a resumed run would count as new.
@@ -1799,6 +1821,10 @@ export class RunManager {
     this.tutorial = false;   // Training is never saved, so a saved run is never Training
     this.tutorialStage = 0;
     this.lastRenown = undefined;
+    this.lastQuests = [];
+    this.lastRankUps = [];
+    this.runQuests = [...(cp.quests?.ids ?? [])];
+    this.downFloor = cp.quests?.downFloor ?? 0;
     this.bot = new RunBot(Number(cp.flow.seed % 2n ** 52n) || 1);
     this.auto = false;
     this.inFirstFight = false;
@@ -2184,6 +2210,7 @@ export class RunManager {
       if (room && room.gaugeAfter > 0 && g.value() < g.capacity() * room.gaugeAfter) g.restore(g.capacity() * room.gaugeAfter);   // restore sets the gauge, it does not add
     }
     if (won) sim.cardRoomWon();
+    if (this.downFloor === 0 && sim.getFirstDeath().valid) this.downFloor = this.flow.getRun().floorNumber;
     this.flow.setPotions(sim.potions);
     const wager = this.wager;
     this.wager = undefined;
@@ -2211,7 +2238,7 @@ export class RunManager {
 
   /** Renown for what the expedition achieved before it ended (however it ended): rooms, Elites, floors cleared, new best floors, bosses,
    *  victory. Nothing is paid for the failure itself; an expedition that clears nothing earns nothing. */
-  private awardRenown(r: RunResults): RenownResult {
+  private awardRenown(r: RunResults, questRenown: number): RenownResult {
     const c = kProgression, victory = r.outcome === RunOutcome.Victory;
     const floors = Math.max(0, r.floorReached - 1) + (victory ? 1 : 0);
     const newBest = Math.max(0, r.floorReached - Math.max(1, this.bestAtStart));
@@ -2222,6 +2249,7 @@ export class RunManager {
       [`${newBest} new deepest floor${newBest === 1 ? '' : 's'}`, newBest * c.renownNewBestFloor],
       [`${r.bossesCleared} boss${r.bossesCleared === 1 ? '' : 'es'}`, r.bossesCleared * c.renownPerBoss],
       ['Victory', victory ? c.renownPerVictory : 0],
+      ['Guild requests', questRenown],
     ];
     const gained = Math.round(parts.reduce((a, [, v]) => a + v, 0));
     const permits = addRenown(this.meta, gained);
@@ -2237,12 +2265,56 @@ export class RunManager {
     const party = base;
     const xp = expeditionXp({ kills: r.kills, roomsCleared: r.roomsCleared, floorReached: r.floorReached, victory: r.outcome === RunOutcome.Victory }, r.floorReached > this.bestAtStart) * vowMultiplier(this.meta) * this.flow.site.xpMult;
     const a = awardXp(this.meta, party, ownedHeroes(this.meta), xp, this.flow.site.xpLevelLimit);
+    this.lastRankUps = a.levelUps.flatMap((l) => {
+      const to = rankOfLevel(l.to);
+      if (rankOfLevel(l.from).id === to.id) return [];
+      const gains = rankGains(to).join(', ');
+      return [`${heroLabel(l.className)} reached rank ${to.id}${gains ? `: ${gains}` : ''}`];
+    });
     this.lastXp = { gained: Math.max(0, ...[...a.gained.values()], 0), levelUps: a.levelUps.map((l) => `${heroLabel(l.className)} reached level ${l.to}`) };
     this.playtestSummary = {
       dungeon: this.flow.site.id, victory: r.outcome === RunOutcome.Victory, floor: r.floorReached, xp: this.lastXp.gained,
       heroes: party.map((id) => ({ id, level: heroLevel(this.meta, id) })),
       levelUps: a.levelUps.map((l) => ({ hero: l.className, from: l.from, to: l.to })),
     };
+  }
+
+  /** Pays the guild requests this expedition met and returns the Renown they add. */
+  private settleQuests(r: RunResults): number {
+    const victory = r.outcome === RunOutcome.Victory;
+    const cleared = Math.max(0, r.floorReached - 1) + (victory ? 1 : 0);
+    this.lastQuests = finishQuests(this.meta, this.runQuests, {
+      floorReached: r.floorReached, kills: r.kills, bosses: r.bossesCleared ?? 0,
+      cleanFloors: this.downFloor > 0 ? Math.min(cleared, this.downFloor - 1) : cleared,
+      partyClasses: (this.runParty.length > 0 ? this.runParty : activeParty(this.meta)).map((id) => characterClass(id)),
+    }, partyRankIndex((this.runParty.length > 0 ? this.runParty : activeParty(this.meta)).map((id) => heroLevel(this.meta, id))));
+    this.meta.gold = Math.min(kMetaMaxGold, this.meta.gold + this.lastQuests.reduce((a, q) => a + q.faith, 0));
+    return this.lastQuests.reduce((a, q) => a + q.renown, 0);
+  }
+
+  private writeLog(r: RunResults): void {
+    addLogEntry(this.meta, {
+      dungeon: this.flow.site.id, floor: r.floorReached, victory: r.outcome === RunOutcome.Victory,
+      rankUps: this.lastRankUps, requests: this.lastQuests.map((q) => q.name),
+    });
+  }
+
+  getQuestBoard(): QuestBoard {
+    this.ensureMetaLoaded();
+    const m = this.meta;
+    const view = (q: Quest): QuestView => ({ id: q.id, name: q.name, text: q.text, ...questPay(m, q), done: m.questsDone.get(q.id) ?? 0 });
+    return {
+      valid: this.opts.companyRoster && trainingStage(m) === 0,
+      offer: questOffer(m).map(view),
+      accepted: m.quests.flatMap((id) => { const q = questById(id); return q ? [view(q)] : []; }),
+      max: kProgression.questMaxAccepted,
+    };
+  }
+
+  getArchive(): ArchiveView {
+    this.ensureMetaLoaded();
+    const bests = kDungeons.map((d) => ({ name: d.name, floor: d.id === kHomeDungeon.id ? this.meta.bestFloor : this.meta.dungeonBest.get(d.id) ?? 0 }));
+    return { bests: bests.filter((b) => b.floor > 0), entries: readLog(this.meta) };
   }
 
   private finishRun(): void {
@@ -2261,7 +2333,13 @@ export class RunManager {
       this.raiseSiteBest(r.floorReached);
       if (checkSlotUnlock(this.meta)) this.slotJustUnlocked = true;
       this.awardRunXp(r);
-      if (this.opts.companyRoster && this.renownOk) this.lastRenown = { ...this.awardRenown(r), slotUnlocked: this.consumeSlotUnlock() };
+      // An expedition given up before any room was cleared did not happen for the board or the Archive (no free new requests).
+      const counts = !(r.outcome === RunOutcome.Abandoned && r.roomsCleared === 0);
+      if (this.opts.companyRoster && this.renownOk) {
+        const questRenown = counts ? this.settleQuests(r) : 0;
+        this.lastRenown = { ...this.awardRenown(r, questRenown), slotUnlocked: this.consumeSlotUnlock() };
+        if (counts) this.writeLog(r);
+      }
       this.saveMeta();
       this.runSaveText = undefined;   // an ended run has nothing to continue
       this.notify(RunChange.RunSaved);
@@ -2299,7 +2377,7 @@ export class RunManager {
       essenceEarned: r.essenceEarned, goldEarned: r.goldEarned, seed: BigInt(r.seed), causeOfDeath: r.causeOfDeath.replace(/\b(\w+)#/g, (_, n: string) => `${this.enemyLabel(n)}#`), killerName: this.enemyLabel(r.killerName),
       kills: r.kills, roomsCleared: r.roomsCleared, bestFloor: this.siteBest(), xp: this.lastRunTutorial ? { gained: 0, levelUps: [] } : this.lastXp,
       damage: this.stats.damageReport(), rooms: this.stats.roomReport(),
-      ...(this.lastRenown ? { renown: this.lastRenown } : {}), ...(this.lastRunTutorial ? { tutorial: true, trainingStage: this.lastRunStage === 2 ? 2 as const : 1 as const } : {}),
+      ...(this.lastRenown ? { renown: this.lastRenown } : {}), quests: this.lastQuests, rankUps: this.lastRankUps, ...(this.lastRunTutorial ? { tutorial: true, trainingStage: this.lastRunStage === 2 ? 2 as const : 1 as const } : {}),
     };
   }
 
@@ -2554,6 +2632,10 @@ export class RunManager {
       ok = pickFromOffer(this.meta, parts[1]) === '';
     } else if (parts.length === 1 && parts[0] === 'SkipTraining') {
       ok = this.opts.companyRoster && completeTraining2(this.meta);   // skips whatever Training is left; the permit is paid once
+    } else if (parts.length === 2 && parts[0] === 'QuestAccept') {
+      ok = this.opts.companyRoster && acceptQuest(this.meta, parts[1]) === '';
+    } else if (parts.length === 2 && parts[0] === 'QuestDrop') {
+      ok = dropQuest(this.meta, parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Notice') {
       ok = this.meta.notices.includes(parts[1]);
       this.meta.notices = this.meta.notices.filter((n) => n !== parts[1]);

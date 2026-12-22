@@ -27,6 +27,7 @@ export interface ProgressionConfig {
   renownStep: number;
   tutorialParty: string[];
   tutorialEnemyMult: number;
+  questOfferSize: number; questMaxAccepted: number; questRepeatPay: number;
 }
 
 const rows = ProgressionData as readonly Record<string, unknown>[];
@@ -53,6 +54,9 @@ export function loadProgression(): ProgressionConfig {
     renownStep: Math.max(0, num('RenownStep', 8)),
     tutorialParty: raw('TutorialParty').split('|').map((s) => s.trim()).filter((s) => s !== ''),
     tutorialEnemyMult: Math.max(0.1, num('TutorialEnemyMult', 0.8)),
+    questOfferSize: Math.max(1, Math.round(num('QuestOfferSize', 3))),
+    questMaxAccepted: Math.max(1, Math.round(num('QuestMaxAccepted', 3))),
+    questRepeatPay: Math.max(0, Math.min(1, num('QuestRepeatPayPct', 0.5))),
   };
 }
 export const kProgression: ProgressionConfig = loadProgression();

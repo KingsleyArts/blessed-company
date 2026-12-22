@@ -6,17 +6,18 @@ import type { HeroSheet } from '../core/heroSheet';
 import { kHowToPlayLines } from '../core/helpTips';
 import { kActiveSlots } from '../core/roster';
 import { kProgression } from '../core/progression';
-import type { RecruitCard, RecruitView, TempleItem, TempleSnapshot } from '../core/runManager';
+import type { ArchiveView, QuestBoard, RecruitView, TempleSnapshot } from '../core/runManager';
 import type { ExpeditionReport } from '../core/expeditionReport';
 import { kReportCss, reportDamageBody } from './reportView';
 import { formatCount } from '../core/uiText';
-import { heroArtId, promotedLook } from '../game/heroMotion';
+import { promotedLook } from '../game/heroMotion';
 import { buildDebugMenu, type FloorSizeDebug } from './debugMenu';
 import { btn, el, icon } from './dom';
-import { heroArt, heroPage, homeBody, kHubCss, medal, rosterBody, lettersOf, offeredOf } from './hub';
+import { heroPage, homeBody, kHubCss, medal, rosterBody, lettersOf, offeredOf } from './hub';
+import { archiveHistory, itemCard, kRoomCss, questBoard, recruitRoom, trainingYard } from './rooms';
 import { heroWaiting, waitingList, type HubTab, type RosterSort } from '../core/hubView';
 
-export type TempleTab = 'equipment' | 'home' | 'roster' | 'recruit' | 'sanctum' | 'vows' | 'report' | 'settings';
+export type TempleTab = 'home' | 'quests' | 'roster' | 'recruit' | 'yard' | 'report' | 'settings';
 
 export interface TempleView {
   snapshot: TempleSnapshot;
@@ -43,6 +44,9 @@ export interface TempleView {
   floorSize?: FloorSizeDebug;
   /** Company roster (Dec 9): permits, the offer, slots, Training and notices. Undefined in the shipped-heroes mode. */
   recruit?: RecruitView;
+  /** The Quest Board and the Archive's history. */
+  quests?: QuestBoard;
+  archive?: ArchiveView;
   /** The action waiting for its confirming second tap (spending permits, skipping Training), and the last action's feedback line. */
   armed: string;
   flash: string;
@@ -77,7 +81,7 @@ const kCss = `
 .tp-bg { position: fixed; inset: 0; z-index: 8; background: #160c26 center / cover no-repeat; pointer-events: none; }
 .tp-root { position: fixed; inset: 0; z-index: 10; color: #f3ecdf; font-family: Georgia, "Times New Roman", serif;
   background: transparent; display: grid; box-sizing: border-box; overflow: hidden;
-  --clear: 28vw; --nav: clamp(112px, 12vw, 200px); --head: clamp(54px, 17vh, 170px); --foot: clamp(46px, 13vh, 120px);
+  --clear: 28vw; --nav: clamp(156px, 16vw, 240px); --head: clamp(54px, 17vh, 170px); --foot: clamp(46px, 13vh, 120px);
   --gold: #e8c877; --gold-dim: rgba(232, 200, 119, 0.45);
   /* The first column is left empty so the priestess in the background stays in view (director, Nov 19). */
   grid-template-columns: calc(var(--clear) - max(10px, env(safe-area-inset-left)) - clamp(8px, 1.6vw, 26px)) var(--nav) minmax(0, 1fr);
@@ -95,13 +99,13 @@ const kCss = `
 .tp-brand { display: flex; align-items: flex-start; gap: clamp(6px, 1.2vw, 18px); min-width: 0; }
 .tp-brand .ic { width: clamp(30px, 8vh, 84px); height: clamp(30px, 8vh, 84px); color: #f5dc9a; flex: 0 0 auto;
   filter: drop-shadow(0 0 6px rgba(255, 220, 140, 0.45)); }
-.tp-brand h1 { margin: 0; white-space: nowrap; font-size: clamp(22px, min(7.4vh, 3.8vw), 70px); font-weight: 700; font-style: italic; line-height: 1;
+.tp-brand h1 { margin: 0; white-space: nowrap; font-size: clamp(20px, min(7.4vh, 3.2vw), 70px); font-weight: 700; font-style: italic; line-height: 1;
   color: #fbf3df; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
 .tp-brand p { margin: clamp(2px, 0.8vh, 8px) 0 0; font-size: clamp(11px, 2.3vh, 21px); color: #efe5d2; max-width: 28em; line-height: 1.2;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); padding-bottom: clamp(3px, 1vh, 10px);
   border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--gold-dim), var(--gold), rgba(232, 200, 119, 0)) 1; }
 .tp-cur { display: flex; gap: clamp(6px, 1vw, 16px); flex: 0 0 auto; }
-.tp-help { flex: 0 0 auto; margin: 0 0 0 auto; padding: 3px 10px; list-style: none; font-size: clamp(9px, 1.9vh, 16px); line-height: 1.2;
+.tp-help { flex: 0 0 auto; margin: 0 0 0 auto; padding: 3px 10px; list-style: none; font-size: clamp(9px, min(1.9vh, 1.25vw), 16px); line-height: 1.2;
   white-space: nowrap; color: #efe5d2; background: rgba(30, 15, 46, 0.88); border: 1px solid var(--gold-dim); border-radius: 4px; }
 @media (max-width: 900px) { .tp-brand p { display: none; } .tp-brand h1 { font-size: 18px; } }
 .tp-pill { display: flex; align-items: center; gap: 0.45em; font-size: clamp(13px, 2.7vh, 23px); padding: 0.22em 1.1em 0.22em 0.5em;
@@ -113,8 +117,8 @@ const kCss = `
 .tp-nav { grid-column: 2; grid-row: 2 / 4; display: flex; flex-direction: column; gap: clamp(4px, 1.1vh, 12px); padding-top: clamp(14px, 4vh, 40px);
   min-height: 0; overflow: auto; scrollbar-width: none; }
 .tp-nav::-webkit-scrollbar { display: none; }
-.tp-tab { display: flex; align-items: center; gap: 0.55em; text-align: left; font-size: clamp(12px, 2.6vh, 21px); line-height: 1.1;
-  color: #f3ecdf; padding: clamp(5px, 1.2vh, 12px) 0.7em; cursor: pointer;
+.tp-tab { display: flex; align-items: center; gap: 0.4em; text-align: left; font-size: clamp(12px, min(2.4vh, 1.8vw), 21px); line-height: 1.1;
+  color: #f3ecdf; padding: clamp(5px, 1.2vh, 12px) 0.4em clamp(5px, 1.2vh, 12px) 0.6em; cursor: pointer;
   background: linear-gradient(90deg, rgba(44, 22, 64, 0.9), rgba(44, 22, 64, 0.45)); border: 1px solid var(--gold-dim);
   border-radius: 4px 999px 999px 4px; }
 .tp-tab svg { width: 1.45em; height: 1.45em; flex: 0 0 auto; color: #e9dcc0; }
@@ -218,7 +222,7 @@ const kCss = `
 .tp-root.wide .tp-nav { grid-row: 2; padding-top: clamp(8px, 2vh, 40px); gap: clamp(3px, 0.6vh, 12px); }
 .tp-root.wide .tp-tab { padding-top: clamp(3px, 0.7vh, 12px); padding-bottom: clamp(3px, 0.7vh, 12px); }
 @media (prefers-reduced-motion: reduce) { .tp-root { transition: none; } }
-.hr-wrap { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(8px, 1.4vw, 22px);
+.hr-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(8px, 1.4vw, 22px);
   align-items: start; font-size: clamp(12px, 2.3vh, 19px); }
 .hr-box { background: linear-gradient(180deg, rgba(64, 44, 74, 0.7), rgba(30, 18, 42, 0.85)); border: 1px solid var(--gold-dim);
   border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.3); }
@@ -245,7 +249,7 @@ const kCss = `
   border-bottom: 1px solid rgba(232, 200, 119, 0.14); }
 .hr-stat svg { width: 1.2em; height: 1.2em; color: #e8c877; }
 .hr-stat .v { color: #fbf3df; } .hr-stat.locked .v { color: #8f8578; font-style: italic; }
-.hr-card h4, .hr-list h4 { margin: 0.45em 0 0.1em; font-size: 0.85em; font-weight: 400; letter-spacing: 0.06em; color: #d9c9a6; }
+.hr-card h4 { margin: 0.45em 0 0.1em; font-size: 0.85em; font-weight: 400; letter-spacing: 0.06em; color: #d9c9a6; }
 .hr-skill { font-size: 0.82em; line-height: 1.25; padding: 0.15em 0; }
 .hr-skill b { color: #fbf3df; font-weight: 700; } .hr-skill .k { color: #c9b27a; font-size: 0.85em; margin-left: 0.4em; }
 .hr-skill div { color: #d6cbbd; }
@@ -257,17 +261,6 @@ const kCss = `
   border-radius: 3px; background: linear-gradient(180deg, #fff4cc, #ecc672 55%, #b98a35); }
 .hr-act.rem { color: #fbe9e4; background: #4f2a3a; border-color: #e0a0a0; }
 .hr-act:disabled { cursor: default; color: #a39a90; background: rgba(50, 36, 60, 0.9); border-color: var(--gold-dim); }
-.hr-list { padding: 0.2em 0.6em 0.6em; }
-.hr-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5em; }
-.hr-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.25em; padding: 0.4em 0.2em 0.3em; margin: 0;
-  font-size: 0.85em; color: #f3ecdf; cursor: pointer; background: rgba(40, 24, 54, 0.85); border: 1px solid var(--gold-dim); border-radius: 4px; }
-.hr-tile .hr-tok { width: 72%; font-size: 1.5em; }
-.hr-tile .nm { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hr-tile.on { border: 2px solid var(--gold); box-shadow: 0 0 10px rgba(255, 220, 150, 0.5); background: rgba(80, 56, 96, 0.9); }
-.hr-tile.locked .hr-tok { filter: grayscale(1) brightness(0.55); } .hr-tile.locked .nm { color: #9a9086; }
-.hr-tile .lk { position: absolute; top: 30%; width: 1.6em; height: 1.6em; color: #e8dcc0; }
-.hr-tile .in { position: absolute; top: 0.2em; right: 0.25em; min-width: 1.3em; height: 1.3em; border-radius: 50%; font-size: 0.8em;
-  display: flex; align-items: center; justify-content: center; color: #2a1608; background: #ecc672; border: 1px solid #fbe3a0; }
 .tp-party { grid-column: 2 / -1; grid-row: 3; display: flex; align-items: center; gap: clamp(8px, 1.6vw, 26px); min-height: 0; box-sizing: border-box;
   margin-top: clamp(4px, 1.2vh, 12px); padding: clamp(3px, 0.8vh, 10px) clamp(8px, 1.4vw, 22px); font-size: clamp(11px, 2.2vh, 19px);
   background: rgba(30, 15, 46, 0.88); border: 2px solid #c9a55a; border-radius: 4px;
@@ -326,10 +319,9 @@ const kCss = `
 .rc-stat { padding: 0.25em 0.7em; background: rgba(50, 28, 70, 0.9); border: 1px solid var(--gold-dim); border-radius: 999px; color: #f3ecdf; }
 .rc-help { margin: 0; color: #d6cbbd; line-height: 1.3; }
 .rc-draw { align-self: flex-start; font-size: 1.15em; }
-.rc-offer, .rc-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr)); gap: 0.5em; }
+.rc-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15em), 1fr)); gap: 0.5em; }
 .rc-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.3em 0.6em; align-items: start; padding: 0.5em;
   background: rgba(44, 24, 62, 0.92); border: 1px solid var(--gold-dim); border-radius: 4px; }
-.rc-card.offer { border: 2px solid var(--gold); box-shadow: 0 0 10px rgba(255, 220, 150, 0.35); }
 .rc-card.owned { opacity: 0.7; } .rc-card.locked { opacity: 0.55; }
 .rc-face { width: 3.4em; height: 3.4em; border-radius: 50%; border: 1px solid var(--gold-dim); grid-row: span 2; }
 .rc-words b { color: #fbf3df; } .rc-cls { margin-left: 0.5em; color: #e8c877; font-size: 0.85em; }
@@ -337,7 +329,7 @@ const kCss = `
 .rc-card .rc-btn, .rc-card .rc-tag { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
 .rc-tag { font-size: 0.85em; color: #bfb4a6; padding: 0.25em; }
 @media (max-width: 900px) { .pt-words p { display: none; } }
-@media (max-width: 700px) { .hr-wrap { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } .hr-art { display: none; } }
+@media (max-width: 700px) { .hr-wrap { grid-template-columns: minmax(0, 1fr); } .hr-art { display: none; } }
 @media (max-height: 480px) { .tp-brand p { max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 @media (max-width: 640px) { .tp-cur { flex-direction: column; align-items: flex-end; gap: 4px; } }
 `;
@@ -371,59 +363,19 @@ function ensureStyle(): void {
   if (styled) return;
   styled = true;
   const s = document.createElement('style');
-  s.textContent = kCss + kReportCss + kHubCss;
+  s.textContent = kCss + kReportCss + kHubCss + kRoomCss;
   document.head.appendChild(s);
 }
 
 const kTabs: { id: TempleTab; label: string; icon: string; title: string }[] = [
   { id: 'home', label: 'Guild Hall', icon: 'temple', title: 'Guild Hall' },
+  { id: 'quests', label: 'Quest Board', icon: 'flame', title: 'Quest Board' },
   { id: 'roster', label: 'Roster', icon: 'heroes', title: 'Roster' },
-  { id: 'recruit', label: 'Recruit', icon: 'hero', title: 'Recruit: grow the company' },
-  { id: 'equipment', label: 'Equipment', icon: 'equipment', title: 'Equipment' },
-  { id: 'sanctum', label: 'Sanctum', icon: 'blessing', title: 'Sanctum: spend Faith on how expeditions begin' },
-  { id: 'vows', label: 'Vows', icon: 'flame', title: 'Vows: a harder expedition pays more' },
-  { id: 'report', label: 'Expedition Report', icon: 'report', title: 'Expedition Report' },
+  { id: 'recruit', label: 'Recruitment', icon: 'hero', title: 'Recruitment' },
+  { id: 'yard', label: 'Training Yard', icon: 'equipment', title: 'Training Yard' },
+  { id: 'report', label: 'Archive', icon: 'report', title: 'Archive' },
   { id: 'settings', label: 'Settings', icon: 'settings', title: 'Settings' },
 ];
-
-function itemIcon(it: TempleItem): string {
-  const l = it.label.toLowerCase();
-  if (it.id.startsWith('Stat:')) return 'lock';
-  if (it.id.startsWith('Vow:')) return it.locked ? 'lock' : 'flame';
-  if (it.id.startsWith('Essence:')) return 'crystal';
-  if (it.id.startsWith('Sanctum:')) return 'blessing';
-  if (l.includes('weapon')) return 'sword';
-  if (l.includes('armor') || l.includes('defense')) return 'shield';
-  if (l.includes('health') || l.includes('heal')) return 'heart';
-  if (l.includes('attack speed') || l.includes('speed')) return 'speed';
-  if (l.includes('damage') || l.includes('crit')) return 'burst';
-  if (l.includes('essence')) return 'crystal';
-  if (l.includes('faith')) return 'faith';
-  if (l.includes('spirit')) return 'blessing';
-  return 'chest';
-}
-
-function itemCard(it: TempleItem, buy: (id: string) => void): HTMLButtonElement {
-  const unlock = it.maxLevel <= 1;
-  const b = el('button', `tp-card${it.canBuy ? ' buy' : ''}${it.maxed ? ' max' : ''}${unlock ? ' unlock' : ''}${it.gained ? ' gained' : ''}${it.column === 5 || it.column === 6 ? ' long' : ''}`);
-  b.type = 'button';
-  const ic = el('span', 'ic');
-  ic.appendChild(icon(itemIcon(it)));
-  const cost = el('span', 'cost');
-  if (it.action !== undefined) cost.textContent = it.action;
-  else if (it.on !== undefined) cost.textContent = it.locked ? it.locked : it.on ? 'ON' : 'OFF';
-  else if (it.gained) cost.textContent = `+${it.level}`;
-  else if (it.maxed) cost.textContent = unlock ? 'Owned' : 'MAX';
-  else cost.append(icon('faith'), formatCount(it.cost));
-  b.title = `${it.label}: ${it.detail}`;   // the full text when the card cuts it short
-  const side = el('span', 'side');
-  side.append(el('span', 'lv', it.action !== undefined || unlock || it.gained ? '' : `Lv ${it.level}/${it.maxLevel}`), cost);
-  if (it.on) b.classList.add('buy', 'on');
-  b.append(ic, el('span', 'nm', it.label), el('span', 'ds', it.detail), side);
-  if (it.canBuy) b.addEventListener('click', (ev) => { ev.stopPropagation(); buy(it.id); });
-  else b.disabled = true;
-  return b;
-}
 
 export interface BuiltTemple {
   root: HTMLElement;
@@ -480,6 +432,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   const badges: Partial<Record<TempleTab, number>> = { roster: new Set(waiting.filter((w) => w.hero !== '').map((w) => w.hero)).size, recruit: lettersOf(v) + (offeredOf(v) > 0 ? 1 : 0) };
   for (const t of kTabs) {
     if (t.id === 'recruit' && !v.recruit?.valid) continue;
+    if (t.id === 'quests' && !v.quests?.valid) continue;
     const b = btn(`tp-tab${t.id === v.tab ? ' on' : ''}`, () => a.tab(t.id), icon(t.icon), t.label);
     if (badges[t.id]) b.appendChild(el('span', 'gh-badge', String(badges[t.id])));
     nav.appendChild(b);
@@ -537,8 +490,8 @@ const orList = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.s
 const slotsOf = (v: TempleView): number => (v.recruit?.valid ? v.recruit.slots : kActiveSlots);
 
 const kNoticeText: Record<string, string> = {
-  tutorial: 'Training complete! Your free recruit is waiting: visit the Recruit tab and use your permit to hire a new hero.',
-  permit: 'You earned a recruitment permit from your expeditions. Spend it in the Recruit tab.',
+  tutorial: 'Training complete! Your free recruit is waiting: visit Recruitment and use your permit to hire a new hero.',
+  permit: 'You earned a recruitment permit from your expeditions. Spend it in Recruitment.',
   slot4: 'A fourth party slot is open for good. Bring four heroes on every expedition from now on.',
 };
 
@@ -624,70 +577,6 @@ function training2Card(v: TempleView, a: TempleActions): HTMLElement {
   return card;
 }
 
-const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
-
-function recruitTile(c: RecruitCard, v: TempleView, a: TempleActions, inOffer: boolean): HTMLElement {
-  const r = v.recruit!;
-  const card = el('div', `rc-card ${c.state}${inOffer ? ' offer' : ''}`);
-  const face = el('span', 'rc-face');
-  face.style.background = `url("${heroArt(heroArtId(c.id, v.heroes.find((h) => h.className === c.id)?.promotion.chosen ?? ''), 'face')}") center / cover no-repeat, #3a2a4a`;
-  face.setAttribute('aria-hidden', 'true');
-  const words = el('div', 'rc-words');
-  words.append(el('b', '', c.name), el('span', 'rc-cls', c.classLabel), el('div', 'rc-pas', `${c.passiveName}: ${c.passiveText}`));
-  card.append(face, words);
-  if (c.state === 'owned') { card.appendChild(el('span', 'rc-tag', 'In the company')); return card; }
-  if (c.state === 'locked') { card.appendChild(el('span', 'rc-tag', c.lockText || 'Not met yet')); return card; }
-  const id = inOffer ? `RecruitPick:${c.id}` : `Recruit:${c.id}`;
-  const done = `${c.name} joined the company! Add them to your party on the Roster.`;
-  let label: string, ok: boolean;
-  if (inOffer) { label = v.armed === id ? `Tap again: hire ${c.name}` : `Hire ${c.name}`; ok = true; }
-  else {
-    ok = c.canHire;
-    label = !ok ? (c.hireWhy === 'not enough permits' ? `Direct hire: ${plural(r.costDirect, 'permit')}` : c.hireWhy)
-      : v.armed === id ? `Tap again: spend ${plural(r.costDirect, 'permit')}` : `Direct hire: ${plural(r.costDirect, 'permit')}`;
-  }
-  const b = btn(`rc-btn${v.armed === id ? ' armed' : ''}`, () => { if (ok) a.confirm(id, done); }, label);
-  b.disabled = !ok;
-  card.appendChild(b);
-  return card;
-}
-
-/** The Recruit tab: permits and Renown, the saved standard offer (or the button that draws one), and every recruit. */
-function recruitBody(v: TempleView, a: TempleActions): HTMLElement {
-  const r = v.recruit;
-  const wrap = el('div', 'rc-wrap');
-  if (!r?.valid) return wrap;
-  const head = el('div', 'rc-head');
-  head.append(
-    el('div', 'rc-stat', `Permits: ${r.permits}`),
-    el('div', 'rc-stat', `Renown: ${r.renown} / ${r.renownNeed} to the next permit`),
-    el('div', 'rc-stat', `Company: ${r.owned} of ${r.total} heroes`),
-    el('div', 'rc-stat', r.slot4 ? `Party slots: ${r.slots} of ${r.maxSlots}` : `Party slots: ${r.slots} of ${r.maxSlots}. Clear Floor ${r.slotFloor} to open the fourth for good.`),
-  );
-  wrap.appendChild(head);
-  wrap.appendChild(el('p', 'rc-help', `Expeditions earn Renown for rooms, Elites, floors and new depths; Renown becomes permits. A standard recruitment costs ${plural(r.costStandard, 'permit')} and shows three candidates: hire one and the others go back to the pool. A direct hire picks exactly who you want for ${plural(r.costDirect, 'permit')}.`));
-  if (!r.trainingDone) {
-    wrap.appendChild(el('p', 'tp-empty', 'Recruitment opens once both Trainings are finished (or skipped). Your free recruit comes with it.'));
-  } else if (r.offer.length > 0) {
-    wrap.appendChild(el('p', 'tp-sub', 'Your candidates: choose one'));
-    const offer = el('div', 'rc-offer');
-    for (const c of r.offer) offer.appendChild(recruitTile(c, v, a, true));
-    wrap.appendChild(offer);
-  } else {
-    const id = 'RecruitDraw';
-    const b = btn(`rc-draw${v.armed === id ? ' armed' : ''}`, () => { if (r.canDraw) a.confirm(id, 'Three candidates have arrived. Choose one to hire.'); },
-      r.canDraw ? (v.armed === id ? `Tap again: spend ${plural(r.costStandard, 'permit')}` : `Standard recruitment: ${plural(r.costStandard, 'permit')}`)
-        : `Standard recruitment: ${r.drawWhy}`);
-    b.disabled = !r.canDraw;
-    wrap.appendChild(b);
-  }
-  wrap.appendChild(el('p', 'tp-sub', 'All heroes'));
-  const all = el('div', 'rc-all');
-  for (const c of r.cards) all.appendChild(recruitTile(c, v, a, false));
-  wrap.appendChild(all);
-  return wrap;
-}
-
 function goButton(a: TempleActions, enabled: boolean, label = 'Begin Expedition'): HTMLButtonElement {
   const b = btn('tp-go', () => { if (enabled) a.newRun(); }, icon('swords'), label, el('span', 'chev', '»'));
   b.disabled = !enabled;
@@ -705,7 +594,7 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
   const open = slotsOf(v), shown = v.recruit?.valid ? v.recruit.maxSlots : kActiveSlots;
   words.append(el('h3', '', training(v) ? 'Training Party' : stage(v) === 2 ? 'Training 2 Party' : 'Expedition Party'),
     el('p', '', training(v) ? 'Training uses Bram, Elowen and Liriel.' : stage(v) === 2 && !ready2(v) ? 'Swap in a new hero.'
-      : `Select up to ${open} heroes for your next run.`));
+      : v.quests?.accepted.length ? `Requests: ${v.quests.accepted.map((q) => q.name).join(', ')}` : `Select up to ${open} heroes for your next run.`));
   const slots = el('div', 'pt-slots');
   for (let i = 0; i < shown; ++i) {
     if (i >= open) {   // the fourth slot before it is earned: shown, locked, with what opens it
@@ -748,39 +637,8 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
 
 function tabBody(v: TempleView, a: TempleActions): HTMLElement {
   const t = v.snapshot;
-  if (v.tab === 'equipment') {
-    const grid = el('div', 'tp-grid');
-    for (const it of t.items.filter((i) => i.column === 0)) grid.appendChild(itemCard(it, a.buy));
-    const sockets = t.items.filter((i) => i.column === 5), sigils = t.items.filter((i) => i.column === 6);
-    if (sockets.length > 0) {
-      grid.appendChild(el('p', 'tp-sub', 'Sockets: a piece at its cap can open one; a Sigil in it works for that hero only'));
-      for (const it of sockets) grid.appendChild(itemCard(it, a.buy));
-    }
-    if (sigils.length > 0) {
-      grid.appendChild(el('p', 'tp-sub', 'Sigils: they gain ranks from rooms cleared while socketed'));
-      for (const it of sigils) grid.appendChild(itemCard(it, a.buy));
-    }
-    return grid;
-  }
-  if (v.tab === 'sanctum') {
-    const grid = el('div', 'tp-grid');
-    const section = (title: string, col: number): void => {
-      const rows = t.items.filter((i) => i.column === col);
-      if (rows.length === 0) return;
-      grid.appendChild(el('p', 'tp-sub', title));
-      for (const it of rows) grid.appendChild(itemCard(it, a.buy));
-    };
-    section('Expedition upgrades', 2);
-    section('Stat unlocks: unlocked stats grow with hero level', 1);
-    section('Essences: Epic ones must be unlocked before they can be offered', 3);
-    return grid;
-  }
-  if (v.tab === 'vows') {
-    const grid = el('div', 'tp-grid');
-    grid.appendChild(el('p', 'tp-sub', `${t.vowSummary ?? ''} Vows apply to the next expedition.`));
-    for (const it of t.items.filter((i) => i.column === 4)) grid.appendChild(itemCard(it, a.buy));
-    return grid;
-  }
+  if (v.tab === 'yard') return trainingYard(v, a);
+  if (v.tab === 'quests') return questBoard(v, a);
   if (v.tab === 'home') return homeBody(v, a);
   if (v.tab === 'roster') {
     const h = v.heroOpen ? v.heroes.find((x) => x.className === v.heroPick) : undefined;
@@ -790,11 +648,12 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
       || (i.column === 5 && i.id.includes(`:${h.className}`))).map((i) => itemCard(i, a.buy));
     return heroPage(v, a, h, items);
   }
-  if (v.tab === 'recruit') return recruitBody(v, a);
+  if (v.tab === 'recruit') return recruitRoom(v, a);
   if (v.tab === 'report') {
     const box = el('div', 'tp-rows');
     if (!v.report) {
       box.appendChild(el('p', 'tp-empty', 'No expedition yet. Begin one and its report will be kept here.'));
+      box.appendChild(archiveHistory(v));
       return box;
     }
     // A report plays its reward animation once; reopening the tab later shows it plain.
@@ -831,6 +690,7 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
       box.appendChild(row);
     }
     box.appendChild(reportDamageBody(v.report.damage, v.report.rooms, v.debug));
+    box.appendChild(archiveHistory(v));
     return box;
   }
   // Settings.

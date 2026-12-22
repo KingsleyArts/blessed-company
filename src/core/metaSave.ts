@@ -8,6 +8,8 @@ import { legacyIsEmpty, legacyRefund, makeLegacy } from './legacyBlessings';
 import { kProgression } from './progression';
 import { characterById, kCharacters } from './characters';
 import { kSignatures } from './signature';
+import { questById } from './quests';
+import { kLogKept } from './guildLog';
 
 export interface MetaSave {
   /** Permanent currency, shown as FAITH, saved as "faith" (v1: "gold"). */
@@ -39,6 +41,13 @@ export interface MetaSave {
   activeParty: string[];
   /** Roster characters recruited in the Temple (Dec 9; the starters are owned without being listed). Saved only when not empty. */
   recruits: string[];
+  /** Guild requests: the accepted ones, how often each was met, and the expeditions finished (which redraws the offer). */
+  quests: string[];
+  questsDone: Map<string, number>;
+  questRolls: number;
+  questRank: number;
+  /** The last expeditions, newest first, for the Archive (see guildLog.ts). */
+  log: string[];
   /** Not saved: the run manager sets it from its options. True = the roster is the 20 characters (live game); false = the shipped heroes (tests, soaks). */
   companyRoster: boolean;
   // ---- New-player progression (v4, Dec 9). Company roster only; ignored by the shipped-heroes mode.
@@ -77,14 +86,14 @@ export function makeMeta(): MetaSave {
     gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, dungeonBest: new Map(), gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), heroTactics: new Map(), heroKnown: new Map(), heroSignature: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
     tutorialDone: false, training2Done: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
-    sigils: new Map(), sockets: new Map(), bossKills: 0,
+    sigils: new Map(), sockets: new Map(), bossKills: 0, quests: [], questsDone: new Map(), questRolls: 0, questRank: 0, log: [],
   };
 }
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
     ...m, dungeonBest: new Map(m.dungeonBest), gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), heroTactics: new Map([...m.heroTactics].map(([k, v]) => [k, [...v]])), heroKnown: new Map([...m.heroKnown].map(([k, v]) => [k, [...v]])), heroSignature: new Map(m.heroSignature), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
-    recruitOffer: [...m.recruitOffer], notices: [...m.notices], sigils: new Map(m.sigils), sockets: new Map(m.sockets),
+    recruitOffer: [...m.recruitOffer], notices: [...m.notices], sigils: new Map(m.sigils), sockets: new Map(m.sockets), quests: [...m.quests], questsDone: new Map(m.questsDone), log: [...m.log],
   };
 }
 
@@ -121,6 +130,11 @@ export function resetProgress(m: MetaSave): void {
   m.sanctum = new Map();
   m.essenceUnlocks = [];
   m.vows = [];
+  m.quests = [];
+  m.questsDone = new Map();
+  m.questRolls = 0;
+  m.questRank = 0;
+  m.log = [];
 }
 
 /** std::map's order (byte-wise for ASCII keys). */
@@ -131,7 +145,7 @@ const mapsEqual = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number
 const arraysEqual = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 
 export function metaEquals(a: MetaSave, b: MetaSave): boolean {
-  return a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor && mapsEqual(a.dungeonBest, b.dungeonBest) &&
+  return arraysEqual(a.quests, b.quests) && mapsEqual(a.questsDone, b.questsDone) && a.questRolls === b.questRolls && a.questRank === b.questRank && arraysEqual(a.log, b.log) && a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor && mapsEqual(a.dungeonBest, b.dungeonBest) &&
     mapsEqual(a.gearLevels, b.gearLevels) && mapsEqual(a.heroXp, b.heroXp) && a.masterVolume === b.masterVolume && a.defaultSpeed === b.defaultSpeed &&
     arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.recruits, b.recruits) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
     mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
@@ -184,6 +198,11 @@ export function serializeMeta(m: MetaSave): string {
   if (m.sigils.size > 0) out += `sigils=${sortedKeys(m.sigils).map((k) => `${k}:${m.sigils.get(k)}`).join('|')}\n`;
   if (m.sockets.size > 0) out += `sockets=${[...m.sockets.keys()].sort().map((k) => `${k}:${m.sockets.get(k) || '-'}`).join('|')}\n`;
   if (m.bossKills > 0) out += `bossKills=${m.bossKills}\n`;
+  if (m.quests.length > 0) out += `quests=${m.quests.join('|')}\n`;
+  if (m.questsDone.size > 0) out += `questsDone=${sortedKeys(m.questsDone).map((k) => `${k}:${m.questsDone.get(k)}`).join('|')}\n`;
+  if (m.questRolls > 0) out += `questRolls=${m.questRolls}\n`;
+  if (m.questRank > 0) out += `questRank=${m.questRank}\n`;
+  if (m.log.length > 0) out += `log=${m.log.join('|')}\n`;
   out += `cardUnlocks=${m.essenceUnlocks.join('|')}
 `;
   out += `vows=${m.vows.join('|')}
@@ -347,6 +366,20 @@ export function parseMeta(text: string): MetaParseResult {
         if (xp < 0 || xp > 100000) { r.warnings.push('sigil rooms out of range, clamped'); xp = xp < 0 ? 0 : 100000; }
         r.meta.sigils.set(k, xp);
       }
+    } else if (key === 'quests') {
+      for (const t of cells(val)) if (questById(t) && !r.meta.quests.includes(t)) r.meta.quests.push(t);
+    } else if (key === 'questsDone') {
+      for (const t of cells(val)) { const [k, v] = t.split(':'); const n = parseLongStrict(v ?? ''); if (k && n !== undefined && n > 0) r.meta.questsDone.set(k, Math.min(n, 100000)); else if (t !== '') bad('questsDone'); }
+    } else if (key === 'questRolls') {
+      const iv = parseLongStrict(val);
+      if (iv === undefined || iv < 0) { bad(key); continue; }
+      r.meta.questRolls = Math.min(1000000, iv);
+    } else if (key === 'questRank') {
+      const iv = parseLongStrict(val);
+      if (iv === undefined || iv < 0) { bad(key); continue; }
+      r.meta.questRank = Math.min(100, iv);
+    } else if (key === 'log') {
+      for (const t of cells(val)) if (t !== '' && r.meta.log.length < kLogKept) r.meta.log.push(t);
     } else if (key === 'bossKills') {
       const iv = parseLongStrict(val);
       if (iv === undefined || iv < 0) { bad(key); continue; }

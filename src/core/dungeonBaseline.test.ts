@@ -45,8 +45,8 @@ describe('dungeon control record', () => {
 
   it('plays whole Goblin Cave expeditions as before', () => {
     const record = hashOf();
-    // Who is recruited between runs is not seeded, so names are left out.
-    record.add(JSON.stringify(new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 8 })).runAll(), (k, v) => (k === 'party' || k === 'levelUps' ? undefined : typeof v === 'bigint' ? String(v) : v)));
+    // Who is recruited between runs is not seeded, so names are left out, and with them the rank-up lines made from those names (and the guild requests, which a soak never takes).
+    record.add(JSON.stringify(new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 8 })).runAll(), (k, v) => (k === 'party' || k === 'levelUps' || k === 'rankUps' || k === 'quests' ? undefined : typeof v === 'bigint' ? String(v) : v)));
     expectRecord('dungeon.goblinExpeditions', record.value());
   }, 240_000);
 });

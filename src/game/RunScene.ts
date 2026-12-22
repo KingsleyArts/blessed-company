@@ -326,7 +326,7 @@ export class RunScene extends Phaser.Scene {
   /** New Game in `slot` (empty, or just erased): fresh progress, then the Temple. */
   private startNewGame(slot: number): void {
     this.useSlot(slot);
-    const info: SlotInfo = { name: defaultSlotName(slot), savedAt: Date.now(), playSeconds: 0, location: 'Company Office', place: 'temple', party: [] };
+    const info: SlotInfo = { name: defaultSlotName(slot), savedAt: Date.now(), playSeconds: 0, location: 'Guild Hall', place: 'temple', party: [] };
     this.store.setInfo(slot, info);
     this.showTemple();
     this.writeSlotInfo();
@@ -350,7 +350,7 @@ export class RunScene extends Phaser.Scene {
     const flow = this.rm.getFlow();
     const run = flow.getRun();
     const active = flow.active();
-    let location = 'Company Office';
+    let location = 'Guild Hall';
     if (active) {
       const node = run.floor.nodes[run.currentNode];
       location = `${this.rm.getFlow().site.name} - Floor ${run.floorNumber}${node ? ` - ${roomTypeName(node.type)}` : ''}`;
@@ -391,6 +391,8 @@ export class RunScene extends Phaser.Scene {
     this.overlay.showTemple(t, this.hud.ui.amountMode, this.music.getVolume(), report, {
       buy: (id) => this.rm.templeBuy(id, amountValue(this.hud.ui.amountMode)),
       recruit: () => this.rm.getRecruitView(),
+      quests: () => this.rm.getQuestBoard(),
+      archive: () => this.rm.getArchive(),
       amount: (m) => { this.hud.ui.amountMode = m; this.showTemple(); },
       newRun: () => this.newRun(),
       reset: () => {
@@ -449,9 +451,9 @@ export class RunScene extends Phaser.Scene {
     if (!r.valid) return;
     const lines = this.resultLines();
     this.overlay.showResults(r.victory, lines, r.tutorial ? [
-      { label: 'Company Office', cls: 'go', onClick: () => this.showTemple() },
+      { label: 'Guild Hall', cls: 'go', onClick: () => this.showTemple() },
     ] : [
-      { label: 'Company Office', cls: 'blue', onClick: () => this.showTemple() },
+      { label: 'Guild Hall', cls: 'blue', onClick: () => this.showTemple() },
       { label: 'New Run', cls: 'go', onClick: () => this.newRun() },
     ]);
   }
@@ -463,13 +465,13 @@ export class RunScene extends Phaser.Scene {
       if (r.victory && r.trainingStage === 1) return [
         { label: 'First Training complete', value: '', wide: false },
         { label: '', value: 'Two new heroes have joined the company.', wide: true },
-        { label: '', value: 'Next is Training 2: in the Office, swap a newcomer into your party, then take them on a short expedition.', wide: true },
+        { label: '', value: 'Next is Training 2: in the Guild Hall, swap a newcomer into your party, then take them on a short expedition.', wide: true },
       ];
       return r.victory ? [
         { label: 'Training complete', value: '', wide: false },
-        { label: '', value: 'Recruitment is open and your free recruit is waiting: use your permit in the Recruit tab.', wide: true },
+        { label: '', value: 'Recruitment is open and your free recruit is waiting: use your permit in Recruitment.', wide: true },
         { label: '', value: 'From now on, expeditions earn Renown, and Renown earns more permits.', wide: true },
-      ] : [{ label: 'Training left unfinished', value: '', wide: false }, { label: '', value: 'Begin it again from the Office whenever you are ready.', wide: true }];
+      ] : [{ label: 'Training left unfinished', value: '', wide: false }, { label: '', value: 'Begin it again from the Guild Hall whenever you are ready.', wide: true }];
     }
     const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp, !r.victory && r.outcome !== runOutcomeName(RunOutcome.Abandoned));
     const rn = r.renown;
@@ -480,6 +482,8 @@ export class RunScene extends Phaser.Scene {
       lines.push({ label: 'Next permit', value: `${rn.have} / ${rn.need} Renown`, wide: false });
       if (rn.slotUnlocked) lines.push({ label: '', value: 'Milestone: a fourth party slot is open for good!', wide: true });
     }
+    for (const up of r.rankUps ?? []) lines.push({ label: '', value: up, wide: true });
+    for (const q of r.quests ?? []) lines.push({ label: `Request met: ${q.name}`, value: `+${q.faith} Faith`, wide: false });
     return lines;
   }
 

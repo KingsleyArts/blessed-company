@@ -1,0 +1,11 @@
+Id,Name,Kind,Value,Extra,MinRank,Faith,Renown,Text
+reach3,First Steps,Reach,3,,F,60,3,Reach Floor 3.
+hunt20,Goblin Culling,Hunt,20,,F,50,3,Defeat 20 enemies in one expedition.
+clean1,Everyone Home,Flawless,1,,F,60,3,Clear a floor with no hero knocked out.
+reach5,Deeper In,Reach,5,,E,90,5,Reach Floor 5.
+duo3,Two Is Company,SmallParty,3,2,E,100,5,Reach Floor 3 with two heroes or fewer.
+hunt60,Cave Sweep,Hunt,60,,D,110,6,Defeat 60 enemies in one expedition.
+healer4,A Healer's Road,Class,4,BasicHealer|!BasicFighter,D,120,6,Reach Floor 4 with a Healer and no Fighter.
+boss,The Champion,Boss,1,,D,200,10,Defeat the boss of a dungeon.
+reach8,The Far Side,Reach,8,,C,150,8,Reach Floor 8.
+clean3,Unbroken,Flawless,3,,C,150,8,Clear three floors with no hero knocked out.

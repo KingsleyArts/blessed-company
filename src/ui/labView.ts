@@ -107,9 +107,9 @@ function select(options: [string, string][], value: string, onPick: (v: string) 
 const kCurrencies: [LabCurrency, string, string][] = [
   ['gold', 'Gold', 'This expedition only. From rooms with a gold reward; the gold goblin sells weapon and armor upgrades and Sigils for it. Gold kept becomes Faith.'],
   ['gems', 'Gems', 'This expedition only. From won fights and chests; the gold goblin sells Essences, rank ups, perks and potions for them.'],
-  ['faith', 'Faith', 'Kept between expeditions. Spent in the Office on the Sanctum and on promotions.'],
+  ['faith', 'Faith', 'Kept between expeditions. Spent in the Guild Hall on the Sanctum and on promotions.'],
   ['renown', 'Renown', 'Earned from rooms, Elites, floors and bosses. Turns into permits.'],
-  ['permits', 'Permits', 'Spent in the Office to recruit heroes.'],
+  ['permits', 'Permits', 'Spent in the Guild Hall to recruit heroes.'],
 ];
 
 /** Enemy growth per floor in percent, as this configuration fights it. */

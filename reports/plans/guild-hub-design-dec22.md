@@ -149,3 +149,13 @@ The mockup's art is a look reference only; its suggestive outfits are not a conc
 - **Hero page**: Overview (Class, Signature, Mastery, Behaviors rows; promotion; stats; rank track; party or hire button), Skills (with signature choice), Behaviors (column order, forget, learn), Equipment (the class's two pieces and the hero's sockets), Profile.
 - **Not done yet**: Recruit, Equipment, Sanctum, Vows, Report and Settings are the old tabs (H3, H4); rank medals and the hall art are placeholders (H4); wording stays Faith and permits (H5); one dungeon only, with no picker (no unlock rules are defined for the other five).
 - **Code**: `src/ui/hub.ts`, `src/ui/dom.ts`, `src/core/hubView.ts`; `getHeroes` now also returns rank, class and behaviors.
+
+## 12. Rest of the hub built in one pass (Dec 22)
+Director: "Instead of doing a phased build for the guild hall just get it all working. I'll go over the UI/UX for it later."
+- **Recruitment**: permits, portrait cards for the drawn candidates, then every adventurer. No reroll, banners or rarity.
+- **Training Yard**: Equipment (with sockets and sigils), Sanctum and Vows as sections of one page, with jump buttons.
+- **Quest Board**: see `guild-quests-draft-dec22.md` section 7.
+- **Archive**: last report, deepest floor per dungeon, the last 12 expeditions with rank-ups and requests met. Rank-ups and requests also show on the run-over card.
+- **Rank medals** have a simple shine; no new art. "Office" in player text is now "Guild Hall".
+- **Left for the director's UI/UX pass**: hall background and receptionist art, medal art, layout at phone sizes (checked in a 1024x768 pane only).
+- **Not done**: the Faith / permit wording rename (the proposed words were never confirmed); a dungeon picker (no unlock rules for the other five dungeons); Mastery row stays locked (not built).

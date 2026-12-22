@@ -39,3 +39,10 @@ Later (v2 ideas): Collect (find N gold), Speed (clear in under N minutes), Behav
 
 ## 6. Director decision (Dec 22)
 **Build order: (a) after hub phases H1 to H3.** Not yet answered: offer rhythm, repeats and rewards (questions 1 to 3). The recommended options are the working assumption until the director says otherwise; ask again before building.
+
+## 7. Built (Dec 22), with the recommended answers
+The director asked for the whole hub to be working, so questions 1 to 3 were built as recommended (1a, 2a, 3a); all are easy to change.
+- 3 offers after each finished expedition, up to 3 accepted, repeats pay half, Faith and Renown only.
+- Ten requests in `data/QuestData.csv` (numbers are DRAFT); limits and the repeat share in `data/ProgressionData.csv`.
+- "Hunt" counts all enemies (the run does not record kills by kind). Progress is per expedition.
+- An expedition given up before any room is cleared does not redraw the board or enter the Archive.

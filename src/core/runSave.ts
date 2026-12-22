@@ -20,6 +20,8 @@ export interface RunCheckpoint {
   /** The best floor when the run began and whether it pays Renown (Dec 9). Absent in older saves. */
   bestAtStart?: number;
   renownOk?: boolean;
+  /** Guild requests accepted when the run began, and the first floor on which a hero was knocked out (0: none). */
+  quests?: { ids: string[]; downFloor: number };
   /** The last formation per entry side: [side, [hero, q, r][]][]. Absent in older saves. */
   formations?: SavedFormations;
 }
@@ -37,12 +39,17 @@ export function serializeRunSave(cp: RunCheckpoint): string {
     gauge: cp.gauge,
     ...(cp.bestAtStart !== undefined ? { bestAtStart: cp.bestAtStart } : {}),
     ...(cp.renownOk !== undefined ? { renownOk: cp.renownOk } : {}),
+    ...(cp.quests ? { quests: cp.quests } : {}),
     ...(cp.formations?.length ? { formations: cp.formations } : {}),
     ...(cp.groupBuffs ? { groupBuffs: { ...cp.groupBuffs, rng: cp.groupBuffs.rng.toString() } } : {}),
   });
 }
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const isQuests = (x: unknown): x is { ids: string[]; downFloor: number } => {
+  const q = x as { ids?: unknown; downFloor?: unknown } | undefined;
+  return !!q && Array.isArray(q.ids) && q.ids.every((i) => typeof i === 'string') && isNum(q.downFloor);
+};
 const isInt = (x: unknown): x is number => Number.isInteger(x);
 const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
 const isStr = (x: unknown): x is string => typeof x === 'string';
@@ -177,6 +184,7 @@ export function parseRunSave(text: string | undefined): RunCheckpoint | undefine
     ...(gb ? { groupBuffs: gb } : {}),
     ...(isInt(r.bestAtStart) && r.bestAtStart >= 0 ? { bestAtStart: r.bestAtStart } : {}),
     ...(isBool(r.renownOk) ? { renownOk: r.renownOk } : {}),
+    ...(isQuests(r.quests) ? { quests: { ids: [...r.quests.ids], downFloor: r.quests.downFloor } } : {}),
     ...(isFormations(r.formations) ? { formations: r.formations } : {}),
   };
 }

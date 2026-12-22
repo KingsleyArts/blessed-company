@@ -12,10 +12,11 @@ import type { TempleActions, TempleView } from './temple';
 
 export const kHubCss = `
 .gh-medal { display: inline-flex; align-items: center; justify-content: center; width: 1.7em; height: 1.7em; border-radius: 50%; flex: none;
-  font-weight: 700; font-style: normal; border: 2px solid rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); }
-.gh-medal.F { background: #9a9a9a; color: #1d1d1d; } .gh-medal.E { background: #b08150; color: #2a1a08; } .gh-medal.D { background: #c97b4a; color: #2a1208; }
-.gh-medal.C { background: #d3d6da; color: #1d1d1d; } .gh-medal.B { background: #e6b93c; color: #3a2a04; } .gh-medal.A { background: #c0392b; color: #fff; }
-.gh-medal.S { background: #f8f0d4; color: #5a4608; }
+  font-weight: 700; font-style: normal; border: 2px solid rgba(0, 0, 0, 0.45); background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.3)) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 1px 4px rgba(0, 0, 0, 0.6); }
+.gh-medal.F { background-color: #9a9a9a; color: #1d1d1d; } .gh-medal.E { background-color: #b08150; color: #2a1a08; } .gh-medal.D { background-color: #c97b4a; color: #2a1208; }
+.gh-medal.C { background-color: #d3d6da; color: #1d1d1d; } .gh-medal.B { background-color: #e6b93c; color: #3a2a04; } .gh-medal.A { background-color: #c0392b; color: #fff; }
+.gh-medal.S { background-color: #f8f0d4; color: #5a4608; }
 .gh-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.35em; height: 1.35em; padding: 0 0.25em; border-radius: 999px;
   background: #c0392b; color: #fff; font-size: 0.72em; font-weight: 700; font-style: normal; }
 .tp-tab .gh-badge { margin-left: auto; }
@@ -41,8 +42,6 @@ button.gh-row { cursor: pointer; } button.gh-row:hover { border-color: #fbe3a0; 
 .gh-roster { display: flex; flex-direction: column; gap: 0.7em; font-size: clamp(12px, 2.3vh, 19px); }
 .gh-sort { display: flex; gap: 6px; justify-content: flex-end; align-items: center; color: #d9c9a6; font-size: 0.85em; }
 .gh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 9vw, 150px), 1fr)); gap: 0.6em; }
-.hr-wrap.gh-page { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-@media (max-width: 700px) { .hr-wrap.gh-page { grid-template-columns: minmax(0, 1fr); } }
 .gh-head { display: flex; align-items: center; gap: 0.6em; }
 .gh-head .gh-medal { font-size: 1.5em; }
 .gh-head .t { flex: 1; min-width: 0; }
@@ -128,6 +127,13 @@ export function homeBody(v: TempleView, a: TempleActions): HTMLElement {
     box.appendChild(btn('gh-row', () => (w.kind === 'letter' ? a.tab('recruit') : a.openHero(w.hero, w.tab)), el('span', 'gh-badge', '!'), words));
   }
   if (heroes.length > kShown) box.appendChild(btn('gh-row', () => a.tab('roster'), el('span', 't', `${heroes.length - kShown} more waiting: see the Roster`)));
+  const q = v.quests;
+  if (q?.valid) {
+    box.appendChild(el('h3', 'gh-h', 'Quest Board'));
+    const words = el('span', 't', q.accepted.length > 0 ? `${q.accepted.length} of ${q.max} requests accepted` : q.offer.length > 0 ? `${q.offer.length} new requests posted` : 'No requests to take right now');
+    if (q.accepted.length > 0) words.appendChild(el('small', '', q.accepted.map((x) => x.text).join(' ')));
+    box.appendChild(btn('gh-row', () => a.tab('quests'), icon('flame'), words));
+  }
   box.appendChild(el('h3', 'gh-h', 'Your party'));
   const faces = el('div', 'gh-faces');
   for (const id of v.party.slice(0, v.recruit?.valid ? v.recruit.maxSlots : kActiveSlots)) {
@@ -173,7 +179,7 @@ function partyButton(v: TempleView, a: TempleActions, h: HeroSheet): HTMLButtonE
   const hireId = `Recruit:${h.className}`;
   if (recruitable) {
     ok = !!h.canRecruit;
-    label = !ok ? `Hire: ${permits(h.recruitCost!)} (Recruit tab)` : v.armed === hireId ? `Tap again: spend ${permits(h.recruitCost!)}` : `Direct hire: ${permits(h.recruitCost!)}`;
+    label = !ok ? `Hire: ${permits(h.recruitCost!)} (Recruitment)` : v.armed === hireId ? `Tap again: spend ${permits(h.recruitCost!)}` : `Direct hire: ${permits(h.recruitCost!)}`;
   }
   const act = btn(`hr-act${inParty ? ' rem' : ''}`, () => { if (!ok) return; if (recruitable) a.confirm(hireId, `${h.label} joined the company!`); else a.toggleHero(h.className); }, label);
   act.disabled = !ok;
@@ -293,7 +299,7 @@ function profile(h: HeroSheet, card: HTMLElement): void {
 
 /** One hero: the large art, then the name, rank and the page's tabs. `items` are this hero's equipment cards. */
 export function heroPage(v: TempleView, a: TempleActions, h: HeroSheet, items: HTMLElement[]): HTMLElement {
-  const wrap = el('div', 'hr-wrap gh-page');
+  const wrap = el('div', 'hr-wrap');
   const art = el('div', 'hr-art');
   const fig = el('img', 'fig');
   fig.src = heroArt(heroArtId(h.className, h.promotion.chosen), 'art');

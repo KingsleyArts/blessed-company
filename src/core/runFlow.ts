@@ -668,7 +668,7 @@ export class RunFlow {
     const capped = (slot: GearSlot): boolean => this.permGear !== undefined && this.run.party.length > 0 && this.run.party.every((c) => this.upgradeChanceFor(c, slot) <= 0);
     // Rarely the goblin also has a sigil (Phase 8, DRAFT chance and price), rolled once per floor from the run seed; gear runs only.
     if (this.shopHasSigil()) {
-      base.push({ kind: 'sigil', name: 'Sigil', text: "A sigil for the company, from this dungeon's set (one you have none of, if any). Socket it in the Office.", price: this.shopSigilPrice(), currency: 'gold' });
+      base.push({ kind: 'sigil', name: 'Sigil', text: "A sigil for the company, from this dungeon's set (one you have none of, if any). Socket it in the Guild Hall.", price: this.shopSigilPrice(), currency: 'gold' });
     }
     return base.map((x, i) => ({ ...x, sold: this.shopSold.has(i) || (x.kind === 'weapon' && capped(GearSlot.Weapon)) || (x.kind === 'armor' && capped(GearSlot.Armor)) || (x.kind === 'potion' && this.potions >= this.cfg.potionMax) || (x.kind === 'buff' && (this.buffs.get(x.buff ?? '') ?? 0) >= this.cfg.perkMaxStacks) }));
   }
