@@ -4100,7 +4100,8 @@ export class CombatSim {
     if (sel === 'AllAllies') return this.allies(u);
     if (sel === 'RunDownTarget') {   // Run Down: the enemy healer, else an archer, else the one farthest from the Ranger, among those it can reach by stepping
       const reach = this.rangeOf(u) + this.runDownHexes(u, eff) * kHexSpacing * 1.001;
-      const all = this.foes(u).filter((f) => !f.removed && !f.summon && dist(u, f) <= reach);
+      const hexes = this.runDownHexes(u, eff);
+      const all = this.foes(u).filter((f) => !f.removed && !f.summon && dist(u, f) <= reach && this.chaseSpot(u, f, hexes) !== undefined);   // only one she can find a firing spot for
       const pool = all.some((f) => f.healer) ? all.filter((f) => f.healer) : all.some((f) => f.archer) ? all.filter((f) => f.archer) : all;
       let best: Unit | undefined;
       for (const f of pool) if (!best || dist(u, f) > dist(u, best) + 1e-9) best = f;
@@ -4495,7 +4496,8 @@ export class CombatSim {
         const t = ids.length ? this.getUnit(ids[0]) : undefined;
         if (!t) break;
         const p = this.chaseSpot(u, t, this.runDownHexes(u, eff));
-        if (p && (p.x !== u.x || p.y !== u.y)) {
+        if (!p) break;   // no firing spot: she stays and the next rows find no target
+        if (p.x !== u.x || p.y !== u.y) {
           this.bus.raise('LeapFx', { caster: u.id, fromX: u.x, fromY: u.y, x: p.x, y: p.y, target: kNoUnit });
           u.x = p.x; u.y = p.y; u.hexStepLeft = 0.0; u.hexToX = p.x; u.hexToY = p.y;
         }
@@ -4506,7 +4508,7 @@ export class CombatSim {
         break;
       }
       case 'Quarry':   // Run Down: the target is fully Quarried: Relentless starts at its most stacks
-        for (const id of ids) { const t = this.getUnit(id); if (t) { u.ess.relTarget = t.id; u.ess.relStacks = this.relentlessMax(u); } }
+        for (const id of ids) { const t = this.getUnit(id); if (t && t.alive) { u.ess.relTarget = t.id; u.ess.relStacks = this.relentlessMax(u); } }
         break;
       case 'Rush': {
         // Bloodrush: the rush itself (advanceRush) moves him and lands the hit; this only starts it.
