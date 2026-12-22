@@ -1293,6 +1293,13 @@ export class RunManager {
   heroLearnable(heroId: string): { options: string[]; pending: number } {
     return learnable(characterById(heroId)?.Class ?? '', this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []);
   }
+  /** Puts a hero's active behaviors on its unit in the pending fight (after any change to its pool or column). */
+  private syncHeroTactics(heroId: string): void {
+    const sim = this.sim;
+    if (!sim) return;
+    const ids = this.heroActive(heroId);
+    if (ids.length) sim.config().tactics.set(heroId, ids); else sim.config().tactics.delete(heroId);
+  }
   /** The hero learns a behavior (an open pick, an eligible behavior; only between fights). Returns whether it did. */
   learnBehavior(heroId: string, id: string): boolean {
     if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return false;
@@ -1314,6 +1321,7 @@ export class RunManager {
     const col = this.meta.heroTactics.get(heroId);
     if (col) { const next = col.filter((x) => x !== id); if (next.length) this.meta.heroTactics.set(heroId, next); else this.meta.heroTactics.delete(heroId); }
     this.saveMeta();
+    this.syncHeroTactics(heroId);
     this.notify(RunChange.RoomChanged);
     return true;
   }
@@ -1327,6 +1335,7 @@ export class RunManager {
       const next = col.filter((x) => !lost.includes(x));
       if (next.length) this.meta.heroTactics.set(heroId, next); else this.meta.heroTactics.delete(heroId);
       out.push(`${characterById(heroId)?.Name ?? heroId} lost: ${lost.map((x) => kTactics.get(x)?.name ?? x).join(', ')}`);
+      this.syncHeroTactics(heroId);
     }
     if (out.length) this.saveMeta();
     return out;
@@ -2563,7 +2572,9 @@ export class RunManager {
   }
 
   /** Starts a new playable run (new random seed; the meta is kept). */
-  startNewRun(seed = 0): boolean { return this.startRunWithFights(seed); }
+  startNewRun(seed = 0): boolean { this.behaviorNotices.push(...this.takeBehaviorNotices()); return this.startRunWithFights(seed); }
+  /** Lines about behaviors heroes lost at the start of a run, for the guild screen to show and clear. */
+  readonly behaviorNotices: string[] = [];
 
   /** Testing builds: wipes all saved progress and starts a fresh run. */
   resetAllProgress(): boolean {

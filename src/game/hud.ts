@@ -1315,7 +1315,7 @@ export class Hud {
     const canPick = this.rm.behaviorsEditable();
     const th = 32 * S, gap = 3 * S, step = th + gap;
     // Open picks (rank brought more behaviors than the hero knows): the ones it could learn sit under the column, a tap learns one.
-    const learnIds = col.learn.pending > 0 && canPick ? col.learn.options : [];
+    const learnIds = col.learn.pending > 0 && canPick ? col.learn.options.slice(0, 4) : [];   // four at most, so the column keeps its room
     const lh = 26 * S, lstep = lh + gap, learnH = learnIds.length ? 22 * S + learnIds.length * lstep + 6 * S : 0;
     const colBottom = bottom - learnH;
     const top = colBottom - col.order.length * step;

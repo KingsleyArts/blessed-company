@@ -74,8 +74,12 @@ describe('learning in a run', () => {
     expect(rm.forgetBehavior('ftr_01', 'guard_ally')).toBe(true);
     expect(rm.heroActive('ftr_01')).toEqual([]);
     expect(rm.heroLearnable('ftr_01').pending).toBe(1);
+    rm.setHeroTactic('ftr_01', 'hold_front');
+    expect(rm.getSim()!.config().tactics.get('ftr_01')).toEqual(['hold_front']);
+    rm.forgetBehavior('ftr_01', 'hold_front');
+    expect(rm.getSim()!.config().tactics.has('ftr_01')).toBe(false);   // the pending fight loses it too
     const again = parseMeta(serializeMeta(rm.getMeta())).meta;
-    expect(again.heroKnown.get('ftr_01')).toEqual(['hold_front']);
+    expect(again.heroKnown.has('ftr_01')).toBe(false);   // both learned behaviors were given up
   });
 
   it('tells which behaviors a hero lost when it can no longer have them', () => {
@@ -86,6 +90,13 @@ describe('learning in a run', () => {
     expect(notes[0]).toContain('Bodyguard');
     expect(rm.getMeta().heroTactics.get('hlr_01')).toEqual(['default', 'stay_near']);
     expect(rm.takeBehaviorNotices()).toEqual([]);
+  });
+
+  it('collects the notices when a run starts', () => {
+    const rm = placed();
+    rm.getMeta().heroTactics.set('hlr_02', ['bodyguard', 'default']);
+    rm.startNewRun(6);
+    expect(rm.behaviorNotices.some((l) => l.includes('Bodyguard'))).toBe(true);
   });
 
   it('keeps an empty save and an older save working', () => {
