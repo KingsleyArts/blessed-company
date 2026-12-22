@@ -128,7 +128,7 @@ A hero already past a milestone (for example a level 14 promoted hero in an old 
 - Per-hero store (conflict 5) is the biggest refactor; do it first, in its own commit, with the migration test.
 - New sim effect kinds are the biggest cost; each needs the review gate (`src/core/`).
 - Balance: signatures on top of behaviors raise power; the dungeon multipliers just lowered (balance pass 1) will need a re-measure after Phase 5.
-- Trademark-adjacent names in the proposal: "Hunter's Mark", "Shadow Dance", "Blade Storm", "Death Defiance", "Titan Cleave". CLAUDE.md says no trademarks or third-party names in game text; I would rename on build and flag it per ability. Names such as "Divine Sanctuary" and "Sacred Covenant" also clash with the guild theme rename list (`theme-references.md`).
+- Names: the brief's signature names are kept as written (director Dec 21). Names such as "Divine Sanctuary" and "Second Dawn" may still change with the guild theme rename list (`theme-references.md`), a separate question.
 - Art: five signatures in the lab can use existing effect placeholders [REQ].
 - Portability: all rank, pool and signature definitions are CSV; rules stay in `src/core`, free of Phaser, so the Unreal port reads the same tables.
 
@@ -170,7 +170,7 @@ Behavior step 9 (ranks) is Phase 1 to 2 here; step 10 (combined) is Phase 8.
 3. **Pool rule** (conflict 4): (a) fixed schedule per class and rank, the player only chooses what to equip (recommended: matches the brief and keeps balance testable); (b) the player also picks what to learn (your Dec 21 answer, more guild activity, needs a learning screen and a pick budget); (c) fixed starters plus picks at C and above.
 4. **Behavior store per hero** (conflict 5): (a) per hero (recommended); (b) keep per class and give all heroes of a class the same column.
 5. **Signature respec cost**: (a) free (recommended for testing); (b) a Faith cost you set.
-6. **Names**: rename the trademark-adjacent signature names listed in section 12 (recommended), or keep as written.
+6. **Names**: DECIDED Dec 21: keep the brief's names as written.
 7. **Plan B (7 to 10 dungeons)** from the earlier rank plan stays deferred; the ranks in this brief are final for 6 dungeons.
 
 ## 16a. Decision 1 applied: the brief's signatures against the ten built classes (Dec 21)
@@ -199,7 +199,7 @@ Dropped for now: the Oracle's Foresight and Threads of Fate, and the Priest's Sa
 5. **Settled together (director Dec 21: "settle all three", taking my recommended answers):**
    - **Behavior store per hero.** Each hero has its own column and pool, keyed by hero id; saved class columns are copied to every owned hero of that class on load. Phase 1 builds this first.
    - **Signature respec is free.** A hero may swap its signature at the guild any time outside a fight, at no cost; mastery applies to whichever signature is chosen at S rank.
-   - **Trademark-adjacent names are renamed.** Proposed replacements (plain words, changeable): Hunter's Mark is already Marked Quarry; Shadow Dance becomes **Veilstep**; Blade Storm becomes **Whirling Edge**; Death Defiance becomes **Unbroken**; Titan Cleave becomes **Sweeping Ruin**. Divine-flavored names (Divine Sanctuary, Second Dawn) wait for the guild-theme rename list (`theme-references.md`).
+   - **Signature names stay as written (director Dec 21, reversing the rename).** The ability names in the brief are kept, thematic to the advanced class: Hunter's Mark, Shadow Dance, Blade Storm, Death Defiance, Titan Cleave and the rest. The no-trademark line in CLAUDE.md (Conventions) was applied to these names by me; the director does not want it applied to signature names. CLAUDE.md is the director's file and I have not changed it.
 6. **Pool rules from the director:**
    - **Bodyguard** is an option (in the eligible list) for every tank and every dps class: Fighter, Caster, Archer, Rogue.
    - **Finish the wounded** is an option for every dps class: Caster, Archer, Rogue.

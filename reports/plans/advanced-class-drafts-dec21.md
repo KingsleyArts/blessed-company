@@ -2,7 +2,7 @@
 
 Drafts for your review. Every number is DRAFT, picked in line with the built classes (Aimed Shot 300%, Snare Trap 150%, Arc Lightning 180%, Soothing Wave every 7 s). Nothing is built. Part of the plan in `guild-rank-progression-plan.md` (section 16a). Warrior is confirmed as the defensive Fighter branch, so it takes the Guardian signatures.
 
-Rules every draft follows (from the brief): automatic activation with a default trigger, no behavior slot, the standard active stays useful, S-rank mastery adds an effect instead of only numbers. Names near known game terms are marked (rename check).
+Rules every draft follows (from the brief): automatic activation with a default trigger, no behavior slot, the standard active stays useful, S-rank mastery adds an effect instead of only numbers. Signature names are the brief's own (director Dec 21: thematic names are fine).
 
 ---
 
@@ -32,7 +32,7 @@ Picks the enemy farthest from the enemy line's front (the one hanging back: heal
 | Signature | What it does (DRAFT) | Automatic trigger | Cooldown | S-rank mastery |
 |---|---|---|---|---|
 | **Arrow Tempest** | Rains arrows on a 2-hex area around the enemy with the most enemies near it: 150% damage to every enemy there, once | 3 or more enemies within 2 hexes of one enemy (the same condition as Save for clusters); fires anyway after 10 s waiting if 2 are near | 25 s | Leaves the area as thorny ground for 4 s: enemies inside are slowed 30% |
-| **Marked Quarry** *(brief: Hunter's Mark; rename check)* | Marks the most dangerous enemy (boss, else elite, else the one with the most health): the whole party deals 20% more damage to it for 8 s | A boss or elite is in the room, else the first time an enemy has more than 150% of the party's average hit points | 20 s | When the marked enemy dies, the mark moves to the next most dangerous enemy for the time left |
+| **Hunter's Mark** | Marks the most dangerous enemy (boss, else elite, else the one with the most health): the whole party deals 20% more damage to it for 8 s | A boss or elite is in the room, else the first time an enemy has more than 150% of the party's average hit points | 20 s | When the marked enemy dies, the mark moves to the next most dangerous enemy for the time left |
 | **Wild Pursuit** | For 6 s the Ranger moves 40% faster and attacks 25% faster, and Relentless stacks never fall when she steps | Fires when the nearest enemy is within 2 hexes of the Ranger, or when the Ranger has no target in reach | 22 s | The first Arrow Shot after each step crits |
 
 **What is new to build.** A stack counter on a unit (Relentless): small. Moving to a firing spot: the code already has Challenge's step to a target. Marks: exists as Marked Prey's damage-taken effect. Temporary speed bonus: an existing modifier effect. Thorny ground and "mark transfers" are the only new effect kinds; both are mastery, so they come last.
@@ -121,6 +121,5 @@ Switch options (not a decision, for you to pick):
 
 ## Open points
 
-- Names to check against the no-trademark rule: Hunter's Mark (renamed Marked Quarry here), Wild Pursuit, Arrow Tempest, Powder Keg, Chain Storm are fine as plain words; Shadow Dance, Blade Storm and Death Defiance (other classes) are still flagged in the plan.
 - The Archer's second path is the Trapper (provisional) or the Ranger: decide after you compare section 1 and 2.
 - Stat numbers, cooldowns and percentages are drafts and will move after the lab measurements.
