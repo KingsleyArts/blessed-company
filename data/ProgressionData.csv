@@ -2,10 +2,10 @@ Key,Value,Notes
 StartingPartySlots,3,Heroes per expedition on a new save.
 MaxPartySlots,4,Heroes per expedition once the fourth slot is unlocked (no more than 4).
 FourthSlotFloor,3,Clear this floor (Ascend from it) to unlock the fourth slot for good. DRAFT.
-PermitCostStandard,1,"Permits for a standard recruitment: three candidates, pick one."
-PermitCostDirect,3,Permits to hire one chosen character directly (deterministic).
+PermitCostStandard,1,"Recruitment letters for a standard recruitment: three candidates, pick one."
+PermitCostDirect,3,Recruitment letters to hire one chosen character directly (deterministic).
 OfferSize,3,Candidates in a standard offer (fewer when fewer are eligible).
-TutorialPermits,1,"Permits for finishing (or skipping) the Training expedition, paid once per save."
+TutorialPermits,1,"Recruitment letters for finishing (or skipping) the Training expedition, paid once per save."
 RenownPerRoom,1,Renown for each fight room cleared.
 RenownPerElite,2,Extra Renown for an Elite room.
 RenownPerFloor,5,Renown for each floor cleared (Ascend).

@@ -259,7 +259,7 @@ describe('recruitment', () => {
     const m = trained();
     const want = 'rog_04';
     m.permits = kProgression.permitCostDirect - 1;
-    expect(hireDirect(m, want)).toBe('not enough permits');
+    expect(hireDirect(m, want)).toBe('not enough letters');
     m.permits = kProgression.permitCostDirect + kProgression.permitCostStandard;
     drawOffer(m);
     expect(hireDirect(m, want)).toBe('choose from your offer first');

@@ -233,7 +233,7 @@ export class RunScene extends Phaser.Scene {
       pickDungeon: (id) => { this.playtestLog.dungeon = id; this.rm.chooseDungeon(id); after(); },
       setLevel: (level, paths) => { if (this.rm.playtestSetLevel(level, paths)) { note(`party set to level ${level}`); after(); } },
       skipTraining: () => { if (this.rm.playtestSkipTraining()) { note('Training skipped'); after(); } },
-      giveFaith: (n) => { if (this.rm.playtestGiveFaith(n)) { note(`${n} Faith added`); after(); } },
+      giveFaith: (n) => { if (this.rm.playtestGiveFaith(n)) { note(`${n} Guild Marks added`); after(); } },
       clearLog: () => { this.playtestLog = { ...emptyPlaytestLog(), dungeon: this.playtestLog.dungeon }; after(); },
       heroName: heroLabel,
       exit: () => this.reloadWith('game'),
@@ -469,8 +469,8 @@ export class RunScene extends Phaser.Scene {
       ];
       return r.victory ? [
         { label: 'Training complete', value: '', wide: false },
-        { label: '', value: 'Recruitment is open and your free recruit is waiting: use your permit in Recruitment.', wide: true },
-        { label: '', value: 'From now on, expeditions earn Renown, and Renown earns more permits.', wide: true },
+        { label: '', value: 'Recruitment is open and your free recruit is waiting: use your letter in Recruitment.', wide: true },
+        { label: '', value: 'From now on, expeditions earn Renown, and Renown earns more recruitment letters.', wide: true },
       ] : [{ label: 'Training left unfinished', value: '', wide: false }, { label: '', value: 'Begin it again from the Guild Hall whenever you are ready.', wide: true }];
     }
     const lines = formatResultLines(r.causeOfDeath, r.killerName, r.floorReached, r.roomsCleared, r.kills, r.essenceEarned, r.goldEarned, r.bestFloor, r.xp, !r.victory && r.outcome !== runOutcomeName(RunOutcome.Abandoned));
@@ -478,12 +478,12 @@ export class RunScene extends Phaser.Scene {
     if (rn) {
       lines.push({ label: 'Renown', value: `+${rn.gained}`, wide: false });
       if (rn.lines.length > 0) lines.push({ label: '', value: rn.lines.join(', '), wide: true });
-      if (rn.permits > 0) lines.push({ label: 'Recruitment permits earned', value: `+${rn.permits}`, wide: false });
-      lines.push({ label: 'Next permit', value: `${rn.have} / ${rn.need} Renown`, wide: false });
+      if (rn.permits > 0) lines.push({ label: 'Recruitment letters earned', value: `+${rn.permits}`, wide: false });
+      lines.push({ label: 'Next letter', value: `${rn.have} / ${rn.need} Renown`, wide: false });
       if (rn.slotUnlocked) lines.push({ label: '', value: 'Milestone: a fourth party slot is open for good!', wide: true });
     }
     for (const up of r.rankUps ?? []) lines.push({ label: '', value: up, wide: true });
-    for (const q of r.quests ?? []) lines.push({ label: `Request met: ${q.name}`, value: `+${q.faith} Faith`, wide: false });
+    for (const q of r.quests ?? []) lines.push({ label: `Request met: ${q.name}`, value: `+${q.faith} Guild Marks`, wide: false });
     return lines;
   }
 

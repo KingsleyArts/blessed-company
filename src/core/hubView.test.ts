@@ -26,7 +26,7 @@ describe('guild hall view', () => {
     const open = { behaviors: { slots: 1, available: 4, rows: [], options: [{ id: 'b', name: 'B', text: '' }], pending: 1 } };
     const list = waitingList([sheet('bench', open), sheet('front', open)], ['front'], 2);
     expect(list.map((w) => w.hero)).toEqual(['front', 'bench', '']);
-    expect(list[2].text).toBe('2 recruitment permits to spend');
+    expect(list[2].text).toBe('2 recruitment letters to spend');
     expect(waitingList([], [], 0, 3).map((w) => w.text)).toEqual(['Recruits are waiting for your pick']);
   });
 

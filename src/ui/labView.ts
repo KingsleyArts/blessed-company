@@ -105,11 +105,11 @@ function select(options: [string, string][], value: string, onPick: (v: string) 
 
 /** The game's currencies (director, Dec 19): a switch each for the top bar of a test fight. Every system that spends one is off. */
 const kCurrencies: [LabCurrency, string, string][] = [
-  ['gold', 'Gold', 'This expedition only. From rooms with a gold reward; the gold goblin sells weapon and armor upgrades and Sigils for it. Gold kept becomes Faith.'],
+  ['gold', 'Gold', 'This expedition only. From rooms with a gold reward; the gold goblin sells weapon and armor upgrades and Sigils for it. Gold kept becomes Guild Marks.'],
   ['gems', 'Gems', 'This expedition only. From won fights and chests; the gold goblin sells Essences, rank ups, perks and potions for them.'],
-  ['faith', 'Faith', 'Kept between expeditions. Spent in the Guild Hall on the Sanctum and on promotions.'],
-  ['renown', 'Renown', 'Earned from rooms, Elites, floors and bosses. Turns into permits.'],
-  ['permits', 'Permits', 'Spent in the Guild Hall to recruit heroes.'],
+  ['faith', 'Guild Marks', 'Kept between expeditions. Spent in the Guild Hall on the Sanctum and on promotions.'],
+  ['renown', 'Renown', 'Earned from rooms, Elites, floors and bosses. Turns into recruitment letters.'],
+  ['permits', 'Letters', 'Spent in the Guild Hall to recruit heroes.'],
 ];
 
 /** Enemy growth per floor in percent, as this configuration fights it. */

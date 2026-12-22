@@ -58,8 +58,8 @@ function listCard(c: RecruitCard, v: TempleView, a: TempleActions): HTMLElement 
   if (c.state === 'owned') { card.appendChild(el('span', 'rc-tag', 'In the company')); return card; }
   if (c.state === 'locked') { card.appendChild(el('span', 'rc-tag', c.lockText || 'Not met yet')); return card; }
   const id = `Recruit:${c.id}`;
-  const cost = plural(r.costDirect, 'permit');
-  const label = !c.canHire ? (c.hireWhy === 'not enough permits' ? `Direct hire: ${cost}` : c.hireWhy)
+  const cost = plural(r.costDirect, 'letter');
+  const label = !c.canHire ? (c.hireWhy === 'not enough letters' ? `Direct hire: ${cost}` : c.hireWhy)
     : v.armed === id ? `Tap again: spend ${cost}` : `Direct hire: ${cost}`;
   const b = btn(`rc-btn${v.armed === id ? ' armed' : ''}`, () => { if (c.canHire) a.confirm(id, hired(c.name)); }, label);
   b.disabled = !c.canHire;
@@ -74,8 +74,8 @@ export function recruitRoom(v: TempleView, a: TempleActions): HTMLElement {
   if (!r?.valid) return wrap;
   const head = el('div', 'rc-head');
   head.append(
-    el('div', 'rc-stat', `Permits: ${r.permits}`),
-    el('div', 'rc-stat', `Renown: ${r.renown} / ${r.renownNeed} to the next permit`),
+    el('div', 'rc-stat', `Letters: ${r.permits}`),
+    el('div', 'rc-stat', `Renown: ${r.renown} / ${r.renownNeed} to the next letter`),
     el('div', 'rc-stat', `Company: ${r.owned} of ${r.total} heroes`),
     el('div', 'rc-stat', r.slot4 ? `Party slots: ${r.slots} of ${r.maxSlots}` : `Party slots: ${r.slots} of ${r.maxSlots}. Clear Floor ${r.slotFloor} to open the fourth for good.`),
   );
@@ -90,12 +90,12 @@ export function recruitRoom(v: TempleView, a: TempleActions): HTMLElement {
   } else {
     const id = 'RecruitDraw';
     const b = btn(`rc-draw${v.armed === id ? ' armed' : ''}`, () => { if (r.canDraw) a.confirm(id, 'Three candidates have arrived. Choose one to hire.'); },
-      r.canDraw ? (v.armed === id ? `Tap again: spend ${plural(r.costStandard, 'permit')}` : `Standard recruitment: ${plural(r.costStandard, 'permit')}`)
+      r.canDraw ? (v.armed === id ? `Tap again: spend ${plural(r.costStandard, 'letter')}` : `Standard recruitment: ${plural(r.costStandard, 'letter')}`)
         : `Standard recruitment: ${r.drawWhy}`);
     b.disabled = !r.canDraw;
     wrap.appendChild(b);
   }
-  wrap.appendChild(el('p', 'rc-help', `Expeditions earn Renown for rooms, Elites, floors and new depths; Renown becomes permits. A standard recruitment costs ${plural(r.costStandard, 'permit')} and shows three candidates: hire one and the others go back to the pool. A direct hire picks exactly who you want for ${plural(r.costDirect, 'permit')}.`));
+  wrap.appendChild(el('p', 'rc-help', `Expeditions earn Renown for rooms, Elites, floors and new depths; Renown becomes recruitment letters. A standard recruitment costs ${plural(r.costStandard, 'letter')} and shows three candidates: hire one and the others go back to the pool. A direct hire picks exactly who you want for ${plural(r.costDirect, 'letter')}.`));
   wrap.appendChild(el('p', 'tp-sub', 'All adventurers'));
   const all = el('div', 'rc-all');
   // Those who can be hired first, then the ones still to meet, then the company.
@@ -117,7 +117,7 @@ function itemIcon(it: TempleItem): string {
   if (l.includes('attack speed') || l.includes('speed')) return 'speed';
   if (l.includes('damage') || l.includes('crit')) return 'burst';
   if (l.includes('essence')) return 'crystal';
-  if (l.includes('faith')) return 'faith';
+  if (l.includes('guild marks')) return 'faith';
   if (l.includes('spirit')) return 'blessing';
   return 'chest';
 }
@@ -169,7 +169,7 @@ export function trainingYard(v: TempleView, a: TempleActions): HTMLElement {
     box.appendChild(grid);
   };
   section('Equipment', [['Equipment', 0], ['Sockets: a piece at its cap can open one; a Sigil in it works for that hero only', 5], ['Sigils: they gain ranks from rooms cleared while socketed', 6]]);
-  section('Sanctum', [['Sanctum: spend Faith on how expeditions begin', 2], ['Stat unlocks: unlocked stats grow with hero level', 1], ['Essences: Epic ones must be unlocked before they can be offered', 3]]);
+  section('Sanctum', [['Sanctum: spend Guild Marks on how expeditions begin', 2], ['Stat unlocks: unlocked stats grow with hero level', 1], ['Essences: Epic ones must be unlocked before they can be offered', 3]]);
   section('Vows', [[`Vows: a harder expedition pays more. ${t.vowSummary ?? ''} Vows apply to the next expedition.`, 4]]);
   return box;
 }
@@ -178,7 +178,7 @@ function questCard(q: QuestView, action: string, run: () => void, enabled: boole
   const card = el('div', 'rm-quest');
   const words = el('div', 't');
   words.append(el('b', '', q.name), el('div', '', q.text),
-    el('small', '', `Reward: ${formatCount(q.faith)} Faith and ${q.renown} Renown${q.done > 0 ? ` (done ${q.done === 1 ? 'once' : `${q.done} times`} before)` : ''}`));
+    el('small', '', `Reward: ${formatCount(q.faith)} Guild Marks and ${q.renown} Renown${q.done > 0 ? ` (done ${q.done === 1 ? 'once' : `${q.done} times`} before)` : ''}`));
   const b = btn('rc-btn', run, action);
   b.disabled = !enabled;
   card.append(words, b);

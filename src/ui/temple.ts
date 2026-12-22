@@ -96,17 +96,17 @@ const kCss = `
 .tp-root button { font-family: inherit; touch-action: manipulation; -webkit-appearance: none; appearance: none; }
 
 .tp-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-height: 0; }
-.tp-brand { display: flex; align-items: flex-start; gap: clamp(6px, 1.2vw, 18px); min-width: 0; }
+.tp-brand { display: flex; align-items: flex-start; gap: clamp(6px, 1.2vw, 18px); flex: 0 0 auto; }
 .tp-brand .ic { width: clamp(30px, 8vh, 84px); height: clamp(30px, 8vh, 84px); color: #f5dc9a; flex: 0 0 auto;
   filter: drop-shadow(0 0 6px rgba(255, 220, 140, 0.45)); }
 .tp-brand h1 { margin: 0; white-space: nowrap; font-size: clamp(20px, min(7.4vh, 3.2vw), 70px); font-weight: 700; font-style: italic; line-height: 1;
   color: #fbf3df; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
-.tp-brand p { margin: clamp(2px, 0.8vh, 8px) 0 0; font-size: clamp(11px, 2.3vh, 21px); color: #efe5d2; max-width: 28em; line-height: 1.2;
+.tp-brand p { margin: clamp(2px, 0.8vh, 8px) 0 0; font-size: clamp(11px, 2.3vh, 21px); color: #efe5d2; max-width: 28em; line-height: 1.2; width: 0; min-width: 100%;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); padding-bottom: clamp(3px, 1vh, 10px);
   border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--gold-dim), var(--gold), rgba(232, 200, 119, 0)) 1; }
 .tp-cur { display: flex; gap: clamp(6px, 1vw, 16px); flex: 0 0 auto; }
-.tp-help { flex: 0 0 auto; margin: 0 0 0 auto; padding: 3px 10px; list-style: none; font-size: clamp(9px, min(1.9vh, 1.25vw), 16px); line-height: 1.2;
-  white-space: nowrap; color: #efe5d2; background: rgba(30, 15, 46, 0.88); border: 1px solid var(--gold-dim); border-radius: 4px; }
+.tp-help { flex: 0 1 auto; min-width: 0; margin: 0 0 0 auto; padding: 3px 10px; list-style: none; font-size: clamp(9px, min(1.9vh, 1.25vw), 16px); line-height: 1.2;
+  color: #efe5d2; background: rgba(30, 15, 46, 0.88); border: 1px solid var(--gold-dim); border-radius: 4px; }
 @media (max-width: 900px) { .tp-brand p { display: none; } .tp-brand h1 { font-size: 18px; } }
 .tp-pill { display: flex; align-items: center; gap: 0.45em; font-size: clamp(13px, 2.7vh, 23px); padding: 0.22em 1.1em 0.22em 0.5em;
   background: linear-gradient(180deg, rgba(42, 24, 58, 0.92), rgba(22, 12, 34, 0.92)); border: 1px solid var(--gold);
@@ -419,7 +419,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   brand.append(bic, words);
   const cur = el('div', 'tp-cur');
   const faith = el('div', 'tp-pill faith');
-  faith.append(icon('faith'), `Faith ${formatCount(v.snapshot.essence)}`);
+  faith.append(icon('faith'), `Guild Marks ${formatCount(v.snapshot.essence)}`);
   cur.append(faith);
   const help = el('ul', 'tp-help');
   help.setAttribute('aria-label', 'How to play');
@@ -490,8 +490,8 @@ const orList = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.s
 const slotsOf = (v: TempleView): number => (v.recruit?.valid ? v.recruit.slots : kActiveSlots);
 
 const kNoticeText: Record<string, string> = {
-  tutorial: 'Training complete! Your free recruit is waiting: visit Recruitment and use your permit to hire a new hero.',
-  permit: 'You earned a recruitment permit from your expeditions. Spend it in Recruitment.',
+  tutorial: 'Training complete! Your free recruit is waiting: visit Recruitment and use your letter to hire a new hero.',
+  permit: 'You earned a recruitment letter from your expeditions. Spend it in Recruitment.',
   slot4: 'A fourth party slot is open for good. Bring four heroes on every expedition from now on.',
 };
 
@@ -524,7 +524,7 @@ function trainingPopup(v: TempleView, a: TempleActions): HTMLElement | undefined
       el('p', '', 'Your first expedition is Training: five short rooms with Bram, Elowen and Liriel that teach placement, enemy targets, protecting your Caster, choosing targets, buffs and finishing a run. A lost fight can be retried. Finishing it brings two more heroes into the company.'));
     const row = el('div', 'nb-btns');
     row.append(btn('nb-go', a.newRun, 'Begin Training'),
-      btn(`nb-skip${v.armed === 'SkipTraining' ? ' armed' : ''}`, () => a.confirm('SkipTraining', 'Training skipped. Recruitment is open and your first permit is granted.'),
+      btn(`nb-skip${v.armed === 'SkipTraining' ? ' armed' : ''}`, () => a.confirm('SkipTraining', 'Training skipped. Recruitment is open and your first recruitment letter is granted.'),
         v.armed === 'SkipTraining' ? 'Tap again to skip Training' : 'Skip Training'));
     card.appendChild(row);
     return popWrap(card, 1, redraw);

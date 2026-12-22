@@ -68,7 +68,7 @@ function heroesTab(h: DebugMenuHandles): HTMLElement {
   const panel = node('div', 'display:flex;flex-direction:column;gap:8px');
   panel.dataset.debugTab = 'heroes';
   panel.appendChild(node('div', '', 'Skip ahead to test promotion'));
-  const note = node('div', 'opacity:.8;font-size:.9em', 'Ends Training, adds every character to the company, raises every unpromoted hero to level 10, opens the fourth party slot and gives enough Faith to promote them all. Changes this save for good.');
+  const note = node('div', 'opacity:.8;font-size:.9em', 'Ends Training, adds every character to the company, raises every unpromoted hero to level 10, opens the fourth party slot and gives enough Guild Marks to promote them all. Changes this save for good.');
   const result = node('div', 'font-weight:bold;min-height:1.2em');
   result.dataset.debug = 'promotionResult';
   result.textContent = promotionNote;

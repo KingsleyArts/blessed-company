@@ -163,7 +163,7 @@ describe('company roster mode', () => {
     m.tutorialDone = true;
     expect(hireDirect(m, id)).toBe('finish Training first');   // Training 2 too
     m.training2Done = true;
-    expect(hireDirect(m, id)).toBe('not enough permits');
+    expect(hireDirect(m, id)).toBe('not enough letters');
     m.permits = 4;
     expect(hireDirect(m, id)).toBe('');
     expect(m.permits).toBe(1);

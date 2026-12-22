@@ -71,7 +71,7 @@ export const statUnlocked = (m: MetaSave, stat: string): boolean => m.unlockedSt
 export function buyStatUnlock(m: MetaSave, stat: string, c: TempleConfig = defaultTempleConfig()): TempleBuy {
   if (!c.unlockableStats.includes(stat)) return refuse('that stat cannot be unlocked');
   if (statUnlocked(m, stat)) return refuse('already unlocked');
-  if (m.gold < c.statUnlockCost) return refuse('not enough Faith');
+  if (m.gold < c.statUnlockCost) return refuse('not enough Guild Marks');
   m.gold -= c.statUnlockCost;
   m.unlockedStats.push(stat);
   return bought(c.statUnlockCost);
@@ -82,7 +82,7 @@ export function buyGear(m: MetaSave, className: string, s: GearSlot, c: TempleCo
   const level = gearTempleLevel(m, className, s);
   const cost = gearNextCost(c, level);
   if (cost < 0) return refuse('already at the highest gear level');
-  if (m.gold < cost) return refuse('not enough Faith');
+  if (m.gold < cost) return refuse('not enough Guild Marks');
   m.gold -= cost;
   m.gearLevels.set(gearKey(className, s), level + 1);
   return bought(cost);

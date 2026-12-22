@@ -647,11 +647,11 @@ export class Hud {
     const lab = this.rm.getLab();
     if (lab) {   // a test fight shows only the currencies ticked in the laboratory
       const m = this.rm.getMeta(), on = lab.currencies;
-      if (on.permits) edge = pill('tb.permits', edge, 'Permits', m.permits, false) - 10 * S;
+      if (on.permits) edge = pill('tb.permits', edge, 'Letters', m.permits, false) - 10 * S;
       if (on.renown) edge = pill('tb.renown', edge, 'Renown', m.renown, false) - 10 * S;
       if (on.gems) edge = pill('tb.gems', edge, 'Gems', this.snap.gems, true) - 10 * S;
       if (on.gold) edge = pill('tb.gold', edge, 'Gold', run.gold, false) - 10 * S;
-      if (on.faith) pill('tb.faith', edge, 'Faith', m.gold, true);
+      if (on.faith) pill('tb.faith', edge, 'Guild Marks', m.gold, true);
       for (const [key, shown] of [['tb.permits', on.permits], ['tb.renown', on.renown], ['tb.gems', on.gems], ['tb.gold', on.gold], ['tb.faith', on.faith], ['tb.pot', false], ['tb.ess', false]] as const) if (!shown) this.hideText(key);
       return;
     }
@@ -661,7 +661,7 @@ export class Hud {
     if (this.rm.shopEnabled() && this.snap.runActive) edge = pill('tb.pot', edge, 'Potions', this.rm.getFlow().getPotions(), false, `${this.rm.getFlow().getPotions()}/${this.rm.getFlow().config().potionMax}`) - 10 * S;
     if (!this.rm.cardsEnabled()) edge = pill('tb.ess', edge, 'Essence', this.snap.runActive ? this.snap.essence : run.essence, false) - 10 * S;
     if (this.rm.shopEnabled() && this.snap.runActive) edge = pill('tb.gold', edge, 'Gold', run.gold, false) - 10 * S;   // what the shop takes; unspent gold becomes Faith
-    pill('tb.faith', edge, 'Faith', this.rm.getMeta().gold, true);
+    pill('tb.faith', edge, 'Guild Marks', this.rm.getMeta().gold, true);
   }
 
   /** Shop buffs running (director Nov 29): a small chip each in the room's top-left corner with the rooms left. */
@@ -2352,7 +2352,7 @@ ${text}`);
     const reset = new Rect(panel.x + pad, y + rowH * 1.1 + pad * 0.4, panel.w - 2 * pad, rowH * 1.1);
     const armedR = this.resetArmedLeft > 0;
     this.frame(reset, armedR ? lin(0.5, 0.05, 0.05) : lin(0.22, 0.05, 0.05), 0.97, reset.contains(this.mouse.x, this.mouse.y), armedR);
-    this.texts.centered('tu.reset', armedR ? 'Click again to ERASE all saved progress and restart' : 'Reset ALL progress (Faith, Gold, unlocks, Guild Hall) - debug',
+    this.texts.centered('tu.reset', armedR ? 'Click again to ERASE all saved progress and restart' : 'Reset ALL progress (Guild Marks, Gold, unlocks, Guild Hall) - debug',
       reset, kBaseFontPx * 1.1 * S, lin(1, 0.8, 0.8));
     this.hit(reset, 3, () => this.tuneClick('ResetAll'));
     const f10 = new Rect(panel.x + pad, reset.bottom() + pad * 0.4, panel.w - 2 * pad, rowH * 1.1);

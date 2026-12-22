@@ -130,7 +130,7 @@ export class PlaytestView {
     }
     body.appendChild(el('div', 'hint', `The advanced class applies from level ${kPromotionLevel}; above level ${kLevelCapBase} a hero left basic takes its first one.`));
     const faith = el('div', 'pt-row');
-    faith.append(el('span', '', `Faith: ${s.faith}`), ...(kPromotionFee > 0 ? [button(`Add ${kPromotionFee} (one promotion)`, () => this.actions.giveFaith(kPromotionFee))] : []));
+    faith.append(el('span', '', `Guild Marks: ${s.faith}`), ...(kPromotionFee > 0 ? [button(`Add ${kPromotionFee} (one promotion)`, () => this.actions.giveFaith(kPromotionFee))] : []));
     body.appendChild(faith);
 
     body.appendChild(el('h3', 'pt-log', `Log (time played ${playtestTime(s.log.playSeconds)})`));

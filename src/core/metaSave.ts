@@ -227,7 +227,7 @@ export function migrateV3(m: MetaSave, notes: string[] = []): void {
     m.tutorialDone = true;
     m.training2Done = true;
     if (!m.tutorialRewarded) { m.tutorialRewarded = true; m.permits += kProgression.tutorialPermits; }
-    notes.push('older save: Training marked done, its permits granted');
+    notes.push('older save: Training marked done, its recruitment letters granted');
   }
   if (!m.slot4 && m.bestFloor > kProgression.fourthSlotFloor) {
     m.slot4 = true;
@@ -398,7 +398,7 @@ export function parseMeta(text: string): MetaParseResult {
   if (!header) return fresh();
   if (version < 3 && !legacyIsEmpty(legacy)) {   // the stat blessings are gone: give back what they cost
     r.meta.gold = Math.min(kMetaMaxGold, r.meta.gold + legacyRefund(legacy));
-    r.warnings.push('stat blessings refunded as Faith');
+    r.warnings.push('stat blessings refunded as Guild Marks');
   }
   // A saved offer keeps only real recruits not hired yet (a damaged or hand-edited save could otherwise block recruitment for good).
   r.meta.recruitOffer = r.meta.recruitOffer.filter((id) => { const c = characterById(id); return !!c && !c.Starter && !r.meta.recruits.includes(id); });

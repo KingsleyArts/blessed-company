@@ -50,7 +50,7 @@ export function eligibleRecruits(m: MetaSave): string[] {
 /** Recruits not in the company yet, eligible or not (the pool the player works toward). */
 export const unrecruited = (m: MetaSave): string[] => kCharacterIds.filter((id) => !characterById(id)!.Starter && !m.recruits.includes(id));
 
-export type RecruitRefusal = '' | 'not a recruit' | 'already in the company' | 'not met yet' | 'not enough permits' | 'finish Training first'
+export type RecruitRefusal = '' | 'not a recruit' | 'already in the company' | 'not met yet' | 'not enough letters' | 'finish Training first'
   | 'choose from your offer first' | 'no one left to recruit' | 'no offer to choose from' | 'not in this offer';
 
 /** Why a standard offer cannot be drawn now ('' when it can). */
@@ -59,7 +59,7 @@ export function drawRefusal(m: MetaSave, c: ProgressionConfig = kProgression): R
   if (!trainingOver(m)) return 'finish Training first';
   if (m.recruitOffer.length > 0) return 'choose from your offer first';
   if (eligibleRecruits(m).length === 0) return 'no one left to recruit';
-  if (m.permits < c.permitCostStandard) return 'not enough permits';
+  if (m.permits < c.permitCostStandard) return 'not enough letters';
   return '';
 }
 
@@ -107,7 +107,7 @@ export function hireRefusal(m: MetaSave, id: string, c: ProgressionConfig = kPro
   if (!trainingOver(m)) return 'finish Training first';
   if (!recruitUnlocked(m, id)) return 'not met yet';
   if (m.recruitOffer.length > 0) return 'choose from your offer first';
-  if (m.permits < c.permitCostDirect) return 'not enough permits';
+  if (m.permits < c.permitCostDirect) return 'not enough letters';
   return '';
 }
 /** Pays PermitCostDirect permits and adds `id` to the company. The caller saves the meta. */

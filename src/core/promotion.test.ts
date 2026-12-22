@@ -31,7 +31,7 @@ describe('promotion', () => {
     expect(promotionRefusal(m, 'ftr_01', 'Mage', 10)).toBe('no such path');   // another basic class's path
     expect(promotionRefusal(m, 'ftr_01', 'Nope', 10)).toBe('no such path');
     m.gold = 399;
-    expect(promotionRefusal(m, 'ftr_01', 'Warrior', 10, 400)).toBe('not enough Faith');   // a fee can still be set in data
+    expect(promotionRefusal(m, 'ftr_01', 'Warrior', 10, 400)).toBe('not enough Guild Marks');   // a fee can still be set in data
     m.gold = 1000;
     expect(promote(m, 'ftr_01', 'Warrior', 10, 400)).toBe('');
     expect(m.gold).toBe(600);

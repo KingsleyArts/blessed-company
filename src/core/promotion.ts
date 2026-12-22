@@ -42,14 +42,14 @@ export const heroPathIds = (m: MetaSave): Map<string, string> => {
   return out;
 };
 
-export type PromotionRefusal = '' | 'no such path' | 'already promoted' | 'level too low' | 'not enough Faith';
+export type PromotionRefusal = '' | 'no such path' | 'already promoted' | 'level too low' | 'not enough Guild Marks';
 
 /** Why this hero cannot be promoted to `pathId` now ('' when it can). `level` is the hero's current level. */
 export function promotionRefusal(m: MetaSave, heroId: string, pathId: string, level: number, fee: number = kPromotionFee, provisional = false): PromotionRefusal {
   if (!offeredPathsOf(heroId, provisional).some((a) => a.id === pathId)) return 'no such path';
   if (isPromoted(m, heroId)) return 'already promoted';
   if (!levelHasUnlock(level, 'AdvancedClass')) return 'level too low';
-  if (m.gold < fee) return 'not enough Faith';
+  if (m.gold < fee) return 'not enough Guild Marks';
   return '';
 }
 

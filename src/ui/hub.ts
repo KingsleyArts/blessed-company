@@ -168,7 +168,7 @@ function partyButton(v: TempleView, a: TempleActions, h: HeroSheet): HTMLButtonE
   const inParty = v.party.includes(h.className);
   const training = v.recruit?.valid === true && v.recruit.trainingStage === 1;
   const slots = v.recruit?.valid ? v.recruit.slots : kActiveSlots;
-  const permits = (n: number): string => `${n} permit${n === 1 ? '' : 's'}`;
+  const permits = (n: number): string => `${n} letter${n === 1 ? '' : 's'}`;
   let label = 'Add to Party';
   let ok = true;
   if (!h.owned) { label = h.note; ok = false; }
@@ -212,8 +212,8 @@ function overview(v: TempleView, a: TempleActions, h: HeroSheet, card: HTMLEleme
   if (pr.paths.length > 0 && !chosen) {
     card.appendChild(el('h4', '', 'Promotion'));
     card.appendChild(el('div', 'hr-cap', h.level >= pr.atLevel
-      ? `Choose an advanced class${pr.fee > 0 ? ` for ${formatCount(pr.fee)} Faith` : ''}. The choice is for good. This hero earns no more XP until promoted.`
-      : `At level ${pr.atLevel} (B rank)${pr.fee > 0 ? `, for ${formatCount(pr.fee)} Faith,` : ''} this hero can become one of these. The choice is for good.`));
+      ? `Choose an advanced class${pr.fee > 0 ? ` for ${formatCount(pr.fee)} Guild Marks` : ''}. The choice is for good. This hero earns no more XP until promoted.`
+      : `At level ${pr.atLevel} (B rank)${pr.fee > 0 ? `, for ${formatCount(pr.fee)} Guild Marks,` : ''} this hero can become one of these. The choice is for good.`));
     const box = el('div', 'hr-promo');
     for (const p of pr.paths) {
       const b = btn(`hr-br${pr.canPromote ? '' : ' locked'}`, () => { if (pr.canPromote) a.buy(`Promote:${h.className}:${p.id}`); }, el('b', '', p.name), ` ${p.blurb}`);

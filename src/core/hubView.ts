@@ -34,7 +34,7 @@ export function waitingList(sheets: readonly HeroSheet[], party: readonly string
   const rankIn = (h: HeroSheet): number => { const i = party.indexOf(h.className); return i < 0 ? party.length : i; };
   const out = [...sheets].sort((a, b) => rankIn(a) - rankIn(b)).flatMap(heroWaiting);
   if (offered > 0) out.push({ kind: 'letter', hero: '', tab: 'overview', text: 'Recruits are waiting for your pick', detail: `${offered} to choose from` });
-  if (letters > 0) out.push({ kind: 'letter', hero: '', tab: 'overview', text: letters === 1 ? '1 recruitment permit to spend' : `${letters} recruitment permits to spend`, detail: 'Recruit a new hero' });
+  if (letters > 0) out.push({ kind: 'letter', hero: '', tab: 'overview', text: letters === 1 ? '1 recruitment letter to spend' : `${letters} recruitment letters to spend`, detail: 'Recruit a new hero' });
   return out;
 }
 

@@ -301,7 +301,7 @@ const kAutoFirstStepDelay = 0.25;   // seconds before the first Auto step after 
 const kMaxStepsPerFrame = 128;
 const kTempleClasses = ['Warrior', 'Mage'];   // the classes the Temple sells gear for (as in Unreal)
 /** The Heroes screen note for a recruit that is not in the company yet. */
-const recruitNote = (id: string): string => { const c = characterById(id); return !c ? 'Not owned yet' : c.Starter ? 'Joins the company after Training' : recruitLockText(id) || 'Recruit with permits (Recruitment)'; };
+const recruitNote = (id: string): string => { const c = characterById(id); return !c ? 'Not owned yet' : c.Starter ? 'Joins the company after Training' : recruitLockText(id) || 'Recruit with letters (Recruitment)'; };
 
 export interface LabFizzles { name: string; enemy: boolean; fizzled: number; lost: number }
 
@@ -2602,7 +2602,7 @@ export class RunManager {
         on: open && m.vows.includes(v.id), locked: open ? '' : `Reach floor ${v.unlockFloor}`,
       });
     }
-    s.vowSummary = vowHeat(m) === 0 ? 'No Vows: normal rewards.' : `Heat ${vowHeat(m)}: Faith and XP x${vowMultiplier(m).toFixed(2)}`;
+    s.vowSummary = vowHeat(m) === 0 ? 'No Vows: normal rewards.' : `Heat ${vowHeat(m)}: Guild Marks and XP x${vowMultiplier(m).toFixed(2)}`;
     return s;
   }
 

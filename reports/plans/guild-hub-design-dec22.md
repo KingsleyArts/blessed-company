@@ -159,3 +159,5 @@ Director: "Instead of doing a phased build for the guild hall just get it all wo
 - **Rank medals** have a simple shine; no new art. "Office" in player text is now "Guild Hall".
 - **Left for the director's UI/UX pass**: hall background and receptionist art, medal art, layout at phone sizes (checked in a 1024x768 pane only).
 - **Not done**: the Faith / permit wording rename (the proposed words were never confirmed); a dungeon picker (no unlock rules for the other five dungeons); Mastery row stays locked (not built).
+
+**Wording (director, Dec 22):** Faith is now **Guild Marks** and recruitment permits are **recruitment letters** in all player-facing text. Code names and save keys are unchanged. Sanctum and Vows keep their names. This replaces the "Not done" note on the wording rename above.

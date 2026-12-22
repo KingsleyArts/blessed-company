@@ -6,7 +6,7 @@ export const kHowToPlayLines: readonly string[] = [
   'Pick your party (3 slots, 4 after Floor 3), then Begin Expedition.',
   'Heroes fight alone. You choose the rooms.',
   "Clear a room, pick a door, reach the crystal, Ascend.",
-  'Spend Faith here; hire heroes with permits. Clear floor 10 to win.',
+  'Spend Guild Marks here; hire heroes with letters. Clear floor 10 to win.',
 ];
 
 export type TipId = 'party' | 'essence' | 'miracles' | 'crystal';

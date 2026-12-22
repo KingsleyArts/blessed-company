@@ -78,8 +78,8 @@ export function templeLuckLabel(stat: string): string {
   switch (stat) {
     case 'EssencePerKill': return 'Essence per Kill';
     case 'EssencePerRoom': return 'Essence per Room';
-    case 'GoldPerRoom': return 'Faith per Room';
-    case 'GoldPerKill': return 'Faith per Kill';
+    case 'GoldPerRoom': return 'Guild Marks per Room';
+    case 'GoldPerKill': return 'Guild Marks per Kill';
     default: return stat;
   }
 }
@@ -134,7 +134,7 @@ export function formatResultLines(cause: string, killer: string, floorReached: n
   v.push({ label: 'Floor Reached', value: String(floorReached), wide: false });
   v.push({ label: 'Rooms Cleared', value: String(roomsCleared), wide: false });
   v.push({ label: 'Kills', value: formatCount(kills), wide: false });
-  v.push({ label: 'Faith Earned', value: formatCount(goldEarned), wide: false });
+  v.push({ label: 'Guild Marks Earned', value: formatCount(goldEarned), wide: false });
   if (bestFloor >= 0) v.push({ label: 'Best Floor', value: String(bestFloor), wide: false });
   if (xp && xp.gained > 0) {
     v.push({ label: 'Hero XP', value: `+${formatCount(xp.gained)} each`, wide: false });
