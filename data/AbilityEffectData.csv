@@ -53,7 +53,11 @@ DisarmingSmile_1,DisarmingSmile,0,ApplyModifier,AttackTarget,Damage,-0.25,3,rost
 RooftopRoll_1,RooftopRoll,0,ApplyModifier,Self,DamageTakenReduction,0.5,1.5,roster workbook
 ArcLightning_1,ArcLightning,0,Chain,ChainTarget,,1.8,0,DRAFT Dec 16: Value = damage scale of the first hit; each jump deals ArcFalloff of the hit before it (AdvancedTuneData)
 AimedShot_1,AimedShot,0,Damage,AimedTarget,IgnoreDefense,3,0,DRAFT Dec 16: Value = damage scale; Stat IgnoreDefense = the target's Defense does not reduce it
-SnareTrap_1,SnareTrap,0,Trap,SelfInFight,,1.5,1.5,DRAFT Dec 16: Value = damage scale to the enemy that springs the trap; Duration = seconds it is held
+RunDown_1,RunDown,0,Advance,RunDownTarget,,0,3,"DRAFT Dec 22: Duration = hexes the Ranger may step to a firing spot; the enemy healer, then an archer, then the farthest one it can reach"
+RunDown_2,RunDown,1,Damage,AttackTarget,,0.75,0,DRAFT Dec 22: Value = damage scale of each of the three arrows
+RunDown_3,RunDown,2,Damage,AttackTarget,,0.75,0,DRAFT Dec 22
+RunDown_4,RunDown,3,Damage,AttackTarget,,0.75,0,DRAFT Dec 22
+RunDown_5,RunDown,4,Quarry,AttackTarget,,0,0,DRAFT Dec 22: sets Relentless to its most stacks on the target
 Challenge_1,Challenge,0,Leap,ChallengeTarget,,1,3,DRAFT Dec 16: Duration = reach in hexes; the enemy with the most health in reach that has a free hex beside it
 Challenge_2,Challenge,1,Damage,AttackTarget,,1.8,0,DRAFT Dec 16: Value = damage scale
 Challenge_3,Challenge,2,ApplyModifier,AttackTarget,Damage,-0.25,4,DRAFT Dec 16: the challenged enemy deals 25% less damage for Duration seconds

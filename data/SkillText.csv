@@ -13,7 +13,7 @@ ArcLightning,Arc Lightning,"Lightning strikes the target for 180% damage, then j
 Shock,Shock,An enemy hit by Arc Lightning or an Overcharge burst is Shocked for 4 s: it takes 10% more damage from every hero.,passive,Stormcaller
 AimedShot,Aimed Shot,"Takes aim for 1 s, then looses one arrow for 300% damage that ignores Defense. It picks the enemy healer first, then an archer, then the enemy with the most health, anywhere in the room.",ability,Sharpshooter
 LongSight,Long Sight,Reaches 1 hex farther. Arrow Shot deals 8% more damage for each hex between the Sharpshooter and the target beyond the first.,passive,Sharpshooter
-SnareTrap,Snare Trap,"Sets a trap next to the hero with the least health. The first enemy to step on it takes 150% damage and is held for 1.5 s, and enemies next to it are slowed by 40% for 3 s. If an enemy already stands next to that hero, the trap goes off under it at once. Up to 2 traps lie at once.",ability,Trapper
-Cornered,Cornered,Deals 25% more damage to enemies that are slowed or held.,passive,Trapper
+RunDown,Run Down,"Steps up to 3 hexes toward the enemy healer, then an archer, then the enemy farthest away, to a spot where it can shoot, and looses 3 arrows at it for 75% damage each. The target is then fully Quarried: Relentless starts at its most stacks.",ability,Ranger
+Relentless,Relentless,"Each Arrow Shot in a row at the same enemy makes the next deal 6% more, up to 5 times. Changing target starts over.",passive,Ranger
 Challenge,Challenge,Steps to the strongest enemy within 3 hexes and strikes it for 180% damage. For 4 s that enemy deals 25% less damage and the Duelist takes 30% less. That enemy becomes the target.,ability,Duelist
 Parry,Parry,"Once every 4 s, a hit on the Duelist is cut by 50% and the Duelist's next hit deals 40% more.",passive,Duelist

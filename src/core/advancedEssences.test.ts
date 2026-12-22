@@ -18,7 +18,7 @@ const hitsOf = (sim: CombatSim): Hit[] => {
   return out;
 };
 const give = (sim: CombatSim, id: UnitId, card: string, rank = 3): void => sim.setCards(id, [card], new Map([[card, rank]]));
-const kNew = ['Stormcaller', 'Sharpshooter', 'Trapper', 'Duelist'];
+const kNew = ['Stormcaller', 'Sharpshooter', 'Ranger', 'Duelist'];
 const offered = (deck: CardDeck, party: string[]): string[] => kCardPool.filter((d) => deck.eligible(d, party)).map((d) => d.id);
 
 describe('advanced class Essences: the pool and the offers', () => {
@@ -43,7 +43,7 @@ describe('advanced class Essences: the pool and the offers', () => {
     deck.heroActives = new Map([['cst_01', 'ArcLightning']]);
     const now = offered(deck, party);
     expect(now.filter((id) => cardDef(id)!.owner === 'Stormcaller').length).toBe(6);
-    expect(now.some((id) => ['Sharpshooter', 'Trapper', 'Duelist', 'Mage'].includes(cardDef(id)!.owner))).toBe(false);
+    expect(now.some((id) => ['Sharpshooter', 'Ranger', 'Duelist', 'Mage'].includes(cardDef(id)!.owner))).toBe(false);
     expect(now.some((id) => cardDef(id)!.skill === 'ManaBurst')).toBe(false);   // the active promotion replaced
     expect(now).toContain('c_forked_spark');   // the basic class's attack Essences stay
     deck.offer = ['st_long_arc'];
@@ -276,75 +276,62 @@ describe('Sharpshooter Essences', () => {
   });
 });
 
-describe('Trapper Essences', () => {
-  const setup = (card: string, rank = 3) => {
-    const sim = new CombatSim(data, 2, hexCfg([['arc_01', 'Trapper']]));
-    const a = sim.addPartyUnit('arc_01'), h = sim.addPartyUnit('hlr_01');
-    const g = sim.addEnemy('Grunt', 3), g2 = sim.addEnemy('Grunt', 3);
-    at(sim, a, 0, 0); at(sim, h, 0, 2); at(sim, g, 6, 2); at(sim, g2, 7, 2);
-    for (const id of [a, h, g, g2]) Freeze(sim, id);
-    for (const id of [g, g2]) Hardy(sim, id);   // outlast the trap's hit, whatever the shipped health
+describe('Ranger Essences (DRAFT Dec 22)', () => {
+  const setup = (card: string, rank = 3, foes: [string, number][] = [['Shaman', 0], ['Grunt', -3]]) => {
+    const sim = new CombatSim(data, 2, hexCfg([['arc_01', 'Ranger']]));
+    const a = sim.addPartyUnit('arc_01');
+    const ids = foes.map(([name]) => sim.addEnemy(name, 3));
+    at(sim, a, -5, 0);   // the back of the room; her reach is 3 hexes, Run Down steps 3 more
+    foes.forEach(([, q], i) => at(sim, ids[i], q, 0));
+    for (const id of [a, ...ids]) Freeze(sim, id);
+    for (const id of ids) Hardy(sim, id, 3);
     sim.mutableUnit(a)!.stats.setBase(StatId.CritChance, 0);
     give(sim, a, card, rank);
     sim.startFight();
     sim.step();
-    sim.mutableUnit(h)!.hp = 10;
-    return { sim, a, h, g, g2, u: sim.mutableUnit(a)! };
+    return { sim, a, ids, u: sim.mutableUnit(a)! };
   };
-  const spring = (sim: CombatSim, a: UnitId, g: UnitId): void => { expect(sim.forceCastAbility(a)).toBe(true); const t = sim.getTraps()[0]; Place(sim, g, t.x, t.y); sim.step(); expect(sim.getTraps().length).toBe(0); };
+  const shotFactors = (sim: CombatSim, a: UnitId, targets: UnitId[]): number[] => targets.map((t) => sim.dealDamage(a, t, 1, DamageTag.Auto) / (sim.getUnit(a)!.stats.get(StatId.Damage) * (1 - sim.getUnit(t)!.stats.get(StatId.DefensePercent) / 100)));
 
-  it('Iron Jaws: the hold lasts longer', () => {
-    const { sim, a, g } = setup('tr_iron_jaws', 2);
-    spring(sim, a, g);
-    expect(sim.getUnit(g)!.stunLeft).toBeCloseTo(EffectDuration('SnareTrap_1') + 0.75, 1);
+  it('Long Chase: Run Down reaches an enemy a hex or two farther than the plain three steps', () => {
+    const far: [string, number][] = [['Shaman', 2]];   // seven hexes away
+    const plain = setup('ra_hail', 3, far);
+    expect(plain.sim.forceCastAbility(plain.a)).toBe(false);
+    const chase = setup('ra_long_chase', 3, far);
+    expect(chase.sim.forceCastAbility(chase.a)).toBe(true);
   });
-  it('Barbed: the trapped enemy bleeds 30% damage a second for 4 s', () => {
-    const { sim, a, g, u } = setup('tr_barbed');
-    Hardy(sim, g);   // lives through the whole bleed, whatever the shipped health
-    u.stats.setBase(StatId.AttackSpeed, 0.0001);   // no Arrow Shots: only the trap and the bleed hurt
-    spring(sim, a, g);
-    const e = sim.mutableUnit(g)!, before = e.hp;
-    expect(e.ess.bleedDps).toBeCloseTo(ADVE.barbed * u.stats.get(StatId.Damage), 4);
-    for (let i = 0; i < 30 * 5; ++i) sim.step();
-    expect(before - e.hp).toBeCloseTo(ADVE.barbed * u.stats.get(StatId.Damage) * ADVE.barbedSeconds, 0);
-    expect(e.ess.bleedLeft).toBe(0);
+  it('Hail of Arrows: each arrow deals 105% at Rank III instead of 75%', () => {
+    const { sim, a, ids } = setup('ra_hail');
+    const hits = hitsOf(sim);
+    expect(sim.forceCastAbility(a)).toBe(true);
+    const arrows = hits.filter((h) => h.ability === 'RunDown');
+    expect(arrows.length).toBe(3);
+    const dmg = sim.getUnit(a)!.stats.get(StatId.Damage) * (1 - sim.getUnit(ids[0])!.stats.get(StatId.DefensePercent) / 100);
+    expect(arrows[0].a).toBeCloseTo(1.05 * dmg, 3);
   });
-  it('Trap Line: four traps at Rank III, and Snare Trap comes back 3 s sooner', () => {
-    const { sim, a } = setup('tr_trap_line');
-    for (let i = 0; i < 6; ++i) sim.forceCastAbility(a);
-    expect(sim.getTraps().length).toBe(4);
-    const plain = setup('tr_iron_jaws');
-    expect(sim.primaryAbilityCooldown(a).total - plain.sim.primaryAbilityCooldown(plain.a).total).toBeCloseTo(-3, 4);
+  it('Quick Draw: Run Down comes back 3 s sooner at Rank III', () => {
+    const quick = setup('ra_quick_draw'), plain = setup('ra_hail');
+    expect(quick.sim.primaryAbilityCooldown(quick.a).total - plain.sim.primaryAbilityCooldown(plain.a).total).toBeCloseTo(-3, 4);
   });
-  it('Bait: an enemy within 2 hexes of a new trap walks onto it', () => {
-    const run = (card: string): number => {
-      const { sim, a, g } = setup(card);
-      at(sim, g, 3, 0);   // two hexes from where the trap will lie; its own way to the Archer does not cross it
-      const e = sim.mutableUnit(g)!;
-      e.target = a;
-      e.moveSpeed = 300;
-      expect(sim.forceCastAbility(a)).toBe(true);
-      expect(sim.getTraps().length).toBe(1);
-      let sprung = 0;
-      sim.getBus().subscribe('TrapFx', (x) => { if (x.phase === 'sprung' && x.victim === g) ++sprung; });
-      for (let i = 0; i < 30 * 2; ++i) sim.step();
-      return sprung;
-    };
-    expect(run('tr_bait')).toBe(1);
-    expect(run('tr_iron_jaws')).toBe(0);
+  it('Deep Quarry: each stack adds 10% at Rank III', () => {
+    const { sim, a, ids } = setup('ra_deep_quarry');
+    expect(shotFactors(sim, a, [ids[1], ids[1], ids[1]])).toEqual([1, 1.1, 1.2].map((v) => expect.closeTo(v, 4)));
   });
-  it('No Way Out: Cornered gives 60% at Rank III; Spring-Loaded: the next Arrow Shots are critical hits', () => {
-    const nw = setup('tr_no_way_out');
-    const e = nw.sim.mutableUnit(nw.g)!, plain = nw.sim.dealDamage(nw.a, nw.g, 1, DamageTag.Auto);
-    e.slowLeft = 3; e.slowAmt = 0.2;
-    expect(nw.sim.dealDamage(nw.a, nw.g, 1, DamageTag.Auto)).toBeCloseTo(plain * 1.6, 4);
-    const sl = setup('tr_spring_loaded', 2);
-    sl.sim.mutableUnit(sl.g)!.hp = 1e6;
-    spring(sl.sim, sl.a, sl.g);
-    expect(sl.u.ess.springCrits).toBe(3);
-    const hits = hitsOf(sl.sim);
-    for (let i = 0; i < 4; ++i) sl.sim.dealDamage(sl.a, sl.g, 1, DamageTag.Auto);
-    expect(hits.map((x) => x.crit)).toEqual([true, true, true, false]);
+  it('Second Wind: up to 8 stacks at Rank III, and Run Down sets them all at once', () => {
+    const { sim, a, ids, u } = setup('ra_second_wind');
+    sim.mutableUnit(ids[1])!.hp = 1e6;   // lives through ten shots, whatever the shipped health
+    const f = shotFactors(sim, a, Array(10).fill(ids[1]));
+    expect(f[9]).toBeCloseTo(1 + ADV.relentlessPer * 8, 4);
+    expect(f[8]).toBeCloseTo(1 + ADV.relentlessPer * 8, 4);
+    expect(sim.forceCastAbility(a)).toBe(true);
+    expect(u.ess.relStacks).toBe(8);
+  });
+  it('Hold the Line: changing target keeps 4 stacks at Rank III', () => {
+    const { sim, a, ids } = setup('ra_hold_the_line');
+    const f = shotFactors(sim, a, [ids[1], ids[1], ids[1], ids[1], ids[1], ids[1], ids[0], ids[0]]);
+    expect(f[5]).toBeCloseTo(1 + ADV.relentlessPer * 5, 4);   // five stacks at most
+    expect(f[6]).toBeCloseTo(1 + ADV.relentlessPer * 4, 4);   // the new target starts with four
+    expect(f[7]).toBeCloseTo(1 + ADV.relentlessPer * 5, 4);
   });
 });
 

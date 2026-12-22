@@ -7,10 +7,8 @@ ShockBonus,0.1,DRAFT. A Shocked enemy takes this much more damage from every her
 AimedShotCast,1,DRAFT. Sharpshooter: seconds Aimed Shot takes to aim (with cast times on).
 LongSightHexes,1,DRAFT. Sharpshooter passive Long Sight: extra hexes of reach.
 LongSightPerHex,0.08,DRAFT. Arrow Shot deals this much more for each hex to the target beyond the first.
-TrapMax,2,DRAFT. Trapper: traps one Trapper may have lying at once (a new one replaces the oldest).
-TrapSlow,0.4,DRAFT. Enemies next to a sprung trap are slowed by this share.
-TrapSlowSeconds,3,DRAFT. How long that slow lasts.
-CorneredBonus,0.25,DRAFT. Trapper passive Cornered: more damage to enemies that are slowed or held.
+RelentlessPerStack,0.06,DRAFT Dec 22. Ranger passive Relentless: more damage for each stack on the next Arrow Shot.
+RelentlessMax,5,DRAFT Dec 22. The most Relentless stacks.
 ParrySeconds,4,DRAFT. Duelist passive Parry: seconds between parries.
 ParryCut,0.5,DRAFT. Share of the parried hit that is removed.
 ParryBonus,0.4,DRAFT. The Duelist's next hit after a parry deals this much more.

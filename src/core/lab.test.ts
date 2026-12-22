@@ -113,7 +113,7 @@ describe('Gameplay Laboratory', () => {
       const rows = labNumberRows(data, combatOnly({ encounter: e.id }), 1.1);
       // Each basic class with its advanced classes after it, then every dungeon's enemies in the dungeon's own list.
       const heroes = rows.filter((r) => r.section === 'heroes');
-      expect(heroes.map((r) => r.name), e.id).toEqual(['Fighter', 'Warrior', 'Barbarian', 'Healer', 'Priestess', 'Summoner', 'Caster', 'Mage', 'Stormcaller', 'Archer', 'Sharpshooter', 'Trapper', 'Rogue', 'Assassin', 'Duelist']);
+      expect(heroes.map((r) => r.name), e.id).toEqual(['Fighter', 'Warrior', 'Barbarian', 'Healer', 'Priestess', 'Summoner', 'Caster', 'Mage', 'Stormcaller', 'Archer', 'Sharpshooter', 'Ranger', 'Rogue', 'Assassin', 'Duelist']);
       expect(heroes.filter((r) => r.advanced).map((r) => r.base)).toEqual(['BasicFighter', 'BasicFighter', 'BasicHealer', 'BasicHealer', 'BasicCaster', 'BasicCaster', 'BasicArcher', 'BasicArcher', 'BasicRogue', 'BasicRogue']);
       const home = rows.filter((r) => r.section === kHomeDungeon.id);
       expect(home.map((r) => r.name), e.id).toEqual(['Grunt', 'Archer', 'Brute', 'Shaman', 'Cutthroat']);

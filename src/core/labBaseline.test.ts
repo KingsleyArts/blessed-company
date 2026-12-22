@@ -11,7 +11,7 @@ import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager
 // changes on purpose (the failure shows the new values).
 // Events added later are left out on purpose, so adding one does not move the record.
 const kEvents: EventName[] = ['FightStarted', 'FightEnded', 'AttackStarted', 'DamageDealt', 'DamageTaken', 'HealApplied', 'Absorbed',
-  'Restored', 'RawDamage', 'AbilityCast', 'ExecuteFx', 'LeapFx', 'ChainFx', 'TrapFx', 'ParryFx', 'UnitDied', 'EnemyKilled', 'EnrageTick'];
+  'Restored', 'RawDamage', 'AbilityCast', 'ExecuteFx', 'LeapFx', 'ChainFx', 'ParryFx', 'UnitDied', 'EnemyKilled', 'EnrageTick'];
 const kSeeds = [1, 42, 977];
 
 function recorder(): { watch(sim: CombatSim): void; tick(sim: CombatSim): void; add(text: string): void; hash(): string } {
@@ -70,7 +70,7 @@ describe('lab control record', () => {
       casterAndRogue: labFights({ encounter: 'cutthroat', heroes: ids('ftr_02', 'cst_01', 'rog_01') }).hash,
       debugClasses: classFights(['Warrior', 'Priest', 'Summoner', 'Barbarian']),
       moreClasses: classFights(['Assassin', 'Mage', 'Stormcaller', 'Duelist']),
-      advancedRanged: classFights(['Warrior', 'Priest', 'Sharpshooter', 'Trapper']),
+      advancedRanged: classFights(['Warrior', 'Priest', 'Sharpshooter', 'Ranger']),
     };
     for (const [key, hash] of Object.entries(now)) expectRecord(`lab.${key}`, hash);
   }, 120_000);

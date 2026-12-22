@@ -837,7 +837,7 @@ export class RunManager {
     flow.getDeck().heroAttacks = new Map([...heroPathIds(this.meta).keys()].filter((id) => this.heroRow(id)?.AutoKit).map((id) => [id, this.heroRow(id)?.AutoActionId ?? ''] as [string, string]));
   }
 
-  /** Provisional advanced classes (the Trapper, director Dec 16) are offered only with this on: testing builds, and soaks that ask for it. */
+  /** Provisional advanced classes (none now; the Trapper was retired Dec 22) are offered only with this on: testing builds, and soaks that ask for it. */
   private provisionalClasses = false;
   setProvisionalClasses(on: boolean): void { this.provisionalClasses = on; }
   /** The advanced classes shown for a hero: those offered now, plus the one it already took. */

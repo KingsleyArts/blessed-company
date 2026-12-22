@@ -14,7 +14,7 @@ export const kPromotionLevel = levelOfUnlock('AdvancedClass') ?? 10;
 export const kPromotionFee = econNum('PromotionFee', 400);   // data/EconomyData.csv
 
 /** One advanced class a basic class can be promoted to. `id` is a ClassData row (its stats, active and passive). */
-export interface AdvancedClass { id: string; baseClass: string; order: number; name: string; blurb: string; /** Offered only with the testing switch on (the Trapper, director Dec 16). */ provisional: boolean }
+export interface AdvancedClass { id: string; baseClass: string; order: number; name: string; blurb: string; /** Offered only with the testing switch on (none now: the Trapper that used it was replaced by the Ranger, Dec 22). */ provisional: boolean }
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v));
 export const kAdvancedClasses: readonly AdvancedClass[] = (AdvancedClassData as readonly Record<string, unknown>[]).map((r) => ({

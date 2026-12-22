@@ -41,7 +41,7 @@ export interface LiveSoakParams {
   /** Promotion (with `temple`): 0 = the bot never promotes; 1 or 2 = it promotes each hero as soon as it can, before any other Sanctum
    *  spending, to that hero's first or second advanced class (the first when there is no second). */
   promotePath: 0 | 1 | 2;
-  /** Offer provisional advanced classes (the Trapper) to the bot, as the testing switch does in the game. */
+  /** Offer provisional advanced classes (none now) to the bot, as the testing switch does in the game. */
   provisional: boolean;
   /** Trial only (economy decision E1; the game charges nothing): Faith the bot pays to open a socket, and to move a sigil from a benched
    *  hero's socket to the party's. With either set it fills sockets before it visits the Sanctum, and moves sigils (it never does otherwise). */

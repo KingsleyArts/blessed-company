@@ -96,7 +96,7 @@ export class RunScene extends Phaser.Scene {
     this.rm.setPlacementMode(true);   // fight rooms pause on a hex grid so the party can be placed (director Dec 8)
     this.rm.setWagerMode(true);   // trial, Dec 18: one optional wager per fight; the tuning menu can turn it off
     if (this.params.testing) this.rm.setFloorSize(loadFloorSize());
-    this.rm.setProvisionalClasses(this.params.testing);   // the Trapper is offered in testing builds only (director Dec 16)
+    this.rm.setProvisionalClasses(this.params.testing);   // provisional classes (none now) are offered in testing builds only
     this.room = new RoomView(this.rm);
     this.rm.setTransitionHook(this.room);
     this.roomCanvas = new RoomCanvas(this, 0);

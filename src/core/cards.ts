@@ -89,8 +89,8 @@ export const ADVE = {
   liveWireHexes: 2, liveWire: 1.0, stormFrontCount: 2, stormFront: 0.80,
   // Sharpshooter
   steadyBreath: 0.4, heartseeker: [0.05, 0.125, 0.20], secondArrow: [5, 6.5, 8], silencing: 4, fartherStill: [0.11, 0.13, 0.15], highGround: 0.6,
-  // Trapper
-  ironJaws: 1, barbed: 0.30, barbedSeconds: 4, trapLineMax: [3, 3, 4], trapLineCdr: [1.5, 2.25, 3], baitHexes: 2, bait: 2, noWayOut: [0.40, 0.50, 0.60], springLoaded: [2, 3, 4],
+  // Ranger (DRAFT Dec 22)
+  longChase: [4, 5, 6], hail: [0.85, 0.95, 1.05], quickDraw: [1.5, 2.25, 3], deepQuarry: [0.08, 0.09, 0.10], secondWind: [6, 7, 8], holdTheLine: [2, 3, 4],
   // Duelist
   calledOut: 2, disarm: [0.35, 0.425, 0.50], toTheLastAbove: 0.6, toTheLast: 0.5, quickWrist: [3.5, 3, 2.5], counter: 0.8, unbroken: 0.08,
 } as const;
@@ -277,13 +277,13 @@ export const kCardPool: readonly CardDef[] = [
   c('sh_silencing_shot', 'Silencing Shot', 'Sharpshooter', 'active', 'epic', 'AimedShot', 'Aimed Shot stops the target\'s cast and its abilities for {2 s|3 s|4 s} (half as long on a boss).'),
   c('sh_farther_still', 'Farther Still', 'Sharpshooter', 'passive', 'common', 'LongSight', 'Long Sight gives {11%|13%|15%} per hex instead of 8%.'),
   c('sh_high_ground', 'High Ground', 'Sharpshooter', 'passive', 'rare', 'LongSight', 'The first Arrow Shot at each new target deals {30%|45%|60%} more.'),
-  // ---- Trapper (provisional class)
-  c('tr_iron_jaws', 'Iron Jaws', 'Trapper', 'active', 'common', 'SnareTrap', 'Snare Trap holds for {0.5 s|0.75 s|1 s} longer.'),
-  c('tr_barbed', 'Barbed', 'Trapper', 'active', 'common', 'SnareTrap', 'A trapped enemy bleeds for {15%|22.5%|30%} damage each second for 4 s.'),
-  c('tr_trap_line', 'Trap Line', 'Trapper', 'active', 'rare', 'SnareTrap', 'Up to {3|3|4} traps lie at once and Snare Trap comes back {1.5 s|2.25 s|3 s} sooner.'),
-  c('tr_bait', 'Bait', 'Trapper', 'active', 'rare', 'SnareTrap', 'Enemies within 2 hexes of a trap walk toward it for {1 s|1.5 s|2 s} after it is set.'),
-  c('tr_no_way_out', 'No Way Out', 'Trapper', 'passive', 'rare', 'Cornered', 'Cornered gives {40%|50%|60%} instead of 25%.'),
-  c('tr_spring_loaded', 'Spring-Loaded', 'Trapper', 'passive', 'epic', 'Cornered', 'When a trap is sprung, the Trapper\'s next {2|3|4} Arrow Shots are critical hits.'),
+  // ---- Ranger (DRAFT Dec 22; the Archer's second path, replacing the Trapper)
+  c('ra_long_chase', 'Long Chase', 'Ranger', 'active', 'common', 'RunDown', 'Run Down steps up to {4|5|6} hexes instead of 3.'),
+  c('ra_hail', 'Hail of Arrows', 'Ranger', 'active', 'rare', 'RunDown', 'Each of Run Down\'s three arrows deals {85%|95%|105%} damage instead of 75%.'),
+  c('ra_quick_draw', 'Quick Draw', 'Ranger', 'active', 'rare', 'RunDown', 'Run Down comes back {1.5 s|2.25 s|3 s} sooner.'),
+  c('ra_deep_quarry', 'Deep Quarry', 'Ranger', 'passive', 'common', 'Relentless', 'Each Relentless stack adds {8%|9%|10%} damage instead of 6%.'),
+  c('ra_second_wind', 'Second Wind', 'Ranger', 'passive', 'rare', 'Relentless', 'Relentless holds up to {6|7|8} stacks instead of 5.'),
+  c('ra_hold_the_line', 'Hold the Line', 'Ranger', 'passive', 'epic', 'Relentless', 'Changing target keeps {2|3|4} Relentless stacks instead of losing them all.'),
   // ---- Duelist
   c('du_called_out', 'Called Out', 'Duelist', 'active', 'common', 'Challenge', 'Challenge\'s effects last {1 s|1.5 s|2 s} longer.'),
   c('du_disarm', 'Disarm', 'Duelist', 'active', 'rare', 'Challenge', 'The challenged enemy deals {35%|42.5%|50%} less damage instead of 25%.'),

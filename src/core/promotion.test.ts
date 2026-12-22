@@ -19,7 +19,7 @@ describe('promotion', () => {
     expect(pathsOf('hlr_01').map((a) => a.id)).toEqual(['Priest', 'Summoner']);
     expect(pathsOf('cst_01').map((a) => a.id)).toEqual(['Mage', 'Stormcaller']);
     expect(pathsOf('rog_01').map((a) => a.id)).toEqual(['Assassin', 'Duelist']);
-    expect(pathsOf('arc_01').map((a) => a.id)).toEqual(['Sharpshooter', 'Trapper']);   // the Trapper is provisional (advancedClasses.test.ts)
+    expect(pathsOf('arc_01').map((a) => a.id)).toEqual(['Sharpshooter', 'Ranger']);
     expect(pathsOf('Warrior')).toEqual([]);   // an older hero is not promoted
     expect(pathsOf('Grunt')).toEqual([]);
   });

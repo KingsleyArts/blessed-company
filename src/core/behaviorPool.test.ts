@@ -152,3 +152,12 @@ describe('promotion with the rank (director Dec 21: B rank brings the advanced c
     expect(rm.heroPool('rog_01')).toContain('guard_back_line');
   });
 });
+
+describe('a save from before the Ranger', () => {
+  it('turns a Trapper (a testing-build path) into a Ranger when it loads', () => {
+    const m = makeMeta();
+    m.heroPath.set('arc_01', 'Trapper');
+    const text = serializeMeta(m);
+    expect(parseMeta(text).meta.heroPath.get('arc_01')).toBe('Ranger');
+  });
+});

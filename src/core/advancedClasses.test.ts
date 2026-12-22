@@ -1,15 +1,15 @@
-// The advanced classes built Dec 16: the original Summoner on promotion, and the Stormcaller, Sharpshooter, Duelist and (provisional) Trapper.
+// The advanced classes built Dec 16: the original Summoner on promotion, and the Stormcaller, Sharpshooter, Duelist and Ranger (the Trapper was retired for the Ranger, Dec 22).
 import { describe, expect, it } from 'vitest';
 import { ADV } from './advancedTune';
 import { installShippedCastTimes } from './castTimes';
 import { characterClass, kStarterIds, skillTextById } from './characters';
 import { CardDeck, cardDef } from './cards';
 import { CombatSim, FightState, defaultCombatConfig, kHexSpacing, type CombatConfig } from './combatSim';
-import { data, EffectDuration, EffectValue, Freeze, Hardy, Place } from './combatTestKit';
+import { data, EffectValue, Freeze, Hardy, Place } from './combatTestKit';
 import { DamageTag, type UnitId } from './eventBus';
 import { hexCenter } from './hexGrid';
 import { makeMeta } from './metaSave';
-import { kAdvancedClasses, kPromotionFee, offeredPathsOf, pathsOf, promote, promotionRefusal } from './promotion';
+import { kAdvancedClasses, kPromotionFee, offeredPathsOf, pathsOf, promotionRefusal } from './promotion';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { xpForLevel } from './heroLevel';
 import { completeTraining2 } from './roster';
@@ -28,38 +28,31 @@ describe('advanced class list', () => {
   it('every basic class has two paths, each with a ClassData row, an active, a passive and text', () => {
     for (const hero of ['ftr_01', 'hlr_01', 'cst_01', 'arc_01', 'rog_01']) expect(pathsOf(hero).length, hero).toBe(2);
     expect(pathsOf('cst_01').map((a) => a.id)).toEqual(['Mage', 'Stormcaller']);
-    expect(pathsOf('arc_01').map((a) => a.id)).toEqual(['Sharpshooter', 'Trapper']);
+    expect(pathsOf('arc_01').map((a) => a.id)).toEqual(['Sharpshooter', 'Ranger']);
     expect(pathsOf('rog_01').map((a) => a.id)).toEqual(['Assassin', 'Duelist']);
     for (const a of kAdvancedClasses) {
       const row = data.findClassRow(a.id)!;
       expect(row, a.id).toBeDefined();
-      if (['Stormcaller', 'Sharpshooter', 'Trapper', 'Duelist'].includes(a.id)) for (const id of [row.AbilityId, row.PassiveId]) expect(skillTextById(id)?.Text, id).toBeTruthy();
+      if (['Stormcaller', 'Sharpshooter', 'Ranger', 'Duelist'].includes(a.id)) for (const id of [row.AbilityId, row.PassiveId]) expect(skillTextById(id)?.Text, id).toBeTruthy();
       if (row.AbilityId !== '') expect(data.findAbility(row.AbilityId)?.EffectIds.length, a.id).toBeGreaterThan(0);
     }
   });
 
-  it('the Trapper is provisional: offered and bought only with the testing switch on', () => {
-    expect(offeredPathsOf('arc_01', false).map((a) => a.id)).toEqual(['Sharpshooter']);
-    expect(offeredPathsOf('arc_01', true).map((a) => a.id)).toEqual(['Sharpshooter', 'Trapper']);
+  it('the Ranger is offered like any other path (no testing switch) and a promoted Archer shows its skills', () => {
+    expect(offeredPathsOf('arc_01', false).map((a) => a.id)).toEqual(['Sharpshooter', 'Ranger']);
+    expect(offeredPathsOf('arc_01', true).map((a) => a.id)).toEqual(['Sharpshooter', 'Ranger']);
     const m = makeMeta();
-    m.gold = 1000;
-    expect(promotionRefusal(m, 'arc_01', 'Trapper', 10)).toBe('no such path');
-    expect(promote(m, 'arc_01', 'Trapper', 10, 400, true)).toBe('');
+    expect(promotionRefusal(m, 'arc_01', 'Ranger', 10)).toBe('');
+    expect(promotionRefusal(m, 'arc_01', 'Trapper', 10)).toBe('no such path');   // retired
     const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
     const archer = kStarterIds.find((id) => characterClass(id) === 'BasicArcher')!;   // a hero the new company owns
     const sheet = (): ReturnType<RunManager['getHeroes']>[number] => rm.getHeroes().find((h) => h.className === archer)!;
     completeTraining2(rm.getMeta());   // the Archer joins after Training
-    rm.getMeta().gold = 1000;
     rm.getMeta().heroXp.set(archer, xpForLevel(10));
-    expect(sheet().promotion.paths.map((p) => p.id)).toEqual(['Sharpshooter']);
-    expect(rm.templeBuy(`Promote:${archer}:Trapper`)).toBe(false);
-    rm.setProvisionalClasses(true);
-    expect(sheet().promotion.paths.map((p) => p.id)).toEqual(['Sharpshooter', 'Trapper']);
-    expect(rm.templeBuy(`Promote:${archer}:Trapper`)).toBe(true);
-    rm.setProvisionalClasses(false);   // a hero already promoted keeps the class and still shows it
-    expect(sheet().promotion.chosen).toBe('Trapper');
-    expect(sheet().promotion.paths.map((p) => p.id)).toContain('Trapper');
-    expect(sheet().skills.map((s) => s.id)).toEqual(expect.arrayContaining(['ArrowShot', 'SnareTrap', 'SteadyAim', 'Cornered']));
+    expect(sheet().promotion.paths.map((p) => p.id)).toEqual(['Sharpshooter', 'Ranger']);
+    expect(rm.templeBuy(`Promote:${archer}:Ranger`)).toBe(true);
+    expect(sheet().promotion.chosen).toBe('Ranger');
+    expect(sheet().skills.map((s) => s.id)).toEqual(expect.arrayContaining(['ArrowShot', 'RunDown', 'SteadyAim', 'Relentless']));
   });
 });
 
@@ -367,75 +360,74 @@ describe('Duelist', () => {
   });
 });
 
-describe('Trapper (provisional)', () => {
-  const setup = () => {
-    const sim = new CombatSim(data, 2, hexCfg([['arc_01', 'Trapper']]));
-    const a = sim.addPartyUnit('arc_01'), h = sim.addPartyUnit('hlr_01');
-    const g = sim.addEnemy('Grunt', 3), g2 = sim.addEnemy('Grunt', 3);
-    at(sim, a, 0, 0); at(sim, h, 0, 2); at(sim, g, 6, 2); at(sim, g2, 7, 2);
-    for (const id of [a, h, g, g2]) Freeze(sim, id);
-    for (const id of [g, g2]) Hardy(sim, id);   // outlast the trap's hit, whatever the shipped health
+describe('Ranger (Run Down and Relentless, Dec 22)', () => {
+  const setup = (foes: [string, number, number][] = [['Shaman', 0, 0]]) => {   // the Ranger stands at the back of the room, hex -5; the room is about 5 hexes either side of the middle
+    const sim = new CombatSim(data, 2, hexCfg([['arc_01', 'Ranger']]));
+    const a = sim.addPartyUnit('arc_01');
+    const ids = foes.map(([name]) => sim.addEnemy(name, 3));
+    at(sim, a, -5, 0);
+    foes.forEach(([, q, r], i) => at(sim, ids[i], q, r));
+    for (const id of [a, ...ids]) Freeze(sim, id);
+    for (const id of ids) Hardy(sim, id, 3);
     sim.mutableUnit(a)!.stats.setBase(StatId.CritChance, 0);
     sim.startFight();
     sim.step();
-    sim.mutableUnit(h)!.hp = 10;   // the hero most in danger
-    return { sim, a, h, g, g2 };
+    return { sim, a, ids, u: sim.mutableUnit(a)! };
   };
 
-  it('Snare Trap lies next to the hero with the least health, on the side of the nearest enemy; at most two lie at once', () => {
-    const { sim, a, h } = setup();
-    const fx: string[] = [];
-    sim.getBus().subscribe('TrapFx', (e) => fx.push(e.phase));
-    expect(sim.forceCastAbility(a)).toBe(true);
-    const healer = sim.getUnit(h)!, t = sim.getTraps()[0];
-    expect(Math.hypot(t.x - healer.x, t.y - healer.y)).toBeCloseTo(kHexSpacing, 3);
-    expect(t.x).toBeGreaterThan(healer.x);   // toward the enemies
-    sim.forceCastAbility(a);
-    sim.forceCastAbility(a);
-    expect(sim.getTraps().length).toBe(ADV.trapMax);
-    expect(new Set(sim.getTraps().map((x) => x.key)).size).toBe(2);
-    expect(fx).toEqual(['set', 'set', 'gone', 'set']);
+  it('has the drafted stats and the new active and passive', () => {
+    const { u } = setup();
+    expect([u.advancedClass, u.abilityId, u.passiveId]).toEqual(['Ranger', 'RunDown', 'Relentless']);
+    const base = data.findClassRow('Ranger')!.BaseStats;
+    expect([base.HP, base.Damage]).toEqual([125, 10]);
+    expect(base.AttackPerSec).toBeCloseTo(1.15, 5);
+    expect(data.findAbility('RunDown')?.Cooldown).toBe(8);
   });
 
-  it('the first enemy to step on it takes damage and is held; enemies next to it are slowed', () => {
-    const { sim, a, g, g2 } = setup();
+  it('Run Down steps to a firing spot within three hexes, looses three arrows at the healer and sets Relentless to its most stacks', () => {
+    const { sim, a, ids, u } = setup([['Grunt', -3, 0], ['Shaman', 0, 0]]);   // the healer is past her reach, the Grunt is nearer: the healer still comes first
+    const [grunt, shaman] = ids, hits = hitsOf(sim), x0 = u.x;
     expect(sim.forceCastAbility(a)).toBe(true);
-    const t = sim.getTraps()[0], hits = hitsOf(sim);
-    const e = sim.mutableUnit(g)!, n = sim.mutableUnit(g2)!;
-    Place(sim, g2, t.x + kHexSpacing, t.y);
-    Place(sim, g, t.x, t.y);
-    sim.step();
-    expect(sim.getTraps().length).toBe(0);
-    const hit = hits.find((x) => x.ability === 'SnareTrap')!;
-    expect(hit.t).toBe(g);
-    expect(hit.a).toBeCloseTo(EffectValue('SnareTrap_1') * sim.getUnit(a)!.stats.get(StatId.Damage) * (1 + ADV.corneredBonus) * (1 - e.stats.get(StatId.DefensePercent) / 100), 3);   // held, so Cornered counts
-    expect(e.stunLeft).toBeCloseTo(EffectDuration('SnareTrap_1'), 1);
-    expect(n.slowLeft).toBeCloseTo(ADV.trapSlowSeconds, 1);
-    expect(n.slowAmt).toBeCloseTo(ADV.trapSlow, 6);
-    expect(e.slowLeft).toBe(0);
+    const moved = Math.abs(u.x - x0);
+    expect(moved).toBeGreaterThan(0);
+    expect(moved).toBeLessThanOrEqual(3 * kHexSpacing * 1.01);
+    expect(Math.hypot(sim.getUnit(shaman)!.x - u.x, sim.getUnit(shaman)!.y - u.y)).toBeLessThanOrEqual(3 * kHexSpacing * 1.001);   // her reach in hex mode
+    expect(u.target).toBe(shaman);
+    const arrows = hits.filter((h) => h.ability === 'RunDown');
+    expect(arrows.length).toBe(3);
+    expect(arrows.every((h) => h.t === shaman)).toBe(true);
+    expect(arrows[0].a).toBeCloseTo(EffectValue('RunDown_2') * u.stats.get(StatId.Damage) * (1 - sim.getUnit(shaman)!.stats.get(StatId.DefensePercent) / 100), 3);
+    expect(u.ess.relTarget).toBe(shaman);
+    expect(u.ess.relStacks).toBe(Math.round(ADV.relentlessMax));
+    expect(hits.some((h) => h.t === grunt)).toBe(false);
   });
 
-  it('with an enemy already next to that hero, the trap goes off under it at once', () => {
-    const { sim, a, h, g } = setup();
-    const healer = sim.getUnit(h)!;
-    Place(sim, g, healer.x + kHexSpacing, healer.y);
+  it('Run Down does not move a Ranger whose target is already in reach, and does nothing when every enemy is beyond the chase', () => {
+    const near = setup([['Shaman', -2, 0]]);   // three hexes: already in reach
+    const x0 = near.u.x;
+    expect(near.sim.forceCastAbility(near.a)).toBe(true);
+    expect(near.u.x).toBe(x0);
+    const far = setup([['Grunt', 5, 0]]);
+    expect(far.sim.forceCastAbility(far.a)).toBe(false);
+  });
+
+  it('with no healer or archer it runs down the enemy farthest from her that she can reach', () => {
+    const { sim, a, ids } = setup([['Grunt', -3, 0], ['Brute', 0, 0]]);
     const hits = hitsOf(sim);
     expect(sim.forceCastAbility(a)).toBe(true);
-    expect(sim.getTraps().length).toBe(0);
-    expect(hits.some((x) => x.ability === 'SnareTrap' && x.t === g)).toBe(true);
-    expect(sim.getUnit(g)!.stunLeft).toBeGreaterThan(0);
+    expect(hits.filter((h) => h.ability === 'RunDown').every((h) => h.t === ids[1])).toBe(true);
   });
 
-  it('Cornered: 25% more damage to slowed or held enemies; traps are gone when the fight ends', () => {
-    const { sim, a, g, g2 } = setup();
-    const plain = sim.dealDamage(a, g, 1, DamageTag.Ability);
-    sim.mutableUnit(g)!.slowLeft = 2;
-    expect(sim.dealDamage(a, g, 1, DamageTag.Ability)).toBeCloseTo(plain * (1 + ADV.corneredBonus), 4);
-    sim.forceCastAbility(a);
-    expect(sim.getTraps().length).toBe(1);
-    for (const id of [g, g2]) { sim.mutableUnit(id)!.hp = 0.001; sim.dealDamage(a, id, 1, DamageTag.Ability); }
-    sim.step();
-    expect(sim.getState()).toBe(FightState.Won);
-    expect(sim.getTraps().length).toBe(0);
+  it('Relentless: each Arrow Shot in a row at one enemy deals 6% more, up to 5 stacks; changing target starts over; only Arrow Shots count', () => {
+    const { sim, a, ids } = setup([['Grunt', -4, 0], ['Grunt', -4, 1]]);
+    const [g1, g2] = ids, per = ADV.relentlessPer, e = (): number => sim.getUnit(g1)!.stats.get(StatId.DefensePercent);
+    const shot = (t: UnitId): number => sim.dealDamage(a, t, 1, DamageTag.Auto) / (sim.getUnit(a)!.stats.get(StatId.Damage) * (1 - sim.getUnit(t)!.stats.get(StatId.DefensePercent) / 100));
+    expect(e()).toBe(sim.getUnit(g2)!.stats.get(StatId.DefensePercent));
+    const seq = [0, 1, 2, 3, 4, 5, 6].map(() => shot(g1));
+    seq.forEach((v, i) => expect(v, `shot ${i}`).toBeCloseTo(1 + per * Math.min(i, ADV.relentlessMax), 4));
+    expect(shot(g2)).toBeCloseTo(1, 4);   // a new target: the stacks are gone
+    expect(shot(g2)).toBeCloseTo(1 + per, 4);
+    expect(sim.dealDamage(a, g2, 1, DamageTag.Ability) / (sim.getUnit(a)!.stats.get(StatId.Damage) * (1 - e() / 100))).toBeCloseTo(1, 4);   // an ability neither gains nor uses stacks
+    expect(shot(g2)).toBeCloseTo(1 + per * 2, 4);
   });
 });

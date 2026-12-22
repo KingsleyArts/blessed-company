@@ -42,7 +42,7 @@ describe('the card pool', () => {
   it('has 174 Essences: the 57 of the older advanced heroes, the 93 of the five basic classes (director Dec 12: the draft pool), and the 24 of the four new advanced classes (Dec 16)', () => {
     expect(kCardPool.length).toBe(174);
     expect(new Set(kCardPool.map((d) => d.id)).size).toBe(174);
-    for (const cls of ['Stormcaller', 'Sharpshooter', 'Trapper', 'Duelist']) expect(kCardPool.filter((d) => d.owner === cls).length, cls).toBe(6);
+    for (const cls of ['Stormcaller', 'Sharpshooter', 'Ranger', 'Duelist']) expect(kCardPool.filter((d) => d.owner === cls).length, cls).toBe(6);
     for (const h of allClasses) expect(kCardPool.filter((d) => d.owner === h && d.kind !== 'synergy').length, h).toBe(h === 'Warrior' ? 5 : 8);
     const per: Record<string, number> = { BasicFighter: 15, BasicHealer: 15, BasicCaster: 16, BasicArcher: 15, BasicRogue: 15 };
     for (const [cls, n] of Object.entries(per)) expect(kCardPool.filter((d) => d.owner === cls && d.kind !== 'synergy').length, cls).toBe(n);

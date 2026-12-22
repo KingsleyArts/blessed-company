@@ -274,7 +274,7 @@ export function parseMeta(text: string): MetaParseResult {
     } else if (key === 'vows') {
       for (const t of cells(val)) if (t !== '' && !r.meta.vows.includes(t)) r.meta.vows.push(t);
     } else if (key === 'heroPath') {
-      for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v); }
+      for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v === 'Trapper' ? 'Ranger' : v); }   // the Trapper (testing builds only) became the Ranger, Dec 22
     } else if (key === 'heroKnown') {
       for (const t of cells(val)) { const [k, v] = t.split(':'); const ids = (v ?? '').split('+').filter((x) => x !== '').slice(0, 24); if (k && characterById(k) && ids.length) r.meta.heroKnown.set(k, ids); }
     } else if (key === 'heroTactics') {
