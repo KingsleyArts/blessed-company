@@ -119,6 +119,7 @@ describe('advanced class behaviors (Dec 22 drafts)', () => {
     const busy = ctx([u(1, 5, 1, { target: 7 }), u(2, 3, 1, { target: 99 }), u(3, 8, 1, { target: 7 })], [ally]);
     expect(kRules.selectors.NearestEngaged(busy, 0)?.id).toBe(1);
     expect(kRules.selectors.NearestEngaged(ctx([u(2, 3, 1, { target: 99 })], [ally]), 0)).toBeUndefined();
+    expect(kRules.selectors.NearestEngaged(ctx([u(4, 3, 1, { target: 8 })], [u(8, 1, 1, { summon: true })]), 0)).toBeUndefined();   // a spirit being attacked is not an ally to avenge
     expect(kTactics.get('duel_toughest')?.classes).toEqual(['Duelist']);
     expect(kTactics.get('strike_distracted')?.classes).toEqual(['Assassin']);
     expect(kTactics.get('duel_toughest')?.minRank).toBe('B');

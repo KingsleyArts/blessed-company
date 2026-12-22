@@ -7,7 +7,7 @@ import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { kRanks, rankOfLevel } from './rank';
 import { data } from './combatTestKit';
 import { makeMeta, parseMeta, serializeMeta } from './metaSave';
-import { heroLevel } from './heroLevel';
+import { heroLevel, kLevelCapBase } from './heroLevel';
 import { kPromotionFee, kPromotionLevel, promote, promotionRefusal } from './promotion';
 
 const F = rankOfLevel(1);
@@ -111,6 +111,7 @@ describe('promotion with the rank (director Dec 21: B rank brings the advanced c
   it('comes at the level the B rank starts and costs nothing', () => {
     expect(kPromotionLevel).toBe(10);
     expect(kPromotionFee).toBe(0);
+    expect(kPromotionLevel).toBeLessThanOrEqual(kLevelCapBase);   // a hero stuck at the base cap must be able to reach the rank that promotes
     const m = makeMeta();
     expect(promotionRefusal(m, 'rog_01', 'Duelist', 9)).toBe('level too low');
     expect(m.gold).toBe(0);
