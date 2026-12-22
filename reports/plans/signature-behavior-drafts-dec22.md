@@ -1,0 +1,53 @@
+# Signature behaviors: draft (Phase 6), Dec 22, 2026
+
+For the director to review. Nothing is built. Every number is DRAFT. Source: `guild-rank-progression-plan.md` sections 6 and 15 (the brief's own section 11 is not saved in the repo, so check this against it).
+
+## What a signature behavior is
+- Every signature already works on its own: it has a default trigger and picks its own target.
+- A signature behavior changes **when** it fires or **whom** it aims at. It does not change damage, healing or duration.
+- It takes one behavior slot, so it competes with the hero's other behaviors.
+- It is tied to one signature. With a different signature chosen it cannot be equipped.
+- A hero has one signature, so it can equip at most one of these.
+
+## The rule each one has to pass
+A signature behavior must be better in some fights and worse in others. If it wins everywhere it should become the default instead; if it never wins it should be cut.
+
+## The ten (one per advanced class)
+
+| Class, signature | Behavior | Default today | With the behavior | Gains | Costs |
+|---|---|---|---|---|---|
+| Warrior, Last Bastion | **Step in early** | An ally under 30% health | An ally under 50% health | Saves allies before a burst finishes them | Often spent before the real danger |
+| Barbarian, Blood Frenzy | **Save the frenzy** | Under 70% health, or 12 s | A boss or elite present, or under 40% health | The damage window lands on what matters | Fewer casts in ordinary rooms |
+| Priestess, Divine Sanctuary | **Ground for the front** | Under the Priestess | Under the most hurt front-line ally | Melee allies stand in it | The Priestess and back line are left out |
+| Summoner, Spirit Legion | **Legion for the swarm** | 3 enemies | 5 enemies, or 20 s | Four spirits have enough to hit | Late or unused in small packs |
+| Mage, Meteorfall | **Wait for the crowd** | 3 enemies close together | 4 close together, or 20 s | More enemies per cast | Fewer casts |
+| Stormcaller, Stormbind | **Bind the casters** | 3 Shocked enemies | A Shocked enemy healer or archer | Holds the dangerous ones | Holds fewer enemies, deals less in total |
+| Sharpshooter, Deadeye | **Keep it for the big one** | A boss, elite or healer alive | A boss or elite only, or 20 s | No shot wasted on a small healer | Healers live longer |
+| Ranger, Hunter's Mark | **Mark the healer** | Boss, else elite, else most health | Enemy healer, else archer | The party removes support first | No bonus on the boss while a healer lives |
+| Assassin, Death Sentence | **Sentence the back line** | An enemy under 35%, boss or elite first | A healer or archer under 50% | Removes ranged threats | 400% is not spent on the big target |
+| Duelist, Perfect Counter | **Wait for the swing** | A boss, elite or outstanding enemy, or 10 s | Such an enemy within 1 hex | Armed when a heavy blow can actually land | No counter against ranged heavy hits |
+
+"or 20 s" is a fallback: the signature fires anyway after waiting that long, so it is never lost.
+
+## What has to be built
+| Piece | Size |
+|---|---|
+| A `signature` behavior channel: a behavior may replace the signature's trigger, value, radius and fallback | Small (data columns already exist on behaviors) |
+| A behavior may replace the signature's target selector (Divine Sanctuary, Hunter's Mark, Death Sentence) | Small to medium |
+| Show it only to a hero holding that signature; drop it, with a notice, when the signature changes | Small |
+| New conditions: boss or elite present; Shocked healer or archer; heavy enemy within 1 hex | Small |
+| Lab: pick it like any behavior; compare with and without on the same seeds | Small |
+
+## How it gets measured
+For each one, in the lab: same heroes, 40 seeds, several packs, with and without. Report wins, hero health left and fight time. Keep it if it wins in at least one pack and loses in at least one other by a noticeable margin.
+
+## Limits
+- At S rank a hero has 5 slots and, today, few eligible behaviors in some classes (the Healer most of all), so these also help fill the pool.
+- A behavior that always picks a target blocks the ones below it. These avoid that: they sit on their own channel and never touch the hero's normal targeting.
+- Mastery (Phase 7) is separate and stacks with whichever behavior is equipped.
+
+## Decisions for you (recommended first)
+1. **How many?** (a) One per class, the ten above; (b) start with three to test the idea: Step in early, Ground for the front, Mark the healer; (c) one per signature, 30.
+2. **How are they unlocked?** (a) Offered automatically when the signature is chosen at A rank, still using a slot; (b) a pick from the behavior pool like any other, using one of the pool places.
+3. **Slot cost?** (a) Uses a behavior slot, as the rank plan says; (b) free, as a setting on the signature.
+4. **Anything to change in the list?** (a) Build as drafted; (b) tell me which rows to change.
