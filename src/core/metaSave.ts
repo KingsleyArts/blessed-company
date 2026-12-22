@@ -6,7 +6,7 @@ import { cTrim, parseLongStrict, strtod } from './cstd';
 import { fmtF } from './printf';
 import { legacyIsEmpty, legacyRefund, makeLegacy } from './legacyBlessings';
 import { kProgression } from './progression';
-import { characterById } from './characters';
+import { characterById, kCharacters } from './characters';
 
 export interface MetaSave {
   /** Permanent currency, shown as FAITH, saved as "faith" (v1: "gold"). */
@@ -271,7 +271,14 @@ export function parseMeta(text: string): MetaParseResult {
     } else if (key === 'heroPath') {
       for (const t of cells(val)) { const [k, v] = t.split(':'); if (k && v) r.meta.heroPath.set(k, v); }
     } else if (key === 'heroTactics') {
-      for (const t of cells(val)) { const [k, v] = t.split(':'); const ids = (v ?? '').split('+').filter((x) => x !== '').slice(0, 24); if (k && ids.length) r.meta.heroTactics.set(k, ids); }
+      const byClass = new Map<string, string[]>();
+      for (const t of cells(val)) {
+        const [k, v] = t.split(':'); const ids = (v ?? '').split('+').filter((x) => x !== '').slice(0, 24);
+        if (!k || !ids.length) continue;
+        if (characterById(k)) r.meta.heroTactics.set(k, ids);   // a hero's own column (director Dec 21: behaviors belong to the hero, not the class)
+        else byClass.set(k, ids);   // an older save kept one column per basic class: every hero of that class starts with a copy
+      }
+      for (const [cls, ids] of byClass) for (const c of kCharacters) if (c.Class === cls && !r.meta.heroTactics.has(c.Id)) r.meta.heroTactics.set(c.Id, [...ids]);
     } else if (key === 'unlockedStats') {
       for (const t of cells(val)) if (t !== '' && !r.meta.unlockedStats.includes(t)) r.meta.unlockedStats.push(t);
     } else if (key === 'recruits') {

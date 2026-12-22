@@ -1048,9 +1048,9 @@ export class RunManager {
       for (const unit of heroes.length ? heroes : [key]) cfg.tactics.set(unit, slotted);
     }
     if (!this.lab && rules?.features.heroTactics) {   // the behaviors the player picked for the party in the game itself (director Dec 21)
-      for (const cls of this.meta.heroTactics.keys()) {
-        const ids = this.heroActive(cls);
-        for (const h of ruleHeroes) if (characterById(h.id)?.Class === cls && ids.length) cfg.tactics.set(h.id, ids);
+      for (const h of ruleHeroes) {
+        const ids = this.meta.heroTactics.has(h.id) ? this.heroActive(h.id) : [];
+        if (ids.length) cfg.tactics.set(h.id, ids);
       }
     }
     cfg.tacticReassess = rules?.features.reassess === true;
@@ -1288,64 +1288,56 @@ export class RunManager {
 
   /** The behaviors a hero can have in the game: every one of its side (the laboratory's list). */
   heroChoices(): string[] { return [...kTactics.values()].filter((t) => t.side !== 'enemy').map((t) => t.id); }
-  /** How many behaviors a class uses at once: the slots of its guild rank, one without priority slots. */
-  heroSlots(cls: string): number { return this.rules()?.features.slots ? this.heroRank(cls).slots : 1; }
-  /** The guild rank of a class: that of its highest-level hero in the company (director Dec 21: rank follows level). */
-  heroRank(cls: string): Rank {
-    // XP and promotion belong to the hero (its id), the column to the class: the class shows the highest rank among the heroes it owns.
-    let level = 1;
-    for (const h of ownedHeroes(this.meta)) if (characterById(h)?.Class === cls) level = Math.max(level, heroLevel(this.meta, h));
-    return rankOfLevel(level);
-  }
-  /** The party's column for a class, top to bottom, with 'default' as a tile of its own. */
-  heroOrder(cls: string): string[] { return partyOrder(this.meta.heroTactics.get(cls) ?? [], this.heroChoices()); }
+  /** How many behaviors a hero uses at once: the slots of its guild rank, one without priority slots. */
+  heroSlots(heroId: string): number { return this.rules()?.features.slots ? this.heroRank(heroId).slots : 1; }
+  /** A hero's guild rank, read from its own level (director Dec 21: rank follows level; every hero has its own rank and behaviors). */
+  heroRank(heroId: string): Rank { return rankOfLevel(heroLevel(this.meta, heroId)); }
+  /** A hero's column, top to bottom, with 'default' as a tile of its own. */
+  heroOrder(heroId: string): string[] { return partyOrder(this.meta.heroTactics.get(heroId) ?? [], this.heroChoices()); }
   /** The behaviors in use for a class: those above 'default', the first open slots of them. */
-  heroActive(cls: string): string[] { return activeTactics(this.heroOrder(cls), this.heroSlots(cls)); }
+  heroActive(heroId: string): string[] { return activeTactics(this.heroOrder(heroId), this.heroSlots(heroId)); }
 
-  /** Sets a class's column (during preparation); the saved order and the live preparation both change. */
-  private storeHeroOrder(cls: string, order: readonly string[]): void {
+  /** Sets a hero's column (during preparation); the saved order and the live preparation both change. */
+  private storeHeroOrder(heroId: string, order: readonly string[]): void {
     const sim = this.sim, next = [...order];
-    const same = next.join() === this.heroOrder(cls).join();
+    const same = next.join() === this.heroOrder(heroId).join();
     if (same) return;
-    if (next.join() === partyOrder([], this.heroChoices()).join()) this.meta.heroTactics.delete(cls);
-    else this.meta.heroTactics.set(cls, next);
+    if (next.join() === partyOrder([], this.heroChoices()).join()) this.meta.heroTactics.delete(heroId);
+    else this.meta.heroTactics.set(heroId, next);
     this.saveMeta();
     if (!sim) return;
-    const ids = activeTactics(next, this.heroSlots(cls));
-    for (const h of ownedHeroes(this.meta)) {
-      if (characterById(h)?.Class !== cls) continue;
-      if (ids.length) sim.config().tactics.set(h, ids);
-      else sim.config().tactics.delete(h);
-    }
+    const ids = activeTactics(next, this.heroSlots(heroId));
+    if (ids.length) sim.config().tactics.set(heroId, ids);
+    else sim.config().tactics.delete(heroId);
     this.notify(RunChange.RoomChanged);
   }
 
   /** Moves a behavior one tile up or down the party's column (director Dec 21). */
-  moveHeroTactic(cls: string, id: string, by: -1 | 1): void {
+  moveHeroTactic(heroId: string, id: string, by: -1 | 1): void {
     if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return;
-    this.storeHeroOrder(cls, moveTactic(this.heroOrder(cls), id, by));
+    this.storeHeroOrder(heroId, moveTactic(this.heroOrder(heroId), id, by));
   }
 
   /** Drops a behavior on tile `to` of the party's column (0 is the top), the others shifting (director Dec 21). */
-  reorderHeroTactic(cls: string, id: string, to: number): void {
+  reorderHeroTactic(heroId: string, id: string, to: number): void {
     if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return;
-    const rest = this.heroOrder(cls).filter((x) => x !== id);
-    if (!this.heroOrder(cls).includes(id)) return;
+    const rest = this.heroOrder(heroId).filter((x) => x !== id);
+    if (!this.heroOrder(heroId).includes(id)) return;
     rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id);
-    this.storeHeroOrder(cls, rest);
+    this.storeHeroOrder(heroId, rest);
   }
 
   /** Switches a behavior on (just above 'default', if a slot is free) or off (just under it); '' puts the column back as it started. */
-  setHeroTactic(cls: string, id: string, raise = false): void {
+  setHeroTactic(heroId: string, id: string, raise = false): void {
     if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return;
-    if (raise) { this.moveHeroTactic(cls, id, -1); return; }
-    const order = this.heroOrder(cls);
-    if (id === '') { this.storeHeroOrder(cls, partyOrder([], this.heroChoices())); return; }
+    if (raise) { this.moveHeroTactic(heroId, id, -1); return; }
+    const order = this.heroOrder(heroId);
+    if (id === '') { this.storeHeroOrder(heroId, partyOrder([], this.heroChoices())); return; }
     const without = order.filter((x) => x !== id), d = without.indexOf(kDefaultTile);
-    if (order.indexOf(id) < order.indexOf(kDefaultTile)) { this.storeHeroOrder(cls, [...without.slice(0, d + 1), id, ...without.slice(d + 1)]); return; }   // off
-    const slots = this.heroSlots(cls);
-    if (d >= slots) { if (slots === 1) this.storeHeroOrder(cls, [id, ...without]); return; }   // a full column takes no more (one slot: swap)
-    this.storeHeroOrder(cls, [...without.slice(0, d), id, ...without.slice(d)]);
+    if (order.indexOf(id) < order.indexOf(kDefaultTile)) { this.storeHeroOrder(heroId, [...without.slice(0, d + 1), id, ...without.slice(d + 1)]); return; }   // off
+    const slots = this.heroSlots(heroId);
+    if (d >= slots) { if (slots === 1) this.storeHeroOrder(heroId, [id, ...without]); return; }   // a full column takes no more (one slot: swap)
+    this.storeHeroOrder(heroId, [...without.slice(0, d), id, ...without.slice(d)]);
   }
 
   /** No entry door (a run or floor start) uses the West zone, so it shares West's formation. */

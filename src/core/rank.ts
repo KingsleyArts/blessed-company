@@ -3,12 +3,28 @@
 import { RankData } from '../data/generated';
 import { kLabMaxTactics } from './labConfig';
 
-export interface Rank { id: string; minLevel: number; slots: number; available: number }
+/** `unlocks` are the major unlocks a rank brings (read by code): AdvancedClass, Signature, Mastery. */
+export interface Rank { id: string; minLevel: number; slots: number; available: number; unlocks: readonly string[] }
 
 export const kRanks: readonly Rank[] = (RankData as readonly Record<string, unknown>[])
-  .map((r) => ({ id: String(r.Rank), minLevel: Number(r.MinLevel) || 1, slots: Math.max(1, Math.min(kLabMaxTactics, Number(r.Slots) | 0)), available: Math.max(1, Number(r.Available) | 0) }))
+  .map((r) => ({ id: String(r.Rank), minLevel: Number(r.MinLevel) || 1, slots: Math.max(1, Math.min(kLabMaxTactics, Number(r.Slots) | 0)), available: Math.max(1, Number(r.Available) | 0),
+    unlocks: String(r.Unlocks ?? '').split('|').map((x) => x.trim()).filter((x) => x !== '') }))
   .sort((a, b) => a.minLevel - b.minLevel);
-if (kRanks.length === 0) throw new Error('data/RankData.csv has no ranks');
+/** Load-time checks of the table (director's brief, Dec 21): ranks start at level 1, rise in level, never lose slots or pool, and a hero always
+ *  has more behaviors available than slots. Returns the problems found (none for the shipped table; the data test and the load throw on any). */
+export function rankTableProblems(ranks: readonly Rank[]): string[] {
+  const out: string[] = [];
+  if (ranks.length === 0) return ['no ranks'];
+  if (ranks[0].minLevel !== 1) out.push(`${ranks[0].id} must start at level 1`);
+  ranks.forEach((r, i) => {
+    if (r.available <= r.slots) out.push(`${r.id}: available (${r.available}) must exceed slots (${r.slots})`);
+    const p = ranks[i - 1];
+    if (p && r.minLevel <= p.minLevel) out.push(`${r.id}: level ${r.minLevel} does not rise above ${p.id}`);
+    if (p && (r.slots < p.slots || r.available < p.available)) out.push(`${r.id}: slots or available fall below ${p.id}`);
+  });
+  return out;
+}
+{ const bad = rankTableProblems(kRanks); if (bad.length > 0) throw new Error(`data/RankData.csv: ${bad.join('; ')}`); }
 
 /** The highest rank whose first level is at or under `level` (F for anything lower). */
 export function rankOfLevel(level: number): Rank {

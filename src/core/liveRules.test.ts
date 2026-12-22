@@ -4,12 +4,10 @@ import { data } from './combatTestKit';
 import { defaultLabConfig, normalizeLab, type LabConfig } from './labConfig';
 import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
-import { parseMeta, serializeMeta } from './metaSave';
+import { makeMeta, parseMeta, serializeMeta } from './metaSave';
 import { activeTactics, kLabMaxTactics, liveFormation, partyOrder } from './labConfig';
-import { kRanks, nextRank, rankOfLevel } from './rank';
+import { kRanks, nextRank, rankOfLevel, rankTableProblems } from './rank';
 import { xpForLevel } from './heroLevel';
-import { characterById } from './characters';
-import { ownedHeroes } from './roster';
 
 const make = () => { const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1)); rm.skipTraining(); return rm; };
 const rules = (over: Partial<LabConfig> = {}): LabConfig => normalizeLab({ ...defaultLabConfig(), ...over });
@@ -84,28 +82,28 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
   it('keeps the party\'s picks in the save and puts them on the heroes', () => {
     const rm = placed();
     expect(rm.isPlacing()).toBe(true);
-    expect(rm.heroOrder('BasicRogue')[0]).toBe('default');   // nothing in use to begin with
-    expect(rm.heroActive('BasicRogue')).toEqual([]);
-    expect(rm.heroRank('BasicRogue').id).toBe('F');   // a new hero is F rank: one slot
-    expect(rm.heroSlots('BasicRogue')).toBe(1);
-    rm.setHeroTactic('BasicRogue', 'bodyguard');
-    expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard']);
+    expect(rm.heroOrder('rog_01')[0]).toBe('default');   // nothing in use to begin with
+    expect(rm.heroActive('rog_01')).toEqual([]);
+    expect(rm.heroRank('rog_01').id).toBe('F');   // a new hero is F rank: one slot
+    expect(rm.heroSlots('rog_01')).toBe(1);
+    rm.setHeroTactic('rog_01', 'bodyguard');
+    expect(rm.heroActive('rog_01')).toEqual(['bodyguard']);
     const heroTactics = [...rm.getSim()!.config().tactics.entries()].filter(([k]) => !k.includes('#')).map(([, v]) => v);
     expect(heroTactics).toContainEqual(['bodyguard']);
-    rm.reorderHeroTactic('BasicRogue', 'finish_wounded', 0);   // dragged to the top: it takes the one slot
-    expect(rm.heroActive('BasicRogue')).toEqual(['finish_wounded']);
-    expect(rm.heroOrder('BasicRogue').slice(0, 3)).toEqual(['finish_wounded', 'bodyguard', 'default']);
-    rm.reorderHeroTactic('BasicRogue', 'finish_wounded', 2);   // dragged to the foot: nothing in use
-    expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard']);
-    rm.reorderHeroTactic('BasicRogue', 'default', 0);   // Default on top: everything is off
-    expect(rm.heroActive('BasicRogue')).toEqual([]);
+    rm.reorderHeroTactic('rog_01', 'finish_wounded', 0);   // dragged to the top: it takes the one slot
+    expect(rm.heroActive('rog_01')).toEqual(['finish_wounded']);
+    expect(rm.heroOrder('rog_01').slice(0, 3)).toEqual(['finish_wounded', 'bodyguard', 'default']);
+    rm.reorderHeroTactic('rog_01', 'finish_wounded', 2);   // dragged to the foot: nothing in use
+    expect(rm.heroActive('rog_01')).toEqual(['bodyguard']);
+    rm.reorderHeroTactic('rog_01', 'default', 0);   // Default on top: everything is off
+    expect(rm.heroActive('rog_01')).toEqual([]);
     const again = parseMeta(serializeMeta(rm.getMeta())).meta;
-    expect(again.heroTactics.get('BasicRogue')).toEqual(rm.heroOrder('BasicRogue'));
-    rm.setHeroTactic('BasicRogue', '');
-    expect(rm.getMeta().heroTactics.has('BasicRogue')).toBe(false);
+    expect(again.heroTactics.get('rog_01')).toEqual(rm.heroOrder('rog_01'));
+    rm.setHeroTactic('rog_01', '');
+    expect(rm.getMeta().heroTactics.has('rog_01')).toBe(false);
   });
 
-  it('reads a class\'s rank from its level, and its slots from the rank (data/RankData.csv)', () => {
+  it('reads a hero\'s rank from its own level, and its slots from the rank (data/RankData.csv)', () => {
     expect(kRanks.map((r) => r.id).join('')).toBe('FEDCBAS');
     expect(kRanks.every((r) => r.slots >= 1 && r.slots <= kLabMaxTactics)).toBe(true);
     expect([1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 14, 17, 18, 20].map((l) => rankOfLevel(l).id).join('')).toBe('FFEEDDCCBBAASS');
@@ -113,13 +111,48 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
     expect(nextRank(rankOfLevel(18))).toBeUndefined();
     expect(nextRank(rankOfLevel(1))?.id).toBe('E');
     const rm = placed();
-    const rogue = ownedHeroes(rm.getMeta()).find((h) => characterById(h)?.Class === 'BasicRogue')!;
-    rm.getMeta().heroXp.set(rogue, xpForLevel(5));   // XP is the hero's, keyed by its id
-    expect(rm.heroRank('BasicRogue').id).toBe('D');
-    expect(rm.heroSlots('BasicRogue')).toBe(2);
-    rm.setHeroTactic('BasicRogue', 'bodyguard');
-    rm.setHeroTactic('BasicRogue', 'finish_wounded');
-    expect(rm.heroActive('BasicRogue')).toEqual(['bodyguard', 'finish_wounded']);   // two slots at D rank
+    rm.getMeta().heroXp.set('rog_01', xpForLevel(5));   // XP is the hero's, keyed by its id
+    expect(rm.heroRank('rog_01').id).toBe('D');
+    expect(rm.heroSlots('rog_01')).toBe(2);
+    rm.setHeroTactic('rog_01', 'bodyguard');
+    rm.setHeroTactic('rog_01', 'finish_wounded');
+    expect(rm.heroActive('rog_01')).toEqual(['bodyguard', 'finish_wounded']);   // two slots at D rank
+    expect(rm.heroRank('rog_02').id).toBe('F');   // a second Rogue is its own hero: still F, one slot, and an empty column
+    expect(rm.heroActive('rog_02')).toEqual([]);
+    rm.setHeroTactic('rog_02', 'bodyguard');
+    expect(rm.heroActive('rog_02')).toEqual(['bodyguard']);
+    expect(rm.heroActive('rog_01')).toEqual(['bodyguard', 'finish_wounded']);
+  });
+
+  it('puts each hero\'s own picks on that hero only, in the fights', () => {
+    const rm = placed();
+    rm.setHeroTactic('ftr_01', 'bodyguard');
+    const cfg = rm.liveCombatConfig();
+    expect(cfg.tactics.get('ftr_01')).toEqual(['bodyguard']);
+    expect(cfg.tactics.has('hlr_01')).toBe(false);
+    expect(cfg.tactics.has('BasicFighter')).toBe(false);
+  });
+
+  it('gives every hero of a class a copy when an older save kept one column for the class', () => {
+    const m = parseMeta(`${serializeMeta(makeMeta())}heroTactics=BasicFighter:bodyguard+default|ftr_02:stay_near+default\n`).meta;
+    expect(m.heroTactics.get('ftr_01')).toEqual(['bodyguard', 'default']);
+    expect(m.heroTactics.get('ftr_03')).toEqual(['bodyguard', 'default']);
+    expect(m.heroTactics.get('ftr_02')).toEqual(['stay_near', 'default']);   // an explicit hero column wins
+    expect(m.heroTactics.has('BasicFighter')).toBe(false);
+    expect(m.heroTactics.has('hlr_01')).toBe(false);
+  });
+
+  it('checks the rank table: starts at level 1, rises, and always has more available than slots', () => {
+    expect(rankTableProblems(kRanks)).toEqual([]);
+    expect(kRanks.find((r) => r.id === 'B')?.unlocks).toEqual(['AdvancedClass']);
+    expect(kRanks.find((r) => r.id === 'A')?.unlocks).toEqual(['Signature']);
+    expect(kRanks.find((r) => r.id === 'S')?.unlocks).toEqual(['Mastery']);
+    const r = (id: string, minLevel: number, slots: number, available: number) => ({ id, minLevel, slots, available, unlocks: [] });
+    expect(rankTableProblems([r('F', 2, 1, 2)]).join()).toContain('level 1');
+    expect(rankTableProblems([r('F', 1, 2, 2)]).join()).toContain('must exceed');
+    expect(rankTableProblems([r('F', 1, 1, 2), r('E', 1, 2, 4)]).join()).toContain('does not rise');
+    expect(rankTableProblems([r('F', 1, 2, 4), r('E', 3, 1, 5)]).join()).toContain('fall below');
+    expect(rankTableProblems([])).toEqual(['no ranks']);
   });
 
   it('uses only the first tile when one slot is open, and the open slots top to bottom otherwise', () => {

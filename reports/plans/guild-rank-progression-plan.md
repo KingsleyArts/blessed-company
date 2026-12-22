@@ -199,7 +199,7 @@ Dropped for now: the Oracle's Foresight and Threads of Fate, and the Priest's Sa
 5. **Settled together (director Dec 21: "settle all three", taking my recommended answers):**
    - **Behavior store per hero.** Each hero has its own column and pool, keyed by hero id; saved class columns are copied to every owned hero of that class on load. Phase 1 builds this first.
    - **Signature respec is free.** A hero may swap its signature at the guild any time outside a fight, at no cost; mastery applies to whichever signature is chosen at S rank.
-   - **Signature names stay as written (director Dec 21, reversing the rename).** The ability names in the brief are kept, thematic to the advanced class: Hunter's Mark, Shadow Dance, Blade Storm, Death Defiance, Titan Cleave and the rest. The no-trademark line in CLAUDE.md (Conventions) was applied to these names by me; the director does not want it applied to signature names. CLAUDE.md is the director's file and I have not changed it.
+   - **Signature names stay as written (director Dec 21, reversing the rename; the director then parked the naming decision for later, so names are provisional).** The ability names in the brief are kept, thematic to the advanced class: Hunter's Mark, Shadow Dance, Blade Storm, Death Defiance, Titan Cleave and the rest. The no-trademark line in CLAUDE.md (Conventions) was applied to these names by me; the director does not want it applied to signature names. CLAUDE.md is the director's file and I have not changed it.
 6. **Pool rules from the director:**
    - **Bodyguard** is an option (in the eligible list) for every tank and every dps class: Fighter, Caster, Archer, Rogue.
    - **Finish the wounded** is an option for every dps class: Caster, Archer, Rogue.
