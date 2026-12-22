@@ -389,7 +389,7 @@ export class RunManager {
   isStaged(): boolean { return this.staged; }
   isPlacing(): boolean { return this.placing; }
   /** The party's behaviors can be set during preparation and between fights, never while enemies are fighting (director Dec 21). */
-  behaviorsEditable(): boolean { return this.placing || !this.sim || !this.sim.getUnits().some((u) => u.enemy && u.alive && !u.removed && !u.summon); }
+  behaviorsEditable(): boolean { return this.placing || !this.sim || !this.flow.active() || !this.sim.getUnits().some((u) => u.enemy && u.alive && !u.removed && !u.summon); }
   getPartyEntry(): number { return this.entryDoor; }
   time(): number { return this.clock; }
   setTransitionHook(h: TransitionHook | undefined): void { this.hook = h; }
@@ -2642,9 +2642,28 @@ export class RunManager {
           canPromote: owned && !isPromoted(this.meta, cls) && levelHasUnlock(heroLevel(this.meta, cls), 'AdvancedClass') && this.meta.gold >= kPromotionFee && this.promotionPaths(cls).length > 0,
         },
         signatures: { options: signatureChoicesOf(this.meta, cls).map((s) => ({ id: s.id, name: s.name, text: s.text })), chosen: signatureIds(this.meta).get(cls) ?? '', atLevel: levelOfUnlock('Signature') ?? 14 },
+        rank: this.heroRank(cls).id, basicClass: characterById(cls)?.Class ?? '', behaviors: this.heroBehaviors(cls),
       });
     }
     return out;
+  }
+
+  /** A hero's behaviors as the guild screen shows them. */
+  private heroBehaviors(heroId: string): HeroSheet['behaviors'] {
+    const rank = this.heroRank(heroId);
+    if (!this.rules()?.features.heroTactics) return { slots: 0, available: 0, rows: [], options: [], pending: 0 };
+    const tile = (id: string): { id: string; name: string; text: string } => {
+      if (id === kDefaultTile) return { id, name: 'Default', text: 'The usual way of fighting. Behaviors below this line are not used.' };
+      const t = kTactics.get(id);
+      return { id, name: t?.name ?? id, text: t?.text ?? '' };
+    };
+    const active = this.heroActive(heroId), known = this.meta.heroKnown.get(heroId) ?? [];
+    const open = this.heroLearnable(heroId);
+    return {
+      slots: this.heroSlots(heroId), available: rank.available,
+      rows: this.heroOrder(heroId).map((id) => ({ ...tile(id), on: active.includes(id), learned: known.includes(id) })),
+      options: open.options.map(tile), pending: open.pending,
+    };
   }
 
   /** Sets the next expedition's party: 1 to 3 owned heroes, no repeats. Returns false (nothing changes) otherwise. */

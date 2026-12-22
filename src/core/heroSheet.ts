@@ -48,6 +48,22 @@ export interface HeroSheet {
   promotion: HeroPromotion;
   /** Signatures (A rank): what the hero may choose from now (empty before promotion and A rank) and the one chosen ('' for none). */
   signatures: { options: { id: string; name: string; text: string }[]; chosen: string; atLevel: number };
+  /** Guild rank (read from the level) and the basic class id ('' for a shipped hero). */
+  rank: string;
+  basicClass: string;
+  /** The hero's behavior column and what it can still learn (empty when heroes have no behaviors). */
+  behaviors: HeroBehaviors;
+}
+
+export interface HeroBehaviors {
+  /** Slots used at once and how many behaviors the rank lets the hero know. */
+  slots: number;
+  available: number;
+  /** The column, top to bottom. `on`: in use. `learned`: can be forgotten (a starter cannot). The 'default' tile is one of the rows. */
+  rows: { id: string; name: string; text: string; on: boolean; learned: boolean }[];
+  /** What could be learned now, and how many picks are open. */
+  options: { id: string; name: string; text: string }[];
+  pending: number;
 }
 
 export interface HeroPromotion {

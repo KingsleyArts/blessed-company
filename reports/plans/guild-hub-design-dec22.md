@@ -142,3 +142,10 @@ Reference image: `guild-hub-mockup-dec22.webp` (generated with Codex; a look ref
 2. **Quests:** (a) draft a small quest system: `guild-quests-draft-dec22.md`. The Quest Board joins the hub once that draft is decided.
 3. **Recruit:** (a) keep letters and a fixed offer, restyled like the mockup; no reroll, no banners.
 The mockup's art is a look reference only; its suggestive outfits are not a concern (the image is not final).
+
+## 11. H1 and H2 built (Dec 22)
+- **Guild Hall home** (default page): up to 3 pending hero choices plus recruitment permits (the rest behind the Roster), the party, the last expedition. Begin Expedition stays below. The hall art and the receptionist are still the old office picture and character (placeholders).
+- **Roster**: every hero with rank medal and "!" badge, sorted by rank, level or class; no rarity. The party bar stays below.
+- **Hero page**: Overview (Class, Signature, Mastery, Behaviors rows; promotion; stats; rank track; party or hire button), Skills (with signature choice), Behaviors (column order, forget, learn), Equipment (the class's two pieces and the hero's sockets), Profile.
+- **Not done yet**: Recruit, Equipment, Sanctum, Vows, Report and Settings are the old tabs (H3, H4); rank medals and the hall art are placeholders (H4); wording stays Faith and permits (H5); one dungeon only, with no picker (no unlock rules are defined for the other five).
+- **Code**: `src/ui/hub.ts`, `src/ui/dom.ts`, `src/core/hubView.ts`; `getHeroes` now also returns rank, class and behaviors.

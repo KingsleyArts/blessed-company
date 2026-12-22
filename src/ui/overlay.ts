@@ -6,6 +6,7 @@ import { kActiveSlots } from '../core/roster';
 import type { RecruitView, TempleSnapshot } from '../core/runManager';
 import type { ResultLine } from '../core/uiText';
 import type { FloorSizeDebug } from './debugMenu';
+import type { HubTab, RosterSort } from '../core/hubView';
 import { buildTemple, buildTempleBackdrop, type TempleTab, type TempleView } from './temple';
 import { buildSaves, type SavesMode, type SavesView, type SlotCard } from './saves';
 import { buildTitle, type TitleView } from './title';
@@ -67,6 +68,10 @@ export interface TempleHandlers {
   party: () => string[];
   setParty: (heroes: string[]) => boolean;
   autoParty: () => string[];
+  /** The hero page's behavior column. */
+  learn: (hero: string, tactic: string) => void;
+  forget: (hero: string, tactic: string) => void;
+  moveBehavior: (hero: string, tactic: string, by: -1 | 1) => void;
   /** Company roster: permits, the offer, slots and Training (undefined in the shipped-heroes mode). */
   recruit?: () => RecruitView;
   /** Testing builds only. */
@@ -123,7 +128,7 @@ export class Overlay {
   isOpen(): boolean { return !!this.current; }
 
   /** The Company Office is up on its party (Heroes) tab. */
-  onHeroesTab(): boolean { return this.kind === 'temple' && this.shownTab === 'heroes'; }
+  onHeroesTab(): boolean { return this.kind === 'temple' && (this.shownTab === 'roster' || this.shownTab === 'home'); }
 
   /** The room view rectangle in CSS pixels (the overlays cover it, as in Unreal). */
   setArea(a: Area): void {
@@ -192,7 +197,8 @@ export class Overlay {
    *  The tab and the scroll position survive a redraw (a purchase redraws it). Reset progress needs a second tap within 4 s. */
   showTemple(t: TempleSnapshot, amountMode: number, volume: number, report: TempleView['report'], h: TempleHandlers): void {
     if (this.kind !== 'temple') {
-      this.templeTab = 'heroes';
+      this.templeTab = 'home';
+      this.heroOpen = false;
       this.heroDraft = undefined;
       this.flash = '';
       this.armedId = '';
@@ -200,10 +206,11 @@ export class Overlay {
     const recruit = h.recruit?.();
     if (performance.now() >= this.armedUntil) this.armedId = '';
     const slots = recruit?.valid ? recruit.slots : kActiveSlots;
-    const sameTab = this.kind === 'temple' && this.shownTab === this.templeTab;
+    const page = `${this.templeTab}|${this.heroOpen ? `${this.heroPick}|${this.pageTab}` : ''}`;
+    const sameTab = this.kind === 'temple' && this.shownPage === page;
     const scroll = sameTab ? this.templeScroller?.scrollTop ?? 0 : 0;
-    const onHeroes = this.templeTab === 'heroes';
-    const heroes = onHeroes ? h.heroes() : [];
+    const onHeroes = this.templeTab === 'roster' || this.templeTab === 'home';
+    const heroes = h.heroes();
     // The party bar shows the saved party, or an empty draft after Clear Party (saved once a hero is added; a party is never empty).
     const party = onHeroes ? this.heroDraft ?? h.party() : [];
     if (onHeroes && !heroes.some((x) => x.className === this.heroPick)) this.heroPick = party[0] ?? heroes[0]?.className ?? '';
@@ -213,7 +220,7 @@ export class Overlay {
     };
     const built = buildTemple({
       floorSize: h.floorSize, debug: h.floorSize !== undefined, snapshot: t, amountMode, volume, report, tab: this.templeTab, resetArmed: performance.now() < this.resetArmedUntil,
-      heroes, heroPick: this.heroPick, party, wasWide: this.kind === 'temple' && this.shownTab === 'heroes',
+      heroes, heroPick: this.heroPick, party, wasWide: this.kind === 'temple' && this.shownTab === 'roster', heroOpen: this.heroOpen, heroTab: this.pageTab, rosterSort: this.rosterSort,
       recruit, armed: this.armedId, flash: this.flash,
     }, {
       buy: (id) => { this.flash = ''; h.buy(id); },
@@ -235,12 +242,29 @@ export class Overlay {
       volume: h.volume,
       tab: (tab) => {
         this.templeTab = tab;
+        this.heroOpen = false;
         this.heroDraft = undefined;
         this.flash = '';
         this.armedId = '';
         this.onRerender?.();
       },
       pickHero: (cls) => { this.heroPick = cls; this.onRerender?.(); },
+      openHero: (cls, tab) => {
+        if (this.templeTab !== 'roster') this.heroDraft = undefined;
+        this.templeTab = 'roster';
+        this.heroOpen = true;
+        this.heroPick = cls;
+        this.pageTab = tab ?? 'overview';
+        this.flash = '';
+        this.armedId = '';
+        this.onRerender?.();
+      },
+      closeHero: () => { this.heroOpen = false; this.onRerender?.(); },
+      heroTab: (tab) => { this.pageTab = tab; this.onRerender?.(); },
+      sortRoster: (by) => { this.rosterSort = by; this.onRerender?.(); },
+      learn: (cls, tactic) => { h.learn(cls, tactic); this.onRerender?.(); },
+      forget: (cls, tactic) => { h.forget(cls, tactic); this.onRerender?.(); },
+      moveBehavior: (cls, tactic, by) => { h.moveBehavior(cls, tactic, by); this.onRerender?.(); },
       toggleHero: (cls) => saveParty(party.includes(cls) ? party.filter((x) => x !== cls) : party.length < slots ? [...party, cls] : party),
       autoParty: () => saveParty(h.autoParty()),
       clearParty: () => { this.heroDraft = []; this.onRerender?.(); },
@@ -264,6 +288,7 @@ export class Overlay {
     this.current = built.root;
     this.kind = 'temple';
     this.shownTab = this.templeTab;
+    this.shownPage = page;
     this.templeScroller = built.scroller;
     this.root.appendChild(built.root);
     built.scroller.scrollTop = scroll;
@@ -383,7 +408,12 @@ export class Overlay {
   private newGameArmedUntil = 0;
   private newGameTimer = 0;
 
-  private templeTab: TempleTab = 'heroes';
+  private templeTab: TempleTab = 'home';
+  /** The Roster's hero page (open, its tab), the list's order, and the page last drawn (the scroll position is kept while it stays). */
+  private heroOpen = false;
+  private pageTab: HubTab = 'overview';
+  private rosterSort: RosterSort = 'rank';
+  private shownPage = '';
   /** Heroes tab: the hero in the stats card, and the party while it is empty after Clear Party (undefined = the saved party). */
   private heroPick = '';
   private heroDraft: string[] | undefined;

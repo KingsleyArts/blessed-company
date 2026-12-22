@@ -56,6 +56,14 @@ describe('behavior pools', () => {
 });
 
 describe('learning in a run', () => {
+  it('lets the guild change behaviors after a run is abandoned in the middle of a fight', () => {
+    const rm = placed();
+    rm.abandonRun();
+    rm.getMeta().heroXp.set('ftr_01', xpForLevel(3));
+    expect(rm.behaviorsEditable()).toBe(true);
+    expect(rm.learnBehavior('ftr_01', 'guard_ally')).toBe(true);
+  });
+
   it('lets a hero learn up to its rank, between fights, and forget for free', () => {
     const rm = placed();
     expect(rm.heroPool('ftr_01')).toEqual(['bodyguard', 'stay_near']);

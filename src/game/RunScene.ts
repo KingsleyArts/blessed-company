@@ -406,6 +406,9 @@ export class RunScene extends Phaser.Scene {
       party: () => this.rm.getParty(),
       setParty: (list) => this.rm.setParty(list),
       autoParty: () => this.rm.autoParty(),
+      learn: (hero, tactic) => { this.rm.learnBehavior(hero, tactic); },
+      forget: (hero, tactic) => { this.rm.forgetBehavior(hero, tactic); },
+      moveBehavior: (hero, tactic, by) => this.rm.moveHeroTactic(hero, tactic, by),
       floorSize: this.floorSizeDebug(),
     });
   }

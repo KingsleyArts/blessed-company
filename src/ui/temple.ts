@@ -1,6 +1,6 @@
 // The Temple home screen (director's mockup, Nov 19): a full-screen page over the temple background with the title, the currencies,
 // a tab list on the left, one framed panel that scrolls (arrows show when there is more above or below), and Begin Expedition.
-// The Heroes tab (director's mockup, Nov 19) is wider: the whole page slides left over the priestess, and a party bar replaces the
+// The Roster (once the Heroes tab, director mockup Nov 19) is wider: the whole page slides left over the priestess, and a party bar replaces the
 // footer. Built with DOM calls only, never innerHTML with game text.
 import type { HeroSheet } from '../core/heroSheet';
 import { kHowToPlayLines } from '../core/helpTips';
@@ -12,8 +12,11 @@ import { kReportCss, reportDamageBody } from './reportView';
 import { formatCount } from '../core/uiText';
 import { heroArtId, promotedLook } from '../game/heroMotion';
 import { buildDebugMenu, type FloorSizeDebug } from './debugMenu';
+import { btn, el, icon } from './dom';
+import { heroArt, heroPage, homeBody, kHubCss, medal, rosterBody, lettersOf, offeredOf } from './hub';
+import { heroWaiting, waitingList, type HubTab, type RosterSort } from '../core/hubView';
 
-export type TempleTab = 'equipment' | 'heroes' | 'recruit' | 'sanctum' | 'vows' | 'report' | 'settings';
+export type TempleTab = 'equipment' | 'home' | 'roster' | 'recruit' | 'sanctum' | 'vows' | 'report' | 'settings';
 
 export interface TempleView {
   snapshot: TempleSnapshot;
@@ -25,7 +28,11 @@ export interface TempleView {
   debug: boolean;
   tab: TempleTab;
   resetArmed: boolean;
-  /** Heroes tab: every hero's sheet (empty on other tabs), the hero shown in the stats card, and the party in the bar (empty while
+  /** Guild Hall and Roster: the hero page open on the Roster (else its list), its tab, and the list's order. */
+  heroOpen: boolean;
+  heroTab: HubTab;
+  rosterSort: RosterSort;
+  /** Heroes: every hero's sheet (empty on other tabs), the hero shown in the stats card, and the party in the bar (empty while
    *  the player rebuilds it after Clear Party). */
   heroes: HeroSheet[];
   heroPick: string;
@@ -49,6 +56,14 @@ export interface TempleActions {
   volume: (v: number) => void;
   tab: (t: TempleTab) => void;
   pickHero: (cls: string) => void;
+  /** Opens a hero's page on the Roster, on a tab. */
+  openHero: (cls: string, tab?: HubTab) => void;
+  closeHero: () => void;
+  heroTab: (t: HubTab) => void;
+  sortRoster: (by: RosterSort) => void;
+  learn: (cls: string, tactic: string) => void;
+  forget: (cls: string, tactic: string) => void;
+  moveBehavior: (cls: string, tactic: string, by: -1 | 1) => void;
   /** Adds the hero to the party, or removes it. */
   toggleHero: (cls: string) => void;
   autoParty: () => void;
@@ -80,7 +95,7 @@ const kCss = `
 .tp-brand { display: flex; align-items: flex-start; gap: clamp(6px, 1.2vw, 18px); min-width: 0; }
 .tp-brand .ic { width: clamp(30px, 8vh, 84px); height: clamp(30px, 8vh, 84px); color: #f5dc9a; flex: 0 0 auto;
   filter: drop-shadow(0 0 6px rgba(255, 220, 140, 0.45)); }
-.tp-brand h1 { margin: 0; font-size: clamp(26px, 7.4vh, 70px); font-weight: 700; font-style: italic; line-height: 1;
+.tp-brand h1 { margin: 0; white-space: nowrap; font-size: clamp(22px, min(7.4vh, 3.8vw), 70px); font-weight: 700; font-style: italic; line-height: 1;
   color: #fbf3df; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
 .tp-brand p { margin: clamp(2px, 0.8vh, 8px) 0 0; font-size: clamp(11px, 2.3vh, 21px); color: #efe5d2; max-width: 28em; line-height: 1.2;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); padding-bottom: clamp(3px, 1vh, 10px);
@@ -197,10 +212,11 @@ const kCss = `
 .tp-go:hover { filter: drop-shadow(0 0 16px rgba(255, 220, 140, 0.8)) brightness(1.06); }
 .tp-go svg { width: 1.1em; height: 1.1em; color: #5a2f8a; stroke-width: 2.2; }
 .tp-go .chev { font-size: 1.1em; line-height: 1; }
-/* Heroes tab: the empty first column closes so the larger frame fits, and the party bar takes the footer row (director, Nov 19). */
+/* Roster: the empty first column closes so the larger frame fits, and the party bar takes the footer row (director, Nov 19). */
 .tp-root { transition: grid-template-columns 0.38s ease, grid-template-rows 0.38s ease; }
 .tp-root.wide { --foot: clamp(62px, 21vh, 190px); grid-template-columns: 0px var(--nav) minmax(0, 1fr); }
-.tp-root.wide .tp-nav { grid-row: 2; }
+.tp-root.wide .tp-nav { grid-row: 2; padding-top: clamp(8px, 2vh, 40px); gap: clamp(3px, 0.6vh, 12px); }
+.tp-root.wide .tp-tab { padding-top: clamp(3px, 0.7vh, 12px); padding-bottom: clamp(3px, 0.7vh, 12px); }
 @media (prefers-reduced-motion: reduce) { .tp-root { transition: none; } }
 .hr-wrap { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(8px, 1.4vw, 22px);
   align-items: start; font-size: clamp(12px, 2.3vh, 19px); }
@@ -326,41 +342,6 @@ const kCss = `
 @media (max-width: 640px) { .tp-cur { flex-direction: column; align-items: flex-end; gap: 4px; } }
 `;
 
-// 24x24 line icons.
-const kIcon: Record<string, string> = {
-  temple: 'M12 1.5v3M10.5 3h3M5 10l7-5.5L19 10M4 10h16v2H4zM6.5 12v7M10 12v7M14 12v7M17.5 12v7M3 19h18v3H3z',
-  blessing: 'M12 2l2.4 6.6L21 7l-4.6 5L21 17l-6.6-1.6L12 22l-2.4-6.6L3 17l4.6-5L3 7l6.6 1.6z',
-  report: 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4',
-  heroes: 'M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 11a2.5 2.5 0 100-5.5M17.5 14c2.2.6 3.5 3 3.5 6',
-  equipment: 'M3 10h18v10H3zM3 10l2.5-5h13L21 10M10 13h4v3h-4z',
-  settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
-  faith: 'M12 2l2.3 7.7L22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3z',
-  sword: 'M14.5 3H21v6.5L10 20.5 6.5 17 17.5 6M5 15l4 4M3 21l3-3',
-  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
-  heart: 'M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10zM12 9v6M9 12h6',
-  burst: 'M12 2l1.6 6.2L19 5l-3.2 5.4L22 12l-6.2 1.6L19 19l-5.4-3.2L12 22l-1.6-6.2L5 19l3.2-5.4L2 12l6.2-1.6L5 5l5.4 3.2z',
-  speed: 'M3 16c4-1 8-4 10-10M7 19c4-1.5 9-5 12-12M13 20c3-1.5 6-4 8-8',
-  flame: 'M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 3-5 5-5 8 0 4 3 7 7 7z',
-  lock: 'M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 017 0V11M12 15v2',
-  crystal: 'M12 2l5 6-5 14-5-14zM7 8h10M12 2v20',
-  chest: 'M3 10h18v10H3zM3 10l2.5-5h13L21 10M10 13h4v3h-4z',
-  hero: 'M12 11a4 4 0 100-8 4 4 0 000 8zM4 21c0-4.4 3.6-8 8-8s8 3.6 8 8',
-  down: 'M6 5l6 6 6-6M6 12l6 6 6-6',
-  up: 'M6 19l6-6 6 6M6 12l6-6 6 6',
-  swords: 'M4 4l11 11M15 15l-2 3 4 4 2-2-3-3M20 4L9 15M9 15l2 3-4 4-2-2 3-3',
-};
-
-function icon(name: string): SVGSVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', `ic-${name}`);
-  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  p.setAttribute('d', kIcon[name] ?? kIcon.blessing);
-  svg.appendChild(p);
-  return svg;
-}
-
 /** The report that last played its reward animation (the tab can be rebuilt many times; the show runs once per report). */
 let lastPlayed = '';   // the report is rebuilt as a new object after every purchase, so it is matched by its content
 const kCalm = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -385,32 +366,18 @@ function countUp(span: HTMLElement, text: string, delaySeconds: number): void {
   requestAnimationFrame(tick);
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text) e.textContent = text;
-  return e;
-}
-
-function btn(cls: string, onClick: () => void, ...kids: (Node | string)[]): HTMLButtonElement {
-  const b = el('button', cls);
-  b.type = 'button';
-  b.append(...kids);
-  b.addEventListener('click', (ev) => { ev.stopPropagation(); onClick(); });
-  return b;
-}
-
 let styled = false;
 function ensureStyle(): void {
   if (styled) return;
   styled = true;
   const s = document.createElement('style');
-  s.textContent = kCss + kReportCss;
+  s.textContent = kCss + kReportCss + kHubCss;
   document.head.appendChild(s);
 }
 
 const kTabs: { id: TempleTab; label: string; icon: string; title: string }[] = [
-  { id: 'heroes', label: 'Heroes', icon: 'heroes', title: 'Heroes' },
+  { id: 'home', label: 'Guild Hall', icon: 'temple', title: 'Guild Hall' },
+  { id: 'roster', label: 'Roster', icon: 'heroes', title: 'Roster' },
   { id: 'recruit', label: 'Recruit', icon: 'hero', title: 'Recruit: grow the company' },
   { id: 'equipment', label: 'Equipment', icon: 'equipment', title: 'Equipment' },
   { id: 'sanctum', label: 'Sanctum', icon: 'blessing', title: 'Sanctum: spend Faith on how expeditions begin' },
@@ -487,7 +454,7 @@ export function buildTempleBackdrop(bg: string, fallbackBg: string, astra: strin
 /** Builds the Temple page (everything above the background; see buildTempleBackdrop). */
 export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   ensureStyle();
-  const wide = v.tab === 'heroes';
+  const wide = v.tab === 'roster';
   const root = el('div', `tp-root${v.wasWide ? ' wide' : ''}`);
 
   // Title and currencies.
@@ -496,7 +463,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   const bic = el('span', 'ic');
   bic.appendChild(icon('temple'));
   const words = el('div');
-  words.append(el('h1', '', 'Hero Training Department'), el('p', '', 'Train your heroes and prepare your next expedition.'));
+  words.append(el('h1', '', "Adventurers' Guild"), el('p', '', 'Look after your adventurers and send them out.'));
   brand.append(bic, words);
   const cur = el('div', 'tp-cur');
   const faith = el('div', 'tp-pill faith');
@@ -509,7 +476,14 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
 
   // Tabs.
   const nav = el('nav', 'tp-nav');
-  for (const t of kTabs) if (t.id !== 'recruit' || v.recruit?.valid) nav.appendChild(btn(`tp-tab${t.id === v.tab ? ' on' : ''}`, () => a.tab(t.id), icon(t.icon), t.label));
+  const waiting = waitingList(v.heroes, v.party, lettersOf(v), offeredOf(v));
+  const badges: Partial<Record<TempleTab, number>> = { roster: new Set(waiting.filter((w) => w.hero !== '').map((w) => w.hero)).size, recruit: lettersOf(v) + (offeredOf(v) > 0 ? 1 : 0) };
+  for (const t of kTabs) {
+    if (t.id === 'recruit' && !v.recruit?.valid) continue;
+    const b = btn(`tp-tab${t.id === v.tab ? ' on' : ''}`, () => a.tab(t.id), icon(t.icon), t.label);
+    if (badges[t.id]) b.appendChild(el('span', 'gh-badge', String(badges[t.id])));
+    nav.appendChild(b);
+  }
 
   // The framed panel.
   const panel = el('section', 'tp-panel');
@@ -535,7 +509,7 @@ export function buildTemple(v: TempleView, a: TempleActions): BuiltTemple {
   scroller.addEventListener('scroll', refreshArrows, { passive: true });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(refreshArrows).observe(scroller);
 
-  // Begin Expedition (in the party bar on the Heroes tab).
+  // Begin Expedition (in the party bar on the Roster).
   const foot = wide ? partyBar(v, a) : el('div', 'tp-foot');
   if (!wide) foot.appendChild(goButton(a, stage(v) !== 2 || ready2(v), goLabel(v)));
 
@@ -620,16 +594,16 @@ function officeBanners(v: TempleView, a: TempleActions): HTMLElement | undefined
   return box.childElementCount > 0 ? box : undefined;
 }
 
-/** Training 2's guide (director Dec 9): change the party in the Heroes tab, then a short expedition. Each step ticks off as it is done. */
+/** Training 2's guide (director Dec 9): change the party on the Roster, then a short expedition. Each step ticks off as it is done. */
 function training2Card(v: TempleView, a: TempleActions): HTMLElement {
   const names = newFaces(v), faces = orList(names);
   const joined = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   const card = el('div', 'nb-train');
   card.append(el('h3', '', 'Training 2: Change Your Party'),
     el('p', '', `${joined || 'New heroes'} joined the company. Swap one into your party, then take them on a short three-room expedition. Finishing it ends Training and brings your free recruit.`));
-  const onHeroes = v.tab === 'heroes', ready = ready2(v);
+  const onHeroes = v.tab === 'roster', ready = ready2(v);
   const steps: [string, boolean, (() => void) | undefined][] = [
-    ['Open the Heroes tab', onHeroes || ready, onHeroes ? undefined : () => a.tab('heroes')],
+    ['Open the Roster', onHeroes || ready, onHeroes ? undefined : () => a.tab('roster')],
     ['Remove a hero from the party (tap their slot, then Remove from Party)', ready || (onHeroes && v.party.length < slotsOf(v)), undefined],
     [`Add ${faces || 'a new hero'} (pick them, then Add to Party)`, ready, undefined],
   ];
@@ -664,7 +638,7 @@ function recruitTile(c: RecruitCard, v: TempleView, a: TempleActions, inOffer: b
   if (c.state === 'owned') { card.appendChild(el('span', 'rc-tag', 'In the company')); return card; }
   if (c.state === 'locked') { card.appendChild(el('span', 'rc-tag', c.lockText || 'Not met yet')); return card; }
   const id = inOffer ? `RecruitPick:${c.id}` : `Recruit:${c.id}`;
-  const done = `${c.name} joined the company! Add them to your party on the Heroes tab.`;
+  const done = `${c.name} joined the company! Add them to your party on the Roster.`;
   let label: string, ok: boolean;
   if (inOffer) { label = v.armed === id ? `Tap again: hire ${c.name}` : `Hire ${c.name}`; ok = true; }
   else {
@@ -720,138 +694,10 @@ function goButton(a: TempleActions, enabled: boolean, label = 'Begin Expedition'
   return b;
 }
 
-/** The director's character art (Nov 19), cut from the character sheets: a face for the round portraits and the front view for the
- *  large frame. The tint shows while an image loads. */
-const heroArt = (cls: string, part: 'face' | 'art'): string => `${import.meta.env.BASE_URL}assets/heroes/${cls.toLowerCase()}_${part}.webp`;
 const heroSprite = (cls: string): string => `${import.meta.env.BASE_URL}assets/heroes/${cls.toLowerCase()}_sprite.png`;
 /** Sprite heights in pixels (all drawn at one scale, 72 = a full slot). Every hero has a chibi sprite since Nov 21 (the Barbarian's includes
  *  his axe, so he is the widest). */
 const kSpriteH: Record<string, number> = { Warrior: 63, Mage: 65, Priest: 69, Assassin: 72, Barbarian: 75, Summoner: 57 };
-
-const kHeroTint: Record<string, string> = {
-  Warrior: '#b8443c', Mage: '#4a62c9', Assassin: '#3f9a5c', Priest: '#c9ad3e', Barbarian: '#c0702e', Summoner: '#8a4fc0',
-};
-
-/** The hero's XP bar: full at the level cap. */
-function xpBar(h: { xp: { have: number; need: number; capped: boolean } }): HTMLElement {
-  const bar = el('div', 'hr-xpbar');
-  const fill = el('div', 'hr-xpfill');
-  fill.style.width = `${h.xp.capped ? 100 : Math.max(0, Math.min(100, (h.xp.have / Math.max(1, h.xp.need)) * 100))}%`;
-  bar.appendChild(fill);
-  return bar;
-}
-
-function token(h: { className: string; label: string; promotion: { chosen: string } }): HTMLElement {
-  const t = el('span', 'hr-tok');
-  t.style.background = `url("${heroArt(heroArtId(h.className, h.promotion.chosen), 'face')}") center / cover no-repeat, ${kHeroTint[h.className] ?? '#777'}`;
-  t.setAttribute('aria-hidden', 'true');
-  return t;
-}
-
-const kStatIcon: Record<string, string> = {
-  Health: 'heart', Damage: 'sword', AttackSpeed: 'speed', DefensePct: 'shield', CritChance: 'burst', CritFactor: 'flame',
-};
-
-function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
-  const wrap = el('div', 'hr-wrap');
-  const h = v.heroes.find((x) => x.className === v.heroPick) ?? v.heroes[0];
-  if (!h) return wrap;
-  const inParty = v.party.includes(h.className);
-
-  const art = el('div', 'hr-art');
-  const fig = el('img', 'fig');
-  fig.src = heroArt(heroArtId(h.className, h.promotion.chosen), 'art');
-  fig.alt = h.label;
-  fig.draggable = false;
-  art.append(fig);
-  if (!h.owned) art.classList.add('locked');
-
-  const card = el('div', 'hr-box hr-card');
-  card.append(el('h2', '', h.label), el('div', 'hr-role', h.role), el('div', 'hr-xp', h.xp.capped ? (h.promotion.paths.length > 0 && h.promotion.chosen === '' ? `Level ${h.level}: ready for promotion` : `Level ${h.level} (max)`) : `Level ${h.level}: ${h.xp.have} / ${h.xp.need} XP`), xpBar(h), el('div', 'hr-cap', 'Base stats with hero level and gear'));
-  for (const s of h.stats) {
-    const row = el('div', `hr-stat${s.locked ? ' locked' : ''}`);
-    row.append(icon(kStatIcon[s.key] ?? 'blessing'), el('span', '', s.label), el('span', 'v', s.value));
-    card.appendChild(row);
-  }
-  card.appendChild(el('h4', '', 'Skills'));
-  for (const sk of h.skills) {
-    const row = el('div', 'hr-skill');
-    const top = el('div');
-    top.append(el('b', '', sk.name), el('span', 'k', sk.kind === 'attack' ? 'Attack' : sk.kind === 'passive' ? 'Passive' : 'Ability'));
-    row.append(top, el('div', '', sk.text));
-    card.appendChild(row);
-  }
-  const pr = h.promotion;
-  if (pr.paths.length > 0) {
-    card.appendChild(el('h4', '', 'Promotion'));
-    const chosenBranch = pr.paths.find((b) => b.id === pr.chosen);
-    card.appendChild(el('div', 'hr-cap', chosenBranch ? `Promoted to ${chosenBranch.name}. Levels go up to 20.`
-      : h.level >= pr.atLevel ? `Choose an advanced class${pr.fee > 0 ? ` for ${formatCount(pr.fee)} Faith` : ''}. The choice is for good. This hero earns no more XP until promoted.`
-        : `At level ${pr.atLevel} (B rank)${pr.fee > 0 ? `, for ${formatCount(pr.fee)} Faith,` : ''} this hero can become an advanced class. The choice is for good.`));
-    const box = el('div', 'hr-promo');
-    for (const b of pr.paths) {
-      const open = !chosenBranch && pr.canPromote;
-      const inner: (string | Node)[] = [el('b', '', b.name), ` ${b.blurb}`];
-      const cls = `hr-br${b.id === pr.chosen ? ' chosen' : ''}${!chosenBranch && !pr.canPromote ? ' locked' : ''}`;
-      if (!chosenBranch) {
-        const bb = btn(cls, () => { if (open) a.buy(`Promote:${h.className}:${b.id}`); }, ...inner);
-        bb.disabled = !open;
-        box.appendChild(bb);
-      } else {
-        const bb = btn(`${cls}${b.id === pr.chosen ? '' : ' locked'}`, () => undefined, ...inner);
-        bb.disabled = true;
-        box.appendChild(bb);
-      }
-    }
-    card.appendChild(box);
-  }
-  const sg = h.signatures;
-  if (pr.chosen !== '') {
-    card.appendChild(el('h4', '', 'Signature'));
-    if (sg.options.length === 0) card.appendChild(el('div', 'hr-cap', h.level >= sg.atLevel ? 'No signature abilities for this class yet.' : `At level ${sg.atLevel} (A rank) this hero can choose a signature ability. It fires on its own and takes no behavior slot.`));
-    else {
-      card.appendChild(el('div', 'hr-cap', 'One signature ability. It fires on its own and takes no behavior slot; you can change it between fights.'));
-      const sbox = el('div', 'hr-promo');
-      for (const s of sg.options) sbox.appendChild(btn(`hr-br${s.id === sg.chosen ? ' chosen' : ''}`, () => a.buy(`Signature:${h.className}:${s.id === sg.chosen ? '' : s.id}`), el('b', '', s.name), ` ${s.text}`));
-      card.appendChild(sbox);
-    }
-  }
-  let label = 'Add to Party';
-  let ok = true;
-  if (!h.owned) { label = h.note; ok = false; }
-  else if (training(v)) { label = 'Training party is fixed'; ok = false; }
-  else if (inParty) label = 'Remove from Party';
-  else if (v.party.length >= slotsOf(v)) { label = `Party is full (${slotsOf(v)} slots)`; ok = false; }
-  const recruitable = !h.owned && (h.recruitCost ?? 0) > 0;   // a company recruit not hired yet: a direct hire for permits
-  const hireId = `Recruit:${h.className}`;
-  if (recruitable) {
-    ok = !!h.canRecruit;
-    label = !ok ? `Hire: ${plural(h.recruitCost!, 'permit')} (Recruit tab)` : v.armed === hireId ? `Tap again: spend ${plural(h.recruitCost!, 'permit')}` : `Direct hire: ${plural(h.recruitCost!, 'permit')}`;
-  }
-  const act = btn(`hr-act${inParty ? ' rem' : ''}`, () => { if (!ok) return; if (recruitable) a.confirm(hireId, `${h.label} joined the company!`); else a.toggleHero(h.className); }, label);
-  act.disabled = !ok;
-  card.appendChild(act);
-
-  const list = el('div', 'hr-box hr-list');
-  list.appendChild(el('h4', '', 'Choose a hero'));
-  const tiles = el('div', 'hr-tiles');
-  const listed = [...v.heroes.filter((x) => x.owned), ...v.heroes.filter((x) => !x.owned)];   // heroes in the company first (director Dec 10)
-  for (const x of listed) {
-    const slot = v.party.indexOf(x.className);
-    const t = btn(`hr-tile${x === h ? ' on' : ''}${x.owned ? '' : ' locked'}`, () => a.pickHero(x.className), token(x), el('span', 'nm', x.label));
-    if (!x.owned) {
-      const lk = icon('lock');
-      lk.classList.add('lk');
-      t.appendChild(lk);
-      t.title = `${x.label}: ${x.note}`;
-    }
-    if (slot >= 0) t.appendChild(el('span', 'in', String(slot + 1)));
-    tiles.appendChild(t);
-  }
-  list.appendChild(tiles);
-  wrap.append(art, card, list);
-  return wrap;
-}
 
 function partyBar(v: TempleView, a: TempleActions): HTMLElement {
   const bar = el('div', 'tp-party');
@@ -871,7 +717,7 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
     }
     const cls = v.party[i];
     const h = cls === undefined ? undefined : v.heroes.find((x) => x.className === cls);
-    const s = h ? btn('pt-slot', () => a.pickHero(h.className)) : el('div', 'pt-slot empty');
+    const s = h ? btn('pt-slot', () => a.openHero(h.className)) : el('div', 'pt-slot empty');
     s.appendChild(el('span', 'ring'));
     if (h) {
       const spr = el('img', 'spr');
@@ -887,6 +733,10 @@ function partyBar(v: TempleView, a: TempleActions): HTMLElement {
       s.appendChild(spr);
     } else s.appendChild(el('span', 'plus', '+'));
     s.appendChild(el('span', 'n', String(i + 1)));
+    if (h) {
+      s.appendChild(medal(h.rank));
+      if (heroWaiting(h).length > 0) s.appendChild(el('span', 'gh-badge', '!'));
+    }
     if (h) s.setAttribute('aria-label', `Slot ${i + 1}: ${h.label}`);
     slots.appendChild(s);
   }
@@ -931,7 +781,15 @@ function tabBody(v: TempleView, a: TempleActions): HTMLElement {
     for (const it of t.items.filter((i) => i.column === 4)) grid.appendChild(itemCard(it, a.buy));
     return grid;
   }
-  if (v.tab === 'heroes') return heroesBody(v, a);
+  if (v.tab === 'home') return homeBody(v, a);
+  if (v.tab === 'roster') {
+    const h = v.heroOpen ? v.heroes.find((x) => x.className === v.heroPick) : undefined;
+    if (!h) return rosterBody(v, a);
+    // The pieces and sockets that are this hero's: gear belongs to its class, sockets to the hero.
+    const items = v.heroTab !== 'equipment' ? [] : t.items.filter((i) => (i.column === 0 && [h.basicClass, h.className].some((c) => c !== '' && i.id.startsWith(`Gear:${c}:`)))
+      || (i.column === 5 && i.id.includes(`:${h.className}`))).map((i) => itemCard(i, a.buy));
+    return heroPage(v, a, h, items);
+  }
   if (v.tab === 'recruit') return recruitBody(v, a);
   if (v.tab === 'report') {
     const box = el('div', 'tp-rows');
