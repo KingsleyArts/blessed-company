@@ -135,3 +135,9 @@ Reference image: `guild-hub-mockup-dec22.webp` (generated with Codex; a look ref
 3. **Three currencies in the header** (a gem, a crystal, gold). Ours: Faith (Guild Marks proposed), Renown, and run gold that is not kept.
 4. **Receptionist and hero art.** Several outfits and poses are suggestive; CLAUDE.md says teen-appropriate content. Any shipped art needs toning down.
 5. **Hero page tabs** (Overview, Skills, Behaviors, Equipment, Profile) are good and replace the single long page of section 3; add Class, Signature and Mastery inside Overview or Skills. Basic, Active, Passive and Trait icons map to our basic attack, active, passive and signature.
+
+## 10. Director decisions (Dec 22), after the mockup
+1. **Guild Rank page:** (a) rank stays per hero; the page is a per-hero rank track showing what each rank unlocks.
+2. **Quests:** (a) draft a small quest system: `guild-quests-draft-dec22.md`. The Quest Board joins the hub once that draft is decided.
+3. **Recruit:** (a) keep letters and a fixed offer, restyled like the mockup; no reroll, no banners.
+The mockup's art is a look reference only; its suggestive outfits are not a concern (the image is not final).
