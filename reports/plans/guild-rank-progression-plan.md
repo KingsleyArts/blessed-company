@@ -274,3 +274,16 @@ Readings (a design result, for the director):
 - What moved results was coordination (everyone on one enemy), not extra conditions. Most lab fights are won at F rank anyway, so only the Cutthroat ambush separates the setups.
 - Order matters more than count: the value of a slot depends on what is above it. This is what the guild screen and the tooltips must teach.
 Options for the next step are in the report to the director.
+
+### Conditional behaviors now switch mid-fight (Dec 22, director: "let them switch")
+Each of the four has a reassessment watch (Finish the weak: an enemy drops below 30%; Pick off the straggler: an enemy is cut off; Break up the pack: a pack of 3 forms; Guard the back line: the healer or an archer is attacked), commit time 2 s, no switch while casting, at most 5 hexes of walking. New watches `FoeAlone`, `FoeInPack`; new "better" rules so a hero leaves only a target that does not already fit. Watches and "better" rules now also receive the behavior's radius.
+
+Re-measured with switching on (lab, 16 seeds, enemy health x3):
+| Setup | Mixed goblins | Shaman escort | Cutthroat ambush |
+|---|---|---|---|
+| F rank (one behavior) | 100%, 86% health left | 100%, 76% | 6%, 2% |
+| Focus an ally's target alone | 100%, 85% | 100%, 84% | 100%, 45% |
+| Conditionals only | 100%, 85% | 100%, 75% | 6%, 3% |
+| Conditionals above Focus an ally's target | 100%, 72% | 100%, 87% | 38%, 16% |
+| Focus an ally's target above conditionals | 100%, 86% | 100%, 86% | 100%, 44% |
+Same reading as before: letting the conditionals switch did not change the result. Alone they match F rank; above Focus an ally's target they still scatter the party; below it they add nothing measurable in these fights. Only one thing separates the lab fights, and it is party-wide target coordination.

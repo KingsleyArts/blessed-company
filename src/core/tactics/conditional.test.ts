@@ -1,6 +1,10 @@
 // Conditional target behaviors (director Dec 22): they apply only sometimes, so the behaviors under them in the column are reached.
 import { describe, expect, it } from 'vitest';
 import { eligibleList } from '../behaviorPool';
+import { CastKind, FightState } from '../combatSim';
+import { data } from '../combatTestKit';
+import { defaultLabConfig, kLabEncounters } from '../labConfig';
+import { MemoryMetaStore, RunManager, liveRunManagerOptions } from '../runManager';
 import { rankOfLevel } from '../rank';
 import { kTactics } from './data';
 import { pickByTactics } from './resolve';
@@ -52,4 +56,57 @@ describe('conditional behaviors', () => {
     expect(kRules.selectors.WardAttacker(ctx([attacker, u(2, 3)], [healer]), 0, 0)?.id).toBe(1);
     expect(kRules.selectors.WardAttacker(ctx([u(2, 3, 1, { target: 99 })], [healer]), 0, 0)).toBeUndefined();
   });
+});
+
+describe('conditional behaviors switch targets mid-fight (director Dec 22)', () => {
+  it('watch for the moment the condition turns true, and leave only a target that does not already fit', () => {
+    const c = ctx([u(1, 5, 0.2), u(2, 8, 0.9), u(3, 12)]);
+    expect(kRules.watches.FoeBelow(c, 30)).toEqual([1]);
+    expect(kRules.watches.FoeAlone(c, 2)).toEqual([1, 2, 3]);
+    expect(kRules.watches.FoeInPack(ctx([u(1, 4), u(2, 5), u(3, 6), u(4, 20)]), 3, 2)).toEqual([1, 2, 3]);
+    expect(kRules.better.NearestBelow(c, c.foes[0], c.foes[1], 30, 0.1)).toBe(true);    // the held enemy is healthy: leave it
+    expect(kRules.better.NearestBelow(c, c.foes[0], u(9, 3, 0.1), 30, 0.1)).toBe(false);   // it is already weak: stay
+    expect(kRules.better.NearestAlone(c, c.foes[2], u(4, 4), 2, 0.1)).toBe(true);
+    const pack = ctx([u(1, 4), u(2, 5), u(3, 6), u(4, 20)]);
+    expect(kRules.better.MostCrowded(pack, pack.foes[0], pack.foes[3], 3, 0.1, 2)).toBe(true);
+    expect(kRules.better.MostCrowded(pack, pack.foes[3], pack.foes[0], 3, 0.1, 2)).toBe(false);
+    for (const id of ['finish_weak', 'straggler', 'break_pack', 'guard_back_line']) {
+      const k = kTactics.get(id)!;
+      expect(k.reassess, id).toBe(true);
+      expect(kRules.watches[k.reassessWhen], id).toBeTruthy();
+      expect(kRules.better[k.selector], id).toBeTruthy();
+    }
+  });
+
+  it('switch in real fights, after the commit time, never during a cast, and the same way twice', () => {
+    const run = (seed: number, encounter: string) => {
+      const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
+      const base = defaultLabConfig();
+      rm.startLab({ ...base, seed, encounter, features: { ...base.features, heroTactics: true, reassess: true },
+        tactics: { BasicFighter: ['guard_back_line'], BasicCaster: ['finish_weak', 'break_pack'], BasicHealer: ['stay_near'] } });
+      const sim = rm.getSim()!, since = new Map<number, number>(), out: string[] = [];
+      sim.getBus().subscribe('TargetChanged', (e) => {
+        if (e.switched) {
+          const k = kTactics.get(e.cause);
+          expect(sim.getTime() - (since.get(e.unit) ?? 0), e.cause).toBeGreaterThanOrEqual((k?.commitSeconds ?? 0) - 1e-6);
+          expect(sim.getUnit(e.unit)!.castKind, e.cause).toBe(CastKind.None);
+          out.push(e.cause);
+        }
+        since.set(e.unit, sim.getTime());
+      });
+      rm.confirmPlacement();
+      sim.runToEnd(20000);
+      expect(sim.getState()).not.toBe(FightState.Running);
+      return out;
+    };
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; ++seed) {
+      const enc = kLabEncounters[seed % kLabEncounters.length].id;
+      const a = run(seed, enc);
+      expect(run(seed, enc)).toEqual(a);
+      for (const c of a) seen.add(c);
+    }
+    expect([...seen].every((c) => ['guard_back_line', 'finish_weak', 'break_pack'].includes(c))).toBe(true);
+    expect(seen.size).toBeGreaterThan(0);
+  }, 120_000);
 });

@@ -3144,7 +3144,7 @@ export class CombatSim {
     if (equipped.length === 0) return;
     const ctx = this.tacticContext(u, this.openFoes(u));
     for (const t of equipped) {
-      const now = this.cfg.tacticBook.rules.watches[t.reassessWhen]?.(ctx, t.reassessValue) ?? [];
+      const now = this.cfg.tacticBook.rules.watches[t.reassessWhen]?.(ctx, t.reassessValue, t.triggerRadius) ?? [];
       const before = u.watched.get(t.id);
       const known = before ?? (t.channels.includes('position') ? [] : now);
       if (now.some((id) => !known.includes(id))) u.pendingSwitch.add(t.id);
@@ -3168,7 +3168,7 @@ export class CombatSim {
       const next = rules.selectors[t.selector]?.(ctx, t.triggerValue, t.triggerRadius);
       if (u.pendingSwitch.has(t.id) && this.time - u.targetSince >= t.commitSeconds - 1e-9) {
         u.pendingSwitch.delete(t.id);
-        if (u.watched.get(t.id)?.length && next && next !== current && rules.better[t.selector]?.(ctx, next, current, t.triggerValue, t.switchMargin)
+        if (u.watched.get(t.id)?.length && next && next !== current && rules.better[t.selector]?.(ctx, next, current, t.triggerValue, t.switchMargin, t.triggerRadius)
           && this.switchTo(u, current, next, t)) return;
       }
       if (next) return;   // the highest behavior with a target of its own decides: nothing below it may take the unit elsewhere

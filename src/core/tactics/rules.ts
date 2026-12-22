@@ -30,9 +30,9 @@ export type Condition = <U extends TacticUnit>(ctx: TacticContext<U>, value: num
 export type Selector = <U extends TacticUnit>(ctx: TacticContext<U>, value: number, radius?: number) => U | undefined;
 
 /** The units meeting a reassessment condition now. One joining the list is the moment it "becomes" true. */
-export type Watch = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => number[];
+export type Watch = <U extends TacticUnit>(ctx: TacticContext<U>, value: number, radius?: number) => number[];
 /** Whether `next` is clearly worth leaving `current` for. */
-export type Better = <U extends TacticUnit>(ctx: TacticContext<U>, next: U, current: U, value: number, margin: number) => boolean;
+export type Better = <U extends TacticUnit>(ctx: TacticContext<U>, next: U, current: U, value: number, margin: number, radius?: number) => boolean;
 
 export interface TacticRules { conditions: Readonly<Record<string, Condition>>; selectors: Readonly<Record<string, Selector>>;
   watches: Readonly<Record<string, Watch>>; better: Readonly<Record<string, Better>> }
@@ -50,6 +50,9 @@ function lowest<U extends TacticUnit>(units: readonly U[], score: (u: U) => numb
   return best;
 }
 
+/** Foes (not summons or objectives) within `radius` hexes of `f`, itself counted. */
+const crowd = <U extends TacticUnit>(ctx: TacticContext<U>, f: U, radius: number): number => ctx.foes.filter((g) => !g.summon && !g.objective && ctx.hexes(f, g) <= radius).length;
+
 /** Who a guardian looks after: the nearest healer, else the nearest archer. */
 const ward = <U extends TacticUnit>(ctx: TacticContext<U>): U | undefined =>
   lowest(ctx.allies.filter((a) => a.healer), (a) => ctx.distance(a)) ?? lowest(ctx.allies.filter((a) => a.archer), (a) => ctx.distance(a));
@@ -58,10 +61,17 @@ export const kRules: TacticRules = {
   watches: {
     WardThreatened: (ctx) => { const w = ward(ctx); return w ? ctx.foes.filter((f) => f.target === w.id).map((f) => f.id) : []; },
     FoeBelow: (ctx, percent) => ctx.foes.filter((f) => share(ctx, f) < percent / 100).map((f) => f.id),
+    // Conditional behaviors (Dec 22): the foes that have just become weak, apart, or part of a pack.
+    FoeAlone: (ctx, hexes) => ctx.foes.filter((f) => !f.summon && !f.objective && ctx.alone(f, hexes)).map((f) => f.id),
+    FoeInPack: (ctx, size, radius = 2) => ctx.foes.filter((f) => !f.summon && !f.objective && crowd(ctx, f, radius) >= size).map((f) => f.id),
     AllyBelow: (ctx, percent) => ctx.allies.filter((a) => share(ctx, a) < percent / 100 && ctx.foes.some((f) => f.target === a.id)).map((a) => a.id),
   },
   better: {
     WardAttacker: (ctx, _next, current) => current.target !== ward(ctx)?.id,
+    // Leave a target only if it is not already weak / apart / in the pack's middle.
+    NearestBelow: (ctx, _next, current, percent) => share(ctx, current) >= percent / 100,
+    NearestAlone: (ctx, _next, current, hexes) => !ctx.alone(current, hexes),
+    MostCrowded: (ctx, next, current, _value, _margin, radius = 2) => crowd(ctx, next, radius) > crowd(ctx, current, radius),
     LowestHealth: (ctx, next, current, _value, margin) => share(ctx, current) - share(ctx, next) >= margin - 1e-9,
     // Leave a target only if it is not itself attacking a hurt ally.
     AllyAttacker: (ctx, _next, current, percent) => !ctx.allies.some((a) => a.id === current.target && share(ctx, a) < percent / 100),
