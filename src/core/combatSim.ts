@@ -3165,7 +3165,7 @@ export class CombatSim {
     const ctx = this.tacticContext(u, foes), rules = this.cfg.tacticBook.rules;
     for (const t of this.tacticsOf(u)) {
       if (!t.channels.includes('target') || (t.side !== 'both' && (t.side === 'enemy') !== u.enemy) || !rules.conditions[t.trigger]?.(ctx, t.triggerValue, t.triggerRadius)) continue;
-      const next = rules.selectors[t.selector]?.(ctx, t.triggerValue);
+      const next = rules.selectors[t.selector]?.(ctx, t.triggerValue, t.triggerRadius);
       if (u.pendingSwitch.has(t.id) && this.time - u.targetSince >= t.commitSeconds - 1e-9) {
         u.pendingSwitch.delete(t.id);
         if (u.watched.get(t.id)?.length && next && next !== current && rules.better[t.selector]?.(ctx, next, current, t.triggerValue, t.switchMargin)

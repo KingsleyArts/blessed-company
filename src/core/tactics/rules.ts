@@ -81,7 +81,7 @@ export const kRules: TacticRules = {
     NearestAlone: (ctx, hexes) => lowest(ctx.foes.filter((f) => ctx.alone(f, hexes)), (f) => ctx.distance(f)),
     NearestArcher: (ctx) => lowest(ctx.foes.filter((f) => f.archer), (f) => ctx.distance(f)),
     // Finish the weak: the nearest foe below `percent` health.
-    NearestBelow: (ctx, percent) => lowest(ctx.foes.filter((f) => share(ctx, f) < percent / 100), (f) => ctx.distance(f)),
+    NearestBelow: (ctx, percent) => lowest(ctx.foes.filter((f) => !f.summon && !f.objective && share(ctx, f) < percent / 100), (f) => ctx.distance(f)),
     // Break up the pack: the foe with the most foes within `radius` hexes (itself counted), if that is `value` or more; the nearest on a tie.
     MostCrowded: (ctx, value, radius = 2) => {
       const pack = ctx.foes.filter((f) => !f.summon && !f.objective);
