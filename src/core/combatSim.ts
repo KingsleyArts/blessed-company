@@ -453,6 +453,9 @@ export interface ExtraAbility { id: string; timer: number }
 export interface Projectile { id: number; source: UnitId; target: UnitId; x: number; y: number; scale: number; tags: number }
 interface BuffRef { source: UnitId; stat: StatId; id: ModifierId; /** The ability or passive id that applied it. */ tag?: string }
 
+/** A ground zone in play (combatSim placeZone). */
+interface ZoneState { owner: UnitId; ability: string; mode: string; value: number; interval: number; x: number; y: number; radius: number; left: number; next: number }
+
 export class Unit {
   id: UnitId = kNoUnit;
   name = '';
@@ -787,6 +790,8 @@ export class CombatSim {
   private cardsOn = false;
   private fields: CardField[] = [];
   private delayed: { at: number; run: () => void }[] = [];
+  /** Ground zones (Dec 22): a timed area that ticks on the units inside it. See placeZone and tickZones. */
+  private zones: ZoneState[] = [];
   /** Execute sequences in flight, by caster (one at a time per Assassin; a new cast waits for the old one to end). */
   private execSeqs = new Map<UnitId, { plan: UnitId[]; cancelled: boolean; endsAt: number }>();
   private effValueMult = 1.0;
@@ -1018,6 +1023,7 @@ export class CombatSim {
     this.state = FightState.Running;
     this.tick = 0;
     this.time = 0.0;
+    this.zones = [];
     this.note(`Fight ${this.fightIndex} begins`);
     this.bus.raise('FightStarted', { fightIndex: this.fightIndex });
     if (this.cfg.hexMovement) this.settleOnHexes();
@@ -1084,6 +1090,7 @@ export class CombatSim {
     this.updateEnrage();
     if (this.cfg.hexMovement) this.settleOnHexes();
     for (let i = 0; i < this.units.length; i++) if (this.units[i].alive) this.tickTimers(this.units[i]);
+    if (this.zones.length > 0) this.tickZones();
     if (this.cardsOn || this.delayed.length > 0) this.stepCards();
     const count = this.units.length; // summons created this tick act next tick
     for (let i = 0; i < count; i++) {
@@ -1723,6 +1730,7 @@ export class CombatSim {
   }
 
   private endFight(result: FightState): void {
+    this.zones = [];
     this.state = result;
     for (const u of this.units) {
       if (u.summon && u.alive && !(result === FightState.Won && this.cfg.greaterSpiritPersists && u.greater && !u.weapon)) { u.alive = false; u.removed = true; }   // a greater spirit waits for the next fight
@@ -4129,6 +4137,7 @@ export class CombatSim {
     const sel = eff.TargetSelector;
     const range = this.rangeOf(u);
     if (sel === 'Self') return [u];
+    if (sel === 'SelfGround') { this.lastGround = { x: u.x, y: u.y }; return [u]; }   // a zone under the caster
     if (sel === 'SelfIfEnemyInRange') {
       // In OnCooldown mode only cast with an enemy inside the caster's Range; other trigger modes and forced casts skip it.
       if (this.forcingCast || (u.trigger !== 'OnCooldown')) return [u];
@@ -4342,8 +4351,59 @@ export class CombatSim {
     return true;
   }
 
+  /** A ground zone: Stat is "<mode>@<seconds between ticks>" (Heal: Value x max health a second to allies inside; Damage: Value x the owner's Damage
+   *  a second to enemies inside; Weaken: enemies inside deal Value less damage; Bolt: every tick one random enemy anywhere takes Value x Damage and is
+   *  Shocked). Duration is its life. Its centre is where the effect's selector put the ground point (AreaAtPoint or SelfGround); its radius is the
+   *  ability's hex rings (PlacementData AbilityHexRadius<Ability>). It ends early if its owner falls. */
+  private placeZone(u: Unit, eff: AbilityEffectRow, value: number, duration: number): void {
+    const [mode, every] = eff.Stat.split('@');
+    const interval = Math.max(0.1, Number(every) || 0.5);
+    const p = this.lastGround;
+    if (!p || duration <= 0.0 || !['Heal', 'Damage', 'Weaken', 'Bolt'].includes(mode)) return;
+    this.zones.push({ owner: u.id, ability: eff.AbilityId, mode, value, interval, x: p.x, y: p.y, radius: this.hexRadiusOf(eff.AbilityId, 0), left: duration, next: interval });
+  }
+  private tickZones(): void {
+    const dt = this.cfg.dt;
+    for (const z of this.zones) {
+      const owner = this.getUnit(z.owner);
+      if (!owner || !owner.alive) { z.left = 0.0; continue; }
+      z.left -= dt; z.next -= dt;
+      if (z.next > 1e-9) continue;
+      z.next += z.interval;
+      const inside = (t: Unit): boolean => t.alive && !t.removed && !t.summon && !t.objective && hypot(t.x - z.x, t.y - z.y) <= z.radius;
+      if (z.mode === 'Heal') {
+        for (const a of this.allies(owner)) if (inside(a)) this.rawHeal(owner, a, z.value * z.interval * this.maxHp(a));
+      } else if (z.mode === 'Damage' || z.mode === 'Weaken') {
+        const outer = this.damageAbility;
+        this.damageAbility = z.ability;
+        for (const f of this.foes(owner).filter(inside)) {
+          if (z.mode === 'Damage') this.dealDamage(owner.id, f.id, z.value * z.interval, DamageTag.Ability);
+          else this.zoneWeaken(owner, f, z.value, z.interval * 1.5, z.ability);
+        }
+        this.damageAbility = outer;
+      } else {   // Bolt
+        const pool = this.foes(owner).filter((f) => f.alive && !f.removed && !f.summon && !f.objective);
+        if (pool.length === 0) continue;
+        const f = pool[this.rng.nextInt(pool.length)];
+        const outer = this.damageAbility;
+        this.damageAbility = z.ability;
+        this.dealDamage(owner.id, f.id, z.value, DamageTag.Ability);
+        this.damageAbility = outer;
+        if (f.alive) this.applyShock(owner, f);
+      }
+    }
+    this.zones = this.zones.filter((z) => z.left > 1e-9);
+  }
+  /** Suppressing Volley: the target deals `value` less damage for `seconds`, refreshed by each tick. */
+  private zoneWeaken(owner: Unit, t: Unit, value: number, seconds: number, ability: string): void {
+    for (let b = 0; b < t.buffRefs.length;) {
+      if (t.buffRefs[b].source === owner.id && t.buffRefs[b].stat === StatId.Damage && (t.buffRefs[b].tag ?? '') === ability) { t.stats.removeModifier(t.buffRefs[b].id); t.buffRefs.splice(b, 1); } else ++b;
+    }
+    const mid = t.stats.addModifier(StatId.Damage, ModKind.Percent, -value, ModSource.Buff, seconds);
+    t.buffRefs.push({ source: owner.id, stat: StatId.Damage, id: mid, tag: ability });
+  }
   private raiseAbilityCast(u: Unit, abilityId: string, first: AbilityEffectRow): void {
-    if (first.TargetSelector === 'AreaAtPoint' && this.lastGround) {
+    if ((first.TargetSelector === 'AreaAtPoint' || (first.TargetSelector === 'SelfGround' && !first.Stat.startsWith('Bolt'))) && this.lastGround) {   // a Bolt storm covers the whole room: no ring
       this.bus.raise('AbilityCast', { caster: u.id, abilityId, x: this.lastGround.x, y: this.lastGround.y, radius: this.baseRadius(abilityId, first) });
     } else this.bus.raise('AbilityCast', { caster: u.id, abilityId });
     if (this.cardsOn) this.cardOnCast(u, abilityId);
@@ -4491,6 +4551,7 @@ export class CombatSim {
     }
     const baseValue = value;
     // Collect ids first: a target dying mid-loop must not break iteration.
+    if (eff.Type === 'Zone') { this.lastGround = undefined; this.effectTargets(u, eff); this.placeZone(u, eff, value, duration); return; }   // the ground point this row's selector just chose, never an old one
     const ids = this.effectTargets(u, eff).map((t) => t.id);
     switch (eff.Type) {
       case 'Damage': {

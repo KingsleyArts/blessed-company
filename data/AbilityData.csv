@@ -31,3 +31,6 @@ DeathDefiance,999,DeathDefiance_1,OnCooldown,"Barbarian signature (Dec 22; DRAFT
 LastBastion,30,LastBastion_1|LastBastion_2,OnCooldown,"Warrior signature (Dec 22; DRAFT): a barrier and less damage for the most hurt ally."
 AegisDomain,28,AegisDomain_1,OnCooldown,"Warrior signature (Dec 22; DRAFT): allies within 2 hexes of the Warrior take less damage for a while."
 ShieldBreaker,22,ShieldBreaker_1|ShieldBreaker_2|ShieldBreaker_3,OnCooldown,"Warrior signature (Dec 22; DRAFT): a shield strike on the sturdiest enemy in reach: damage, its abilities stopped, and it takes more damage."
+DivineSanctuary,30,DivineSanctuary_1,OnCooldown,"Priestess signature (Dec 22; DRAFT): holy ground under the Priestess heals the allies standing in it. Fired by its own condition (SignatureData)."
+SuppressingVolley,28,SuppressingVolley_1|SuppressingVolley_2,OnCooldown,"Sharpshooter signature (Dec 22; DRAFT): arrows rain on an area: damage over time, and the enemies inside deal less damage."
+Thunderhead,28,Thunderhead_1,OnCooldown,"Stormcaller signature (Dec 22; DRAFT, approved Dec 21): a storm over the room; bolts hit random enemies and Shock them."

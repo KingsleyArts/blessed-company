@@ -88,6 +88,9 @@ export const kRules: TacticRules = {
     AllyBelow: (ctx, percent) => [ctx.self, ...ctx.allies].some((a) => !a.summon && a.hp / Math.max(1, ctx.maxHp(a)) * 100 < percent),
     FoesNearSelf: (ctx, value, radius) => ctx.foes.filter((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= radius).length >= value,
     Never: () => false,
+    // Zone signatures (Dec 22): `value` allies under `percent` health; `value` or more enemies on the field.
+    AlliesBelow: (ctx, value, percent) => [ctx.self, ...ctx.allies].filter((a) => !a.summon && a.hp / Math.max(1, ctx.maxHp(a)) * 100 < percent).length >= value,
+    FoesInRoom: (ctx, value) => ctx.foes.filter((f) => !f.summon && !f.objective).length >= value,
     FoeNear: (ctx, hexes) => ctx.foes.some((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= hexes),
     FoeStrong: (ctx, percent) => {
       const pack = ctx.foes.filter((f) => !f.summon && !f.objective);

@@ -30,3 +30,5 @@ AbilityHexRadiusArrowTempest,2,"Dec 22 (draft): the Ranger's Arrow Tempest cover
 AbilityHexReachExecute,1,"Director Dec 8: Execute casts from this many hexes (the adjacent ring)."
 AbilityHexRadiusTitanCleave,2,"Dec 22 (draft): the Barbarian's Titan Cleave covers this many hex rings."
 AbilityHexRadiusAegisDomain,2,"Dec 22 (draft): the Warrior's Aegis Domain covers this many hex rings."
+AbilityHexRadiusDivineSanctuary,2,"Dec 22 (draft): the Priestess's Divine Sanctuary covers this many hex rings."
+AbilityHexRadiusSuppressingVolley,2,"Dec 22 (draft): the Sharpshooter's Suppressing Volley covers this many hex rings."
