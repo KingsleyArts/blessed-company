@@ -26,7 +26,7 @@ const ctx = (...foes: TacticUnit[]) => ({ self: unit(9, 100), foes, allies: [], 
 describe('behavior resolver', () => {
   it('ships only behaviors whose condition and selector exist', () => {
     for (const t of kTactics.values()) expect([!!kRules.conditions[t.trigger],
-      !t.channels.includes('target') || !!kRules.selectors[t.selector], !t.channels.includes('position') || !!kPositionRules[t.position]], t.id).toEqual([true, true, true]);
+      !(t.channels.includes('target') || t.channels.includes('healing')) || !!kRules.selectors[t.selector], !t.channels.includes('position') || !!kPositionRules[t.position]], t.id).toEqual([true, true, true]);
   });
 
   it('takes the first behavior in order that applies, else leaves it to the default', () => {
