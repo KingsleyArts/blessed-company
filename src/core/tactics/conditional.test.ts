@@ -13,7 +13,7 @@ import { kRules, type TacticContext, type TacticUnit } from './rules';
 const u = (id: number, x: number, hpShare = 1, extra: Partial<TacticUnit> = {}): TacticUnit => ({ id, enemy: false, hp: 100 * hpShare, x, y: 0, healer: false, archer: false, target: -1, ...extra });
 const ctx = (foes: TacticUnit[], allies: TacticUnit[] = []): TacticContext => {
   const self = u(99, 0);
-  return { self, foes, allies, maxHp: () => 100, distance: (a) => Math.abs(a.x - self.x), ranged: () => false, alone: (a, h) => !foes.some((o) => o !== a && Math.abs(o.x - a.x) <= h), hexes: (a, b) => Math.abs(a.x - b.x) };
+  return { self, foes, allies, maxHp: () => 100, distance: (a) => Math.abs(a.x - self.x), ranged: (a) => a.archer, alone: (a, h) => !foes.some((o) => o !== a && Math.abs(o.x - a.x) <= h), hexes: (a, b) => Math.abs(a.x - b.x) };
 };
 const pick = (ids: string[], c: TacticContext) => pickByTactics(ids.map((i) => kTactics.get(i)!), 'target', c, kRules)?.tactic;
 
@@ -120,8 +120,31 @@ describe('advanced class behaviors (Dec 22 drafts)', () => {
     expect(kRules.selectors.NearestEngaged(busy, 0)?.id).toBe(1);
     expect(kRules.selectors.NearestEngaged(ctx([u(2, 3, 1, { target: 99 })], [ally]), 0)).toBeUndefined();
     expect(kRules.selectors.NearestEngaged(ctx([u(4, 3, 1, { target: 8 })], [u(8, 1, 1, { summon: true })]), 0)).toBeUndefined();   // a spirit being attacked is not an ally to avenge
-    expect(kTactics.get('duel_toughest')?.classes).toEqual(['Duelist']);
+    expect(kTactics.get('duel_toughest')?.classes).toEqual(['Duelist', 'Barbarian', 'Mage']);
     expect(kTactics.get('strike_distracted')?.classes).toEqual(['Assassin']);
     expect(kTactics.get('duel_toughest')?.minRank).toBe('B');
+  });
+});
+
+describe('advanced class behaviors for the other paths (Dec 22 drafts)', () => {
+  it('Shoot the farthest and the mend behaviors pick the right unit', () => {
+    const c = ctx([u(1, 3), u(2, 9), u(3, 6)]);
+    expect(kRules.selectors.Farthest(c, 0)?.id).toBe(2);
+    const front = u(11, 1, 0.3), back = u(12, 2, 0.2, { archer: true });
+    const heal = ctx([], [front, back]);
+    expect(kRules.selectors.MostHurtFront(heal, 80)?.id).toBe(11);
+    expect(kRules.selectors.MostHurtBack(heal, 70)?.id).toBe(12);
+    expect(kRules.selectors.MostHurtBack(ctx([], [u(13, 2, 0.9, { archer: true })]), 70)).toBeUndefined();
+  });
+  it('each is open to its advanced class and no other', () => {
+    const only = (id: string): string => kTactics.get(id)!.classes.join('|');
+    expect(only('cleave_crowd')).toBe('Warrior');
+    expect(only('shoot_farthest')).toBe('Sharpshooter|Ranger');
+    expect(only('mend_front')).toBe('Priest');
+    expect(only('mend_back')).toBe('Priest|Summoner');
+    expect(only('mend_weakest')).toBe('Summoner');
+    expect(kTactics.get('duel_toughest')!.classes).toEqual(['Duelist', 'Barbarian', 'Mage']);
+    expect(kTactics.get('finish_weak')!.classes).toContain('Barbarian');
+    for (const id of ['cleave_crowd', 'shoot_farthest', 'mend_front', 'mend_back', 'mend_weakest']) expect(kTactics.get(id)!.minRank).toBe('B');
   });
 });

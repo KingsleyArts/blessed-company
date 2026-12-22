@@ -298,3 +298,16 @@ Not in this phase (3b, needs combat work): the Ranger as the Archer's second pat
 Built: Ranger as the Archer's second path (HP 125, damage 10, 1.15 attacks a second, not provisional), active **Run Down** (8 s; steps up to 3 hexes to the enemy healer, else an archer, else the farthest enemy it can reach; 3 arrows at 75%; sets Relentless to its most stacks on the target), passive **Relentless** (+6% per Arrow Shot in a row on one enemy, up to 5; changing target starts over; values in `AdvancedTuneData.csv`), and six draft Essences (Long Chase, Hail of Arrows, Quick Draw, Deep Quarry, Second Wind, Hold the Line). The Trapper is gone: class row, Snare Trap, Cornered, its six Essences, trap objects, the trap view, and the `TrapFx` event. A saved Trapper (testing builds only) loads as a Ranger. The `advancedRanged` control record was re-recorded; the other 23 did not move.
 Left as drafted, not built: "keeps its range" as a special movement (the Ranger's preferred distance and retreat in `ClassData.csv` carry it); the Ranger's signatures (Phase 4).
 Quick check (fight tool, Warrior+Priest+class vs Grunt x2, Shaman, Archer, Brute x2, floor 4, 8 seeds): Ranger and Sharpshooter won 8 of 8; the Ranger took 29.1 s on average against the Sharpshooter's 22.7 s. The Ranger is the slower killer with these drafted numbers; its strength is meant to be the healer pick-off, which this fight only partly tests.
+
+### Advanced class behaviors for the other paths (Dec 22 drafts)
+Built from existing rules plus three small selectors (`Farthest`, `MostHurtFront`, `MostHurtBack`). All from B rank, open only to the named advanced class.
+| Behavior | Open to | What it does |
+|---|---|---|
+| Cleave into the crowd | Warrior | goes for the enemy with the most enemies next to it (its third swing hits all of them); switches when a crowd of 2 forms |
+| Take on the toughest | Duelist, Barbarian, Mage | the enemy with the most health (shared with the Duelist; the Mage's shots grow on one target) |
+| Finish the weak | Barbarian (added to the Caster/Archer/Rogue list) | the nearest enemy below 30% |
+| Shoot the farthest | Sharpshooter, Ranger | the enemy farthest away (Long Sight pays more per hex; the Ranger runs the back line down) |
+| Mend the front line | Priestess | heals the most hurt front-line ally below 80% first |
+| Mend the back line | Priestess, Summoner | heals the most hurt back-line ally below 70% first |
+| Mend the weakest | Summoner | heals whoever has the least health below 90% first |
+Not given a behavior of its own: the Stormcaller. Its job (jumping between a pack) is already Break up the pack and Save for clusters, which every Caster has; a Stormcaller-only behavior should wait for its signatures (Phase 4). The class ids in the data are `Priest` (shown as Priestess) and the rest as named.

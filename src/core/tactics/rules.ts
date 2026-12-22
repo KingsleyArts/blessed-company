@@ -122,6 +122,11 @@ export const kRules: TacticRules = {
       }
       return best?.foe;
     },
+    // Shoot the farthest (Sharpshooter, Ranger): the foe farthest from this unit.
+    Farthest: (ctx) => lowest(ctx.foes.filter((f) => !f.summon && !f.objective), (f) => -Math.round(ctx.distance(f))),
+    // Mend the front line / back line (Priestess, Summoner): the most hurt melee (or ranged) ally below `percent` health.
+    MostHurtFront: (ctx, percent) => lowest([ctx.self, ...ctx.allies].filter((a) => !a.summon && !ctx.ranged(a) && share(ctx, a) < percent / 100), (a) => share(ctx, a)),
+    MostHurtBack: (ctx, percent) => lowest([ctx.self, ...ctx.allies].filter((a) => !a.summon && ctx.ranged(a) && share(ctx, a) < percent / 100), (a) => share(ctx, a)),
     // Emergency healing: the most hurt of the unit itself and its allies below `percent` health.
     MostHurtBelow: (ctx, percent) => lowest([ctx.self, ...ctx.allies].filter((a) => !a.summon && share(ctx, a) < percent / 100), (a) => share(ctx, a)),
     // At full health every share is equal, so the frailest is the one to go for.
