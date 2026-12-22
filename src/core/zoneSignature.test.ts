@@ -50,12 +50,12 @@ describe('Divine Sanctuary', () => {
     runFor(sim, 0.2);
     expect(casts).toContain('DivineSanctuary');
     runFor(sim, 4);
-    expect(near.hp).toBeGreaterThan(maxN * 0.5 + maxN * 0.04 * 3);   // about 4% a second for 4 s
+    expect(near.hp).toBeGreaterThan(maxN * 0.5 + maxN * 0.08 * 3);   // about 8% a second for 4 s
     expect(far.hp).toBe(maxF * 0.5);
     const after = near.hp;
     runFor(sim, 6);
     const gain = near.hp - after;
-    expect(gain).toBeLessThan(maxN * 0.04 * 5);   // 4 s were left, not 6+
+    expect(gain).toBeLessThan(maxN * 0.08 * 5);   // 4 s were left, not 6+
   });
   it('does not fire with healthy allies', () => {
     const { sim, casts } = setup('hlr_01', 'Priest', 'divine_sanctuary', -2, [['Grunt', 4]], [['ftr_01', -2, 1]]);

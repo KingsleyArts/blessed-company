@@ -76,7 +76,7 @@ ShieldBreaker_1,ShieldBreaker,0,Damage,StrongestEnemy,,1.5,0,"DRAFT Dec 22: Valu
 ShieldBreaker_2,ShieldBreaker,1,Silence,StrongestEnemy,,0,2,"DRAFT Dec 22: its cast stops and its abilities wait for Duration seconds (half for a boss)"
 ShieldBreaker_3,ShieldBreaker,2,Mark,StrongestEnemy,,0.15,6,"DRAFT Dec 22: every hero deals 15% more to it for Duration seconds"
 DeathDefiance_1,DeathDefiance,0,ApplyModifier,Self,Defiance,0,5,"DRAFT Dec 22: nothing gets through for Duration seconds after the fatal blow"
-DivineSanctuary_1,DivineSanctuary,0,Zone,SelfGround,Heal@0.5,0.04,8,"DRAFT Dec 22: Zone: Stat = mode@seconds between ticks; Value = share of max health a second; Duration = seconds the ground lasts; radius = AbilityHexRadiusDivineSanctuary"
+DivineSanctuary_1,DivineSanctuary,0,Zone,SelfGround,Heal@0.5,0.08,8,"DRAFT Dec 22: Zone: Stat = mode@seconds between ticks; Value = share of max health a second; Duration = seconds the ground lasts; radius = AbilityHexRadiusDivineSanctuary"
 SuppressingVolley_1,SuppressingVolley,0,Zone,AreaAtPoint,Damage@0.5,0.4,4,"DRAFT Dec 22: Value x the caster's Damage a second to every enemy inside, for Duration seconds"
 SuppressingVolley_2,SuppressingVolley,1,Zone,AreaAtPoint,Weaken@0.5,0.2,4,"DRAFT Dec 22: enemies inside deal Value less damage"
 Thunderhead_1,Thunderhead,0,Zone,SelfGround,Bolt@0.75,0.6,6,"DRAFT Dec 22: every 0.75 s one random enemy takes Value x Damage and is Shocked, for Duration seconds (not limited by radius)"
