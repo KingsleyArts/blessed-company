@@ -27,7 +27,7 @@ export interface TacticContext<U extends TacticUnit = TacticUnit> {
 export type Condition = <U extends TacticUnit>(ctx: TacticContext<U>, value: number, radius: number) => boolean;
 /** The foe to go for, or undefined to leave the choice to the next behavior. No randomness: the preparation preview must agree. */
 /** `value` is the behavior's TriggerValue, for a selector with a number of its own. */
-export type Selector = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => U | undefined;
+export type Selector = <U extends TacticUnit>(ctx: TacticContext<U>, value: number, radius?: number) => U | undefined;
 
 /** The units meeting a reassessment condition now. One joining the list is the moment it "becomes" true. */
 export type Watch = <U extends TacticUnit>(ctx: TacticContext<U>, value: number) => number[];
@@ -80,6 +80,15 @@ export const kRules: TacticRules = {
     NearestRanged: (ctx) => lowest(ctx.foes.filter((f) => ctx.ranged(f)), (f) => ctx.distance(f)),
     NearestAlone: (ctx, hexes) => lowest(ctx.foes.filter((f) => ctx.alone(f, hexes)), (f) => ctx.distance(f)),
     NearestArcher: (ctx) => lowest(ctx.foes.filter((f) => f.archer), (f) => ctx.distance(f)),
+    // Finish the weak: the nearest foe below `percent` health.
+    NearestBelow: (ctx, percent) => lowest(ctx.foes.filter((f) => share(ctx, f) < percent / 100), (f) => ctx.distance(f)),
+    // Break up the pack: the foe with the most foes within `radius` hexes (itself counted), if that is `value` or more; the nearest on a tie.
+    MostCrowded: (ctx, value, radius = 2) => {
+      const pack = ctx.foes.filter((f) => !f.summon && !f.objective);
+      const near = (f: (typeof pack)[number]): number => pack.filter((g) => ctx.hexes(f, g) <= radius).length;
+      const best = lowest(pack, (f) => -near(f), (f) => ctx.distance(f));
+      return best && near(best) >= Math.min(value, pack.length) ? best : undefined;
+    },
     NearestHealer: (ctx) => lowest(ctx.foes.filter((f) => f.healer), (f) => ctx.distance(f)),
     // The most hurt ally below `percent` health that something is attacking; the nearest of those attacking it.
     AllyAttacker: (ctx, percent) => {

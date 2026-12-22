@@ -256,3 +256,21 @@ Measured (lab, 25 seeds per encounter, equal stats, enemy health x3): F rank = o
 | Shaman escort | 100%, 88% | 100%, 85% | 100%, 88% |
 | Cutthroat ambush | **12%**, 3% | **100%**, 43% | 12%, 3% |
 Reading: more slots help only if the extra behaviors apply. The first behavior that picks a target wins, so slots after a behavior that always picks (Finish the wounded, Focus ally) are never reached. S rank beat F rank clearly when the picks were well ordered and not at all when they were not. This is a design result for the director: the "ranks change results" goal holds only if behaviors are conditional (apply only some of the time) or if slots combine channels (target + position + ability), not several target rules. Phase 2 does not change any rule; options are listed in the report.
+
+## Conditional behaviors (Dec 22, director's choice after the Phase 2 result)
+
+Built: four hero target behaviors that apply only sometimes and otherwise leave the choice to the next one: **Finish the weak** (nearest enemy below 30% health; Caster, Archer, Rogue), **Pick off the straggler** (nearest enemy with no ally within 2 hexes; Archer, Rogue), **Break up the pack** (the enemy with the most enemies around it, once 3 or more stand within 2 hexes; Caster, Archer), **Guard the back line** (whoever is attacking the healer or an archer; Fighter, Rogue). Two new selectors (`NearestBelow`, `MostCrowded`); selectors now also receive the behavior's radius. Eligible counts now: Fighter 6, Caster 8, Archer 9, Rogue 9, Healer 2.
+
+Measured (lab, 20 seeds, enemy health x3, equal stats):
+| Setup (S rank, five behaviors) | Mixed goblins | Ranged line | Cutthroat ambush |
+|---|---|---|---|
+| F rank (one behavior) | 100%, 77% health left | 100%, 86% | 5%, 2% |
+| Conditionals first (old ordering, finish-the-wounded) | 100%, 74% | 100%, 86% | 5%, 1% |
+| Conditionals first, Focus an ally's target after | 100%, 77% | 100%, 85% | **35%**, 13% |
+| Focus an ally's target first, conditionals after | 100%, 86% | 100%, 87% | **100%**, 45% |
+| Focus an ally's target alone | 100%, 84% | 100%, 87% | **100%**, 45% |
+Readings (a design result, for the director):
+- Conditionals do not create a rank gap by themselves in these fights: placed below Focus an ally's target they add nothing measurable, and placed above it they hurt, because each hero then picks a different enemy and the party stops killing one target together (Cutthroat falls from 100% to 35%).
+- What moved results was coordination (everyone on one enemy), not extra conditions. Most lab fights are won at F rank anyway, so only the Cutthroat ambush separates the setups.
+- Order matters more than count: the value of a slot depends on what is above it. This is what the guild screen and the tooltips must teach.
+Options for the next step are in the report to the director.
