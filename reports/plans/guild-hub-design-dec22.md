@@ -106,6 +106,7 @@ Hero Training Department to **Guild Hall**; Faith to **Guild Marks**; Company Of
 | H1 | Shell: the hall frame, top bar, party strip, Quest Board with depart and the waiting list; the old tabs still reachable | screenshot of the board with pending choices from a test save |
 | H2 | Roster list and the new hero page (class, behaviors and pool, signature, mastery rows; promotion and signature choice cards) | screenshots of each state: done, open, locked |
 | H3 | Recruitment and Training Yard rooms (the old tabs regrouped, new wording) | screenshots |
+| Q | Guild requests (after H1 to H3, director Dec 22; `guild-quests-draft-dec22.md`) | screenshot of the board with requests |
 | H4 | Archive, result card rank-up lines, rank medals, final art pass | screenshots; full pass in a browser |
 | H5 | Wording rename (the T and N rows), removal of the old tabs and dead code | diff of text |
 

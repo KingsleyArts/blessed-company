@@ -36,3 +36,6 @@ Later (v2 ideas): Collect (find N gold), Speed (clear in under N minutes), Behav
 2. **Repeatable?** (a) each request can reappear later with a smaller pay; (b) each done once only.
 3. **Rewards in v1:** (a) Guild Marks and Renown; (b) also recruitment letters for rare quests (links to the recruit pace, needs your numbers).
 4. **Build order:** (a) after the hub phases H1 to H3 (the board needs the hub); (b) before, as a plain list in the old Temple; (c) never mind v1, finish the signatures first.
+
+## 6. Director decision (Dec 22)
+**Build order: (a) after hub phases H1 to H3.** Not yet answered: offer rhythm, repeats and rewards (questions 1 to 3). The recommended options are the working assumption until the director says otherwise; ask again before building.
