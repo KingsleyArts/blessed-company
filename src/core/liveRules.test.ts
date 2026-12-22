@@ -86,15 +86,15 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
     expect(rm.heroActive('rog_01')).toEqual([]);
     expect(rm.heroRank('rog_01').id).toBe('F');   // a new hero is F rank: one slot
     expect(rm.heroSlots('rog_01')).toBe(1);
-    rm.setHeroTactic('rog_01', 'bodyguard');
-    expect(rm.heroActive('rog_01')).toEqual(['bodyguard']);
+    rm.setHeroTactic('rog_01', 'focus_healers');
+    expect(rm.heroActive('rog_01')).toEqual(['focus_healers']);
     const heroTactics = [...rm.getSim()!.config().tactics.entries()].filter(([k]) => !k.includes('#')).map(([, v]) => v);
-    expect(heroTactics).toContainEqual(['bodyguard']);
+    expect(heroTactics).toContainEqual(['focus_healers']);
     rm.reorderHeroTactic('rog_01', 'finish_wounded', 0);   // dragged to the top: it takes the one slot
     expect(rm.heroActive('rog_01')).toEqual(['finish_wounded']);
-    expect(rm.heroOrder('rog_01').slice(0, 3)).toEqual(['finish_wounded', 'bodyguard', 'default']);
+    expect(rm.heroOrder('rog_01').slice(0, 3)).toEqual(['finish_wounded', 'focus_healers', 'default']);
     rm.reorderHeroTactic('rog_01', 'finish_wounded', 2);   // dragged to the foot: nothing in use
-    expect(rm.heroActive('rog_01')).toEqual(['bodyguard']);
+    expect(rm.heroActive('rog_01')).toEqual(['focus_healers']);
     rm.reorderHeroTactic('rog_01', 'default', 0);   // Default on top: everything is off
     expect(rm.heroActive('rog_01')).toEqual([]);
     const again = parseMeta(serializeMeta(rm.getMeta())).meta;
@@ -114,14 +114,14 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
     rm.getMeta().heroXp.set('rog_01', xpForLevel(5));   // XP is the hero's, keyed by its id
     expect(rm.heroRank('rog_01').id).toBe('D');
     expect(rm.heroSlots('rog_01')).toBe(2);
-    rm.setHeroTactic('rog_01', 'bodyguard');
+    rm.setHeroTactic('rog_01', 'focus_healers');
     rm.setHeroTactic('rog_01', 'finish_wounded');
-    expect(rm.heroActive('rog_01')).toEqual(['bodyguard', 'finish_wounded']);   // two slots at D rank
+    expect(rm.heroActive('rog_01')).toEqual(['focus_healers', 'finish_wounded']);   // two slots at D rank
     expect(rm.heroRank('rog_02').id).toBe('F');   // a second Rogue is its own hero: still F, one slot, and an empty column
     expect(rm.heroActive('rog_02')).toEqual([]);
-    rm.setHeroTactic('rog_02', 'bodyguard');
-    expect(rm.heroActive('rog_02')).toEqual(['bodyguard']);
-    expect(rm.heroActive('rog_01')).toEqual(['bodyguard', 'finish_wounded']);
+    rm.setHeroTactic('rog_02', 'focus_healers');
+    expect(rm.heroActive('rog_02')).toEqual(['focus_healers']);
+    expect(rm.heroActive('rog_01')).toEqual(['focus_healers', 'finish_wounded']);
   });
 
   it('puts each hero\'s own picks on that hero only, in the fights', () => {
@@ -134,9 +134,9 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
   });
 
   it('gives every hero of a class a copy when an older save kept one column for the class', () => {
-    const m = parseMeta(`${serializeMeta(makeMeta())}heroTactics=BasicFighter:bodyguard+default|ftr_02:stay_near+default\n`).meta;
-    expect(m.heroTactics.get('ftr_01')).toEqual(['bodyguard', 'default']);
-    expect(m.heroTactics.get('ftr_03')).toEqual(['bodyguard', 'default']);
+    const m = parseMeta(`${serializeMeta(makeMeta())}heroTactics=BasicFighter:focus_healers+default|ftr_02:stay_near+default\n`).meta;
+    expect(m.heroTactics.get('ftr_01')).toEqual(['focus_healers', 'default']);
+    expect(m.heroTactics.get('ftr_03')).toEqual(['focus_healers', 'default']);
     expect(m.heroTactics.get('ftr_02')).toEqual(['stay_near', 'default']);   // an explicit hero column wins
     expect(m.heroTactics.has('BasicFighter')).toBe(false);
     expect(m.heroTactics.has('hlr_01')).toBe(false);

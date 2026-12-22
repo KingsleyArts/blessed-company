@@ -49,7 +49,9 @@ export interface HudOptions {
     /** Drops a behavior on tile `to` (0 is the top) of the class's column. */
     reorder: (cls: string, tactic: string, to: number) => void;
     /** The column top to bottom ('default' is a tile too) and how many of the tiles above it are in use. */
-    column: (cls: string) => { order: string[]; slots: number; rank: string };
+    column: (cls: string) => { order: string[]; slots: number; rank: string; learn: { options: string[]; pending: number } };
+    /** The hero learns one of the behaviors open to it (an open pick at its rank). */
+    learn: (cls: string, tactic: string) => void;
   };
   inspect?: {
     /** True during a test fight. */
@@ -448,7 +450,8 @@ export class Hud {
     const td = this.tileDrag;
     this.tileDrag = undefined;
     const g = this.tileGeo;
-    if (td?.moved && g && g.cls === td.cls && this.rm.behaviorsEditable()) {
+    if (td?.learn && !td.moved && performance.now() - td.since < 450 && this.rm.behaviorsEditable()) this.opts.party?.learn(td.cls, td.id);   // a tap on a behavior to learn
+    else if (td?.moved && !td.learn && g && g.cls === td.cls && this.rm.behaviorsEditable()) {
       const to = Math.max(0, Math.min(g.n - 1, Math.round((this.mouse.y - td.grab - g.top) / g.step)));
       this.opts.party?.reorder(td.cls, td.id, to);
     }
@@ -1297,7 +1300,7 @@ export class Hud {
   }
 
   /** The behavior tile under the pointer: a press that stays still shows its text after a moment, one that moves drags the tile. */
-  private tileDrag: { cls: string; id: string; since: number; x: number; y: number; grab: number; moved: boolean; to: number } | undefined;
+  private tileDrag: { cls: string; id: string; since: number; x: number; y: number; grab: number; moved: boolean; to: number; learn?: boolean } | undefined;
   /** Where each tile is drawn, so a tile slides to its place instead of jumping. */
   private tileY = new Map<string, number>();
   private tileClock = 0;
@@ -1311,7 +1314,11 @@ export class Hud {
     const col = this.opts.party!.column(cls);
     const canPick = this.rm.behaviorsEditable();
     const th = 32 * S, gap = 3 * S, step = th + gap;
-    const top = bottom - col.order.length * step;
+    // Open picks (rank brought more behaviors than the hero knows): the ones it could learn sit under the column, a tap learns one.
+    const learnIds = col.learn.pending > 0 && canPick ? col.learn.options : [];
+    const lh = 26 * S, lstep = lh + gap, learnH = learnIds.length ? 22 * S + learnIds.length * lstep + 6 * S : 0;
+    const colBottom = bottom - learnH;
+    const top = colBottom - col.order.length * step;
     this.tileGeo = { cls, top, step, n: col.order.length };
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - this.tileClock) / 1000));
     this.tileClock = now;
@@ -1357,6 +1364,18 @@ export class Hud {
       if (!dragging) this.hit(R, 3, () => { this.tileDrag = { cls, id, since: performance.now(), x: this.mouse.x, y: this.mouse.y, grab: this.mouse.y - R.y, moved: false, to: i }; });
       if (this.tileDrag?.id === id && this.tileDrag.cls === cls) held = { id, rect: R };
     }
+    if (learnIds.length) {
+      const ly = colBottom + 4 * S;
+      this.texts.fit('bc.learn', `Learn a behavior · ${col.learn.pending} ${col.learn.pending === 1 ? 'pick' : 'picks'} open`, new Rect(x + 4 * S, ly, w - 8 * S, 20 * S), kBaseFontPx * 1.1 * S, kHud.goldLit);
+      learnIds.forEach((id, i) => {
+        const R = new Rect(x, ly + 22 * S + i * lstep, w, lh), tactic = kTactics.get(id);
+        plate(this.g, R, S, kHud.well, { edge: kHud.steel, radius: 4 * S, sheen: 0.02, });
+        if (tactic) tacticIcon(this.gTop, tactic.icon, R.x + 18 * S, R.y + R.h / 2, 9 * S, 0.8);
+        this.texts.fit(`bc.l.${id}`, tactic?.name ?? id, new Rect(R.x + 34 * S, R.y, R.w - 44 * S, R.h), kBaseFontPx * 1.0 * S, kTextLight);
+        this.hit(R, 3, () => { this.tileDrag = { cls, id, since: performance.now(), x: this.mouse.x, y: this.mouse.y, grab: 0, moved: false, to: 0, learn: true }; });
+        if (this.tileDrag?.id === id && this.tileDrag.cls === cls) held = { id, rect: R };
+      });
+    } else this.hideText('bc.learn');
     // The header: the icons of the behaviors in use, no explanation.
     const hy = top - 30 * S;
     this.texts.fit('bc.head', `Behavior · ${col.rank} rank, ${col.slots} ${col.slots === 1 ? 'slot' : 'slots'}${canPick ? '' : ' (set between fights)'}`, new Rect(x + 4 * S, hy, w * 0.78, 26 * S), kBaseFontPx * 1.3 * S, kTextLight);

@@ -240,3 +240,19 @@ At B, advanced-class behaviors arrive in pairs (Priestess-only: for example Over
 These new behaviors are Phase 2 content (the library is built only after the framework is checked).
 
 Approved Dec 21: the five starter pairs and the Default assumption. Trapper retirement: recorded in 16b item 2. Still open: the five new healer behaviors (names only, design when Phase 2 starts) and the plan's remaining decisions (behavior store per hero, signature respec cost, signature names).
+
+## Phase 2 results (Dec 21)
+
+Built: `data/BehaviorStarterData.csv` (the approved starters), `Classes` filled in `TacticData.csv` (MinRank is read and enforced, empty for every row), `src/core/behaviorPool.ts` (pool, eligibility, open picks, data checks), `heroKnown` in the save, `RunManager.heroPool / heroLearnable / learnBehavior / forgetBehavior / takeBehaviorNotices`, and in the Party column the pool tiles plus a "Learn a behavior" strip with one tile per behavior a hero may learn while a pick is open (tap to learn; press and hold to read it).
+
+Library gap, as predicted: eligible behaviors per class today are Fighter 5, Caster 6, Archer 6, Rogue 6, Healer 2. A rank's pool is limited to what exists, so picks stop opening when a class runs out: Healer after its 2 starters; the others by D rank (6 available). The five new healer behaviors and the rest of the library are Phase 9 content; until then high ranks cannot fill their pool.
+
+Measured (lab, 25 seeds per encounter, equal stats, enemy health x3): F rank = one behavior (the class starter), S rank = five behaviors.
+| Encounter | F | S (focus-ally first) | S (finish-the-wounded first) |
+|---|---|---|---|
+| Melee swarm | win 100%, 81% health left | 100%, 85% | 100%, 82% |
+| Ranged line | 100%, 86% | 100%, 88% | 100%, 86% |
+| Mixed goblins | 100%, 78% | 100%, 86% | 100%, 75% |
+| Shaman escort | 100%, 88% | 100%, 85% | 100%, 88% |
+| Cutthroat ambush | **12%**, 3% | **100%**, 43% | 12%, 3% |
+Reading: more slots help only if the extra behaviors apply. The first behavior that picks a target wins, so slots after a behavior that always picks (Finish the wounded, Focus ally) are never reached. S rank beat F rank clearly when the picks were well ordered and not at all when they were not. This is a design result for the director: the "ranks change results" goal holds only if behaviors are conditional (apply only some of the time) or if slots combine channels (target + position + ability), not several target rules. Phase 2 does not change any rule; options are listed in the report.

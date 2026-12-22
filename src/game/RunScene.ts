@@ -110,7 +110,8 @@ export class RunScene extends Phaser.Scene {
         sheet: (id) => { const sim = this.rm.getSim(); return sim ? unitSheet(sim, this.combatData, id, 1) : undefined; },
         pick: (cls, tactic, raise) => this.rm.setHeroTactic(cls, tactic, raise),
         reorder: (cls, tactic, to) => this.rm.reorderHeroTactic(cls, tactic, to),
-        column: (cls) => ({ order: this.rm.heroOrder(cls), slots: this.rm.heroSlots(cls), rank: this.rm.heroRank(cls).id }),
+        column: (cls) => ({ order: this.rm.heroOrder(cls), slots: this.rm.heroSlots(cls), rank: this.rm.heroRank(cls).id, learn: this.rm.heroLearnable(cls) }),
+        learn: (cls, tactic) => { this.rm.learnBehavior(cls, tactic); },
       },
       inspect: {
         on: () => this.rm.getLab() !== undefined,

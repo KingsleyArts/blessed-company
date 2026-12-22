@@ -42,6 +42,7 @@ import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
 import { kTactics } from './tactics/data';
 import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
 import { rankOfLevel, type Rank } from './rank';
+import { eligibleFor, learnable, poolOf } from './behaviorPool';
 import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
@@ -1286,14 +1287,56 @@ export class RunManager {
     }
   }
 
-  /** The behaviors a hero can have in the game: every one of its side (the laboratory's list). */
-  heroChoices(): string[] { return [...kTactics.values()].filter((t) => t.side !== 'enemy').map((t) => t.id); }
+  /** The behaviors a hero has to choose from in the game: its pool (two starters, then what it learned, up to its rank's available count). */
+  heroPool(heroId: string): string[] { return poolOf(characterById(heroId)?.Class ?? '', this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []); }
+  /** What a hero could learn now and how many picks are open at its rank. */
+  heroLearnable(heroId: string): { options: string[]; pending: number } {
+    return learnable(characterById(heroId)?.Class ?? '', this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []);
+  }
+  /** The hero learns a behavior (an open pick, an eligible behavior; only between fights). Returns whether it did. */
+  learnBehavior(heroId: string, id: string): boolean {
+    if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return false;
+    const t = kTactics.get(id), cls = characterById(heroId)?.Class ?? '';
+    const open = this.heroLearnable(heroId);
+    if (!t || !eligibleFor(t, cls, this.heroRank(heroId)) || open.pending <= 0 || !open.options.includes(id)) return false;
+    this.meta.heroKnown.set(heroId, [...(this.meta.heroKnown.get(heroId) ?? []), id]);
+    this.saveMeta();
+    this.notify(RunChange.RoomChanged);
+    return true;
+  }
+  /** The hero gives up a behavior it learned (a starter stays); it leaves the hero's column too. Free (director Dec 21: changes cost nothing). */
+  forgetBehavior(heroId: string, id: string): boolean {
+    if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return false;
+    const known = this.meta.heroKnown.get(heroId) ?? [];
+    if (!known.includes(id)) return false;
+    const rest = known.filter((x) => x !== id);
+    if (rest.length) this.meta.heroKnown.set(heroId, rest); else this.meta.heroKnown.delete(heroId);
+    const col = this.meta.heroTactics.get(heroId);
+    if (col) { const next = col.filter((x) => x !== id); if (next.length) this.meta.heroTactics.set(heroId, next); else this.meta.heroTactics.delete(heroId); }
+    this.saveMeta();
+    this.notify(RunChange.RoomChanged);
+    return true;
+  }
+  /** Tells which behaviors a hero lost from its column because it can no longer have them (a class or rank change, an old save), and removes them.
+   *  One line per hero, for the guild screen to show; empty when nothing changed. */
+  takeBehaviorNotices(): string[] {
+    const out: string[] = [];
+    for (const [heroId, col] of [...this.meta.heroTactics]) {
+      const pool = this.heroPool(heroId), lost = col.filter((x) => x !== kDefaultTile && !pool.includes(x));
+      if (lost.length === 0) continue;
+      const next = col.filter((x) => !lost.includes(x));
+      if (next.length) this.meta.heroTactics.set(heroId, next); else this.meta.heroTactics.delete(heroId);
+      out.push(`${characterById(heroId)?.Name ?? heroId} lost: ${lost.map((x) => kTactics.get(x)?.name ?? x).join(', ')}`);
+    }
+    if (out.length) this.saveMeta();
+    return out;
+  }
   /** How many behaviors a hero uses at once: the slots of its guild rank, one without priority slots. */
   heroSlots(heroId: string): number { return this.rules()?.features.slots ? this.heroRank(heroId).slots : 1; }
   /** A hero's guild rank, read from its own level (director Dec 21: rank follows level; every hero has its own rank and behaviors). */
   heroRank(heroId: string): Rank { return rankOfLevel(heroLevel(this.meta, heroId)); }
   /** A hero's column, top to bottom, with 'default' as a tile of its own. */
-  heroOrder(heroId: string): string[] { return partyOrder(this.meta.heroTactics.get(heroId) ?? [], this.heroChoices()); }
+  heroOrder(heroId: string): string[] { return partyOrder(this.meta.heroTactics.get(heroId) ?? [], this.heroPool(heroId)); }
   /** The behaviors in use for a class: those above 'default', the first open slots of them. */
   heroActive(heroId: string): string[] { return activeTactics(this.heroOrder(heroId), this.heroSlots(heroId)); }
 
@@ -1302,7 +1345,7 @@ export class RunManager {
     const sim = this.sim, next = [...order];
     const same = next.join() === this.heroOrder(heroId).join();
     if (same) return;
-    if (next.join() === partyOrder([], this.heroChoices()).join()) this.meta.heroTactics.delete(heroId);
+    if (next.join() === partyOrder([], this.heroPool(heroId)).join()) this.meta.heroTactics.delete(heroId);
     else this.meta.heroTactics.set(heroId, next);
     this.saveMeta();
     if (!sim) return;
@@ -1332,7 +1375,7 @@ export class RunManager {
     if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return;
     if (raise) { this.moveHeroTactic(heroId, id, -1); return; }
     const order = this.heroOrder(heroId);
-    if (id === '') { this.storeHeroOrder(heroId, partyOrder([], this.heroChoices())); return; }
+    if (id === '') { this.storeHeroOrder(heroId, partyOrder([], this.heroPool(heroId))); return; }
     const without = order.filter((x) => x !== id), d = without.indexOf(kDefaultTile);
     if (order.indexOf(id) < order.indexOf(kDefaultTile)) { this.storeHeroOrder(heroId, [...without.slice(0, d + 1), id, ...without.slice(d + 1)]); return; }   // off
     const slots = this.heroSlots(heroId);

@@ -1,0 +1,11 @@
+Class,Order,Behavior,Notes
+BasicFighter,1,bodyguard,"The two fixed starter behaviors of each basic class (director Dec 21: first two fixed, the player picks the rest). DRAFT pairs approved Dec 21."
+BasicFighter,2,stay_near,
+BasicCaster,1,finish_wounded,
+BasicCaster,2,save_clusters,
+BasicArcher,1,finish_wounded,
+BasicArcher,2,stay_near,
+BasicRogue,1,finish_wounded,
+BasicRogue,2,focus_healers,
+BasicHealer,1,stay_near,"Healer starters stay neutral between the Priestess and Summoner paths (director Dec 21)."
+BasicHealer,2,emergency_heal,
