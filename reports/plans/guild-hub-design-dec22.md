@@ -118,3 +118,20 @@ The Temple code is 4,237 lines across `src/ui/`; H1 to H3 reuse its pieces (pane
 3. **Rank look.** (a) Seven medals as the shared visual language, recommended; (b) plain letters only.
 4. **Wording.** (a) Apply the proposed words now with the overhaul (phase H5), recommended; (b) wait until the game name is chosen; (c) edit the list first.
 5. **First step.** (a) H1 and H2 together, since the hero page is the biggest gap, recommended; (b) H1 alone.
+
+## 9. Director feedback on the generated mockup (Dec 22)
+Reference image: `guild-hub-mockup-dec22.webp` (generated with Codex; a look reference only, not an asset: if any of it ships it goes in `reports/assets/register.md`). Shows: Guild Hall home with a receptionist, Quest Board, Recruit, Adventurer Roster, hero page (Overview, Skills, Behaviors, Equipment, Profile) and Guild Rank.
+
+**Director said:** likes it overall.
+- **Roster: remove the rarity sort.** Ignore the star ratings on characters; no gacha-style rarity anywhere.
+- **Guild Hall home has redundant UI.** The left menu lists Quests, Recruit and Roster, and three big buttons repeat the same three. Keep one set.
+- **Quest Board was not asked for, but a quest system could add content beyond the dungeon run.** Not designed yet; see the questions below.
+
+**Applied to the design (no code):** the Quest Board of sections 2 to 4 is renamed the Guild Hall home; the mockup's Quests room is a separate, new idea and is not in the hub until decided. Rarity, stars and sort-by-rarity are dropped; the roster sorts by rank, level or class.
+
+**Things in the mockup that conflict with the rules or the design, for the director:**
+1. **Guild Rank page ranks the guild** (D Rank, "Guild Merit 4,820 / 6,000") and gives it slots, behaviors, advanced classes and signatures. Our rules rank each hero (F to S by level). Needs a call: keep per-hero rank only (the page becomes a per-hero rank table), or add a guild rank on top.
+2. **Recruit has Standard, Regional and Featured banners, star cards and Reroll.** That reads as a gacha pull. Ours is letters and a fixed offer.
+3. **Three currencies in the header** (a gem, a crystal, gold). Ours: Faith (Guild Marks proposed), Renown, and run gold that is not kept.
+4. **Receptionist and hero art.** Several outfits and poses are suggestive; CLAUDE.md says teen-appropriate content. Any shipped art needs toning down.
+5. **Hero page tabs** (Overview, Skills, Behaviors, Equipment, Profile) are good and replace the single long page of section 3; add Class, Signature and Mastery inside Overview or Skills. Basic, Active, Passive and Trait icons map to our basic attack, active, passive and signature.
