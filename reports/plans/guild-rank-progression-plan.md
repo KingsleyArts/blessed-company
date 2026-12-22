@@ -196,7 +196,11 @@ Dropped for now: the Oracle's Foresight and Threads of Fate, and the Priest's Sa
 2. **Archer second path: Ranger.** The Ranger build in the drafts file is the Archer's second advanced class. The Trapper is built today and stays in the game until the Ranger is built, then it is retired (its three drafted signatures are dropped). This is the Phase 3 work for Archer.
 3. **No promotion fee.** The advanced class comes with the rank (B, level 10); no Faith. `PromotionFee` becomes 0 (or the fee check is removed) in Phase 3; the choice of which advanced class stays the player's, made in the guild. The "no XP stored while stuck at level 10" rule and the level cap of 10 until promoted stay as built.
 4. **Behavior pools: fixed first two, then the player picks.** Each class has two fixed starter behaviors (its F-rank pool, Available 2). Every later unlock is a pick: reaching a rank that adds behaviors to the pool lets the player choose which behaviors from the class's list join the pool (the count is the table's Available), so two heroes of the same class can know different behaviors. This replaces the fixed schedule of conflict 4 (so `BehaviorUnlockData.csv` becomes a class's eligible list per rank, not a schedule).
-5. **Pool rules from the director:**
+5. **Settled together (director Dec 21: "settle all three", taking my recommended answers):**
+   - **Behavior store per hero.** Each hero has its own column and pool, keyed by hero id; saved class columns are copied to every owned hero of that class on load. Phase 1 builds this first.
+   - **Signature respec is free.** A hero may swap its signature at the guild any time outside a fight, at no cost; mastery applies to whichever signature is chosen at S rank.
+   - **Trademark-adjacent names are renamed.** Proposed replacements (plain words, changeable): Hunter's Mark is already Marked Quarry; Shadow Dance becomes **Veilstep**; Blade Storm becomes **Whirling Edge**; Death Defiance becomes **Unbroken**; Titan Cleave becomes **Sweeping Ruin**. Divine-flavored names (Divine Sanctuary, Second Dawn) wait for the guild-theme rename list (`theme-references.md`).
+6. **Pool rules from the director:**
    - **Bodyguard** is an option (in the eligible list) for every tank and every dps class: Fighter, Caster, Archer, Rogue.
    - **Finish the wounded** is an option for every dps class: Caster, Archer, Rogue.
    - **Default** is always present for every class.
