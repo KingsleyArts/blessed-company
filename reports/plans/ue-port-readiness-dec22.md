@@ -10,7 +10,7 @@ Status for the director. Sources: `guild-rank-progression-plan.md`, `pre-ue-revi
 | Advanced class at B rank, no fee | Built (Phase 3) |
 | Signature framework, selection (A rank), lab picker | Built (Phases 4 to 5) |
 | Signatures | All 30 built (numbers DRAFT, mastery not built) |
-| Signature behaviors (Phase 6) | Not started |
+| Signature behaviors (Phase 6) | Built Dec 22: ten, one per advanced class; several need rebalancing (signature-behavior-drafts-dec22.md) |
 | S-rank mastery (Phase 7) | Not started; every built signature lists its mastery effect in the drafts |
 | Guild interface (Phase 8) | Heroes card has a signature picker; **the hub overhaul you asked for replaces the rest** |
 | Content (Phase 9): more classes, behaviors | Not started, after 1 to 8 are signed off |
