@@ -115,7 +115,7 @@ describe('Duelist', () => {
     runFor(sim, 1.6);
     expect(casts).toContain('PerfectCounter');
     const max = sim.maxHp(sim.getUnit(h)!), foe = sim.getUnit(ids[0])!.hp;
-    sim.dealDamage(ids[0], h, 0, DamageTag.Ability, max * 0.1);
+    sim.dealDamage(ids[0], h, 0, DamageTag.Ability, max * 0.05);
     expect(sim.getUnit(h)!.hp).toBeLessThan(max);
     const hurt = sim.getUnit(h)!.hp;
     sim.dealDamage(ids[0], h, 0, DamageTag.Ability, max * 0.4);

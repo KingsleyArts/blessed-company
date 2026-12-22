@@ -1,6 +1,6 @@
 // Signature behavior trial (guild rank plan, Phase 6): the same fights with each signature behavior off and on, on the same seeds. The hero with the
 // signature is level 14, the others level 10, no gear or Essences; the fight configuration is the game's own (RunManager.liveCombatConfig).
-//   npx tsx scripts/signatureBehaviorTrial.ts [--seeds 40] [--floors 6] [--mult 1.1] [--only step_in,mark_healer]
+//   npx tsx scripts/signatureBehaviorTrial.ts [--seeds 40] [--floors 6] [--mult 1.1] [--only bastion_back,mark_healer]
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../src/data/generated';
 import { loadCombatData } from '../src/core/combatData';
 import { CombatSim, FightState, kHexSpacing } from '../src/core/combatSim';
@@ -22,8 +22,14 @@ const kPacks: [string, string[]][] = [
   ['treant', ['AncientTreant', 'Grunt', 'Brute', 'Shaman']],
   ['casters', ['Brute', 'Shaman', 'Shaman', 'Archer', 'Archer']],
   ['small', ['Grunt', 'Grunt', 'Brute']],
+  ['divers', ['Cutthroat', 'Cutthroat', 'Cutthroat', 'Archer', 'Archer']],
 ];
 const only = arg('only')?.split(',');
+// Tuning: --set value=60,radius=2,hold=8 changes the tried behavior's numbers; --counter 0.15 the hit size Perfect Counter blocks.
+for (const [k, v] of (arg('set') ?? '').split(',').filter((x) => x !== '').map((x) => x.split('='))) {
+  for (const id of only ?? []) Object.assign(kTactics.get(id)!, { [k === 'value' ? 'triggerValue' : k === 'radius' ? 'triggerRadius' : k === 'hold' ? 'holdSeconds' : k]: Number.isNaN(Number(v)) ? v : Number(v) });
+}
+if (arg('counter')) data.findEffect('PerfectCounter_1')!.Stat = `Counter@${arg('counter')}`;
 const kBase: Record<string, string> = { Warrior: 'ftr_01', Barbarian: 'ftr_01', Priest: 'hlr_01', Summoner: 'hlr_01', Mage: 'cst_01', Stormcaller: 'cst_01', Sharpshooter: 'arc_01', Ranger: 'arc_01', Assassin: 'rog_01', Duelist: 'rog_01' };
 
 function trial(behavior: string, withBehavior: boolean, enemies: string[], floor: number): { wins: number; seconds: number; hpLeft: number; casts: number } {

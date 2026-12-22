@@ -69,3 +69,25 @@ The director said to build all ten, with the recommended choices: offered automa
 | Wait for the swing | No measurable difference | No: Perfect Counter rarely meets a heavy enough hit |
 
 No values were tuned after measuring.
+
+## Second pass (Dec 22, director: "make those changes")
+1. **Divine Sanctuary** is now laid under the most hurt front-line ally by default.
+2. **Deadeye** readies Aimed Shot when it is used. **Perfect Counter** blocks a hit of 10% of max health or more (was 25%).
+3. Behaviors changed: Step in early became **Bastion for the back** (a ranged ally under 70%); Ground for the front became **Shelter the back line**; **Wait for the crowd** waits for 5 (was 4, no 20 s fallback); **Save the frenzy** fires under 60% (was 40%) or after 8 s; **Sentence the back line** is used as usual once no healer or archer is left.
+
+Measured again (40 seeds, nine packs, floor 6; the ninth pack is three back-line divers and two archers).
+
+| Behavior | Gains | Costs | Verdict |
+|---|---|---|---|
+| Mark the healer | Swarm wins 60% to 75%, divers 95% to 98% | Boss with escort 0.8 s slower | Keep |
+| Bind the casters | Treant and mixed a little faster | Swarm health 68% to 58% | Keep |
+| Wait for the crowd | Mixed 1.1 s faster | Divers health 72% to 60% | Keep |
+| Save the frenzy | Boss 0.5 s faster | Swarm wins 98% to 93% | Keep |
+| Bastion for the back | Divers health 53% to 56% | Other packs 0 to 3 points less health | Keep (small) |
+| Wait for the swing | Boss with escort health +2 | Small pack health -2 | Keep (marginal) |
+| Shelter the back line | None found | Almost no difference from the default (swarm wins 98% to 95%); with no hurt ranged ally both lay the ground on whoever is hurt | Cut or redesign |
+| Legion for the swarm | None found | Often never fires | Cut or redesign |
+| Sentence the back line | None found | Slightly slower | Cut or redesign |
+| Keep it for the big one | None found | 1.3 s slower against healers | Cut or redesign |
+
+The last four fail for one reason: fights last about 10 s, so a signature is used once, and aiming or waiting differently rarely beats using it at once. Timing and target changes were both tried.

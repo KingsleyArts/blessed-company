@@ -119,6 +119,12 @@ export const kRules: TacticRules = {
       const avg = pack.reduce((s, f) => s + ctx.maxHp(f), 0) / Math.max(1, pack.length);
       return pack.some((f) => f.healer || f.archer || !!f.boss || !!f.elite || (pack.length > 1 && ctx.maxHp(f) > (percent / 100) * avg));
     },
+    BackBelow: (ctx, percent) => [ctx.self, ...ctx.allies].some((a) => !a.summon && ctx.ranged(a) && a.hp / Math.max(1, ctx.maxHp(a)) * 100 < percent),
+    // Sentence the back line: while a healer or archer lives it must be under `percent`; with none, any enemy under 35% as usual.
+    SupportElseLow: (ctx, percent) => {
+      const pack = ctx.foes.filter((f) => !f.summon && !f.objective), support = pack.filter((f) => f.healer || f.archer);
+      return support.length > 0 ? support.some((f) => share(ctx, f) * 100 < percent) : pack.some((f) => share(ctx, f) < 0.35);
+    },
     BigNear: (ctx, percent, hexes) => {
       const pack = ctx.foes.filter((f) => !f.summon && !f.objective);
       const avg = pack.reduce((s, f) => s + ctx.maxHp(f), 0) / Math.max(1, pack.length);

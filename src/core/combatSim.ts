@@ -4166,7 +4166,7 @@ export class CombatSim {
     // A signature behavior with a selector of its own says whom (or where) its signature aims at.
     let sel = (eff.AbilityId === u.signatureAbility ? this.signatureBehavior(u)?.selector : '') || eff.TargetSelector;
     // Mark the healer with no healer or archer left: the mark is aimed as usual, so it is not lost.
-    if (sel === 'SupportFoe' && !this.foes(u).some((f) => f.alive && !f.removed && !f.summon && !f.objective && (f.healer || f.archer))) sel = eff.TargetSelector;
+    if ((sel === 'SupportFoe' || sel === 'SupportUnder50') && !this.foes(u).some((f) => f.alive && !f.removed && !f.summon && !f.objective && (f.healer || f.archer))) sel = eff.TargetSelector;
     const range = this.rangeOf(u);
     if (sel === 'Self') return [u];
     const below = /^AlliesBelow(\d+)$/.exec(sel);
@@ -4181,11 +4181,17 @@ export class CombatSim {
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
-    if (sel === 'FrontGround') {   // Ground for the front: under the most hurt melee ally (the caster when there is none)
-      let best: Unit | undefined;
-      for (const a of this.allies(u)) if (a !== u && !a.summon && a.alive && this.rangeOf(a) <= this.cfg.tankMeleeFirstRange && (!best || a.hp / this.maxHp(a) < best.hp / this.maxHp(best) - 1e-9)) best = a;
-      const t = best ?? u;
-      this.lastGround = { x: t.x, y: t.y };
+    // Divine Sanctuary and its behavior (ground) and Bastion for the back (BackAlly): the most hurt ally of one group, the front line (melee, never
+    // the caster) or those fighting from range. Ground goes to the most hurt ally of all when nobody in the group is under the signature's line.
+    if (sel === 'FrontGround' || sel === 'BackGround' || sel === 'BackAlly') {
+      const share = (a: Unit): number => a.hp / this.maxHp(a);
+      const most = (list: Unit[]): Unit | undefined => list.reduce<Unit | undefined>((best, a) => (!best || share(a) < share(best) - 1e-9 ? a : best), undefined);
+      const all = this.allies(u).filter((a) => !a.summon && a.alive), melee = sel === 'FrontGround';
+      let t = most(all.filter((a) => (this.rangeOf(a) <= this.cfg.tankMeleeFirstRange) === melee && !(melee && a === u)));
+      const line = (signatureOfAbility(u.signatureAbility)?.triggerRadius ?? 0) / 100;
+      if (sel !== 'BackAlly' && (!t || share(t) >= line)) t = most(all) ?? t;
+      t = t ?? u;
+      if (sel !== 'BackAlly') this.lastGround = { x: t.x, y: t.y };
       return [t];
     }
     if (sel === 'SupportFoe' || sel === 'SupportUnder50') {   // Mark the healer, Sentence the back line: a healer, else an archer; the weakest of them
@@ -4471,7 +4477,7 @@ export class CombatSim {
     t.buffRefs.push({ source: owner.id, stat: StatId.Damage, id: mid, tag: ability });
   }
   private raiseAbilityCast(u: Unit, abilityId: string, first: AbilityEffectRow): void {
-    if ((first.TargetSelector === 'AreaAtPoint' || (first.TargetSelector === 'SelfGround' && !first.Stat.startsWith('Bolt'))) && this.lastGround) {   // a Bolt storm covers the whole room: no ring
+    if ((first.TargetSelector === 'AreaAtPoint' || ((first.TargetSelector === 'SelfGround' || first.TargetSelector === 'FrontGround' || first.TargetSelector === 'BackGround') && !first.Stat.startsWith('Bolt'))) && this.lastGround) {   // a Bolt storm covers the whole room: no ring
       this.bus.raise('AbilityCast', { caster: u.id, abilityId, x: this.lastGround.x, y: this.lastGround.y, radius: this.baseRadius(abilityId, first) });
     } else this.bus.raise('AbilityCast', { caster: u.id, abilityId });
     if (this.cardsOn) this.cardOnCast(u, abilityId);
@@ -4835,6 +4841,7 @@ export class CombatSim {
             t.counterLeft = duration; t.counterScale = value; t.counterLine = Number(eff.Stat.split('@')[1]) || 0.25;
           } else if (eff.Stat === 'SureShot') {   // Deadeye
             t.sureShot = value;
+            if (t.abilityId === 'AimedShot') t.abilityTimer = this.cooldownOf(t.abilityId, t);   // the shot is ready at once, or short fights end first
           } else if (eff.Stat === 'MoveSpeed') {   // Wild Pursuit: a share more move speed for a while
             t.hasteAmt = Math.max(t.hasteLeft > 0.0 ? t.hasteAmt : 0.0, value);
             t.hasteLeft = Math.max(t.hasteLeft, duration);

@@ -62,26 +62,35 @@ describe('the table', () => {
 });
 
 describe('each changes its signature', () => {
-  it('Step in early: Last Bastion at 40% health', () => {
-    for (const [behavior, fires] of [['', false], ['step_in', true]] as const) {
+  it('Bastion for the back: a ranged ally at 40% health', () => {
+    for (const [behavior, fires] of [['', false], ['bastion_back', true]] as const) {
       const s = setup('ftr_01', 'Warrior', 'last_bastion', behavior, 1, [['Grunt', 4]], [['hlr_01', -2]]);
       s.health(s.allies[0], 0.4);
       expect(s.run(2), behavior).toBe(fires);
     }
   });
-  it('Save the frenzy: waits at 60% health, fires under 40%', () => {
-    for (const [behavior, share, fires] of [['', 0.6, true], ['save_frenzy', 0.6, false], ['save_frenzy', 0.3, true]] as const) {
+  it('Save the frenzy: waits at 65% health, fires under 60%', () => {
+    for (const [behavior, share, fires] of [['', 0.65, true], ['save_frenzy', 0.65, false], ['save_frenzy', 0.3, true]] as const) {
       const s = setup('ftr_01', 'Barbarian', 'blood_frenzy', behavior, 1, [['Grunt', 4]]);
       s.health(s.h, share);
       expect(s.run(2), `${behavior} ${share}`).toBe(fires);
     }
   });
-  it('Ground for the front: the sanctuary lies under the hurt melee ally', () => {
-    for (const [behavior, under] of [['', 'caster'], ['ground_front', 'ally']] as const) {
-      const s = setup('hlr_01', 'Priest', 'divine_sanctuary', behavior, -3, [['Grunt', 4]], [['ftr_01', 1]]);
+  it('Shelter the back line: the sanctuary moves from the front to the ranged ally', () => {
+    for (const [behavior, under] of [['', 'front'], ['shelter_back', 'back']] as const) {
+      const s = setup('hlr_01', 'Priest', 'divine_sanctuary', behavior, -3, [['Grunt', 4]], [['ftr_01', 1], ['cst_01', -6]]);
       s.health(s.allies[0], 0.5);
+      s.health(s.allies[1], 0.6);
       expect(s.run(2)).toBe(true);
-      expect(s.casts[0].x, behavior).toBeCloseTo(s.sim.getUnit(under === 'ally' ? s.allies[0] : s.h)!.x, 3);
+      expect(s.casts[0].x, behavior).toBeCloseTo(s.sim.getUnit(under === 'front' ? s.allies[0] : s.allies[1])!.x, 3);
+    }
+  });
+  it('Divine Sanctuary goes to the hurt ally when its own line is healthy', () => {
+    for (const [behavior, hurt] of [['', 1], ['shelter_back', 0]] as const) {
+      const s = setup('hlr_01', 'Priest', 'divine_sanctuary', behavior, -3, [['Grunt', 4]], [['ftr_01', 1], ['cst_01', -6]]);
+      s.health(s.allies[hurt], 0.5);
+      expect(s.run(2)).toBe(true);
+      expect(s.casts[0].x, behavior).toBeCloseTo(s.sim.getUnit(s.allies[hurt])!.x, 3);
     }
   });
   it('Legion for the swarm: 3 enemies are not enough, 5 are', () => {
@@ -90,10 +99,11 @@ describe('each changes its signature', () => {
     expect(setup('hlr_01', 'Summoner', 'spirit_legion', 'legion_swarm', -3, three).run(2)).toBe(false);
     expect(setup('hlr_01', 'Summoner', 'spirit_legion', 'legion_swarm', -3, [...three, ['Grunt', 2, 1], ['Grunt', 3]]).run(2)).toBe(true);
   });
-  it('Wait for the crowd: Meteorfall wants four together', () => {
+  it('Wait for the crowd: Meteorfall wants five, or all that are left', () => {
     const foes: At[] = [['Grunt', 1], ['Grunt', 1, 1], ['Grunt', 2], ['Grunt', 9]];
     expect(setup('cst_01', 'Mage', 'meteorfall', '', -3, foes).run(2)).toBe(true);
     expect(setup('cst_01', 'Mage', 'meteorfall', 'wait_crowd', -3, foes).run(2)).toBe(false);
+    expect(setup('cst_01', 'Mage', 'meteorfall', 'wait_crowd', -3, foes.slice(0, 3)).run(2)).toBe(true);
   });
   it('Bind the casters: only a Shocked healer or archer sets it off', () => {
     for (const [behavior, shocked, fires] of [['', [1, 2, 3], true], ['bind_casters', [1, 2, 3], false], ['bind_casters', [0], true]] as const) {
@@ -120,12 +130,25 @@ describe('each changes its signature', () => {
     expect(s.sim.getUnit(s.ids[0])!.ess.markLeft).toBeGreaterThan(0);
   });
   it('the laboratory keeps a signature behavior only with its signature', () => {
-    const base = { ...defaultLabConfig(), level: 14, tactics: { BasicFighter: ['step_in'] } };
+    const base = { ...defaultLabConfig(), level: 14, tactics: { BasicFighter: ['bastion_back'] } };
     const hero = base.heroes.find((h) => h.id.startsWith('ftr'))!.id;
     const on = normalizeLab({ ...base, paths: { [hero]: 'Warrior' }, signatures: { [hero]: 'last_bastion' } });
-    expect(on.tactics.BasicFighter).toEqual(['step_in']);
+    expect(on.tactics.BasicFighter).toEqual(['bastion_back']);
     expect(normalizeLab({ ...on, signatures: { [hero]: 'aegis_domain' } }).tactics.BasicFighter).toBeUndefined();
     expect(normalizeLab({ ...on, level: 10 }).tactics.BasicFighter).toBeUndefined();
+  });
+  it('Sentence the back line: with no healer or archer left, it is used as usual', () => {
+    const s = setup('rog_01', 'Assassin', 'death_sentence', 'sentence_back', -1, [['Grunt', 1]]);
+    s.health(s.ids[0], 0.3);
+    expect(s.run(2)).toBe(true);
+  });
+  it('Deadeye readies Aimed Shot', () => {
+    const s = setup('arc_01', 'Sharpshooter', 'deadeye', '', -3, [['Champion', 2]]);
+    s.sim.mutableUnit(s.h)!.abilityId = 'AimedShot';
+    const before = s.sim.getUnit(s.ids[0])!.hp;
+    s.run(3);
+    expect(s.sim.getUnit(s.ids[0])!.hp).toBeLessThan(before);
+    expect(s.sim.getUnit(s.h)!.sureShot).toBe(0);
   });
   it('Sentence the back line: the healer at 45% over the grunt at 30%', () => {
     for (const [behavior, victim] of [['', 0], ['sentence_back', 1]] as const) {
