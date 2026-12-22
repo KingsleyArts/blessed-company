@@ -330,3 +330,16 @@ Trial (Ranger level 14, others level 10, floor 6, 40 seeds, enemy x1.1, no Essen
 | heavy | 100%, 79% | 100%, 84% | 100%, 79% | 100%, 82% |
 | boss (lone Champion) | 100%, 88% | 100%, 88% | 100%, 86% | 100%, 88% |
 The picks do play differently: Arrow Tempest is the best against groups (swarm 60% to 98%), Wild Pursuit helps next, Hunter's Mark does nothing until a boss or elite stands with others (the test packs have no elite besides the lone boss, which is won anyway). Hunter's Mark may need a bigger bonus or a place in harder fights; undecided.
+
+## Fighter signatures built (Dec 22)
+All six from `reports/plans/signature-drafts-dec22.md`, in `data/SignatureData.csv` (one condition each, optional hold):
+| Path | Signature | Fires when | Does |
+|---|---|---|---|
+| Barbarian | Blood Frenzy (24 s) | under 70% health, or after waiting 12 s | +35% attack speed, +25% damage, 7 s |
+| Barbarian | Titan Cleave (20 s) | 3 enemies within 2 hexes | 200% to every enemy within 2 hexes |
+| Barbarian | Death Defiance | the fatal blow (damage code, also poison), once per fight | 1 health left, nothing gets through for 5 s |
+| Warrior | Last Bastion (30 s) | an ally under 30% health | that ally gets a barrier of 40% of its health and takes 30% less, 6 s |
+| Warrior | Aegis Domain (28 s) | 3 enemies within 2 hexes, or after waiting 12 s | the Warrior and allies within 2 hexes take 25% less, 8 s |
+| Warrior | Shield Breaker (22 s) | a boss or elite or an outstanding enemy, or after waiting 10 s | 150% to the sturdiest enemy in reach, its abilities stopped 2 s, every hero deals 15% more to it for 6 s |
+New pieces: conditions `SelfBelow`, `AllyBelow`, `FoesNearSelf`, `Never`; selectors `AlliesAroundSelf`, `StrongestEnemy`; effect `Silence` (Silencing Shot's stop now also ends with Essences off); ApplyModifier stat `Defiance`. Dropped from the drafts: Last Bastion's step beside the ally and damage redirection (no threat system); Aegis Domain's second trigger (one condition per signature). Mastery effects wait for Phase 7. Area radii: `AbilityHexRadiusTitanCleave` and `AbilityHexRadiusAegisDomain` in `PlacementData.csv` (hex mode only).
+Trial (level 14 path hero, others level 10, floor 6, 30 seeds; wins, none / each): Warrior swarm 97% / Last Bastion 100% / Aegis Domain 100% / Shield Breaker 97%; Barbarian swarm 83% / Blood Frenzy 93% / Titan Cleave 100% / Death Defiance 100%. Other packs are won by all; hero health left rises 1 to 11 points. Last Bastion and Death Defiance fire rarely in these fights, which is expected for emergency abilities.

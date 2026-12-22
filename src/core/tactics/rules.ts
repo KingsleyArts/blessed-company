@@ -83,6 +83,11 @@ export const kRules: TacticRules = {
     Always: () => true, HasTarget: (ctx) => ctx.self.target >= 0,
     // Save for clusters: some enemy has `value` enemies (itself included) within `radius` hexes of it; with fewer than `value` left, all of them.
     // Signatures (Dec 22): an enemy within `hexes` of this unit; a boss or an elite, or an enemy whose health is over `percent` of the enemies' average.
+    // Fighter signatures (Dec 22): this unit under `percent` health; an ally (this unit included) under `percent`; `value` enemies within `radius` hexes of this unit.
+    SelfBelow: (ctx, percent) => ctx.self.hp / Math.max(1, ctx.maxHp(ctx.self)) * 100 < percent,
+    AllyBelow: (ctx, percent) => [ctx.self, ...ctx.allies].some((a) => !a.summon && a.hp / Math.max(1, ctx.maxHp(a)) * 100 < percent),
+    FoesNearSelf: (ctx, value, radius) => ctx.foes.filter((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= radius).length >= value,
+    Never: () => false,
     FoeNear: (ctx, hexes) => ctx.foes.some((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= hexes),
     FoeStrong: (ctx, percent) => {
       const pack = ctx.foes.filter((f) => !f.summon && !f.objective);

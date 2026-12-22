@@ -1,6 +1,6 @@
 // Signature trial (guild rank plan, Phase 5): the same fights with the Ranger (level 14, A rank) on no signature and on each of its three, so the picks
 // can be compared. Fights use the game's own fight configuration (RunManager.liveCombatConfig); the other heroes are level 10, no gear or Essences.
-//   npx tsx scripts/signatureTrial.ts [--seeds 40] [--floors 4,6] [--mult 1.1]
+//   npx tsx scripts/signatureTrial.ts [--seeds 40] [--floors 4,6] [--mult 1.1] [--hero arc_01 --path Ranger]   (ftr_01 with Warrior or Barbarian for the Fighters)
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../src/data/generated';
 import { loadCombatData } from '../src/core/combatData';
 import { CombatSim, FightState, kHexSpacing } from '../src/core/combatSim';
@@ -18,14 +18,15 @@ const kPacks: [string, string[]][] = [
   ['heavy', ['Brute', 'Brute', 'Shaman', 'Grunt', 'Grunt']],
   ['boss', ['Champion']],
 ];
-const party = ['arc_01', 'ftr_01', 'hlr_01', 'cst_01'];
+const hero = arg('hero') ?? 'arc_01', path = arg('path') ?? 'Ranger';
+const party = [hero, ...['arc_01', 'ftr_01', 'hlr_01', 'cst_01'].filter((h) => h !== hero)];
 
 function trial(signature: string, enemies: string[], floor: number): { wins: number; seconds: number; hpLeft: number; casts: number } {
   const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(mult));
   const meta = rm.getMeta();
-  for (const h of party) meta.heroXp.set(h, xpForLevel(h === 'arc_01' ? 14 : 10));
-  meta.heroPath.set('arc_01', 'Ranger');
-  if (signature !== '') meta.heroSignature.set('arc_01', signature);
+  for (const h of party) meta.heroXp.set(h, xpForLevel(h === hero ? 14 : 10));
+  meta.heroPath.set(hero, path);
+  if (signature !== '') meta.heroSignature.set(hero, signature);
   const c = { wins: 0, seconds: 0, hpLeft: 0, casts: 0 };
   for (let seed = 1; seed <= seeds; ++seed) {
     const sim = new CombatSim(data, seed, rm.liveCombatConfig());
@@ -36,7 +37,7 @@ function trial(signature: string, enemies: string[], floor: number): { wins: num
     const cx = foes.reduce((t, u) => t + u.x, 0) / foes.length, cy = foes.reduce((t, u) => t + u.y, 0) / foes.length;
     const d = Math.hypot(cx - rally.x, cy - rally.y) || 1, fx = (cx - rally.x) / d, fy = (cy - rally.y) / d;
     ids.forEach((id, i) => {
-      const u = sim.mutableUnit(id)!, front = i === 1, side = (i - 1.5) * kHexSpacing, ahead = front ? 2 * kHexSpacing : 0;
+      const u = sim.mutableUnit(id)!, front = i === 0 ? sim.getUnit(id)!.kit === 'BasicFighter' : i === 1 && hero !== 'ftr_01', side = (i - 1.5) * kHexSpacing, ahead = front ? 2 * kHexSpacing : 0;
       u.x = rally.x + fx * ahead - fy * side; u.y = rally.y + fy * ahead + fx * side;
     });
     sim.startFight();
@@ -46,9 +47,9 @@ function trial(signature: string, enemies: string[], floor: number): { wins: num
   return c;
 }
 
-console.log(`signature trial: ${seeds} seeds per cell, Ranger level 14, others level 10, enemy mult ${mult}`);
+console.log(`signature trial: ${seeds} seeds per cell, ${path} level 14, others level 10, enemy mult ${mult}`);
 console.log(`${'pack'.padEnd(7)} ${'floor'.padStart(5)} ${'signature'.padEnd(15)} ${'wins'.padStart(5)} ${'time'.padStart(6)} ${'hp left'.padStart(8)}`);
-for (const [name, enemies] of kPacks) for (const f of floors) for (const s of ['', ...signaturesOf('Ranger').map((x) => x.id)]) {
+for (const [name, enemies] of kPacks) for (const f of floors) for (const s of ['', ...signaturesOf(path).map((x) => x.id)]) {
   const r = trial(s, enemies, f);
   console.log(`${name.padEnd(7)} ${String(f).padStart(5)} ${(s || '(none)').padEnd(15)} ${`${Math.round(100 * r.wins / seeds)}%`.padStart(5)} ${(r.wins ? r.seconds / r.wins : 0).toFixed(1).padStart(6)} ${`${r.wins ? Math.round(100 * r.hpLeft / r.wins) : 0}%`.padStart(8)}`);
 }

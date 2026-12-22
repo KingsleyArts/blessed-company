@@ -602,6 +602,7 @@ export class Unit {
   rageLifestealLeft = 0;
   /** The signature ability this hero fires by its own condition (an id in extraAbilities), '' for none. */ signatureAbility = '';
   /** Wild Pursuit and its like: a share more move speed for `hasteLeft` seconds. */ hasteAmt = 0; hasteLeft = 0;
+  /** Death Defiance: seconds nothing gets through, and whether it has been used this fight. */ defianceLeft = 0; defianceUsed = false;
   /** Bloodrush in progress: the enemy being rushed, seconds left before it gives up, its damage scale and the ability that started it. */
   rushTarget: UnitId = kNoUnit;
   rushLeft = 0;
@@ -1182,6 +1183,7 @@ export class CombatSim {
     u.momentumStacks = 0;
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
     u.hasteAmt = u.hasteLeft = 0.0;
+    u.defianceLeft = 0.0; u.defianceUsed = false;
     u.rushTarget = kNoUnit;
     u.rushLeft = 0.0;
     u.buffRefs = [];
@@ -1387,6 +1389,7 @@ export class CombatSim {
     if (!src || !tgt || !tgt.alive) return 0.0;
     if (tgt.shieldLeft > 0.0) return 0.0; // Divine Shield: no damage, no events
     if (tgt.lastStandLeft > 0.0) return 0.0; // a card's last stand: nothing gets through
+    if (tgt.defianceLeft > 0.0) return 0.0; // Death Defiance: nothing gets through
     let dmg = baseOverride ?? scale * src.stats.get(StatId.Damage);
     if (this.cfg.flankerBonus > 0.0 && src.passiveId === 'Flanker' && tgt.enemy) {   // Flanker: more damage to an enemy busy with someone else
       const on = this.getUnit(tgt.target);
@@ -1458,7 +1461,8 @@ export class CombatSim {
     }
     let applied = Math.min(dmg, tgt.hp);
     if (applied <= 0.0) return 0.0;
-    if (this.cardsOn && !tgt.enemy && applied >= tgt.hp - 1e-9 && this.cardSurvive(tgt)) {
+    if (!tgt.enemy && applied >= tgt.hp - 1e-9 && this.defianceCheck(tgt)) { applied = Math.max(0.0, tgt.hp - 1.0); if (applied <= 0.0) return 0.0; }
+    else if (this.cardsOn && !tgt.enemy && applied >= tgt.hp - 1e-9 && this.cardSurvive(tgt)) {
       applied = Math.max(0.0, tgt.hp - 1.0);
       if (applied <= 0.0) {   // already at 1 health: a Saving Grace heal still lands now
         if (tgt.ess.graceHeal > 0.0) { const g = this.getUnit(tgt.ess.graceFrom), amt = tgt.ess.graceHeal; tgt.ess.graceHeal = 0.0; if (g) this.rawHeal(g, tgt, amt); }
@@ -1811,6 +1815,8 @@ export class CombatSim {
       if (u.dmgReductionLeft <= 0.0) u.dmgReduction = 0.0;
     }
     if (u.hasteLeft > 0.0) { u.hasteLeft -= dt; if (u.hasteLeft <= 0.0) u.hasteAmt = 0.0; }
+    if (u.ess.silenceLeft > 0.0) u.ess.silenceLeft = Math.max(0.0, u.ess.silenceLeft - dt);   // Silencing Shot, Shield Breaker: ends on time with Essences off too
+    if (u.defianceLeft > 0.0) u.defianceLeft = Math.max(0.0, u.defianceLeft - dt);
     if (u.ess.markLeft > 0.0) { u.ess.markLeft -= dt; if (u.ess.markLeft <= 0.0) { u.ess.markLeft = 0.0; u.ess.markAmt = 0.0; } }   // Marked Prey, Hunter's Mark: ends on time with Essences off too
     if (u.rageLifestealLeft > 0.0) {
       u.rageLifestealLeft -= dt;
@@ -1960,8 +1966,9 @@ export class CombatSim {
   }
   /** Damage that ignores defense and raises no events (poison, shockwaves, shield blasts). */
   private cardRaw(srcId: UnitId, tgt: Unit, amount: number): void {
-    if (!tgt.alive || amount <= 0.0 || tgt.shieldLeft > 0.0 || tgt.lastStandLeft > 0.0) return;
-    const applied = Math.min(amount, tgt.hp);
+    if (!tgt.alive || amount <= 0.0 || tgt.shieldLeft > 0.0 || tgt.lastStandLeft > 0.0 || tgt.defianceLeft > 0.0) return;
+    let applied = Math.min(amount, tgt.hp);
+    if (!tgt.enemy && applied >= tgt.hp - 1e-9 && this.defianceCheck(tgt)) applied = Math.max(0.0, tgt.hp - 1.0);   // Death Defiance also saves a hero from poison
     tgt.hp -= applied;
     tgt.damageTaken += applied;
     const s = this.getUnit(srcId);
@@ -2846,7 +2853,6 @@ export class CombatSim {
       if (u.poisonLeft <= 0.0) { u.poisonLeft = 0.0; u.poisonStacks = 0; u.poisonDps = 0.0; }
     }
     const e = u.ess;
-    if (e.silenceLeft > 0.0) e.silenceLeft = Math.max(0.0, e.silenceLeft - dt);
     if (e.exposeLeft > 0.0) { e.exposeLeft -= dt; if (e.exposeLeft <= 0.0) { e.exposeLeft = 0.0; e.exposeStacks = 0; e.exposeStep = 0.0; } }
     if (e.venomLeft > 0.0) {
       e.venomLeft -= dt;
@@ -4029,6 +4035,16 @@ export class CombatSim {
   /** An ability behavior (step 8, Save for clusters) holds a ready damaging ability until its condition is true, and lets it go once it
    *  has waited `holdSeconds`, so no ability sits idle for good. The first equipped ability behavior decides. */
   /** A signature fires when its condition holds, or once it has waited ready for its HoldSeconds (0: never); never with no enemy on the field. */
+  /** Death Defiance: the first blow that would kill a hero holding it, once per fight, leaves 1 health and nothing gets through for the ability's
+   *  effect row's seconds (AbilityEffectData DeathDefiance_1). */
+  private defianceCheck(u: Unit): boolean {
+    if (u.signatureAbility !== 'DeathDefiance' || u.defianceUsed || !u.alive) return false;
+    u.defianceUsed = true;
+    const effects = this.sortedEffects('DeathDefiance');
+    if (effects.length > 0) this.raiseAbilityCast(u, 'DeathDefiance', effects[0]);
+    for (const eff of effects) this.applyEffect(u, eff);   // the row's Stat 'Defiance' sets defianceLeft
+    return true;
+  }
   private signatureAllows(u: Unit, abilityId: string): boolean {
     const sig = signatureOfAbility(abilityId);
     const foes = this.foes(u).filter((f) => !f.removed);
@@ -4169,6 +4185,10 @@ export class CombatSim {
       const t = this.leapVictim(u, eff);
       return t ? [t] : [];
     }
+    if (sel === 'AlliesAroundSelf') {   // Aegis Domain: this unit and every ally within the ability's radius of it
+      const radius = this.scaledRadius(eff.AbilityId, eff, 1.0);
+      return this.allies(u).filter((a) => a === u || dist(u, a) <= radius);
+    }
     if (sel === 'LowestAlly') {
       let best: Unit | undefined;
       for (const a of this.allies(u)) if (!best || a.hp / this.maxHp(a) < best.hp / this.maxHp(best) - 1e-9) best = a;
@@ -4217,6 +4237,12 @@ export class CombatSim {
     if (sel === 'WeakestEnemy') {
       let best = inRange[0];
       for (const f of inRange) if (f.hp < best.hp - 1e-9) best = f;
+      return [best];
+    }
+    if (sel === 'StrongestEnemy') {   // Shield Breaker: the enemy with the most health in reach (a boss or elite first)
+      let best = inRange[0];
+      const rank = (f: Unit): number => (f.boss ? 2 : f.elite ? 1 : 0);
+      for (const f of inRange) if (!f.summon && !f.objective && !f.removed && (best.summon || best.objective || rank(f) > rank(best) || (rank(f) === rank(best) && f.hp > best.hp + 1e-9))) best = f;
       return [best];
     }
     if (sel === 'ClosestEnemy') return [this.closestOf(u, inRange)!];
@@ -4548,6 +4574,9 @@ export class CombatSim {
           t.ess.markLeft = Math.max(t.ess.markLeft, duration);
         }
         break;
+      case 'Silence':   // Shield Breaker: the target's cast stops and its abilities wait for Duration seconds (half for a boss)
+        for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) { t.castKind = CastKind.None; t.ess.silenceLeft = Math.max(t.ess.silenceLeft, t.boss ? duration * 0.5 : duration); } }
+        break;
       case 'Quarry':   // Run Down: the target is fully Quarried: Relentless starts at its most stacks
         for (const id of ids) { const t = this.getUnit(id); if (t && t.alive) { u.ess.relTarget = t.id; u.ess.relStacks = this.relentlessMax(u); } }
         break;
@@ -4577,6 +4606,8 @@ export class CombatSim {
             if (t.dmgReductionLeft > 0.0 && t.dmgReduction > value + 1e-9) continue;
             t.dmgReductionLeft = t.dmgReductionLeft > 0.0 && Math.abs(t.dmgReduction - value) < 1e-9 ? Math.max(t.dmgReductionLeft, duration) : duration;
             t.dmgReduction = value;
+          } else if (eff.Stat === 'Defiance') {   // Death Defiance: nothing gets through for Duration seconds
+            t.defianceLeft = Math.max(t.defianceLeft, duration);
           } else if (eff.Stat === 'MoveSpeed') {   // Wild Pursuit: a share more move speed for a while
             t.hasteAmt = Math.max(t.hasteLeft > 0.0 ? t.hasteAmt : 0.0, value);
             t.hasteLeft = Math.max(t.hasteLeft, duration);
