@@ -17,7 +17,10 @@ const kPacks: [string, string[]][] = [
   ['swarm', ['Grunt', 'Grunt', 'Grunt', 'Grunt', 'Grunt', 'Grunt', 'Cutthroat', 'Archer']],
   ['heavy', ['Brute', 'Brute', 'Shaman', 'Grunt', 'Grunt']],
   ['boss', ['Champion']],
+  ['boss+escort', ['Champion', 'Grunt', 'Grunt', 'Archer']],
+  ['treant', ['AncientTreant', 'Grunt', 'Brute', 'Shaman']],
 ];
+const only = arg('packs')?.split(',');
 const hero = arg('hero') ?? 'arc_01', path = arg('path') ?? 'Ranger';
 const party = [hero, ...['arc_01', 'ftr_01', 'hlr_01', 'cst_01'].filter((h) => h !== hero)];
 
@@ -49,7 +52,7 @@ function trial(signature: string, enemies: string[], floor: number): { wins: num
 
 console.log(`signature trial: ${seeds} seeds per cell, ${path} level 14, others level 10, enemy mult ${mult}`);
 console.log(`${'pack'.padEnd(7)} ${'floor'.padStart(5)} ${'signature'.padEnd(15)} ${'wins'.padStart(5)} ${'time'.padStart(6)} ${'hp left'.padStart(8)}`);
-for (const [name, enemies] of kPacks) for (const f of floors) for (const s of ['', ...signaturesOf(path).map((x) => x.id)]) {
+for (const [name, enemies] of kPacks.filter(([n]) => !only || only.includes(n))) for (const f of floors) for (const s of (arg('sigs') ? arg('sigs')!.split(',') : ['', ...signaturesOf(path).map((x) => x.id)])) {
   const r = trial(s, enemies, f);
   console.log(`${name.padEnd(7)} ${String(f).padStart(5)} ${(s || '(none)').padEnd(15)} ${`${Math.round(100 * r.wins / seeds)}%`.padStart(5)} ${(r.wins ? r.seconds / r.wins : 0).toFixed(1).padStart(6)} ${`${r.wins ? Math.round(100 * r.hpLeft / r.wins) : 0}%`.padStart(8)}`);
 }

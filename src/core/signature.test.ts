@@ -120,7 +120,7 @@ describe("Hunter's Mark", () => {
     expect(casts).toContain('HuntersMark');
     expect(sim.getUnit(ids[0])!.ess.markLeft).toBeGreaterThan(7);
   });
-  it('marks the enemy with the most health when one is far above the average enemy, and every hero deals 20% more to it', () => {
+  it('marks the enemy with the most health when one is far above the average enemy, and every hero deals 40% more to it', () => {
     const { sim, a, ids, casts } = withStrong(true);
     run(sim, 0.2);
     expect(casts).toContain('HuntersMark');
@@ -130,7 +130,7 @@ describe("Hunter's Mark", () => {
     const marked = sim.dealDamage(a, ids[1], 1, DamageTag.Ability) / (1 - brute.stats.get(StatId.DefensePercent) / 100);
     brute.ess.markLeft = 0; brute.ess.markAmt = 0;
     const plain = sim.dealDamage(a, ids[1], 1, DamageTag.Ability) / (1 - brute.stats.get(StatId.DefensePercent) / 100);
-    expect(marked / plain).toBeCloseTo(1.2, 3);
+    expect(marked / plain).toBeCloseTo(1.4, 3);
   });
   it('does not fire when no enemy stands out from the rest', () => {
     const { sim, casts } = withStrong(false);
