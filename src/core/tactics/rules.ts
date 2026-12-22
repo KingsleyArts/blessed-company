@@ -1,5 +1,9 @@
 // The conditions and selectors behaviors are built from. A new behavior made of existing ones is only a data row.
 
+import { kHexSize } from '../hexGrid';
+
+const kSpacing = kHexSize * Math.sqrt(3);   // centre to centre
+
 /** What a rule may look at of a unit. */
 export interface TacticUnit { id: number; enemy: boolean; hp: number; x: number; y: number; healer: boolean; archer: boolean;
   /** A summon or an objective (the War Banner) is not company, and not a pack. */
@@ -40,6 +44,16 @@ export type Better = <U extends TacticUnit>(ctx: TacticContext<U>, next: U, curr
 
 export interface TacticRules { conditions: Readonly<Record<string, Condition>>; selectors: Readonly<Record<string, Selector>>;
   watches: Readonly<Record<string, Watch>>; better: Readonly<Record<string, Better>> }
+
+/** The units within `halfWidth` hexes of the straight line from `from` to `end` (Piercing Horizon). */
+export function lineFoes<U extends { x: number; y: number }>(from: { x: number; y: number }, end: { x: number; y: number }, pool: readonly U[], halfWidth: number): U[] {
+  const dx = end.x - from.x, dy = end.y - from.y, len = Math.hypot(dx, dy);
+  if (len <= 0) return [];
+  return pool.filter((f) => {
+    const along = ((f.x - from.x) * dx + (f.y - from.y) * dy) / len;
+    return along > 0 && along <= len + 1e-6 && Math.abs((f.x - from.x) * dy - (f.y - from.y) * dx) / len <= halfWidth * kSpacing;
+  });
+}
 
 const share = <U extends TacticUnit>(ctx: TacticContext<U>, u: U): number => u.hp / Math.max(1, ctx.maxHp(u));
 
@@ -86,6 +100,13 @@ export const kRules: TacticRules = {
     // Save for clusters: some enemy has `value` enemies (itself included) within `radius` hexes of it; with fewer than `value` left, all of them.
     // Signatures (Dec 22): an enemy within `hexes` of this unit; a boss or an elite, or an enemy whose health is over `percent` of the enemies' average.
     // Fighter signatures (Dec 22): this unit under `percent` health; an ally (this unit included) under `percent`; `value` enemies within `radius` hexes of this unit.
+    // Signature triggers (Dec 22).
+    SpiritsStanding: (ctx, value) => ctx.allies.filter((a) => a.summon).length >= value,
+    PackWounded: (ctx, percent, count) => { const pack = ctx.foes.filter((f) => !f.summon && !f.objective); return pack.length >= count && pack.some((f) => share(ctx, f) * 100 < percent); },
+    FoeLow: (ctx, percent) => ctx.foes.some((f) => !f.summon && !f.objective && share(ctx, f) * 100 < percent),
+    TargetHealthy: (ctx, percent) => ctx.foes.some((f) => f.id === ctx.self.target && share(ctx, f) * 100 > percent),
+    PriorityFoe: (ctx) => ctx.foes.some((f) => !f.summon && !f.objective && (!!f.boss || !!f.elite || f.healer)),
+    FoesInLine: (ctx, value, width) => { const pack = ctx.foes.filter((f) => !f.summon && !f.objective); return pack.some((end) => lineFoes(ctx.self, end, pack, width / 10).length >= value); },
     SelfBelow: (ctx, percent) => ctx.self.hp / Math.max(1, ctx.maxHp(ctx.self)) * 100 < percent,
     AllyBelow: (ctx, percent) => [ctx.self, ...ctx.allies].some((a) => !a.summon && a.hp / Math.max(1, ctx.maxHp(a)) * 100 < percent),
     FoesNearSelf: (ctx, value, radius) => ctx.foes.filter((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= radius).length >= value,

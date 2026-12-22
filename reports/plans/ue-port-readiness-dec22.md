@@ -9,7 +9,7 @@ Status for the director. Sources: `guild-rank-progression-plan.md`, `pre-ue-revi
 | Guild ranks, behavior pools, conditional behaviors, per-hero behavior store | Built (Phases 1 to 2, conditionals) |
 | Advanced class at B rank, no fee | Built (Phase 3) |
 | Signature framework, selection (A rank), lab picker | Built (Phases 4 to 5) |
-| Signatures | 19 of 30 built; 11 left: Summoner 3, Assassin 3, Duelist 3, Sharpshooter 2 |
+| Signatures | All 30 built (numbers DRAFT, mastery not built) |
 | Signature behaviors (Phase 6) | Not started |
 | S-rank mastery (Phase 7) | Not started; every built signature lists its mastery effect in the drafts |
 | Guild interface (Phase 8) | Heroes card has a signature picker; **the hub overhaul you asked for replaces the rest** |
@@ -28,7 +28,7 @@ Status for the director. Sources: `guild-rank-progression-plan.md`, `pre-ue-revi
 - Art is flat (dungeons 2 to 6 have flat room colours; no knockout art), and the 3D chibi art decision (D10) is open.
 
 ## 4. Before the port starts
-1. Sign off the rules freeze: finish the remaining signatures (or park them), Phases 6 and 7, and decide the balance calls above.
+1. Sign off the rules freeze: Phases 6 and 7, and decide the balance calls above.
 2. Hub overhaul design (your Dec 22 request): see the section below.
 3. Put the rank, behavior, promotion and signature rules into `docs/gdd.md` (yours to do or approve) so the port builds from one source.
 4. Soak and pacing check with signatures on (the soak bot picks none today), plus a browser pass of the guild screens.

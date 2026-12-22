@@ -93,3 +93,18 @@ ArcaneOverload_1,ArcaneOverload,0,ApplyModifier,Self,AttackSpeed,0.4,7,"DRAFT De
 ArcaneOverload_2,ArcaneOverload,1,ApplyModifier,Self,CooldownReduction,0.4,7,"DRAFT Dec 22: abilities recharge 40% faster (cooldowns about 29% shorter) while it lasts"
 ManaSingularity_1,ManaSingularity,0,Damage,AreaAtPoint,,1.2,0,"DRAFT Dec 22: Value = damage scale to every enemy within AbilityHexRadiusManaSingularity of the point (struck first so the pull row finds the same point; the draft pulled first)"
 ManaSingularity_2,ManaSingularity,1,Pull,AreaAtPoint,,2,0,"DRAFT Dec 22: Value = hexes each enemy in the area is pulled toward the point (hex mode only)"
+GrandFamiliar_1,GrandFamiliar,0,SpawnSummon,Self,Familiar@2,3,12,DRAFT Dec 22
+SpiritLegion_1,SpiritLegion,0,SpawnSummon,Self,Legion@4,1,8,DRAFT Dec 22
+SoulConvergence_1,SoulConvergence,0,Empower,OwnSpirits,0.25,1,8,DRAFT Dec 22
+PhantomAssault_1,PhantomAssault,0,Phantom,WeakestFoe,3,1.5,0.3,DRAFT Dec 22
+DeathSentence_1,DeathSentence,0,Sentence,FoeUnder35,,4,3,DRAFT Dec 22
+ShadowDance_1,ShadowDance,0,ApplyModifier,Self,DamageTakenReduction,0.4,6,DRAFT Dec 22
+ShadowDance_2,ShadowDance,1,ApplyModifier,Self,MoveSpeed,0.3,6,DRAFT Dec 22
+ShadowDance_3,ShadowDance,2,ApplyModifier,Self,AttackSpeed,0.3,6,DRAFT Dec 22
+PerfectCounter_1,PerfectCounter,0,ApplyModifier,Self,Counter@0.25,2.5,12,DRAFT Dec 22
+BladeStorm_1,BladeStorm,0,Flurry,AttackTarget,8,0.45,2,DRAFT Dec 22
+ChampionsChallenge_1,ChampionsChallenge,0,Duel,DangerousFoe,,0.3,8,DRAFT Dec 22
+ChampionsChallenge_2,ChampionsChallenge,1,DuelParty,DangerousFoe,,0.1,8,DRAFT Dec 22
+ChampionsChallenge_3,ChampionsChallenge,2,Leap,DangerousFoe,,1,4,DRAFT Dec 22
+PiercingHorizon_1,PiercingHorizon,0,Line,BestLine,IgnoreDefense,2.2,0.6,DRAFT Dec 22
+Deadeye_1,Deadeye,0,ApplyModifier,Self,SureShot,1.5,0,DRAFT Dec 22

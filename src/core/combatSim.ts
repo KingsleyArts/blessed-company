@@ -27,6 +27,7 @@ import { kPositionRules, type PositionUnit, type StepLimit } from './tactics/pos
 import { pickByTactics } from './tactics/resolve';
 import { kRules, type TacticContext, type TacticRules } from './tactics/rules';
 import { signatureFor, signatureOfAbility } from './signature';
+import { lineFoes } from './tactics/rules';
 
 /** data/EnemyScalingData.csv FloorGrowth: enemy Health and Damage growth per floor (director Dec 14: 1.17, was 1.25). */
 export const kEnemyFloorGrowth = ((): number => {
@@ -604,6 +605,11 @@ export class Unit {
   rageLifesteal = 0;
   rageLifestealLeft = 0;
   /** The signature ability this hero fires by its own condition (an id in extraAbilities), '' for none. */ signatureAbility = '';
+  /** A signature's spirit: 'familiar' or 'legion' ('' for any other). It never outlives its fight. */ spiritKind: '' | 'familiar' | 'legion' = '';
+  /** Soul Convergence: seconds left, and the extra share of damage and healing. */ empowerLeft = 0; empowerAmt = 0;
+  /** Perfect Counter: seconds it stays armed, the counter-blow's Damage scale and the share of max health a blow must reach. */ counterLeft = 0; counterScale = 0; counterLine = 0;
+  /** Champion's Challenge, held by the challenged enemy: the Duelist, seconds left, and the extra damage from the Duelist and from the others. */ duelOwner: UnitId = kNoUnit; duelLeft = 0; duelAmt = 0; duelPartyAmt = 0;
+  /** Deadeye: the next Aimed Shot is a sure critical hit with this much extra damage (0: none). */ sureShot = 0;
   /** Wild Pursuit and its like: a share more move speed for `hasteLeft` seconds. */ hasteAmt = 0; hasteLeft = 0;
   /** Death Defiance: seconds nothing gets through, and whether it has been used this fight. */ defianceLeft = 0; defianceUsed = false;
   /** Bloodrush in progress: the enemy being rushed, seconds left before it gives up, its damage scale and the ability that started it. */
@@ -1191,6 +1197,7 @@ export class CombatSim {
     u.rageLifesteal = u.rageLifestealLeft = 0.0;
     u.hasteAmt = u.hasteLeft = 0.0;
     u.defianceLeft = 0.0; u.defianceUsed = false;
+    u.counterLeft = u.counterScale = u.counterLine = u.empowerLeft = u.empowerAmt = u.duelLeft = u.sureShot = 0.0; u.duelOwner = kNoUnit;
     u.rushTarget = kNoUnit;
     u.rushLeft = 0.0;
     u.buffRefs = [];
@@ -1421,6 +1428,18 @@ export class CombatSim {
         dmg *= 1.0 + ADVE.highGround * this.rk(src, 'sh_high_ground');
       }
     }
+    if (tgt.counterLeft > 0.0 && src.enemy !== tgt.enemy && (tags & DamageTag.Thorns) === 0 && dmg >= tgt.counterLine * this.maxHp(tgt) - 1e-9) {   // Perfect Counter: the heavy blow is blocked and answered
+      tgt.counterLeft = 0.0;
+      const owner = tgt.id, foe = src.id, scale = tgt.counterScale;
+      this.later(0.0, () => { const o = this.getUnit(owner); if (o && o.alive) this.signatureHit(o, foe, scale, 'PerfectCounter'); });
+      this.bus.raise('ParryFx', { unit: tgt.id, attacker: src.id });
+      return 0.0;
+    }
+    if (src.summon && src.empowerLeft > 0.0) dmg *= 1.0 + src.empowerAmt;   // Soul Convergence
+    if (tgt.duelLeft > 0.0 && !src.enemy) dmg *= 1.0 + (src.id === tgt.duelOwner ? tgt.duelAmt : tgt.duelPartyAmt);   // Champion's Challenge
+    if (src.enemy && src.duelLeft > 0.0 && src.duelOwner === tgt.id) dmg *= 1.0 - src.duelAmt;   // and the challenged enemy hits the Duelist softer
+    const sure = src.sureShot > 0.0 && this.damageAbility === 'AimedShot' && (tags & DamageTag.Ability) !== 0 ? src.sureShot : 0.0;   // Deadeye
+    if (sure > 0.0) { src.sureShot = 0.0; dmg *= 1.0 + sure; }
     if (tgt.shockLeft > 0.0 && tgt.enemy && !src.enemy) dmg *= 1.0 + (tgt.shockAmt > 0.0 ? tgt.shockAmt : ADV.shockBonus);   // Shock: more from every hero
     if (tgt.ess.markLeft > 0.0 && tgt.enemy && !src.enemy) dmg *= 1.0 + tgt.ess.markAmt;   // Marked Prey, Hunter's Mark: more from every hero (cards on or off)
     if (this.cardsOn) dmg = this.cardOut(src, tgt, dmg, tags);
@@ -1434,7 +1453,7 @@ export class CombatSim {
     if (deadeye) src.ess.deadeyeArmed = false;
     const ownHit = this.cardsOn && (tags & DamageTag.Card) === 0;
     const heart = ownHit && this.damageAbility === 'AimedShot' && (tags & DamageTag.Ability) !== 0 && src.cards.has('sh_heartseeker');   // Heartseeker: Aimed Shot always crits
-    if (deadeye || heart || this.rng.chance(critChance)) {
+    if (sure > 0.0 || deadeye || heart || this.rng.chance(critChance)) {
       crit = true;
       const factor = src.stats.get(StatId.CritFactor);
       dmg *= (factor > 0.0 ? factor : this.cfg.baseCritFactor) + (deadeye ? ESS.deadeyeFactor * this.rk(src, 'a_deadeye') : 0.0) + (heart ? this.advList(src, 'sh_heartseeker', ADVE.heartseeker) : 0.0);
@@ -1825,6 +1844,9 @@ export class CombatSim {
     if (u.hasteLeft > 0.0) { u.hasteLeft -= dt; if (u.hasteLeft <= 0.0) u.hasteAmt = 0.0; }
     if (u.ess.silenceLeft > 0.0) u.ess.silenceLeft = Math.max(0.0, u.ess.silenceLeft - dt);   // Silencing Shot, Shield Breaker: ends on time with Essences off too
     if (u.defianceLeft > 0.0) u.defianceLeft = Math.max(0.0, u.defianceLeft - dt);
+    if (u.counterLeft > 0.0) u.counterLeft = Math.max(0.0, u.counterLeft - dt);
+    if (u.empowerLeft > 0.0) u.empowerLeft = Math.max(0.0, u.empowerLeft - dt);
+    if (u.duelLeft > 0.0) u.duelLeft = Math.max(0.0, u.duelLeft - dt);
     if (u.ess.markLeft > 0.0) { u.ess.markLeft -= dt; if (u.ess.markLeft <= 0.0) { u.ess.markLeft = 0.0; u.ess.markAmt = 0.0; } }   // Marked Prey, Hunter's Mark: ends on time with Essences off too
     if (u.rageLifestealLeft > 0.0) {
       u.rageLifestealLeft -= dt;
@@ -3655,8 +3677,8 @@ export class CombatSim {
     if (!hurt || hurt.hp / this.maxHp(hurt) >= owner.smiteThreshold) { this.spiritSmite(u, owner, interval); return; } // nobody needs healing: like the Priest, smite
     if (dist(owner, hurt) > this.rangeOf(owner)) return;
     u.attackTimer -= interval;
-    const scale = (u.greater ? this.cfg.greaterSpiritHealScale * this.abilityPower('GreaterSpirit') : this.cfg.spiritHealScale * this.abilityPower('SpiritHeal'));
-    this.applyHeal(owner.id, hurt.id, (kHealBase * scale + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * u.spiritPower, 'summon');
+    const scale = (u.greater || u.spiritKind === 'familiar' ? this.cfg.greaterSpiritHealScale * this.abilityPower('GreaterSpirit') : this.cfg.spiritHealScale * this.abilityPower('SpiritHeal'));
+    this.applyHeal(owner.id, hurt.id, (kHealBase * scale + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * u.spiritPower * (u.empowerLeft > 0.0 ? 1.0 + u.empowerAmt : 1.0), 'summon');
     if (this.cardsOn && owner.cards.has('healing_wisp')) this.cardWisp(u, owner);
   }
 
@@ -4149,6 +4171,26 @@ export class CombatSim {
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
+    if (sel === 'OwnSpirits') return this.units.filter((s) => s.summon && s.alive && !s.removed && s.owner === u.id);
+    const real = (): Unit[] => this.foes(u).filter((f) => f.alive && !f.removed && !f.summon && !f.objective);
+    if (sel === 'WeakestFoe') { let best: Unit | undefined; for (const f of real()) if (!best || f.hp < best.hp - 1e-9) best = f; return best ? [best] : []; }
+    const under = /^FoeUnder(\d+)$/.exec(sel);
+    if (under) {   // Death Sentence: a boss, else an elite, else the weakest, among those under that share of health
+      const rank = (f: Unit): number => (f.boss ? 2 : f.elite ? 1 : 0);
+      let best: Unit | undefined;
+      for (const f of real()) if (f.hp / this.maxHp(f) * 100 < Number(under[1]) && (!best || rank(f) > rank(best) || (rank(f) === rank(best) && f.hp < best.hp - 1e-9))) best = f;
+      return best ? [best] : [];
+    }
+    if (sel === 'BestLine') {   // Piercing Horizon: the ray that pierces the most enemies, the farthest on a tie; the row's Duration is its half-width in hexes
+      const all = real();
+      let best: Unit[] = [], far = 0.0;
+      for (const end of all) {
+        const line = lineFoes(u, end, all, eff.Duration);
+        const d = dist(u, end);
+        if (line.length > best.length || (line.length === best.length && d > far + 1e-9)) { best = line; far = d; }
+      }
+      return best.sort((a, b) => dist(u, a) - dist(u, b));
+    }
     if (sel === 'DangerousFoe') {   // Hunter's Mark: a boss, else an elite, else the enemy with the most health
       let best: Unit | undefined;
       const rank = (f: Unit): number => (f.boss ? 2 : f.elite ? 1 : 0);
@@ -4679,6 +4721,59 @@ export class CombatSim {
         }
         break;
       }
+      case 'Phantom': {   // Phantom Assault: steps to the weakest enemy and strikes it, then to the next, `Stat` enemies in all, Duration seconds apart
+        const hit = new Set<UnitId>(), owner = u.id;
+        const strike = (left: number): void => {
+          const o = this.getUnit(owner);
+          if (!o || !o.alive || o.stunLeft > 0.0) return;   // a stun breaks the chain
+          const pool = this.foes(o).filter((f) => f.alive && !f.removed && !f.summon && !f.objective && !hit.has(f.id) && (this.adjacent(o, f) || !!this.leapSpot(o, f)));
+          let t: Unit | undefined;
+          for (const f of pool) if (!t || f.hp < t.hp - 1e-9) t = f;
+          if (!t) return;
+          hit.add(t.id);
+          this.leapTo(o, t);
+          this.signatureHit(o, t.id, value, eff.AbilityId);
+          if (left > 1) this.later(duration, () => strike(left - 1));
+        };
+        strike(Math.max(1, Math.round(Number(eff.Stat) || 1)));
+        break;
+      }
+      case 'Sentence': {   // Death Sentence: after Duration seconds the marked enemy takes Value x Damage
+        const owner = u.id;
+        for (const id of ids) this.later(duration, () => { const o = this.getUnit(owner); if (o && o.alive) this.signatureHit(o, id, value, eff.AbilityId); });
+        break;
+      }
+      case 'Flurry': {   // Blade Storm: `Stat` strikes of Value x Damage at her target over Duration seconds
+        const owner = u.id, n = Math.max(1, Math.round(Number(eff.Stat) || 1)), target = ids[0];
+        if (target === undefined) break;
+        for (let i = 0; i < n; ++i) this.later(duration * i / n, () => {
+          const o = this.getUnit(owner);
+          if (!o || !o.alive || o.stunLeft > 0.0) return;
+          let t = this.getUnit(target);
+          if (!t || !t.alive || t.removed) t = this.getUnit(o.target);
+          if (t && t.alive && !t.removed && t.enemy !== o.enemy && dist(o, t) <= this.rangeOf(o) * 1.5) this.signatureHit(o, t.id, value, eff.AbilityId);
+        });
+        break;
+      }
+      case 'Line':   // Piercing Horizon: Value x Damage to every enemy on the ray, defense ignored when Stat says so
+        this.ignoreDefense = eff.Stat === 'IgnoreDefense';
+        for (const id of ids) this.signatureHit(u, id, value, eff.AbilityId);
+        this.ignoreDefense = false;
+        break;
+      case 'Duel':   // Champion's Challenge: Value more from the Duelist (and Value less to her), for Duration seconds
+        for (const id of ids) { const t = this.getUnit(id); if (t && t.alive) { t.duelOwner = u.id; t.duelLeft = duration; t.duelAmt = value; t.duelPartyAmt = 0.0; u.duelOwner = t.id; u.duelLeft = duration; u.duelAmt = value; } }
+        break;
+      case 'DuelParty':   // and Value more from the rest of the party
+        for (const id of ids) { const t = this.getUnit(id); if (t && t.duelOwner === u.id) t.duelPartyAmt = value; }
+        break;
+      case 'Empower':   // Soul Convergence: the Summoner's spirits deal and heal Value more, and each is healed `Stat` of its health
+        for (const id of ids) {
+          const t = this.getUnit(id);
+          if (!t || !t.alive) continue;
+          t.empowerLeft = duration; t.empowerAmt = value;
+          this.rawHeal(u, t, (Number(eff.Stat) || 0) * this.maxHp(t));
+        }
+        break;
       case 'Silence':   // Shield Breaker: the target's cast stops and its abilities wait for Duration seconds (half for a boss)
         for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) { t.castKind = CastKind.None; t.ess.silenceLeft = Math.max(t.ess.silenceLeft, t.boss ? duration * 0.5 : duration); } }
         break;
@@ -4713,6 +4808,10 @@ export class CombatSim {
             t.dmgReduction = value;
           } else if (eff.Stat === 'Defiance') {   // Death Defiance: nothing gets through for Duration seconds
             t.defianceLeft = Math.max(t.defianceLeft, duration);
+          } else if (eff.Stat.startsWith('Counter@')) {   // Perfect Counter: armed for Duration seconds; Value is the counter-blow
+            t.counterLeft = duration; t.counterScale = value; t.counterLine = Number(eff.Stat.split('@')[1]) || 0.25;
+          } else if (eff.Stat === 'SureShot') {   // Deadeye
+            t.sureShot = value;
           } else if (eff.Stat === 'MoveSpeed') {   // Wild Pursuit: a share more move speed for a while
             t.hasteAmt = Math.max(t.hasteLeft > 0.0 ? t.hasteAmt : 0.0, value);
             t.hasteLeft = Math.max(t.hasteLeft, duration);
@@ -4792,6 +4891,8 @@ export class CombatSim {
         }
         break;
       case 'SpawnSummon':
+        if (eff.Stat.startsWith('Familiar@')) { this.spawnSignatureSpirits(u, 'familiar', 1, duration, value, Number(eff.Stat.split('@')[1]) || 1); break; }
+        if (eff.Stat.startsWith('Legion@')) { this.spawnSignatureSpirits(u, 'legion', Math.round(Number(eff.Stat.split('@')[1])) || 1, duration, value, value); break; }
         this.spawnSpirit(u, duration, eff.Stat === 'Greater');
         if (eff.Stat === 'Greater' && u.cards.has('twin_greaters')) this.spawnSpirit(u, duration, true, N.twinPower * this.rk(u, 'twin_greaters'), false, true);
         break;
@@ -4827,7 +4928,7 @@ export class CombatSim {
   private spawnSpirit(owner: Unit, dataDuration: number, greater: boolean, power = 1.0, replace = true, noTarget = false): void {
     if (!greater) {
       for (const o of this.units) {
-        if (o.summon && o.alive && o.owner === owner.id && !o.greater) { this.note('Standard spirit already present: cast ignored'); return; }
+        if (o.summon && o.alive && o.owner === owner.id && !o.greater && !o.spiritKind) { this.note('Standard spirit already present: cast ignored'); return; }
       }
     }
     if (replace) for (const o of this.units) {
@@ -4859,6 +4960,55 @@ export class CombatSim {
     s.hp = this.maxHp(s);
     this.logSpawn(s);
     if (greater && this.cardsOn) this.cardSpiritBurst(s);   // Spirit Burst: on arrival as well as when it fades
+  }
+
+  /** A signature's own blow: Value x Damage, credited to its ability. */
+  private signatureHit(u: Unit, target: UnitId, scale: number, ability: string): void {
+    const outer = this.damageAbility;
+    this.damageAbility = ability;
+    this.dealDamage(u.id, target, scale, DamageTag.Ability);
+    this.damageAbility = outer;
+  }
+  /** Puts `u` beside `t` (when it is not already there) and makes it its target. */
+  private leapTo(u: Unit, t: Unit): void {
+    if (!this.adjacent(u, t)) {
+      const p = this.leapSpot(u, t);
+      if (!p) return;
+      this.bus.raise('LeapFx', { caster: u.id, fromX: u.x, fromY: u.y, x: p.x, y: p.y, target: t.id });
+      u.x = p.x; u.y = p.y; u.hexStepLeft = 0.0; u.hexToX = p.x; u.hexToY = p.y;
+    }
+    u.target = t.id;
+    u.blockedTarget = kNoUnit;
+    u.hasGoal = false;
+  }
+  /** Grand Familiar (one big spirit that heals like the Summoner's own) and Spirit Legion (small spirits that attack). `health` and `damage`
+   *  multiply the greater spirit's numbers for the familiar, the standard spirit's for the legion. A recast replaces the same kind. */
+  private spawnSignatureSpirits(owner: Unit, kind: 'familiar' | 'legion', count: number, seconds: number, health: number, damage: number): void {
+    for (const o of this.units) if (o.summon && o.alive && o.owner === owner.id && o.spiritKind === kind) this.retireSummon(o, 'is replaced by a new cast');
+    const cfg = this.cfg, big = kind === 'familiar', off = cfg.spiritSpawnOffset;
+    for (let i = 0; i < count && seconds > 0.0; ++i) {
+      const s = new Unit();
+      s.id = this.units.length;
+      s.name = big ? 'GreaterSpirit' : 'Spirit';
+      s.summon = true;
+      s.spiritKind = kind;
+      s.owner = owner.id;
+      s.behavior = Behavior.Melee;
+      s.spiritHeals = big && owner.spiritHeals;
+      s.stats.setBase(StatId.Health, (big ? cfg.greaterSpiritHp : cfg.spiritHp) * health);
+      s.stats.setBase(StatId.Damage, ((big ? cfg.greaterSpiritDamage : cfg.spiritDamage) + Math.max(0.0, owner.stats.get(StatId.SpiritDamage))) * damage);
+      s.stats.setBase(StatId.AttackSpeed, big ? cfg.greaterSpiritAttackPerSec : cfg.spiritAttackPerSec);
+      s.stats.setBase(StatId.Range, big ? cfg.greaterSpiritRange : cfg.spiritRange);
+      s.moveSpeed = big ? cfg.greaterSpiritMoveSpeed : cfg.spiritMoveSpeed;
+      s.lifeLeft = seconds;
+      this.finishUnit(s);
+      s.x = owner.x + off * (i % 2 === 0 ? 1 : -1);
+      s.y = owner.y + off * (i < 2 ? 1 : -1);
+      this.units.push(s);
+      this.clampToArena(s);
+      s.hp = this.maxHp(s);
+      this.logSpawn(s);
+    }
   }
 
   // ------------------------------------------------------------------ Summoner weapon spirit
