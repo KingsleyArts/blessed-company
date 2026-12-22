@@ -45,7 +45,7 @@ export const kPlacement = {
     Archer: pos('HexReachArcher', 3), Shaman: pos('HexReachShaman', 2),
   } as Readonly<Record<string, number>>,
   /** Area radius in whole hexes by ability id; an ability not listed is 1. */
-  abilityHexRadius: { SweepingCleave: pos('AbilityHexRadiusSweepingCleave', 2), ArrowTempest: pos('AbilityHexRadiusArrowTempest', 2), TitanCleave: pos('AbilityHexRadiusTitanCleave', 2), AegisDomain: pos('AbilityHexRadiusAegisDomain', 2), DivineSanctuary: pos('AbilityHexRadiusDivineSanctuary', 2), SuppressingVolley: pos('AbilityHexRadiusSuppressingVolley', 2) } as Readonly<Record<string, number>>,
+  abilityHexRadius: { SweepingCleave: pos('AbilityHexRadiusSweepingCleave', 2), ArrowTempest: pos('AbilityHexRadiusArrowTempest', 2), TitanCleave: pos('AbilityHexRadiusTitanCleave', 2), AegisDomain: pos('AbilityHexRadiusAegisDomain', 2), DivineSanctuary: pos('AbilityHexRadiusDivineSanctuary', 2), SuppressingVolley: pos('AbilityHexRadiusSuppressingVolley', 2), AstralConvergence: pos('AbilityHexRadiusAstralConvergence', 3), Meteorfall: pos('AbilityHexRadiusMeteorfall', 2), ManaSingularity: pos('AbilityHexRadiusManaSingularity', 3) } as Readonly<Record<string, number>>,
   /** Cast reach in whole hexes for abilities that reach past a plain swing (Execute 1: the adjacent ring). */
   abilityHexReach: { Execute: pos('AbilityHexReachExecute', 1) } as Readonly<Record<string, number>>,
 };

@@ -6,6 +6,8 @@ export interface TacticUnit { id: number; enemy: boolean; hp: number; x: number;
   summon?: boolean; objective?: boolean;
   /** A boss or an elite (Hunter's Mark's condition). */
   boss?: boolean; elite?: boolean;
+  /** Seconds of Shock left (Stormbind's condition). */
+  shockLeft?: number;
   /** The unit it is going for now. */
   target: number }
 
@@ -88,6 +90,12 @@ export const kRules: TacticRules = {
     AllyBelow: (ctx, percent) => [ctx.self, ...ctx.allies].some((a) => !a.summon && a.hp / Math.max(1, ctx.maxHp(a)) * 100 < percent),
     FoesNearSelf: (ctx, value, radius) => ctx.foes.filter((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= radius).length >= value,
     Never: () => false,
+    // Caster signatures (Dec 22): at least `value` enemies and none of them has 2 others within `radius` hexes (scattered); `value` or more enemies are Shocked.
+    FoesScattered: (ctx, value, radius) => {
+      const pack = ctx.foes.filter((f) => !f.summon && !f.objective);
+      return pack.length >= value && !pack.some((f) => pack.filter((g) => g !== f && ctx.hexes(f, g) <= radius).length >= 2);
+    },
+    FoesShocked: (ctx, value) => ctx.foes.filter((f) => !f.summon && !f.objective && (f.shockLeft ?? 0) > 0).length >= value,
     // Zone signatures (Dec 22): `value` allies under `percent` health; `value` or more enemies on the field.
     AlliesBelow: (ctx, value, percent) => [ctx.self, ...ctx.allies].filter((a) => !a.summon && a.hp / Math.max(1, ctx.maxHp(a)) * 100 < percent).length >= value,
     FoesInRoom: (ctx, value) => ctx.foes.filter((f) => !f.summon && !f.objective).length >= value,

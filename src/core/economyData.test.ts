@@ -28,7 +28,7 @@ describe('economy data (data/EconomyData.csv, economy review Dec 15)', () => {
   it('holds the combat and hex values the game had in code before the move (data/PlacementData.csv, Dec 15)', () => {
     expect([kHexSize, kWallRowGap, kPlacement.enemyEdgeMargin, defaultCombatConfig().enemyEdgeMargin, kPlacement.crushingBlowHealthShare]).toEqual([110, 30, 150, 150, 0.25]);
     expect(kDefaultHexRange).toEqual({ Mage: 3, Priest: 3, Summoner: 3, Archer: 3, Shaman: 2 });
-    expect(kDefaultAbilityHexRadius).toEqual({ SweepingCleave: 2, ArrowTempest: 2, TitanCleave: 2, AegisDomain: 2, DivineSanctuary: 2, SuppressingVolley: 2 });
+    expect(kDefaultAbilityHexRadius).toEqual({ SweepingCleave: 2, ArrowTempest: 2, TitanCleave: 2, AegisDomain: 2, DivineSanctuary: 2, SuppressingVolley: 2, AstralConvergence: 3, Meteorfall: 2, ManaSingularity: 3 });
     expect(kDefaultAbilityHexReach).toEqual({ Execute: 1 });
     const keys = new Set((PlacementData as readonly Record<string, unknown>[]).map((r) => String(r.Key)));
     for (const k of ['HexSize', 'WallRowGap', 'EnemyEdgeMargin', 'CrushingBlowHealthShare', 'HexReachMage', 'HexReachPriest', 'HexReachSummoner', 'HexReachArcher',

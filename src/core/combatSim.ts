@@ -4137,6 +4137,9 @@ export class CombatSim {
     const sel = eff.TargetSelector;
     const range = this.rangeOf(u);
     if (sel === 'Self') return [u];
+    const below = /^AlliesBelow(\d+)$/.exec(sel);
+    if (below) return this.allies(u).filter((a) => a.hp / this.maxHp(a) * 100 < Number(below[1]));   // Second Dawn: allies under that share of health
+    if (sel === 'ShockedEnemies') return this.foes(u).filter((f) => !f.removed && !f.summon && !f.objective && f.shockLeft > 0.0);   // Stormbind
     if (sel === 'SelfGround') { this.lastGround = { x: u.x, y: u.y }; return [u]; }   // a zone under the caster
     if (sel === 'SelfIfEnemyInRange') {
       // In OnCooldown mode only cast with an enemy inside the caster's Range; other trigger modes and forced casts skip it.
@@ -4372,7 +4375,7 @@ export class CombatSim {
       z.next += z.interval;
       const inside = (t: Unit): boolean => t.alive && !t.removed && !t.summon && !t.objective && hypot(t.x - z.x, t.y - z.y) <= z.radius;
       if (z.mode === 'Heal') {
-        for (const a of this.allies(owner)) if (inside(a)) this.rawHeal(owner, a, z.value * z.interval * this.maxHp(a));
+        for (const a of this.allies(owner)) if (inside(a)) this.rawHeal(owner, a, z.value * z.interval * this.maxHp(a) * (1.0 + Math.max(0.0, owner.stats.get(StatId.HealPower))));
       } else if (z.mode === 'Damage' || z.mode === 'Weaken') {
         const outer = this.damageAbility;
         this.damageAbility = z.ability;
@@ -4551,6 +4554,7 @@ export class CombatSim {
     }
     const baseValue = value;
     // Collect ids first: a target dying mid-loop must not break iteration.
+    if (eff.Type === 'Strike' || eff.Type === 'Pull') this.lastGround = undefined;   // the point this row's selector just chose, never an old one
     if (eff.Type === 'Zone') { this.lastGround = undefined; this.effectTargets(u, eff); this.placeZone(u, eff, value, duration); return; }   // the ground point this row's selector just chose, never an old one
     const ids = this.effectTargets(u, eff).map((t) => t.id);
     switch (eff.Type) {
@@ -4635,6 +4639,46 @@ export class CombatSim {
           t.ess.markLeft = Math.max(t.ess.markLeft, duration);
         }
         break;
+      case 'HealPct':   // Second Dawn: Value x max health, at once
+        for (const id of ids) { const t = this.getUnit(id); if (t && t.alive) this.rawHeal(u, t, value * this.maxHp(t) * (1.0 + Math.max(0.0, u.stats.get(StatId.HealPower)))); }
+        break;
+      case 'Shock':   // Chain Storm: the targets are Shocked (more damage from every hero)
+        for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) this.applyShock(u, t); }
+        break;
+      case 'Stun':   // Stormbind: the targets are held for Duration seconds (half for a boss)
+        for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) this.cardStun(t, duration); }
+        break;
+      case 'Strike': {   // Meteorfall: after Duration seconds Value x Damage lands on every enemy within the ability's hex rings of the point
+        const p = this.lastGround;
+        if (!p) break;
+        const radius = this.hexRadiusOf(eff.AbilityId, 0), ability = eff.AbilityId, owner = u.id;
+        this.delayed.push({ at: this.time + duration, run: () => {
+          const o = this.getUnit(owner);
+          if (!o || !o.alive) return;
+          const outer = this.damageAbility;
+          this.damageAbility = ability;
+          for (const f of this.foes(o).filter((x) => hypot(x.x - p.x, x.y - p.y) <= radius)) this.dealDamage(owner, f.id, value, DamageTag.Ability);
+          this.damageAbility = outer;
+        } });
+        break;
+      }
+      case 'Pull': {   // Mana Singularity: each enemy in the area moves up to Value hexes toward the point, onto a free hex
+        const p = this.lastGround;
+        if (!p || !this.cfg.hexMovement) break;
+        const room = this.hexRoom(), steps = Math.max(1, Math.round(value));
+        const order = ids.map((id) => this.getUnit(id)!).filter((t) => t && t.alive && t.enemy && !t.boss)   // a boss is not moved.sort((a, b) => hypot(a.x - p.x, a.y - p.y) - hypot(b.x - p.x, b.y - p.y));
+        for (const t of order) {
+          const here = worldToHex(t.x, t.y), taken = this.hexTaken(t);
+          let best: Hex | undefined, bd = hypot(t.x - p.x, t.y - p.y) - 1e-9;
+          for (const [k, h] of room) {
+            if (taken.has(k) || hexDistance(here, h) > steps) continue;
+            const c = hexCenter(h), d = hypot(c.x - p.x, c.y - p.y);
+            if (d < bd) { bd = d; best = h; }
+          }
+          if (best) { const c = hexCenter(best); t.x = c.x; t.y = c.y; t.hexStepLeft = 0.0; t.hexToX = c.x; t.hexToY = c.y; t.blockedTarget = kNoUnit; t.hasGoal = false; }
+        }
+        break;
+      }
       case 'Silence':   // Shield Breaker: the target's cast stops and its abilities wait for Duration seconds (half for a boss)
         for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) { t.castKind = CastKind.None; t.ess.silenceLeft = Math.max(t.ess.silenceLeft, t.boss ? duration * 0.5 : duration); } }
         break;
@@ -4688,7 +4732,7 @@ export class CombatSim {
                   ++b;
                 }
               }
-              const mid = t.stats.addModifier(st, ModKind.Percent, value, ModSource.Buff, duration);
+              const mid = t.stats.addModifier(st, st === StatId.CooldownReduction || st === StatId.HealPower ? ModKind.Flat : ModKind.Percent, value, ModSource.Buff, duration);   // cooldown reduction and heal power are flat shares (their base is 0)
               if (duration > 0.0) t.buffRefs.push({ source: u.id, stat: st, id: mid, tag: eff.AbilityId });
             } else {
               this.note(`ApplyModifier: unknown stat '${eff.Stat}' ignored`);

@@ -32,3 +32,6 @@ AbilityHexRadiusTitanCleave,2,"Dec 22 (draft): the Barbarian's Titan Cleave cove
 AbilityHexRadiusAegisDomain,2,"Dec 22 (draft): the Warrior's Aegis Domain covers this many hex rings."
 AbilityHexRadiusDivineSanctuary,2,"Dec 22 (draft): the Priestess's Divine Sanctuary covers this many hex rings."
 AbilityHexRadiusSuppressingVolley,2,"Dec 22 (draft): the Sharpshooter's Suppressing Volley covers this many hex rings."
+AbilityHexRadiusAstralConvergence,3,"Dec 22 (draft): the Priestess's Astral Convergence covers this many hex rings."
+AbilityHexRadiusMeteorfall,2,"Dec 22 (draft): the Mage's Meteorfall covers this many hex rings."
+AbilityHexRadiusManaSingularity,3,"Dec 22 (draft): the Mage's Mana Singularity covers this many hex rings."

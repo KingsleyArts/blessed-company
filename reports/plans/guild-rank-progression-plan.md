@@ -359,3 +359,17 @@ Trial (level 14 path hero, others level 10, floor 6, 30 seeds; wins and hero hea
 
 ## Divine Sanctuary fixed (Dec 22)
 The cause was timing, not placement or strength. A zone that follows the Priestess gave the same results as fixed ground, and 10% a second barely moved the result, but the signature cast only once a fight, late (5 to 10 s in, only after 2 allies were under 80%). Changed: fires when **1** ally is under 80% health, cooldown 30 s to 20 s, heal 4% to 8% of max health a second (8 s, 2 hex rings, fixed ground). Trial (Priestess level 14, floors 6 and 7, mixed and heavy packs, 40 seeds; none to Sanctuary): hero health left 55% to 67% and 59% to 71% at floor 6, 32% to 46% and 43% to 51% at floor 7; wins at floor 7 mixed 30% to 45%, heavy 45% to 60%; fights 1.2 to 3.9 s shorter. Follow-the-owner zones were tried and dropped (no gain).
+
+## Caster signatures built (Dec 22): Second Dawn, Astral Convergence, Chain Storm, Stormbind, Meteorfall, Arcane Overload, Mana Singularity
+New effect pieces: `HealPct`, `Shock`, `Stun`, `Strike` (a delayed area hit), `Pull` (moves enemies toward a point on the hex grid; a boss is not moved); selectors `AlliesBelow<N>` and `ShockedEnemies`; conditions `FoesScattered` and `FoesShocked`. Two fixes found on the way: ApplyModifier of `CooldownReduction` and `HealPower` did nothing (a percent of a base of 0), so they are now flat; zone and percent heals now read the caster's Heal Power.
+| Signature | Fires when | Does |
+|---|---|---|
+| Second Dawn (26 s) | an ally under 25% | every ally under 35% gets a 15% shield (5 s), then is healed 60% of max health |
+| Astral Convergence (30 s) | 2 or more enemies | allies within 3 hexes deal 20% more and heal 20% more, 8 s |
+| Chain Storm (25 s) | 3 or more enemies, none with 2 others within 2 hexes | 120% to every enemy, all Shocked |
+| Stormbind (26 s) | 3 or more Shocked enemies | every Shocked enemy takes 100% and is held 1.5 s |
+| Meteorfall (26 s) | 3 enemies within 2 hexes | 1 s later 350% to every enemy within 2 hexes |
+| Arcane Overload (28 s) | 2 or more enemies | +40% attack speed, abilities recharge 40% faster, 7 s |
+| Mana Singularity (28 s) | 4 or more enemies, none with 2 others within 2 hexes | 120% within 3 hexes, then pulled 2 hexes toward the point (the draft pulled first; reversed so both rows find the same point) |
+Trial (level 14 path hero, others 10, floor 6, 30 seeds; wins and hero health left, none / signature): Priestess swarm 23%, 7% / Second Dawn 53%, 21% / Astral 33%, 26%; Stormcaller swarm 83%, 49% / Chain Storm 87%, 52% / Stormbind 90%, 65% / Thunderhead 100%, 60%; Mage swarm 77%, 50% / Meteorfall 100%, 83% (fights 37% shorter) / Arcane Overload 100%, 60% / Mana Singularity 77%, 51%. **Meteorfall is far ahead** of every other pick; **Mana Singularity rarely fires** (4 scattered enemies are uncommon). Both undecided. Dropped from the drafts: Arcane Overload's "Momentum does not fall" and its same-target trigger; Astral Convergence's first-cast trigger; Chain Storm's 6-enemy cap.
+Built so far: 19 of 30 (Ranger 3, Warrior 3, Barbarian 3, Priestess 3, Stormcaller 3, Mage 3, Sharpshooter 1). Not built: Summoner 3, Assassin 3, Duelist 3, Sharpshooter's Piercing Horizon and Deadeye.

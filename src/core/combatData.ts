@@ -55,7 +55,7 @@ export const parseClassRole = (s: string): ClassRole => oneOf(s, ['Healer', 'Mel
 export const parseEnemyRole = (s: string): EnemyRole => oneOf(s, ['Tank', 'Ranged', 'Healer'] as const, 'Melee');
 export const parseTriggerMode = (s: string): TriggerMode => oneOf(s, ['SaveForBossOrElite', 'PackIsLarge', 'AllyIsLow'] as const, 'OnCooldown');
 export const parseTargetType = (s: string): TargetType => oneOf(s, ['Weakest', 'Strongest', 'HealerFirst', 'ArcherFirst'] as const, 'Closest');
-export const parseEffectType = (s: string): EffectType => oneOf(s, ['Heal', 'ApplyModifier', 'SpawnSummon', 'Rush', 'Shield', 'ReduceCooldown', 'Slow', 'Leap', 'Chain', 'Advance', 'Silence', 'Zone', 'Quarry', 'Mark'] as const, 'Damage');
+export const parseEffectType = (s: string): EffectType => oneOf(s, ['Heal', 'ApplyModifier', 'SpawnSummon', 'Rush', 'Shield', 'ReduceCooldown', 'Slow', 'Leap', 'Chain', 'Advance', 'Silence', 'Zone', 'HealPct', 'Shock', 'Stun', 'Strike', 'Pull', 'Quarry', 'Mark'] as const, 'Damage');
 export const parseBool = (s: string): boolean => s === 'true' || s === 'True' || s === '1';
 
 /** ClassData.csv with ALL columns: numeric ones through the class reader, string/enum ones from the generic table. */
