@@ -132,6 +132,34 @@ describe("Hunter's Mark", () => {
   });
 });
 
+describe('review fixes (Dec 22)', () => {
+  it("Hunter's Mark ends after 8 s with Essences off", () => {
+    const { sim, ids } = (() => { const s = setup('hunters_mark', [['Grunt', -1, 0], ['Brute', 0, 0]]); s.sim.mutableUnit(s.ids[1])!.stats.setBase(StatId.Health, 1000); s.sim.mutableUnit(s.ids[1])!.hp = 1000; return s; })();
+    run(sim, 1);
+    expect(sim.getUnit(ids[1])!.ess.markLeft).toBeGreaterThan(0);
+    run(sim, 9);
+    expect(sim.getUnit(ids[1])!.ess.markLeft).toBe(0);
+    expect(sim.getUnit(ids[1])!.ess.markAmt).toBe(0);
+  });
+  it('Arrow Tempest covers two hex rings around its centre in hex mode', () => {
+    const { sim, a, ids } = setup('arrow_tempest', [['Grunt', -1, 0], ['Grunt', -1, 1], ['Grunt', -2, 1], ['Brute', 1, 0]]);   // the Brute is two hexes from the cluster's middle
+    sim.mutableUnit(a)!.stats.setBase(StatId.AttackSpeed, 0.0001);
+    const hp0 = sim.getUnit(ids[3])!.hp;
+    run(sim, 0.3);
+    expect(sim.getUnit(ids[3])!.hp).toBeLessThan(hp0);
+  });
+  it('a hold release with nothing in reach is kept until a target appears', () => {
+    const { sim, a, ids, casts } = setup('arrow_tempest', [['Grunt', 4, 0]]);   // eight hexes away: out of reach
+    sim.mutableUnit(a)!.stats.setBase(StatId.AttackSpeed, 0.0001);
+    sim.mutableUnit(a)!.moveSpeed = 0;   // she stays where she is
+    run(sim, 11);
+    expect(casts).not.toContain('ArrowTempest');
+    at(sim, ids[0], -2, 0);
+    run(sim, 0.2);
+    expect(casts).toContain('ArrowTempest');
+  });
+});
+
 describe('signatures in general', () => {
   it('never fire with no enemy on the field and are ready again in the next fight', () => {
     const { sim, a, ids, casts } = setup('wild_pursuit', [['Brute', -2]]);

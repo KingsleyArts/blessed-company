@@ -1234,7 +1234,7 @@ export class CombatSim {
       this.resetTransientState(u);
       if (gs !== undefined) this.setGreaterSpiritTimer(u, gs);
       if (held) {   // cooldowns wait between rooms; a ready-at-start ability is full again
-        const ready = (id: string): boolean => this.cfg.readyAtStartAbilities.includes(id);
+        const ready = (id: string): boolean => this.cfg.readyAtStartAbilities.includes(id) || id === u.signatureAbility;
         if (!(u.abilityId !== '' && ready(u.abilityId))) u.abilityTimer = held[0];
         u.extraAbilities.forEach((x, i) => { if (!ready(x.id)) x.timer = held[i + 1]; });
       }
@@ -1811,6 +1811,7 @@ export class CombatSim {
       if (u.dmgReductionLeft <= 0.0) u.dmgReduction = 0.0;
     }
     if (u.hasteLeft > 0.0) { u.hasteLeft -= dt; if (u.hasteLeft <= 0.0) u.hasteAmt = 0.0; }
+    if (u.ess.markLeft > 0.0) { u.ess.markLeft -= dt; if (u.ess.markLeft <= 0.0) { u.ess.markLeft = 0.0; u.ess.markAmt = 0.0; } }   // Marked Prey, Hunter's Mark: ends on time with Essences off too
     if (u.rageLifestealLeft > 0.0) {
       u.rageLifestealLeft -= dt;
       if (u.rageLifestealLeft <= 0.0) u.rageLifesteal = 0.0;
@@ -2682,7 +2683,6 @@ export class CombatSim {
   /** Per-tick Essence timers on every unit. */
   private essTick(u: Unit, dt: number): void {
     const e = u.ess;
-    if (e.markLeft > 0.0) { e.markLeft -= dt; if (e.markLeft <= 0.0) { e.markLeft = 0.0; e.markAmt = 0.0; } }
     if (e.moteLeft > 0.0) e.moteLeft = Math.max(0.0, e.moteLeft - dt);
     if (e.burstSlowLeft > 0.0) e.burstSlowLeft = Math.max(0.0, e.burstSlowLeft - dt);
     if (e.pinLeft > 0.0) e.pinLeft = Math.max(0.0, e.pinLeft - dt);
@@ -4037,7 +4037,7 @@ export class CombatSim {
     if (sig.holdSeconds <= 0.0) return false;
     const since = Math.min(this.time, u.holdSince.get(abilityId) ?? this.time);
     u.holdSince.set(abilityId, since);
-    if (this.time - since >= sig.holdSeconds - 1e-9) { u.holdSince.delete(abilityId); return true; }
+    if (this.time - since >= sig.holdSeconds - 1e-9) return true;   // the clock is cleared when the cast really starts (castAbility), so a release with nothing in reach is kept
     return false;
   }
   private tacticAllowsAbility(u: Unit, abilityId: string): boolean {
@@ -4297,6 +4297,7 @@ export class CombatSim {
     if (lock !== kNoUnit) u.castTarget = lock;   // CurrentTarget effects read it: the swing's target, locked now
     if (this.effectTargets(u, effects[0]).length === 0) { this.forcingCast = false; return false; } // nothing to hit: keep it ready
     this.setTimer(u, slot, 0.0);
+    if (abilityId === u.signatureAbility) u.holdSince.delete(abilityId);
     // A party swing ability (Cleave) uses the weapon's windup; an enemy's (Crushing Blow) is a telegraph with its own cast time from the table.
     const own = this.abilityCastTime(u, ab.Name);
     const w = force ? 0.0 : asSwing ? (u.enemy && this.cfg.abilityCastTimes.has(ab.Name) ? own : this.autoWindup(u)) : own;

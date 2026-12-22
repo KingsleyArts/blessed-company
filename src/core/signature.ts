@@ -19,6 +19,7 @@ export const signatureFor = (id: string | undefined, advancedClass: string): Sig
   return s && s.advancedClass === advancedClass ? s : undefined;
 };
 /** The signature behind an ability id (a signature's ability is its own, never shared). */
-export const signatureOfAbility = (abilityId: string): Signature | undefined => [...kSignatures.values()].find((s) => s.abilityId === abilityId);
+const byAbility: ReadonlyMap<string, Signature> = new Map([...kSignatures.values()].map((s) => [s.abilityId, s]));
+export const signatureOfAbility = (abilityId: string): Signature | undefined => byAbility.get(abilityId);
 /** The signatures an advanced class may choose from, in file order. */
 export const signaturesOf = (advancedClass: string): Signature[] => [...kSignatures.values()].filter((s) => s.advancedClass === advancedClass);
