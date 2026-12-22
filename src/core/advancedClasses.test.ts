@@ -9,7 +9,7 @@ import { data, EffectDuration, EffectValue, Freeze, Hardy, Place } from './comba
 import { DamageTag, type UnitId } from './eventBus';
 import { hexCenter } from './hexGrid';
 import { makeMeta } from './metaSave';
-import { kAdvancedClasses, offeredPathsOf, pathsOf, promote, promotionRefusal } from './promotion';
+import { kAdvancedClasses, kPromotionFee, offeredPathsOf, pathsOf, promote, promotionRefusal } from './promotion';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { xpForLevel } from './heroLevel';
 import { completeTraining2 } from './roster';
@@ -71,7 +71,7 @@ describe('testing skip-ahead (debugPromotionReady)', () => {
     const heroes = rm.getHeroes();
     expect(heroes.length).toBe(20);
     expect(heroes.every((h) => h.owned && h.level === 10 && h.promotion.canPromote)).toBe(true);
-    expect(rm.getMeta().gold).toBe(20 * 400);
+    expect(rm.getMeta().gold).toBe(20 * kPromotionFee);
     expect(rm.getMeta().heroXp.get('ftr_01')).toBe(xpForLevel(12));
     expect(rm.getMeta().slot4).toBe(true);
     for (const h of heroes) expect(rm.templeBuy(`Promote:${h.className}:${h.promotion.paths[0].id}`), h.className).toBe(true);

@@ -21,7 +21,7 @@ describe('economy data (data/EconomyData.csv, economy review Dec 15)', () => {
     expect(t.statUnlockCost).toBe(300);
     expect(kSanctum.map((u) => [u.id, u.maxRank, u.costs])).toEqual([['Gauge', 5, [150, 300, 600, 1200, 2400]], ['Opening', 2, [500, 1500]]]);
     expect(kEssenceUnlockCost).toEqual({ common: 0, rare: 0, epic: 600 });
-    expect(kPromotionFee).toBe(400);
+    expect(kPromotionFee).toBe(0);   // director Dec 21: no fee, the advanced class comes with the B rank
     expect([c.essencePerKill, c.essencePerRoom, c.potionBelow, c.potionHeal, t.gearBonusPerLevel]).toEqual([5, 10, 0.35, 0.4, 0.1]);
   });
 

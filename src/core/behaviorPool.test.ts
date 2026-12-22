@@ -7,6 +7,8 @@ import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { kRanks, rankOfLevel } from './rank';
 import { data } from './combatTestKit';
 import { makeMeta, parseMeta, serializeMeta } from './metaSave';
+import { heroLevel } from './heroLevel';
+import { kPromotionFee, kPromotionLevel, promote, promotionRefusal } from './promotion';
 
 const F = rankOfLevel(1);
 const placed = () => {
@@ -102,5 +104,50 @@ describe('learning in a run', () => {
   it('keeps an empty save and an older save working', () => {
     const m = parseMeta(serializeMeta(makeMeta())).meta;
     expect(m.heroKnown.size).toBe(0);
+  });
+});
+
+describe('promotion with the rank (director Dec 21: B rank brings the advanced class, no fee)', () => {
+  it('comes at the level the B rank starts and costs nothing', () => {
+    expect(kPromotionLevel).toBe(10);
+    expect(kPromotionFee).toBe(0);
+    const m = makeMeta();
+    expect(promotionRefusal(m, 'rog_01', 'Duelist', 9)).toBe('level too low');
+    expect(m.gold).toBe(0);
+    expect(promotionRefusal(m, 'rog_01', 'Duelist', 10)).toBe('');   // no Faith needed
+    expect(promotionRefusal(m, 'rog_01', 'Sharpshooter', 10)).toBe('no such path');   // another class's path
+    expect(promote(m, 'rog_01', 'Duelist', 10)).toBe('');
+    expect(promote(m, 'rog_01', 'Assassin', 10)).toBe('already promoted');
+    expect(m.gold).toBe(0);
+  });
+
+  it('opens the advanced class behaviors to a promoted hero only, keeps the rest, and drops what no longer fits with a notice', () => {
+    const rm = placed();
+    const m = rm.getMeta();
+    m.heroXp.set('rog_01', xpForLevel(10));
+    m.heroXp.set('rog_02', xpForLevel(10));
+    expect(rm.heroRank('rog_01').id).toBe('B');
+    expect(rm.heroPool('rog_01')).not.toContain('duel_toughest');
+    expect(rm.learnBehavior('rog_01', 'guard_back_line')).toBe(true);   // a basic behavior learned before promotion
+    rm.setHeroTactic('rog_01', 'guard_back_line');
+    expect(promote(m, 'rog_01', 'Duelist', heroLevel(m, 'rog_01'))).toBe('');
+    expect(promote(m, 'rog_02', 'Assassin', heroLevel(m, 'rog_02'))).toBe('');
+    expect(heroLevel(m, 'rog_01')).toBe(10);   // level and rank are kept
+    expect(rm.heroRank('rog_01').id).toBe('B');
+    expect(rm.heroPool('rog_01')).toContain('guard_back_line');   // the compatible behavior stays
+    expect(rm.heroActive('rog_01')).toEqual(['guard_back_line']);
+    expect(rm.heroLearnable('rog_01').options).toContain('duel_toughest');
+    expect(rm.heroLearnable('rog_01').options).not.toContain('strike_distracted');
+    expect(rm.heroLearnable('rog_02').options).toContain('strike_distracted');
+    expect(rm.heroLearnable('rog_02').options).not.toContain('duel_toughest');
+    expect(rm.learnBehavior('rog_01', 'strike_distracted')).toBe(false);   // the other path's behavior
+    expect(rm.learnBehavior('rog_01', 'duel_toughest')).toBe(true);
+    rm.setHeroTactic('rog_01', 'duel_toughest');
+    expect(rm.heroActive('rog_01')).toContain('duel_toughest');
+    m.heroPath.delete('rog_01');   // the class no longer fits (a change of class)
+    const notes = rm.takeBehaviorNotices();
+    expect(notes.join()).toContain('Take on the toughest');
+    expect(rm.heroPool('rog_01')).not.toContain('duel_toughest');
+    expect(rm.heroPool('rog_01')).toContain('guard_back_line');
   });
 });

@@ -17,28 +17,32 @@ export const kStarters: ReadonlyMap<string, readonly string[]> = (() => {
 
 const rankIndex = (id: string): number => Math.max(0, kRanks.findIndex((r) => r.id === id));
 
-/** Whether a hero of `cls` at `rank` may have this behavior in its pool. Enemy behaviors never. */
-export function eligibleFor(t: Tactic, cls: string, rank: Rank): boolean {
+/** A hero's scope: its basic class, then its advanced class once promoted (a behavior may be listed under either). A bare string is a basic class. */
+export type Scope = string | readonly string[];
+const scopeOf = (s: Scope): readonly string[] => (typeof s === 'string' ? [s] : s);
+
+/** Whether a hero of this scope at `rank` may have this behavior in its pool. Enemy behaviors never. */
+export function eligibleFor(t: Tactic, scope: Scope, rank: Rank): boolean {
   if (t.side === 'enemy') return false;
-  if (t.classes.length > 0 && !t.classes.includes(cls)) return false;
+  if (t.classes.length > 0 && !scopeOf(scope).some((c) => t.classes.includes(c))) return false;
   return t.minRank === '' || rankIndex(rank.id) >= rankIndex(t.minRank);
 }
 
 /** Every behavior eligible for a class at a rank, in library order. */
-export const eligibleList = (cls: string, rank: Rank): string[] => [...kTactics.values()].filter((t) => eligibleFor(t, cls, rank)).map((t) => t.id);
+export const eligibleList = (scope: Scope, rank: Rank): string[] => [...kTactics.values()].filter((t) => eligibleFor(t, scope, rank)).map((t) => t.id);
 
 /** The hero's pool: the starters, then what it learned (eligible ones only, no repeats), never more than the rank's available count. */
-export function poolOf(cls: string, rank: Rank, known: readonly string[]): string[] {
+export function poolOf(scope: Scope, rank: Rank, known: readonly string[]): string[] {
   const out: string[] = [];
-  const ok = new Set(eligibleList(cls, rank));
-  for (const id of [...(kStarters.get(cls) ?? []), ...known]) if (ok.has(id) && !out.includes(id)) out.push(id);
+  const ok = new Set(eligibleList(scope, rank));
+  for (const id of [...(kStarters.get(scopeOf(scope)[0]) ?? []), ...known]) if (ok.has(id) && !out.includes(id)) out.push(id);
   return out.slice(0, rank.available);
 }
 
 /** Behaviors the hero could still learn now, and how many picks are open (available minus the pool, never more than there is to learn). */
-export function learnable(cls: string, rank: Rank, known: readonly string[]): { options: string[]; pending: number } {
-  const pool = poolOf(cls, rank, known);
-  const options = eligibleList(cls, rank).filter((id) => !pool.includes(id));
+export function learnable(scope: Scope, rank: Rank, known: readonly string[]): { options: string[]; pending: number } {
+  const pool = poolOf(scope, rank, known);
+  const options = eligibleList(scope, rank).filter((id) => !pool.includes(id));
   return { options, pending: Math.max(0, Math.min(rank.available - pool.length, options.length)) };
 }
 

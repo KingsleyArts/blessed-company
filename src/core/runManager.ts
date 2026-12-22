@@ -41,7 +41,7 @@ import type { PlaytestSummary } from './playtestLog';
 import { dungeonCast, dungeonById, kHomeDungeon } from './dungeon';
 import { kTactics } from './tactics/data';
 import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
-import { rankOfLevel, type Rank } from './rank';
+import { levelHasUnlock, rankOfLevel, type Rank } from './rank';
 import { eligibleFor, learnable, poolOf } from './behaviorPool';
 import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
@@ -1288,10 +1288,12 @@ export class RunManager {
   }
 
   /** The behaviors a hero has to choose from in the game: its pool (two starters, then what it learned, up to its rank's available count). */
-  heroPool(heroId: string): string[] { return poolOf(characterById(heroId)?.Class ?? '', this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []); }
+  heroPool(heroId: string): string[] { return poolOf(this.heroScope(heroId), this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []); }
+  /** Where a hero's behaviors come from: its basic class, then its advanced class once promoted. */
+  private heroScope(heroId: string): string[] { const path = heroPath(this.meta, heroId)?.id; return path ? [characterById(heroId)?.Class ?? '', path] : [characterById(heroId)?.Class ?? '']; }
   /** What a hero could learn now and how many picks are open at its rank. */
   heroLearnable(heroId: string): { options: string[]; pending: number } {
-    return learnable(characterById(heroId)?.Class ?? '', this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []);
+    return learnable(this.heroScope(heroId), this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []);
   }
   /** Puts a hero's active behaviors on its unit in the pending fight (after any change to its pool or column). */
   private syncHeroTactics(heroId: string): void {
@@ -1303,9 +1305,9 @@ export class RunManager {
   /** The hero learns a behavior (an open pick, an eligible behavior; only between fights). Returns whether it did. */
   learnBehavior(heroId: string, id: string): boolean {
     if (this.lab || !this.behaviorsEditable() || !this.rules()?.features.heroTactics) return false;
-    const t = kTactics.get(id), cls = characterById(heroId)?.Class ?? '';
+    const t = kTactics.get(id);
     const open = this.heroLearnable(heroId);
-    if (!t || !eligibleFor(t, cls, this.heroRank(heroId)) || open.pending <= 0 || !open.options.includes(id)) return false;
+    if (!t || !eligibleFor(t, this.heroScope(heroId), this.heroRank(heroId)) || open.pending <= 0 || !open.options.includes(id)) return false;
     this.meta.heroKnown.set(heroId, [...(this.meta.heroKnown.get(heroId) ?? []), id]);
     this.saveMeta();
     this.notify(RunChange.RoomChanged);
@@ -2533,6 +2535,7 @@ export class RunManager {
     } else if (parts.length === 3 && parts[0] === 'Promote') {
       if (!rosterOwns(this.meta, parts[1])) return false;
       ok = promote(this.meta, parts[1], parts[2], heroLevel(this.meta, parts[1]), kPromotionFee, this.provisionalClasses) === '';
+      if (ok) { this.behaviorNotices.push(...this.takeBehaviorNotices()); this.syncHeroTactics(parts[1]); }   // a promoted hero keeps the behaviors its new class still allows
     } else if (parts.length === 2 && parts[0] === 'Recruit') {
       ok = hireDirect(this.meta, parts[1]) === '';
     } else if (parts.length === 1 && parts[0] === 'RecruitDraw') {
@@ -2626,7 +2629,7 @@ export class RunManager {
         promotion: {
           paths: this.promotionPaths(cls).map((b) => ({ id: b.id, name: b.name, blurb: b.provisional ? `${b.blurb} (Testing only.)` : b.blurb })), chosen: heroPath(this.meta, cls)?.id ?? '',
           atLevel: kPromotionLevel, fee: kPromotionFee,
-          canPromote: owned && !isPromoted(this.meta, cls) && heroLevel(this.meta, cls) >= kPromotionLevel && this.meta.gold >= kPromotionFee && this.promotionPaths(cls).length > 0,
+          canPromote: owned && !isPromoted(this.meta, cls) && levelHasUnlock(heroLevel(this.meta, cls), 'AdvancedClass') && this.meta.gold >= kPromotionFee && this.promotionPaths(cls).length > 0,
         },
       });
     }

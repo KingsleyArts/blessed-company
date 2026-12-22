@@ -6,7 +6,7 @@ import { LiveSoakSession, makeLiveSoakParams } from './liveSoak';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { makeMeta, parseMeta, serializeMeta } from './metaSave';
 import { activeTactics, kLabMaxTactics, liveFormation, partyOrder } from './labConfig';
-import { kRanks, nextRank, rankOfLevel, rankTableProblems } from './rank';
+import { kMaxRankSlots, kRanks, nextRank, rankOfLevel, rankTableProblems } from './rank';
 import { xpForLevel } from './heroLevel';
 
 const make = () => { const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1)); rm.skipTraining(); return rm; };
@@ -106,6 +106,7 @@ describe('behaviors picked in the game itself (director Dec 21)', () => {
   it('reads a hero\'s rank from its own level, and its slots from the rank (data/RankData.csv)', () => {
     expect(kRanks.map((r) => r.id).join('')).toBe('FEDCBAS');
     expect(kRanks.every((r) => r.slots >= 1 && r.slots <= kLabMaxTactics)).toBe(true);
+    expect(kMaxRankSlots).toBe(kLabMaxTactics);
     expect([1, 2, 3, 4, 5, 6, 7, 9, 10, 13, 14, 17, 18, 20].map((l) => rankOfLevel(l).id).join('')).toBe('FFEEDDCCBBAASS');
     expect(rankOfLevel(10).slots).toBe(3);
     expect(nextRank(rankOfLevel(18))).toBeUndefined();

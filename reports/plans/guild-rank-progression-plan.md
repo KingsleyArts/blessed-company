@@ -287,3 +287,9 @@ Re-measured with switching on (lab, 16 seeds, enemy health x3):
 | Conditionals above Focus an ally's target | 100%, 72% | 100%, 87% | 38%, 16% |
 | Focus an ally's target above conditionals | 100%, 86% | 100%, 86% | 100%, 44% |
 Same reading as before: letting the conditionals switch did not change the result. Alone they match F rank; above Focus an ally's target they still scatter the party; below it they add nothing measurable in these fights. Only one thing separates the lab fights, and it is party-wide target coordination.
+
+## Phase 3 results (Dec 22): advanced class integration, Rogue first
+
+Built: promotion is gated on the rank (`RankData.csv` Unlocks `AdvancedClass`, B rank, level 10; `kPromotionLevel` now reads it) and costs nothing (`PromotionFee` 0 in `EconomyData.csv`; the fee code stays so a price can be set again); the Heroes screen text drops the Faith cost when it is 0. A hero's behavior scope is its basic class plus its advanced class once promoted, so TacticData `Classes` may name either. Two Rogue-path behaviors (DRAFT): **Take on the toughest** (Duelist; the enemy with the most health) and **Strike the distracted** (Assassin; the nearest enemy fighting an ally), both from B rank. Promotion keeps level, rank, personal passive and every behavior the new scope still allows; behaviors that no longer fit are dropped from the column with a notice (`takeBehaviorNotices`). A promotion also syncs the pending fight.
+
+Not in this phase (3b, needs combat work): the Ranger as the Archer's second path with the Trapper retired (new active Run Down, passive Relentless stacks), and the signature framework (Phase 4).

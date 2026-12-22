@@ -110,3 +110,17 @@ describe('conditional behaviors switch targets mid-fight (director Dec 22)', () 
     expect(seen.size).toBeGreaterThan(0);
   }, 120_000);
 });
+
+describe('advanced class behaviors (Dec 22 drafts)', () => {
+  it('Take on the toughest goes for the enemy with the most health; Strike the distracted for one fighting an ally', () => {
+    const c = ctx([u(1, 5, 0.5), u(2, 9, 1), u(3, 3, 0.9)]);
+    expect(kRules.selectors.MostHealth(c, 0)?.id).toBe(2);
+    const ally = u(7, 1);
+    const busy = ctx([u(1, 5, 1, { target: 7 }), u(2, 3, 1, { target: 99 }), u(3, 8, 1, { target: 7 })], [ally]);
+    expect(kRules.selectors.NearestEngaged(busy, 0)?.id).toBe(1);
+    expect(kRules.selectors.NearestEngaged(ctx([u(2, 3, 1, { target: 99 })], [ally]), 0)).toBeUndefined();
+    expect(kTactics.get('duel_toughest')?.classes).toEqual(['Duelist']);
+    expect(kTactics.get('strike_distracted')?.classes).toEqual(['Assassin']);
+    expect(kTactics.get('duel_toughest')?.minRank).toBe('B');
+  });
+});

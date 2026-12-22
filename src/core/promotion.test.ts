@@ -9,7 +9,7 @@ import { StatId } from './statResolver';
 
 describe('promotion', () => {
   it('the advanced classes: each is a ClassData row of a basic class, and only roster heroes have paths', () => {
-    expect(kPromotionFee).toBe(400);
+    expect(kPromotionFee).toBe(0);   // free since Dec 21: the advanced class comes with the B rank
     for (const a of kAdvancedClasses) {
       expect(data.classes.some((c) => c.Name === a.id), a.id).toBe(true);
       expect(data.classes.some((c) => c.Name === a.baseClass), a.baseClass).toBe(true);
@@ -30,11 +30,11 @@ describe('promotion', () => {
     expect(promotionRefusal(m, 'ftr_01', 'Warrior', 9)).toBe('level too low');
     expect(promotionRefusal(m, 'ftr_01', 'Mage', 10)).toBe('no such path');   // another basic class's path
     expect(promotionRefusal(m, 'ftr_01', 'Nope', 10)).toBe('no such path');
-    m.gold = kPromotionFee - 1;
-    expect(promotionRefusal(m, 'ftr_01', 'Warrior', 10)).toBe('not enough Faith');
+    m.gold = 399;
+    expect(promotionRefusal(m, 'ftr_01', 'Warrior', 10, 400)).toBe('not enough Faith');   // a fee can still be set in data
     m.gold = 1000;
-    expect(promote(m, 'ftr_01', 'Warrior', 10)).toBe('');
-    expect(m.gold).toBe(1000 - kPromotionFee);
+    expect(promote(m, 'ftr_01', 'Warrior', 10, 400)).toBe('');
+    expect(m.gold).toBe(600);
     expect(promote(m, 'ftr_01', 'Barbarian', 10)).toBe('already promoted');
     expect(heroPath(m, 'ftr_01')?.id).toBe('Warrior');
     expect(heroPath(m, 'ftr_02')).toBeUndefined();   // per hero: a second Fighter still chooses
@@ -106,7 +106,7 @@ describe('promotion', () => {
     const hp = (): number => parseFloat(sheet().stats.find((s) => s.key === 'Health')!.value);
     rm.getMeta().gold = 5000;
     expect(sheet().promotion.paths.map((p) => p.name)).toEqual(['Warrior', 'Barbarian']);
-    expect(sheet().promotion.fee).toBe(400);
+    expect(sheet().promotion.fee).toBe(0);
     expect(sheet().promotion.canPromote).toBe(false);
     expect(rm.templeBuy('Promote:ftr_01:Warrior')).toBe(false);
     rm.getMeta().heroXp.set('ftr_01', xpForLevel(kPromotionLevel));

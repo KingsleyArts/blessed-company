@@ -7,8 +7,10 @@ import { characterClass } from './characters';
 import { econNum } from './economyData';
 import { xpForLevel } from './heroLevel';
 import type { MetaSave } from './metaSave';
+import { levelHasUnlock, levelOfUnlock } from './rank';
 
-export const kPromotionLevel = 10;
+/** The level the B rank brings the advanced class at (data/RankData.csv Unlocks; director Dec 21: promotion comes with the rank). */
+export const kPromotionLevel = levelOfUnlock('AdvancedClass') ?? 10;
 export const kPromotionFee = econNum('PromotionFee', 400);   // data/EconomyData.csv
 
 /** One advanced class a basic class can be promoted to. `id` is a ClassData row (its stats, active and passive). */
@@ -46,7 +48,7 @@ export type PromotionRefusal = '' | 'no such path' | 'already promoted' | 'level
 export function promotionRefusal(m: MetaSave, heroId: string, pathId: string, level: number, fee: number = kPromotionFee, provisional = false): PromotionRefusal {
   if (!offeredPathsOf(heroId, provisional).some((a) => a.id === pathId)) return 'no such path';
   if (isPromoted(m, heroId)) return 'already promoted';
-  if (level < kPromotionLevel) return 'level too low';
+  if (!levelHasUnlock(level, 'AdvancedClass')) return 'level too low';
   if (m.gold < fee) return 'not enough Faith';
   return '';
 }

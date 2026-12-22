@@ -786,8 +786,8 @@ function heroesBody(v: TempleView, a: TempleActions): HTMLElement {
     card.appendChild(el('h4', '', 'Promotion'));
     const chosenBranch = pr.paths.find((b) => b.id === pr.chosen);
     card.appendChild(el('div', 'hr-cap', chosenBranch ? `Promoted to ${chosenBranch.name}. Levels go up to 20.`
-      : h.level >= pr.atLevel ? `Choose an advanced class for ${formatCount(pr.fee)} Faith. The choice is for good. This hero earns no more XP until promoted.`
-        : `At level ${pr.atLevel}, for ${formatCount(pr.fee)} Faith, this hero can become an advanced class. The choice is for good.`));
+      : h.level >= pr.atLevel ? `Choose an advanced class${pr.fee > 0 ? ` for ${formatCount(pr.fee)} Faith` : ''}. The choice is for good. This hero earns no more XP until promoted.`
+        : `At level ${pr.atLevel} (B rank)${pr.fee > 0 ? `, for ${formatCount(pr.fee)} Faith,` : ''} this hero can become an advanced class. The choice is for good.`));
     const box = el('div', 'hr-promo');
     for (const b of pr.paths) {
       const open = !chosenBranch && pr.canPromote;
