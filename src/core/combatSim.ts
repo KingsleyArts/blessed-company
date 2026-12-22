@@ -4076,15 +4076,22 @@ export class CombatSim {
     return true;
   }
   private signatureAllows(u: Unit, abilityId: string): boolean {
-    const sig = signatureOfAbility(abilityId);
+    const own = signatureOfAbility(abilityId);
     const foes = this.foes(u).filter((f) => !f.removed);
-    if (!sig || foes.length === 0) return false;
+    if (!own || foes.length === 0) return false;
+    const b = this.signatureBehavior(u);
+    const sig = b ? { trigger: b.trigger, triggerValue: b.triggerValue, triggerRadius: b.triggerRadius, holdSeconds: b.holdSeconds } : own;   // an equipped signature behavior says when
     if (this.cfg.tacticBook.rules.conditions[sig.trigger]?.(this.tacticContext(u, foes), sig.triggerValue, sig.triggerRadius)) { u.holdSince.delete(abilityId); return true; }
     if (sig.holdSeconds <= 0.0) return false;
     const since = Math.min(this.time, u.holdSince.get(abilityId) ?? this.time);
     u.holdSince.set(abilityId, since);
     if (this.time - since >= sig.holdSeconds - 1e-9) return true;   // the clock is cleared when the cast really starts (castAbility), so a release with nothing in reach is kept
     return false;
+  }
+  /** The equipped behavior made for this hero's chosen signature, if any. */
+  private signatureBehavior(u: Unit): Tactic | undefined {
+    const sig = signatureOfAbility(u.signatureAbility);
+    return sig ? this.tacticsOf(u).find((x) => x.signature === sig.id) : undefined;
   }
   private tacticAllowsAbility(u: Unit, abilityId: string): boolean {
     const held = this.tacticsOf(u).find((x) => x.channels.includes('ability') && (x.side === 'both' || (x.side === 'enemy') === u.enemy));
@@ -4156,7 +4163,10 @@ export class CombatSim {
     return this.inPassive ? list.filter((t) => t.hp > 0.0) : list;   // a passive set off by a killing blow never aims at the unit dying in it
   }
   private effectTargetsOf(u: Unit, eff: AbilityEffectRow): Unit[] {
-    const sel = eff.TargetSelector;
+    // A signature behavior with a selector of its own says whom (or where) its signature aims at.
+    let sel = (eff.AbilityId === u.signatureAbility ? this.signatureBehavior(u)?.selector : '') || eff.TargetSelector;
+    // Mark the healer with no healer or archer left: the mark is aimed as usual, so it is not lost.
+    if (sel === 'SupportFoe' && !this.foes(u).some((f) => f.alive && !f.removed && !f.summon && !f.objective && (f.healer || f.archer))) sel = eff.TargetSelector;
     const range = this.rangeOf(u);
     if (sel === 'Self') return [u];
     const below = /^AlliesBelow(\d+)$/.exec(sel);
@@ -4171,6 +4181,19 @@ export class CombatSim {
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
+    if (sel === 'FrontGround') {   // Ground for the front: under the most hurt melee ally (the caster when there is none)
+      let best: Unit | undefined;
+      for (const a of this.allies(u)) if (a !== u && !a.summon && a.alive && this.rangeOf(a) <= this.cfg.tankMeleeFirstRange && (!best || a.hp / this.maxHp(a) < best.hp / this.maxHp(best) - 1e-9)) best = a;
+      const t = best ?? u;
+      this.lastGround = { x: t.x, y: t.y };
+      return [t];
+    }
+    if (sel === 'SupportFoe' || sel === 'SupportUnder50') {   // Mark the healer, Sentence the back line: a healer, else an archer; the weakest of them
+      const pool = this.foes(u).filter((f) => f.alive && !f.removed && !f.summon && !f.objective && (f.healer || f.archer) && (sel === 'SupportFoe' || f.hp / this.maxHp(f) < 0.5));
+      let best: Unit | undefined;
+      for (const f of pool) if (!best || (f.healer && !best.healer) || (f.healer === best.healer && f.hp < best.hp - 1e-9)) best = f;
+      return best ? [best] : [];
+    }
     if (sel === 'OwnSpirits') return this.units.filter((s) => s.summon && s.alive && !s.removed && s.owner === u.id);
     const real = (): Unit[] => this.foes(u).filter((f) => f.alive && !f.removed && !f.summon && !f.objective);
     if (sel === 'WeakestFoe') { let best: Unit | undefined; for (const f of real()) if (!best || f.hp < best.hp - 1e-9) best = f; return best ? [best] : []; }

@@ -107,6 +107,23 @@ export const kRules: TacticRules = {
     TargetHealthy: (ctx, percent) => ctx.foes.some((f) => f.id === ctx.self.target && share(ctx, f) * 100 > percent),
     PriorityFoe: (ctx) => ctx.foes.some((f) => !f.summon && !f.objective && (!!f.boss || !!f.elite || f.healer)),
     FoesInLine: (ctx, value, width) => { const pack = ctx.foes.filter((f) => !f.summon && !f.objective); return pack.some((end) => lineFoes(ctx.self, end, pack, width / 10).length >= value); },
+    // Signature behaviors (Dec 22).
+    EliteOrLow: (ctx, percent) => ctx.foes.some((f) => !!f.boss || !!f.elite) || ctx.self.hp / Math.max(1, ctx.maxHp(ctx.self)) * 100 < percent,
+    BossOrElite: (ctx) => ctx.foes.some((f) => !!f.boss || !!f.elite),
+    SupportFoe: (ctx) => ctx.foes.some((f) => !f.summon && !f.objective && (f.healer || f.archer)),
+    SupportLow: (ctx, percent) => ctx.foes.some((f) => !f.summon && !f.objective && (f.healer || f.archer) && share(ctx, f) * 100 < percent),
+    ShockedSupport: (ctx) => ctx.foes.some((f) => !f.summon && !f.objective && (f.healer || f.archer) && (f.shockLeft ?? 0) > 0),
+    // Mark the healer: a healer or archer to mark, else whatever would draw the mark as usual (FoeStrong).
+    SupportElseStrong: (ctx, percent) => {
+      const pack = ctx.foes.filter((f) => !f.summon && !f.objective);
+      const avg = pack.reduce((s, f) => s + ctx.maxHp(f), 0) / Math.max(1, pack.length);
+      return pack.some((f) => f.healer || f.archer || !!f.boss || !!f.elite || (pack.length > 1 && ctx.maxHp(f) > (percent / 100) * avg));
+    },
+    BigNear: (ctx, percent, hexes) => {
+      const pack = ctx.foes.filter((f) => !f.summon && !f.objective);
+      const avg = pack.reduce((s, f) => s + ctx.maxHp(f), 0) / Math.max(1, pack.length);
+      return pack.some((f) => ctx.hexes(ctx.self, f) <= hexes && (!!f.boss || !!f.elite || (pack.length > 1 && ctx.maxHp(f) > (percent / 100) * avg)));
+    },
     SelfBelow: (ctx, percent) => ctx.self.hp / Math.max(1, ctx.maxHp(ctx.self)) * 100 < percent,
     AllyBelow: (ctx, percent) => [ctx.self, ...ctx.allies].some((a) => !a.summon && a.hp / Math.max(1, ctx.maxHp(a)) * 100 < percent),
     FoesNearSelf: (ctx, value, radius) => ctx.foes.filter((f) => !f.summon && !f.objective && ctx.hexes(ctx.self, f) <= radius).length >= value,

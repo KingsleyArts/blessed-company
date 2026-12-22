@@ -23,10 +23,13 @@ const scopeOf = (s: Scope): readonly string[] => (typeof s === 'string' ? [s] : 
 
 /** Whether a hero of this scope at `rank` may have this behavior in its pool. Enemy behaviors never. */
 export function eligibleFor(t: Tactic, scope: Scope, rank: Rank): boolean {
-  if (t.side === 'enemy') return false;
+  if (t.side === 'enemy' || t.signature !== '') return false;   // a signature behavior comes with its signature, never as a pick (signatureBehaviors)
   if (t.classes.length > 0 && !scopeOf(scope).some((c) => t.classes.includes(c))) return false;
   return t.minRank === '' || rankIndex(rank.id) >= rankIndex(t.minRank);
 }
+
+/** The behaviors that come with a chosen signature: on offer in the hero's column, outside the rank's available count. */
+export const signatureBehaviors = (signatureId: string): string[] => (signatureId === '' ? [] : [...kTactics.values()].filter((t) => t.signature === signatureId).map((t) => t.id));
 
 /** Every behavior eligible for a class at a rank, in library order. */
 export const eligibleList = (scope: Scope, rank: Rank): string[] => [...kTactics.values()].filter((t) => eligibleFor(t, scope, rank)).map((t) => t.id);

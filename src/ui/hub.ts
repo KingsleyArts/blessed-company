@@ -253,7 +253,7 @@ function skills(a: TempleActions, h: HeroSheet, card: HTMLElement): void {
       : h.level >= sg.atLevel ? 'No signature abilities for this class yet.' : `At level ${sg.atLevel} (A rank) this hero can choose a signature ability.`));
     return;
   }
-  card.appendChild(el('div', 'hr-cap', 'One signature ability. It fires on its own and takes no behavior slot; you can change it between fights.'));
+  card.appendChild(el('div', 'hr-cap', 'One signature ability. It fires on its own and takes no behavior slot; you can change it between fights. One of the three also adds a behavior on the Behaviors tab, off until you move it above Default.'));
   const box = el('div', 'hr-promo');
   for (const s of sg.options) box.appendChild(btn(`hr-br${s.id === sg.chosen ? ' chosen' : ''}`, () => a.buy(`Signature:${h.className}:${s.id === sg.chosen ? '' : s.id}`), el('b', '', s.name), ` ${s.text}`));
   card.appendChild(box);

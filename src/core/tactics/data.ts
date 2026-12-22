@@ -2,7 +2,7 @@
 import { TacticData } from '../../data/generated';
 
 /** What a behavior decides. Priority only counts between behaviors on the same channel. */
-export type TacticChannel = 'target' | 'position' | 'ability' | 'healing';
+export type TacticChannel = 'target' | 'position' | 'ability' | 'healing' | 'signature';
 export type TacticSide = 'hero' | 'enemy' | 'both';
 
 export interface Tactic {
@@ -25,6 +25,8 @@ export interface Tactic {
   idleSeconds: number;
   /** An ability behavior's trigger: how many hexes apart the units counted may stand, and the longest a ready ability is held back. */
   triggerRadius: number; holdSeconds: number;
+  /** A signature behavior: the signature whose trigger (and, with `selector`, target) it replaces; '' for every other behavior. */
+  signature: string;
 }
 
 const list = (cell: string): string[] => cell.split('|').map((s) => s.trim()).filter((s) => s !== '');
@@ -47,6 +49,7 @@ export function loadTactics(rows: readonly Record<string, unknown>[]): Map<strin
       position: cell('Position'), maxExtraWalk: Number(cell('MaxExtraWalk')) || 0,
       idleSeconds: Number(cell('IdleSeconds')) || 0,
       triggerRadius: Number(cell('TriggerRadius')) || 0, holdSeconds: Number(cell('HoldSeconds')) || 0,
+      signature: cell('Signature'),
     });
   }
   return out;

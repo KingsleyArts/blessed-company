@@ -1401,11 +1401,15 @@ export class Hud {
     return hy;
   }
 
+  private hasSignature(cls: string, signature: string): boolean {
+    const lab = this.rm.getLab();
+    return !!lab && labSignatureIds(lab, cls).has(signature);
+  }
   /** One button per behavior a unit's side can have, two to a row and ending at `bottom`, under a line saying whether they can be
    *  changed now; returns the top of the buttons. */
   private behaviorButtons(key: 'en' | 'hp', sheet: UnitSheet, x: number, bottom: number, w: number, S: number): number {
     const other = sheet.enemy ? 'hero' : 'enemy';
-    const choices: [string, string][] = [['', 'Default'], ...[...kTactics.values()].filter((t) => t.side !== other).map((t): [string, string] => [t.id, t.name])];
+    const choices: [string, string][] = [['', 'Default'], ...[...kTactics.values()].filter((t) => t.side !== other && (t.signature === '' || this.hasSignature(sheet.key, t.signature))).map((t): [string, string] => [t.id, t.name])];
     const bh = 30 * S, gap = 6 * S, bw = (w - gap) / 2;
     const top = bottom - Math.ceil(choices.length / 2) * (bh + gap);
     const canPick = this.rm.isPlacing();
@@ -2370,6 +2374,7 @@ ${text}`);
 
 import { defaultMiracleConfig } from '../core/miracleGauge';
 import { kTactics } from '../core/tactics/data';
+import { labSignatureIds } from '../core/labConfig';
 import type { UnitSheet } from '../core/unitSheet';
 import { tacticIcon } from './tacticIcons';
 const defaultMiracle = defaultMiracleConfig();

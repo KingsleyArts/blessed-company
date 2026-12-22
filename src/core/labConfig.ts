@@ -4,7 +4,9 @@ import { characterById, kCharacters } from './characters';
 import { kDungeons, kHomeDungeon } from './dungeon';
 import { kLevelCapBase, kLevelCapPromoted } from './heroLevel';
 import { pathsOf } from './promotion';
-import { kSignatures } from './signature';
+import { levelHasUnlock } from './rank';
+import { kSignatures, signaturesOf } from './signature';
+import { kTactics } from './tactics/data';
 import { rollSpawnPattern } from './placement';
 import { Rng } from './rng';
 
@@ -109,6 +111,18 @@ export const kLabMaxHeroes = 4;
 /** Behavior slots of the highest guild rank planned. */
 export const kLabMaxTactics = 5;
 
+/** The signatures really in use by the laboratory's heroes of one basic class: the right advanced class, at the level that brings them. */
+export function labSignatureIds(c: Pick<LabConfig, 'heroes' | 'paths' | 'signatures' | 'level'>, cls: string): Set<string> {
+  const out = new Set<string>();
+  if (!levelHasUnlock(c.level, 'Signature')) return out;
+  const paths = labPaths(c as LabConfig);
+  for (const h of c.heroes) {
+    const id = c.signatures[h.id], path = paths[h.id];
+    if (characterById(h.id)?.Class === cls && id && path && signaturesOf(path).some((s) => s.id === id)) out.add(id);
+  }
+  return out;
+}
+
 /** A behavior list with `id` added at the bottom, or taken out if it was in it. A full list takes no more. */
 export function toggleTactic(list: readonly string[], id: string): string[] {
   if (list.includes(id)) return list.filter((x) => x !== id);
@@ -204,7 +218,9 @@ export function normalizeLab(raw: unknown): LabConfig {
   }
   const tactics: Record<string, string[]> = {};
   for (const [k, v] of Object.entries(o.tactics ?? {})) {
-    const ids = Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && id !== ''))].slice(0, kLabMaxTactics) : [];
+    const live = labSignatureIds({ heroes, paths, signatures, level }, k);   // a signature behavior goes with its signature
+    const usable = (id: string): boolean => { const s = kTactics.get(id)?.signature; return !s || live.has(s); };
+    const ids = Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && id !== '' && usable(id)))].slice(0, kLabMaxTactics) : [];
     if (ids.length) tactics[k] = ids;
   }
   return {

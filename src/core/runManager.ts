@@ -45,7 +45,7 @@ import { dungeonCast, dungeonById, kDungeons, kHomeDungeon } from './dungeon';
 import { kTactics } from './tactics/data';
 import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
 import { levelHasUnlock, levelOfUnlock, rankOfLevel, type Rank } from './rank';
-import { eligibleFor, learnable, poolOf } from './behaviorPool';
+import { eligibleFor, learnable, poolOf, signatureBehaviors } from './behaviorPool';
 import { labPaths, kLabEncounters, labEntryDoor, labFloor, normalizeLab, type LabConfig } from './labConfig';
 import { LabMetrics, type LabReport } from './labMetrics';
 import { rollSpawnPattern } from './placement';
@@ -64,7 +64,7 @@ import { shippedEssenceConfig } from './essenceConfig';
 import { buyEssenceUnlock, buySanctum, essenceUnlocked, kEssenceUnlockCost, kGaugePerRank, kSanctum, lockedEssences, sanctumNextCost, sanctumRank } from './sanctum';
 import { kVows, toggleVow, vowEffects, vowHeat, vowMultiplier, vowUnlocked } from './vows';
 import { kCardPool, cardDef, cardRarityLabel, cardRetired, ownerInParty, type CardWho } from './cards';
-import { chooseSignature, signatureChoicesOf, signatureIds } from './signatureChoice';
+import { chooseSignature, signatureChoicesOf, signatureIds, chosenSignature } from './signatureChoice';
 import { advancedClassById, heroPath, heroPathIds, isPromoted, kPromotionFee, kPromotionLevel, offeredPathsOf, pathsOf, promote } from './promotion';
 import { templeStatLabel } from './uiText';
 import { applyLevelsToSim, awardXp, expeditionXp, heroLevel, heroXpProgress, kLevelCapBase, kLevelCapPromoted, xpForLevel } from './heroLevel';
@@ -1316,7 +1316,7 @@ export class RunManager {
   }
 
   /** The behaviors a hero has to choose from in the game: its pool (two starters, then what it learned, up to its rank's available count). */
-  heroPool(heroId: string): string[] { return poolOf(this.heroScope(heroId), this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []); }
+  heroPool(heroId: string): string[] { return [...poolOf(this.heroScope(heroId), this.heroRank(heroId), this.meta.heroKnown.get(heroId) ?? []), ...signatureBehaviors(chosenSignature(this.meta, heroId)?.id ?? '')]; }
   /** Where a hero's behaviors come from: its basic class, then its advanced class once promoted. */
   private heroScope(heroId: string): string[] { const path = heroPath(this.meta, heroId)?.id; return path ? [characterById(heroId)?.Class ?? '', path] : [characterById(heroId)?.Class ?? '']; }
   /** What a hero could learn now and how many picks are open at its rank. */
@@ -2624,6 +2624,7 @@ export class RunManager {
     } else if (parts.length === 3 && parts[0] === 'Signature') {   // 'Signature:<hero>:<signature id>', '' clears; free to change between fights
       if (!rosterOwns(this.meta, parts[1])) return false;
       ok = chooseSignature(this.meta, parts[1], parts[2]) === '';
+      if (ok) { this.behaviorNotices.push(...this.takeBehaviorNotices()); this.syncHeroTactics(parts[1]); }   // the old signature's behavior leaves the column
     } else if (parts.length === 2 && parts[0] === 'Recruit') {
       ok = hireDirect(this.meta, parts[1]) === '';
     } else if (parts.length === 1 && parts[0] === 'RecruitDraw') {

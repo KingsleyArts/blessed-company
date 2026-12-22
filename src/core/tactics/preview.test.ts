@@ -34,7 +34,7 @@ describe('enemy behaviors in the lab', () => {
   }, 120_000);
 
   it('previews each adventurer\'s first target too', () => {
-    for (const t of [...kTactics.values()].filter((x) => x.side === 'hero')) {
+    for (const t of [...kTactics.values()].filter((x) => x.side === 'hero' && x.signature === '')) {   // a signature behavior needs its signature and never changes a target
       for (let seed = 1; seed <= kSeeds / 4; ++seed) {
         const rm = new RunManager(data, new MemoryMetaStore(), liveRunManagerOptions(1.1));
         const base = defaultLabConfig();

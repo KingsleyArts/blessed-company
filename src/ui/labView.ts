@@ -6,7 +6,7 @@ import { kLevelCapBase, kLevelCapPromoted } from '../core/heroLevel';
 import { pathsOf } from '../core/promotion';
 import { levelOfUnlock } from '../core/rank';
 import { signaturesOf } from '../core/signature';
-import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, normalizeLab, kLabMaxTactics, toggleTactic, moveTactic, labPaths, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
+import { kLabEntries, nextLabTest, defaultLabConfig, kLabEncounters, kLabMaxFloor, labFloor, kLabMinHeroes, normalizeLab, kLabMaxTactics, toggleTactic, moveTactic, labPaths, labSignatureIds, type LabConfig, type LabCurrency, type LabFeatures } from '../core/labConfig';
 import { kEnemyDamageGrowth, kEnemyFloorGrowth } from '../core/combatSim';
 import type { LabNumber, LabNumberRow } from '../core/labNumbers';
 import type { LabFizzles, LabResult } from '../core/runManager';
@@ -491,13 +491,16 @@ export class LabView {
         set.appendChild(line);
       });
       if (list.length < kLabMaxTactics) {
-        const rest = heroTactics.filter((t) => !list.includes(t.id));
+        // A signature behavior is offered only once a hero of this class has that signature.
+        const chosen = labSignatureIds(c, cls);
+        const rest = heroTactics.filter((t) => !list.includes(t.id) && (t.signature === '' || chosen.has(t.signature)));
         set.appendChild(select([['', list.length ? 'Add another behavior' : 'Default. Add a behavior'], ...rest.map((t): [string, string] => [t.id, t.name])], '', (id) => {
           if (id) this.change(this.slots(cls, toggleTactic(list, id)));
         }));
       }
     }
-    for (const t of heroTactics) set.appendChild(el('div', 'hint', `${t.name}: ${t.text}`));
+    const picked = new Set(Object.values(c.signatures));
+    for (const t of heroTactics) if (t.signature === '' || picked.has(t.signature)) set.appendChild(el('div', 'hint', `${t.name}: ${t.text}`));
     return set;
   }
 

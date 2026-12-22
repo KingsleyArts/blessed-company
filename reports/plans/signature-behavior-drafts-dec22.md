@@ -51,3 +51,21 @@ For each one, in the lab: same heroes, 40 seeds, several packs, with and without
 2. **How are they unlocked?** (a) Offered automatically when the signature is chosen at A rank, still using a slot; (b) a pick from the behavior pool like any other, using one of the pool places.
 3. **Slot cost?** (a) Uses a behavior slot, as the rank plan says; (b) free, as a setting on the signature.
 4. **Anything to change in the list?** (a) Build as drafted; (b) tell me which rows to change.
+
+## Built and measured (Dec 22)
+The director said to build all ten, with the recommended choices: offered automatically with the signature, using one behavior slot. `data/TacticData.csv` rows with a `Signature` column; tests in `src/core/signatureBehavior.test.ts`; comparison with `scripts/signatureBehaviorTrial.ts` (hero level 14, others 10, floor 6, enemy x1.1, eight packs, 40 seeds; no gear or Essences). Most packs are won every time, so health left and fight time carry most of the signal.
+
+| Behavior | Measured | Passes the rule? |
+|---|---|---|
+| Mark the healer | Swarm wins 60% to 75%; boss with escort 0.8 s slower; a lone boss unchanged (with no healer or archer the mark is aimed as usual) | Yes |
+| Bind the casters | Swarm health 68% to 58%; treant 0.6 s faster | Yes, mostly a cost |
+| Ground for the front | Better everywhere (health +6 to +17; swarm wins 88% to 98%) | No: it should be the default |
+| Step in early | Never worse, health +0 to +4 | No: never costs anything |
+| Wait for the crowd | Never worse, up to 0.5 s faster | No: never costs anything |
+| Save the frenzy | Swarm wins 98% to 88%; boss 0.5 s faster | Barely: almost only a cost |
+| Legion for the swarm | Same or worse (often never fires before the fight ends) | No: only costs |
+| Sentence the back line | Same or worse (boss 1.1 s slower) | No: only costs |
+| Keep it for the big one | No measurable difference | No: Deadeye itself pays little, as Aimed Shot is first ready at about 10 s and fights last about that |
+| Wait for the swing | No measurable difference | No: Perfect Counter rarely meets a heavy enough hit |
+
+No values were tuned after measuring.
