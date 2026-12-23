@@ -389,10 +389,16 @@ export class RunScene extends Phaser.Scene {
     if (!t.valid) return;
     const report = this.currentReport();
     this.overlay.showTemple(t, this.hud.ui.amountMode, this.music.getVolume(), report, {
-      buy: (id) => this.rm.templeBuy(id, amountValue(this.hud.ui.amountMode)),
+      buy: (id) => {
+        const ok = this.rm.templeBuy(id, amountValue(this.hud.ui.amountMode));
+        // The playtest keeps its own dungeon pick and reapplies it on load, so it follows the Guild Hall's.
+        if (ok && this.params.playtest && id.startsWith('Dungeon:')) { this.playtestLog.dungeon = id.slice('Dungeon:'.length); this.savePlaytestLog(); }
+        return ok;
+      },
       recruit: () => this.rm.getRecruitView(),
       quests: () => this.rm.getQuestBoard(),
       archive: () => this.rm.getArchive(),
+      dungeons: () => this.rm.getDungeonChoices(),
       amount: (m) => { this.hud.ui.amountMode = m; this.showTemple(); },
       newRun: () => this.newRun(),
       reset: () => {

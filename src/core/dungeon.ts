@@ -34,6 +34,27 @@ export const kDungeons: readonly Dungeon[] = (DungeonData as readonly Record<str
 export const kHomeDungeon: Dungeon = kDungeons[0];
 export const dungeonById = (id: string): Dungeon => kDungeons.find((d) => d.id === id) ?? kHomeDungeon;
 
+/** What a company's save says about its way through the dungeons (MetaSave). */
+export interface DungeonProgress { dungeonsWon: readonly string[]; dungeonSite: string; bossKills: number }
+/** Killing the first dungeon's boss counts as beating it, finished or not: saves from before wins were recorded only have the kill. */
+export const dungeonWon = (p: DungeonProgress, id: string): boolean => p.dungeonsWon.includes(id) || (id === kHomeDungeon.id && p.bossKills > 0);
+/** The first dungeon is always open; each later one opens once the one before it is won (director Dec 22). */
+export function dungeonOpen(p: DungeonProgress, id: string): boolean {
+  const i = kDungeons.findIndex((d) => d.id === id);
+  return i === 0 || (i > 0 && dungeonWon(p, kDungeons[i - 1].id));
+}
+/** Where the next expedition goes: the player's pick while it is open, else the first dungeon. */
+export const pickedDungeon = (p: DungeonProgress): Dungeon => (dungeonOpen(p, p.dungeonSite) ? dungeonById(p.dungeonSite) : kHomeDungeon);
+
+export interface DungeonChoice { id: string; name: string; open: boolean; won: boolean; picked: boolean; best: number; floors: number; xpLevelLimit: number; /** The dungeon to win before this one opens ('' when open). */ needs: string }
+export function dungeonChoices(p: DungeonProgress, best: (id: string) => number, override?: string): DungeonChoice[] {
+  const picked = override ?? pickedDungeon(p).id;   // the playtest panel may send the run somewhere the Guild Hall has not opened
+  return kDungeons.map((d, i) => {
+    const open = dungeonOpen(p, d.id);
+    return { id: d.id, name: d.name, open, won: dungeonWon(p, d.id), picked: d.id === picked, best: best(d.id), floors: d.floors, xpLevelLimit: d.xpLevelLimit, needs: open ? '' : kDungeons[i - 1].name };
+  });
+}
+
 /** The enemy row that fills the generator's role in this dungeon. */
 export function dungeonEnemy(d: Dungeon, type: EnemyType): string {
   switch (type) {

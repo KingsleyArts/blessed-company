@@ -4,6 +4,7 @@
 import type { HeroSheet } from '../core/heroSheet';
 import { kActiveSlots } from '../core/roster';
 import type { ArchiveView, QuestBoard, RecruitView, TempleSnapshot } from '../core/runManager';
+import type { DungeonChoice } from '../core/dungeon';
 import type { ResultLine } from '../core/uiText';
 import type { FloorSizeDebug } from './debugMenu';
 import type { HubTab, RosterSort } from '../core/hubView';
@@ -76,6 +77,7 @@ export interface TempleHandlers {
   recruit?: () => RecruitView;
   quests: () => QuestBoard;
   archive: () => ArchiveView;
+  dungeons: () => DungeonChoice[];
   /** Testing builds only. */
   floorSize?: FloorSizeDebug;
 }
@@ -223,7 +225,7 @@ export class Overlay {
     const built = buildTemple({
       floorSize: h.floorSize, debug: h.floorSize !== undefined, snapshot: t, amountMode, volume, report, tab: this.templeTab, resetArmed: performance.now() < this.resetArmedUntil,
       heroes, heroPick: this.heroPick, party, wasWide: this.kind === 'temple' && this.shownTab === 'roster', heroOpen: this.heroOpen, heroTab: this.pageTab, rosterSort: this.rosterSort,
-      recruit, quests: h.quests(), archive: this.templeTab === 'report' ? h.archive() : undefined, armed: this.armedId, flash: this.flash,
+      recruit, quests: h.quests(), dungeons: h.dungeons(), archive: this.templeTab === 'report' ? h.archive() : undefined, armed: this.armedId, flash: this.flash,
     }, {
       buy: (id) => { this.flash = ''; h.buy(id); },
       confirm: (id, done) => {

@@ -29,6 +29,13 @@ export const kHubCss = `
   padding: 0.5em 0.7em; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--gold-dim); border-radius: 4px; }
 button.gh-row { cursor: pointer; } button.gh-row:hover { border-color: #fbe3a0; filter: brightness(1.15); }
 .gh-row svg { width: 1.4em; height: 1.4em; flex: none; } .gh-row .t { flex: 1; min-width: 0; } .gh-row small { display: block; color: #b8a98f; font-size: 0.82em; }
+.gh-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 14vw, 230px), 1fr)); gap: 0.5em; }
+.gh-site { display: flex; flex-direction: column; gap: 0.15em; text-align: left; cursor: pointer; font-size: 1em; color: #f3ecdf; padding: 0.4em 0.6em;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--gold-dim); border-radius: 4px; }
+.gh-site small { color: #b8a98f; font-size: 0.78em; }
+.gh-site:hover:not(:disabled) { border-color: #fbe3a0; }
+.gh-site.on { color: #2b1838; background: linear-gradient(180deg, #fbf1d8, #e7d2a6); border-color: var(--gold); } .gh-site.on small { color: #5a4232; }
+.gh-site:disabled { opacity: 0.5; cursor: default; border-style: dashed; }
 .gh-faces { display: flex; flex-wrap: wrap; gap: 0.7em; }
 .gh-face, .gh-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.25em; color: #f3ecdf; cursor: pointer;
   background: rgba(64, 44, 74, 0.7); border: 1px solid var(--gold-dim); border-radius: 4px; padding: 0.5em 0.3em 0.4em; font-size: 1em; }
@@ -142,6 +149,18 @@ export function homeBody(v: TempleView, a: TempleActions): HTMLElement {
   }
   box.appendChild(faces);
   box.appendChild(btn('gh-row', () => a.tab('roster'), icon('heroes'), el('span', 't', 'Change the party or look after your adventurers')));
+  if (v.dungeons && v.recruit?.valid === true && v.recruit.trainingStage === 0) {   // Training is always in the first dungeon
+    box.appendChild(el('h3', 'gh-h', 'Next expedition'));
+    const sites = el('div', 'gh-sites');
+    for (const d of v.dungeons) {
+      const b = btn(`gh-site${d.picked ? ' on' : ''}`, () => a.buy(`Dungeon:${d.id}`), el('b', '', d.name),
+        el('small', '', !d.open ? `Beat ${d.needs} to open` : `${d.won ? 'Beaten' : d.best > 0 ? `Best floor ${d.best} of ${d.floors}` : 'Not tried yet'}. XP up to level ${d.xpLevelLimit}`));
+      b.disabled = !d.open;
+      b.setAttribute('aria-pressed', String(d.picked));
+      sites.appendChild(b);
+    }
+    box.appendChild(sites);
+  }
   if (v.report) {
     box.appendChild(el('h3', 'gh-h', 'Last expedition'));
     box.appendChild(btn('gh-row', () => a.tab('report'), icon('report'), el('span', 't', v.report.victory ? 'Victory. Read the report.' : 'The run ended. Read the report.')));

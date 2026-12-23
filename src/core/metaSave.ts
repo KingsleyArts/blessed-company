@@ -20,6 +20,9 @@ export interface MetaSave {
   bestFloor: number;
   /** Best floor in each dungeon after the first, by dungeon id (`bestFloor` is the first dungeon's: it gates unlocks and vows). */
   dungeonBest: Map<string, number>;
+  /** The dungeons whose expedition was won, and the one picked for the next expedition ('' = the first). */
+  dungeonsWon: string[];
+  dungeonSite: string;
   /** "Warrior.Weapon" -> Temple level. Iterated in sorted key order (std::map) when it matters. */
   gearLevels: Map<string, number>;
   /** Hero XP by class (v3; levels are read from it, see heroLevel.ts). */
@@ -83,7 +86,7 @@ export interface MetaSave {
 
 export function makeMeta(): MetaSave {
   return {
-    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, dungeonBest: new Map(), gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), heroTactics: new Map(), heroKnown: new Map(), heroSignature: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
+    gold: 0, partyGold: 0, priestUnlocked: false, bestFloor: 0, dungeonBest: new Map(), dungeonsWon: [], dungeonSite: '', gearLevels: new Map(), heroXp: new Map(), unlockedStats: [], heroPath: new Map(), heroTactics: new Map(), heroKnown: new Map(), heroSignature: new Map(), sanctum: new Map(), essenceUnlocks: [], vows: [],
     activeParty: [], recruits: [], companyRoster: false, masterVolume: 1.0, defaultSpeed: 1,
     tutorialDone: false, training2Done: false, tutorialRewarded: false, slot4: false, permits: 0, renown: 0, permitsEarned: 0, recruitOffer: [], recruitRolls: 0, saveSeed: 0, notices: [],
     sigils: new Map(), sockets: new Map(), bossKills: 0, quests: [], questsDone: new Map(), questRolls: 0, questRank: 0, log: [],
@@ -92,7 +95,7 @@ export function makeMeta(): MetaSave {
 
 export function cloneMeta(m: MetaSave): MetaSave {
   return {
-    ...m, dungeonBest: new Map(m.dungeonBest), gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), heroTactics: new Map([...m.heroTactics].map(([k, v]) => [k, [...v]])), heroKnown: new Map([...m.heroKnown].map(([k, v]) => [k, [...v]])), heroSignature: new Map(m.heroSignature), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
+    ...m, dungeonBest: new Map(m.dungeonBest), dungeonsWon: [...m.dungeonsWon], gearLevels: new Map(m.gearLevels), heroXp: new Map(m.heroXp), unlockedStats: [...m.unlockedStats], heroPath: new Map(m.heroPath), heroTactics: new Map([...m.heroTactics].map(([k, v]) => [k, [...v]])), heroKnown: new Map([...m.heroKnown].map(([k, v]) => [k, [...v]])), heroSignature: new Map(m.heroSignature), sanctum: new Map(m.sanctum), essenceUnlocks: [...m.essenceUnlocks], vows: [...m.vows], activeParty: [...m.activeParty], recruits: [...m.recruits],
     recruitOffer: [...m.recruitOffer], notices: [...m.notices], sigils: new Map(m.sigils), sockets: new Map(m.sockets), quests: [...m.quests], questsDone: new Map(m.questsDone), log: [...m.log],
   };
 }
@@ -117,6 +120,8 @@ export function resetProgress(m: MetaSave): void {
   m.priestUnlocked = false;
   m.bestFloor = 0;
   m.dungeonBest = new Map();
+  m.dungeonsWon = [];
+  m.dungeonSite = '';
   m.gearLevels = new Map();
   m.sigils = new Map();
   m.sockets = new Map();
@@ -145,7 +150,7 @@ const mapsEqual = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number
 const arraysEqual = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
 
 export function metaEquals(a: MetaSave, b: MetaSave): boolean {
-  return arraysEqual(a.quests, b.quests) && mapsEqual(a.questsDone, b.questsDone) && a.questRolls === b.questRolls && a.questRank === b.questRank && arraysEqual(a.log, b.log) && a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor && mapsEqual(a.dungeonBest, b.dungeonBest) &&
+  return arraysEqual(a.quests, b.quests) && mapsEqual(a.questsDone, b.questsDone) && a.questRolls === b.questRolls && a.questRank === b.questRank && arraysEqual(a.log, b.log) && a.gold === b.gold && a.partyGold === b.partyGold && a.priestUnlocked === b.priestUnlocked && a.bestFloor === b.bestFloor && mapsEqual(a.dungeonBest, b.dungeonBest) && arraysEqual(a.dungeonsWon, b.dungeonsWon) && a.dungeonSite === b.dungeonSite &&
     mapsEqual(a.gearLevels, b.gearLevels) && mapsEqual(a.heroXp, b.heroXp) && a.masterVolume === b.masterVolume && a.defaultSpeed === b.defaultSpeed &&
     arraysEqual(a.activeParty, b.activeParty) && arraysEqual(a.recruits, b.recruits) && arraysEqual(a.unlockedStats, b.unlockedStats) &&
     mapsEqual(a.sanctum, b.sanctum) && arraysEqual(a.essenceUnlocks, b.essenceUnlocks) && arraysEqual(a.vows, b.vows) &&
@@ -170,6 +175,8 @@ export function serializeMeta(m: MetaSave): string {
   out += `priestUnlocked=${m.priestUnlocked ? '1' : '0'}\n`;
   out += `bestFloor=${m.bestFloor}\n`;
   if (m.dungeonBest.size > 0) out += `dungeonBest=${sortedKeys(m.dungeonBest).map((k) => `${k}:${m.dungeonBest.get(k)}`).join('|')}\n`;
+  if (m.dungeonsWon.length > 0) out += `dungeonsWon=${m.dungeonsWon.join('|')}\n`;
+  if (m.dungeonSite !== '') out += `dungeonSite=${m.dungeonSite}\n`;
   out += `activeParty=${m.activeParty.join('|')}\n`;
   if (m.recruits.length > 0) out += `recruits=${m.recruits.join('|')}\n`;
   // v4 keys, written only when they differ from a new save (so old fixtures keep their exact text).
@@ -292,6 +299,10 @@ export function parseMeta(text: string): MetaParseResult {
       if (iv === undefined) { bad('bestFloor'); continue; }
       if (iv < 0 || iv > 100000) { r.warnings.push('bestFloor out of range, clamped'); iv = iv < 0 ? 0 : 100000; }
       r.meta.bestFloor = iv;
+    } else if (key === 'dungeonsWon') {
+      for (const t of cells(val)) if (t !== '' && !r.meta.dungeonsWon.includes(t)) r.meta.dungeonsWon.push(t);
+    } else if (key === 'dungeonSite') {
+      r.meta.dungeonSite = val;
     } else if (key === 'dungeonBest') {
       for (const t of cells(val)) { const [k, v] = t.split(':'); const n = parseLongStrict(v ?? ''); if (k && n !== undefined && n > 0) r.meta.dungeonBest.set(k, Math.min(n, 100000)); else if (t !== '') bad('dungeonBest'); }
     } else if (key === 'cardUnlocks') {

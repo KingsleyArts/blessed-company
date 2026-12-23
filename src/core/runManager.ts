@@ -41,7 +41,7 @@ import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClas
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import type { PlaytestSummary } from './playtestLog';
-import { dungeonCast, dungeonById, kDungeons, kHomeDungeon } from './dungeon';
+import { dungeonCast, dungeonById, dungeonChoices, dungeonOpen, kDungeons, kHomeDungeon, pickedDungeon, type DungeonChoice } from './dungeon';
 import { kTactics } from './tactics/data';
 import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
 import { levelHasUnlock, levelOfUnlock, rankOfLevel, type Rank } from './rank';
@@ -525,11 +525,26 @@ export class RunManager {
     f.formations = this.liveRules !== undefined && !this.lab && this.formationsOn;
     return f;
   }
-  private nextSite = kHomeDungeon.id;
+  private nextSite: string | undefined;
   /** The dungeon the next expedition goes to (Training is always the first; the laboratory has its own choice). */
   chooseDungeon(id: string): void { this.nextSite = dungeonById(id).id; }
+  /** The Guild Hall's picker: only an open dungeon, between expeditions; the pick is saved. */
+  selectDungeon(id: string): boolean {
+    this.ensureMetaLoaded();
+    if (this.flow.active() || !dungeonOpen(this.meta, id)) return false;
+    this.meta.dungeonSite = id;
+    this.nextSite = undefined;
+    this.saveMeta();
+    this.notify(RunChange.MetaChanged);
+    return true;
+  }
+  getDungeonChoices(): DungeonChoice[] {
+    this.ensureMetaLoaded();
+    return dungeonChoices(this.meta, (id) => this.bestIn(id), this.nextSite);
+  }
+  private bestIn(id: string): number { return id === kHomeDungeon.id ? this.meta.bestFloor : this.meta.dungeonBest.get(id) ?? 0; }
   /** The best floor reached in the dungeon this expedition is in. */
-  private siteBest(): number { return this.flow.site.id === kHomeDungeon.id ? this.meta.bestFloor : this.meta.dungeonBest.get(this.flow.site.id) ?? 0; }
+  private siteBest(): number { return this.bestIn(this.flow.site.id); }
   /** Records a floor reached. True when it is a new best. Only the first dungeon's opens unlocks. */
   private raiseSiteBest(floor: number): boolean {
     if (floor <= this.siteBest()) return false;
@@ -923,7 +938,7 @@ export class RunManager {
     this.downFloor = 0;
     this.flow.setTutorial(this.tutorial ? trainingRooms(this.tutorialStage) : undefined);
     if (this.tutorial) this.flow.setShopMode(false);
-    this.flow.setSite(dungeonById(this.tutorial ? kHomeDungeon.id : this.lab ? this.lab.dungeon : this.nextSite));
+    this.flow.setSite(dungeonById(this.tutorial ? kHomeDungeon.id : this.lab ? this.lab.dungeon : this.nextSite ?? pickedDungeon(this.meta).id));
     this.bestAtStart = this.siteBest();
     this.runParty = activeParty(this.meta);
     this.flow.setStartParty(this.runParty);
@@ -2313,7 +2328,7 @@ export class RunManager {
 
   getArchive(): ArchiveView {
     this.ensureMetaLoaded();
-    const bests = kDungeons.map((d) => ({ name: d.name, floor: d.id === kHomeDungeon.id ? this.meta.bestFloor : this.meta.dungeonBest.get(d.id) ?? 0 }));
+    const bests = kDungeons.map((d) => ({ name: d.name, floor: this.bestIn(d.id) }));
     return { bests: bests.filter((b) => b.floor > 0), entries: readLog(this.meta) };
   }
 
@@ -2331,6 +2346,7 @@ export class RunManager {
       this.tutorialFail = undefined;
     } else if (!this.noPayout()) {
       this.raiseSiteBest(r.floorReached);
+      if (r.outcome === RunOutcome.Victory && !this.meta.dungeonsWon.includes(this.flow.site.id)) this.meta.dungeonsWon.push(this.flow.site.id);
       if (checkSlotUnlock(this.meta)) this.slotJustUnlocked = true;
       this.awardRunXp(r);
       // An expedition given up before any room was cleared did not happen for the board or the Archive (no free new requests).
@@ -2625,6 +2641,8 @@ export class RunManager {
       if (!rosterOwns(this.meta, parts[1])) return false;
       ok = chooseSignature(this.meta, parts[1], parts[2]) === '';
       if (ok) { this.behaviorNotices.push(...this.takeBehaviorNotices()); this.syncHeroTactics(parts[1]); }   // the old signature's behavior leaves the column
+    } else if (parts.length === 2 && parts[0] === 'Dungeon') {
+      return this.selectDungeon(parts[1]);
     } else if (parts.length === 2 && parts[0] === 'Recruit') {
       ok = hireDirect(this.meta, parts[1]) === '';
     } else if (parts.length === 1 && parts[0] === 'RecruitDraw') {

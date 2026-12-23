@@ -3,6 +3,7 @@
 // The Roster (once the Heroes tab, director mockup Nov 19) is wider: the whole page slides left over the priestess, and a party bar replaces the
 // footer. Built with DOM calls only, never innerHTML with game text.
 import type { HeroSheet } from '../core/heroSheet';
+import type { DungeonChoice } from '../core/dungeon';
 import { kHowToPlayLines } from '../core/helpTips';
 import { kActiveSlots } from '../core/roster';
 import { kProgression } from '../core/progression';
@@ -47,6 +48,7 @@ export interface TempleView {
   /** The Quest Board and the Archive's history. */
   quests?: QuestBoard;
   archive?: ArchiveView;
+  dungeons?: DungeonChoice[];
   /** The action waiting for its confirming second tap (spending permits, skipping Training), and the last action's feedback line. */
   armed: string;
   flash: string;
