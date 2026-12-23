@@ -56,7 +56,7 @@ describe('the playtest log', () => {
   });
 
   it('is told about a finished expedition, in the dungeon it was in', () => {
-    const session = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, enemyMult: 0.1 }));
+    const session = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, enemyMult: 0.04 }));
     session.rm.chooseDungeon('ArcaneRuins');
     session.runAll();
     const s = session.rm.getPlaytestSummary()!;

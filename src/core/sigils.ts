@@ -4,7 +4,8 @@
 // the second effect opens at the top rank. Values in data/SigilData.csv and data/GearProgressionData.csv.
 import { GearProgressionData, SigilData } from '../data/generated';
 import { kBasicClassIds } from './characters';
-import { bandCap, kDungeonsOpen } from './gearUpgrade';
+import { dungeonsOpenFor } from './dungeon';
+import { bandCap } from './gearUpgrade';
 import type { CombatSim, SigilFx } from './combatSim';
 import type { MetaSave } from './metaSave';
 import { GearSlot, gearKey, gearOwner, gearSlotName } from './temple';
@@ -74,7 +75,7 @@ function fillText(text: string, s: SigilRow, rank: number): string {
 // A hero's piece counts SocketLevelCost levels less per socket it has opened, never past the band cap; the class's track may climb
 // SocketLevelCost higher for each socket the most-socketed hero of that class has in that slot, so a socketed hero climbs back.
 /** How many sockets a piece may have in this build (a second from SecondSocketDungeon). */
-export const maxSockets = (dungeonsOpen = kDungeonsOpen): number => kSocket.perPiece + (dungeonsOpen >= kSocket.secondSocketDungeon ? 1 : 0);
+export const maxSockets = (dungeonsOpen = 1): number => kSocket.perPiece + (dungeonsOpen >= kSocket.secondSocketDungeon ? 1 : 0);
 export const socketKey = (hero: string, slot: GearSlot, n: number): string => `${hero}.${gearSlotName(slot)}.${n}`;
 const slotOfSocket = (key: string): GearSlot | undefined => {
   const parts = key.split('.');
@@ -98,19 +99,19 @@ export function classSocketBonus(m: MetaSave, owner: string, slot: GearSlot): nu
   return most * kSocket.levelCost;
 }
 /** The class track's cap for a slot: the dungeons' band plus what its heroes' sockets added. */
-export const trackCap = (m: MetaSave, owner: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): number => bandCap(dungeonsOpen) + classSocketBonus(m, owner, slot);
+export const trackCap = (m: MetaSave, owner: string, slot: GearSlot, dungeonsOpen = dungeonsOpenFor(m)): number => bandCap(dungeonsOpen) + classSocketBonus(m, owner, slot);
 /** A hero's own piece level: the class level less what this hero's sockets cost, no higher than the band cap. */
-export function heroGearLevel(m: MetaSave, hero: string, slot: GearSlot, classLevel: number, dungeonsOpen = kDungeonsOpen): number {
+export function heroGearLevel(m: MetaSave, hero: string, slot: GearSlot, classLevel: number, dungeonsOpen = dungeonsOpenFor(m)): number {
   const cap = bandCap(dungeonsOpen);
   const lv = Math.max(0, classLevel - socketCount(m, hero, slot) * kSocket.levelCost);
   return Number.isFinite(cap) ? Math.min(cap, lv) : lv;
 }
-export function canOpenSocket(m: MetaSave, hero: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): boolean {
+export function canOpenSocket(m: MetaSave, hero: string, slot: GearSlot, dungeonsOpen = dungeonsOpenFor(m)): boolean {
   const classLevel = m.gearLevels.get(gearKey(hero, slot)) ?? 0;
   return socketCount(m, hero, slot) < maxSockets(dungeonsOpen) && classLevel - socketCount(m, hero, slot) * kSocket.levelCost >= bandCap(dungeonsOpen);
 }
 /** Opens a socket on a hero's piece at the cap. The class level is untouched; this hero's piece counts SocketLevelCost less from now. */
-export function openSocket(m: MetaSave, hero: string, slot: GearSlot, dungeonsOpen = kDungeonsOpen): boolean {
+export function openSocket(m: MetaSave, hero: string, slot: GearSlot, dungeonsOpen = dungeonsOpenFor(m)): boolean {
   if (!canOpenSocket(m, hero, slot, dungeonsOpen)) return false;
   m.sockets.set(socketKey(hero, slot, socketCount(m, hero, slot) + 1), '');
   return true;
@@ -148,7 +149,7 @@ export function sigilsOf(m: MetaSave, hero: string): { copy: string; row: SigilR
 }
 /** Repairs a loaded save: unknown sigils are dropped; a socket holding an unowned, wrong-kind or already-socketed sigil is emptied;
  *  sockets past what a piece may have, not numbered from 1, or keyed by class (the first Dec 14 layout) are closed. True when anything changed. */
-export function cleanSigilSave(m: MetaSave, dungeonsOpen = kDungeonsOpen): boolean {
+export function cleanSigilSave(m: MetaSave, dungeonsOpen = dungeonsOpenFor(m)): boolean {
   let changed = false;
   for (const id of [...m.sigils.keys()]) {
     if (!rowOf(id)) { m.sigils.delete(id); changed = true; continue; }

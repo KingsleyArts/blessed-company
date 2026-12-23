@@ -31,9 +31,6 @@ export const kDefaultGearUpgrade: GearUpgradeConfig = {
   freeBase: 0, freePerFloor: val('SureLevelsPerFloor', 2), decay: val('ChanceDecay', 0.6), minChance: val('MinChance', 0.05),
   bonusPerLevel: val('BonusPerLevel', 0.05), levelsPerDungeon: val('LevelsPerDungeon', 20),
 };
-/** Dungeons in the build: the company's gear cap is this x levelsPerDungeon. */
-export const kDungeonsOpen = Math.max(1, Math.trunc(val('DungeonsOpen', 1)));
-
 /** The first level of a dungeon's band (dungeon 1 starts at 0). */
 export const bandStart = (dungeon: number, cfg: GearUpgradeConfig = kDefaultGearUpgrade): number =>
   cfg.levelsPerDungeon > 0 ? Math.max(0, dungeon - 1) * cfg.levelsPerDungeon : 0;

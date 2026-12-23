@@ -8,7 +8,7 @@ import {
   EnemyType, RoomType, findPath, rollPack, floorSeed, floorSizeOf, generate, kEnemyTypeCount, revealNode, pruneFloor, withFloorSize, emptyPack,
   type Config, type Dir, type EnemyPack, type FloorSize, type Floor, type Node,
 } from './floorGenerator';
-import { dungeonById, dungeonEnemy, kHomeDungeon, type Dungeon } from './dungeon';
+import { dungeonById, dungeonEnemy, dungeonNumber, kHomeDungeon, type Dungeon } from './dungeon';
 import { CardDeck } from './cards';
 import { padL } from './printf';
 import { Rng, u64 } from './rng';
@@ -206,6 +206,8 @@ export class RunFlow {
   site: Dungeon = kHomeDungeon;
   /** Combat and Elite rooms field the laboratory's formations instead of a random pack (the game itself, director Dec 21). */
   formations = false;
+  /** The place in the order of the dungeon the run is in, from 1: its gear band sets the upgrade chance and cap (director Dec 14). */
+  dungeonNumber(): number { return dungeonNumber(this.site.id); }
   /** Set before start(). A dungeon sets how many floors lead to its boss. */
   setSite(d: Dungeon): void { this.site = d; this.cfg.floor = { ...this.cfg.floor, bossInterval: d.floors }; }
   private cfg: RunConfig;
@@ -249,8 +251,6 @@ export class RunFlow {
   private shopPanel = false;
   /** Permanent gear mode (live game): upgrades are permanent levels kept in this map (the MetaSave's), rolled against upgradeChance. */
   private permGear: Map<string, number> | undefined;
-  /** The dungeon the run is in (1 until a second dungeon exists): its gear band sets the upgrade chance and cap (director Dec 14). */
-  private dungeon = 1;
   private pendingGear: PendingGear[] = [];
   private gearRng = new Rng(0);
   private sigilRng = new Rng(0);
@@ -792,7 +792,7 @@ export class RunFlow {
     if (!this.permGear) return 1;
     const level = this.permanentLevel(className, slot);
     if (!this.heroCanGain(className, slot, level)) return 0;   // this hero's own piece is at the cap: a level past it would only help others
-    return upgradeChance(level, this.run.floorNumber, kDefaultGearUpgrade, this.dungeon, this.capBonus(className, slot));
+    return upgradeChance(level, this.run.floorNumber, kDefaultGearUpgrade, this.dungeonNumber(), this.capBonus(className, slot));
   }
   getPendingGear(): readonly PendingGear[] { return this.pendingGear; }
   /** Gives the pending piece `index` to `className` (a hero in the party). Returns false, changing nothing, for a bad index or hero. */

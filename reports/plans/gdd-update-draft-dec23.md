@@ -1,6 +1,6 @@
 # Design doc update: draft for the director (Dec 23)
 
-Proposed replacement text for `docs/gdd.md`, which was last updated Dec 5. Nothing in `docs/` has been changed. The text below describes the build as of commit `1c5a833`. Tables are copied from `data/*.csv`; where a number here and a CSV disagree, the CSV is right. Numbers are still DRAFT.
+Proposed replacement text for `docs/gdd.md`, which was last updated Dec 5. Nothing in `docs/` has been changed. The text below describes the build as of Dec 23, with the gear limit change. Tables are copied from `data/*.csv`; where a number here and a CSV disagree, the CSV is right. Numbers are still DRAFT.
 
 **How to use it:** sections A to H replace or add to the GDD. Section I lists old passages that are now wrong. Section J lists decisions the text cannot settle.
 
@@ -211,14 +211,14 @@ Six dungeons, each of ten floors with its boss on the last. The first is always 
 
 | # | Dungeon | Enemy health and damage | XP paid | No XP past level | Boss |
 |---|---|---|---|---|---|
-| 1 | Goblin Cave | 0.7x | 1.5x | 7 | Champion |
-| 2 | Infested Forest | 0.81x | 1.5x | 9 | AncientTreant |
-| 3 | Forgotten Crypt | 1.35x | 1.2x | 10 | Lich |
-| 4 | Sunken Temple | 1.55x | 1.5x | 14 | Hydra |
-| 5 | Arcane Ruins | 2.2x | 1.5x | 17 | ArcaneGuardian |
-| 6 | Dragon's Sanctum | 2.18x | 1.5x | 20 | AncientDragon |
+| 1 | Goblin Cave | 0.62x | 1.5x | 7 | Champion |
+| 2 | Infested Forest | 0.91x | 1.5x | 9 | AncientTreant |
+| 3 | Forgotten Crypt | 1.85x | 1.2x | 10 | Lich |
+| 4 | Sunken Temple | 2.81x | 1.5x | 14 | Hydra |
+| 5 | Arcane Ruins | 4.32x | 1.5x | 17 | ArcaneGuardian |
+| 6 | Dragon's Sanctum | 4.9x | 1.5x | 20 | AncientDragon |
 
-Values for dungeons 2 to 6 were tuned so the test player needs about five tries each; the Goblin Cave takes it about fifteen. The enemies of dungeons 2 to 6 are stand-ins, so these values need redoing when real enemies arrive.
+Values were tuned so the test player needs about ten tries for the Goblin Cave and about seven for each later dungeon. The enemies of dungeons 2 to 6 are stand-ins, so these values need redoing when real enemies arrive.
 
 ## G. Guild Hall (replaces "Company Office" and "Screens")
 
@@ -235,7 +235,7 @@ Three requests are offered after each expedition and up to three may be held. Th
 | Renown | Rooms, floors, bosses, victories, requests | Turns into recruitment letters |
 | Recruitment letters | Training and Renown | New adventurers |
 
-Gold and gems belong to the Shop room, which is hidden in the game for now. Gear is earned in the dungeons and kept; its level limit is still set for one dungeon (`DungeonsOpen` = 1 in `data/GearProgressionData.csv`).
+Gold and gems belong to the Shop room, which is hidden in the game for now. Gear is earned in the dungeons and kept. A company's gear limit is 20 levels for each dungeon it has opened, up to 120. A dungeon only fills its own limit: the second takes gear to 40, but the first never past 20. A piece can open a second socket from the third dungeon.
 
 ## I. Old passages that are now wrong
 
@@ -255,6 +255,5 @@ Gold and gems belong to the Shop room, which is hidden in the game for now. Gear
 ## J. Decisions the text cannot settle
 
 1. **Enemy roster for dungeons 2 to 6:** design real enemies before the port (recommended, since they change the balance), or port with stand-ins.
-2. **Gear limit:** raise it with the dungeons a company has opened (recommended), keep it at one dungeon's worth, or set it to six.
-3. **Dragoon:** drop it from the GDD (recommended), or keep it listed as an idea.
-4. **Mastery:** list it as planned (recommended), or remove it until it is designed.
+2. **Dragoon:** drop it from the GDD (recommended), or keep it listed as an idea.
+3. **Mastery:** list it as planned (recommended), or remove it until it is designed.

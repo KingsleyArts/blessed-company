@@ -41,7 +41,7 @@ import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClas
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import type { PlaytestSummary } from './playtestLog';
-import { dungeonCast, dungeonById, dungeonChoices, dungeonOpen, kDungeons, kHomeDungeon, pickedDungeon, type DungeonChoice } from './dungeon';
+import { dungeonCast, dungeonById, dungeonChoices, dungeonOpen, dungeonsOpenFor, kDungeons, kHomeDungeon, pickedDungeon, type DungeonChoice } from './dungeon';
 import { kTactics } from './tactics/data';
 import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
 import { levelHasUnlock, levelOfUnlock, rankOfLevel, type Rank } from './rank';
@@ -53,7 +53,7 @@ import { applyFloor10Loadout, mergeFloor10Loadout, type Floor10Loadout } from '.
 import { exitRoomRevive, fallenHeroes, partyHpFraction, recoveryRoom } from './runSim';
 import { ModKind, ModSource } from './statResolver';
 import { GearSlot, buyGear, buyStatUnlock, defaultTempleConfig, gearKey, gearNextCost, gearTempleLevel, kGearMaxTempleLevel, kGearSlotCount, migrateGearToClasses, statUnlocked, type TempleConfig } from './temple';
-import { bandCap, kDefaultGearUpgrade, kDungeonsOpen } from './gearUpgrade';
+import { bandCap, kDefaultGearUpgrade } from './gearUpgrade';
 import {
   addSigilRooms, applySigilsToSim, canOpenSocket, classSocketBonus, cleanSigilSave, grantSigil, heroGearLevel, kSigils, kSocket, openSocket, pickSigil, roomsToNextRank, setSocket,
   copiesOf, mergeSigils, mergeSourceFor, rowOf, setSocketAllowed, sigilById, sigilType, sigilDrops, sigilLabel, sigilRank, sigilRank10Text, sigilText, socketCount, socketKey, socketOf, trackCap,
@@ -616,7 +616,7 @@ export class RunManager {
     this.meta.companyRoster = this.opts.companyRoster;
     // Gear became per class (director Dec 14): a save from before keeps each class's best piece, no higher than the cap.
     if (this.opts.permanentGear) {   // both always run: a save may need either repair
-      const moved = migrateGearToClasses(this.meta, bandCap(kDungeonsOpen));
+      const moved = migrateGearToClasses(this.meta, this.gearBandCap());
       const cleaned = cleanSigilSave(this.meta);
       if (moved || cleaned) this.store.save(serializeMeta(this.meta));
     }
@@ -750,9 +750,11 @@ export class RunManager {
     const saved = gearTempleLevel(this.meta, name, slot);
     return heroGearLevel(this.meta, name, slot, saved) + Math.max(0, level - saved);   // levels that live in the run only (a test loadout) come on top of the cap
   };
+  /** The company's gear limit: one band per dungeon it has opened. */
+  private gearBandCap(): number { return bandCap(dungeonsOpenFor(this.meta)); }
   /** What a class level gives at most: levels past the band cap only make up for sockets. */
   private gearBonusPct(level: number): number {
-    const top = this.opts.permanentGear && this.opts.companyRoster ? bandCap(kDungeonsOpen) : Infinity;
+    const top = this.opts.permanentGear && this.opts.companyRoster ? this.gearBandCap() : Infinity;
     return Math.round(Math.min(top, level) * this.gearConfig().gearBonusPerLevel * 100);
   }
   /** Sigils found this run, for the soak and the results (cleared when a run starts). */
@@ -863,7 +865,7 @@ export class RunManager {
     flow.setPermanentGear(this.opts.permanentGear ? this.meta.gearLevels : undefined);
     flow.setGearCapBonus((c, s) => classSocketBonus(this.meta, c, s));
     flow.setSigilShop(() => this.opts.permanentGear && !this.noPayout());
-    flow.setHeroCanGain((h, s, lv) => !this.opts.permanentGear || !this.opts.companyRoster || lv - socketCount(this.meta, h, s) * kSocket.levelCost < bandCap(kDungeonsOpen));
+    flow.setHeroCanGain((h, s, lv) => !this.opts.permanentGear || !this.opts.companyRoster || lv - socketCount(this.meta, h, s) * kSocket.levelCost < bandCap(flow.dungeonNumber()));   // a dungeon only fills its own band
     flow.setEssenceContext(this.meta.unlockedStats, new Map());
     flow.getDeck().locked = lockedEssences(this.meta);
     flow.getDeck().heroClasses = new Map(heroPathIds(this.meta));
@@ -2569,12 +2571,12 @@ export class RunManager {
         const level = gearTempleLevel(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor);
         const cost = gearNextCost(cfg, level);
         if (this.opts.permanentGear) {   // levels are earned in the dungeon: this tab only shows how many each piece has gained
-          const cap = this.opts.companyRoster ? trackCap(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor) : bandCap(kDungeonsOpen);
+          const cap = this.opts.companyRoster ? trackCap(m, cls, weapon ? GearSlot.Weapon : GearSlot.Armor) : this.gearBandCap();
           s.items.push({
             column: 0, id: `Gear:${cls}:${slot}`, label: `${basicClassLabel(cls) || heroLabel(cls)} ${weapon ? 'weapon' : 'armor'}`,
             detail: `${weapon ? 'Damage' : 'Health'} +${this.gearBonusPct(level)}%. ` +
               (Number.isFinite(cap) ? `Level ${level}/${cap}${level >= cap ? ' (cap)' : ''}` : `Level ${level}`) +
-              (this.opts.companyRoster && level > bandCap(kDungeonsOpen) ? `. Levels past ${bandCap(kDungeonsOpen)} make up for sockets` : ''),
+              (this.opts.companyRoster && level > this.gearBandCap() ? `. Levels past ${this.gearBandCap()} make up for sockets` : ''),
             level, maxLevel: Number.isFinite(cap) ? cap : 0, maxed: level >= cap, cost: 0, canBuy: false, gained: true,
           });
           continue;

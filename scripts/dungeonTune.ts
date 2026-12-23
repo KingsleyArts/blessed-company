@@ -1,7 +1,7 @@
-// Tunes the enemy health and damage of the dungeons after the first so that a company needs about --target tries to beat each one. Every round plays
+// Tunes each dungeon's enemy health and damage so that a company needs about --cave tries to beat the first and --target tries each later one. Every round plays
 // fresh companies through all six dungeons in order with the soak bot (one process each), then raises the multiplier of a dungeon beaten too quickly
 // and lowers one beaten too slowly. Nothing is written to data/: the multipliers found are printed.
-//   npx tsx scripts/dungeonTune.ts [--target 5] [--rounds 12] [--chains 8] [--runs 200] [--start 0.75,0.8,0.9,1,1.15] [--seed 1]
+//   npx tsx scripts/dungeonTune.ts [--cave 10] [--target 7] [--rounds 12] [--chains 8] [--runs 200] [--start <six multipliers>] [--seed 1]
 // --rounds 1 only measures the starting multipliers (a confirmation on other seeds).
 import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -15,7 +15,6 @@ import { ownedHeroes } from '../src/core/roster';
 import { signatureChoicesOf } from '../src/core/signatureChoice';
 
 const arg = (name: string): string | undefined => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : undefined; };
-const later = kDungeons.slice(1);
 const runs = Number(arg('runs') ?? '200');
 
 interface Clear { run: number; tries: number; level: number; signatures: number }
@@ -23,7 +22,7 @@ type Chain = Record<string, Clear>;
 
 /** One company: all six in order until each is won once, or the run limit. It holds the first, second or third signature of each hero (by chain). */
 function play(chain: number, seed: number, mults: number[]): Chain {
-  later.forEach((d, i) => Object.assign(d, { healthMult: mults[i], damageMult: mults[i] }));
+  kDungeons.forEach((d, i) => Object.assign(d, { healthMult: mults[i], damageMult: mults[i] }));
   const data = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv)!;
   const s = new LiveSoakSession(data, makeLiveSoakParams({ seed: seed + chain * 1000, maxRuns: runs, temple: true, placement: 'director', campaign: kDungeons.map((d) => d.id) }));
   const out: Chain = {}, tries = new Map<string, number>();
@@ -50,8 +49,8 @@ const worker = arg('chain');
 if (worker !== undefined) {
   console.log(JSON.stringify(play(Number(worker), Number(arg('seed') ?? '1'), arg('start')!.split(',').map(Number))));
 } else {
-  const target = Number(arg('target') ?? '5'), rounds = Number(arg('rounds') ?? '12'), chains = Number(arg('chains') ?? '8'), seed = arg('seed') ?? '1';
-  let mults = arg('start')?.split(',').map(Number) ?? later.map((d) => d.healthMult);
+  const target = Number(arg('target') ?? '7'), cave = Number(arg('cave') ?? '10'), rounds = Number(arg('rounds') ?? '12'), chains = Number(arg('chains') ?? '8'), seed = arg('seed') ?? '1';
+  let mults = arg('start')?.split(',').map(Number) ?? kDungeons.map((d) => d.healthMult);
   const file = fileURLToPath(import.meta.url);
   const child = (chain: number): Promise<Chain> => new Promise((resolve, reject) => {
     execFile(process.execPath, ['--import', 'tsx', file, '--chain', String(chain), '--seed', seed, '--runs', String(runs), '--start', mults.join(',')], { maxBuffer: 1 << 24 },
@@ -74,11 +73,11 @@ if (worker !== undefined) {
       console.log(`  ${d.id.padEnd(15)} beaten by ${won.length}/${chains} | tries typical ${t.toFixed(1)}, average ${(got.reduce((a, g) => a + g.tries, 0) / Math.max(1, got.length)).toFixed(1)}, most ${Math.max(0, ...got.map((g) => g.tries))} | at run ${avg((g) => g.run).toFixed(0)}, party level ${avg((g) => g.level).toFixed(1)}, signatures in party ${avg((g) => g.signatures).toFixed(1)}`);
     }
     if (round === rounds) break;
-    const step = round <= 5 ? 0.1 : 0.05;   // settle as the rounds go on
+    const step = round <= 6 ? 0.25 : round <= 11 ? 0.1 : 0.05;   // settle as the rounds go on
     mults = mults.map((m, i) => {
-      const t = typical[i + 1];
+      const t = typical[i], want = i === 0 ? cave : target;
       if (!Number.isFinite(t)) return m;   // no company got there: an earlier dungeon has to ease first
-      return Math.round(m * (1 + Math.max(-step, Math.min(step, step * Math.log(target / t)))) * 100) / 100;
+      return Math.round(m * (1 + Math.max(-step, Math.min(step, step * Math.log(want / t)))) * 100) / 100;
     });
   }
 }

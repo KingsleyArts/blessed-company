@@ -43,6 +43,10 @@ export function dungeonOpen(p: DungeonProgress, id: string): boolean {
   const i = kDungeons.findIndex((d) => d.id === id);
   return i === 0 || (i > 0 && dungeonWon(p, kDungeons[i - 1].id));
 }
+/** How many dungeons a company has opened: its gear limit is this many bands (director Dec 23). */
+export const dungeonsOpenFor = (p: DungeonProgress): number => kDungeons.filter((d) => dungeonOpen(p, d.id)).length;
+/** A dungeon's place in the order, from 1: the gear band it fills. */
+export const dungeonNumber = (id: string): number => Math.max(0, kDungeons.findIndex((d) => d.id === id)) + 1;
 /** Where the next expedition goes: the player's pick while it is open, else the first dungeon. */
 export const pickedDungeon = (p: DungeonProgress): Dungeon => (dungeonOpen(p, p.dungeonSite) ? dungeonById(p.dungeonSite) : kHomeDungeon);
 

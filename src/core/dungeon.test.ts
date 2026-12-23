@@ -40,7 +40,7 @@ describe('dungeons', () => {
 describe('an expedition in each dungeon', () => {
   for (const d of kDungeons) {
     it(`reaches and ends the boss floor of ${d.name}`, () => {
-      const session = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, enemyMult: 0.1 }));
+      const session = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, enemyMult: 0.04 }));
       session.rm.chooseDungeon(d.id);
       const names = new Set<string>();
       const flow = () => session.rm.getFlow();

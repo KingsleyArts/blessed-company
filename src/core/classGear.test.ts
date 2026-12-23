@@ -2,7 +2,7 @@ import { parseRunSave, serializeRunSave } from './runSave';
 import { describe, expect, it } from 'vitest';
 import { kStarterIds } from './characters';
 import { data } from './combatTestKit';
-import { bandCap, kDungeonsOpen } from './gearUpgrade';
+import { bandCap } from './gearUpgrade';
 import { MemoryMetaStore, RunManager, liveRunManagerOptions } from './runManager';
 import { makeMeta, serializeMeta } from './metaSave';
 import { GearSlot, gearKey, gearOwner, migrateGearToClasses } from './temple';
@@ -38,7 +38,7 @@ describe('class gear (director Dec 14)', () => {
     old.gearLevels.set(`${fighter}.Weapon`, 25);
     store.save(serializeMeta(old));
     const rm = new RunManager(data, store, { ...liveRunManagerOptions(1.1), shop: true });
-    expect(rm.getMeta().gearLevels.get('BasicFighter.Weapon')).toBe(bandCap(kDungeonsOpen));
+    expect(rm.getMeta().gearLevels.get('BasicFighter.Weapon')).toBe(bandCap(1));
     expect(rm.gearBonusPerLevel()).toBeCloseTo(0.05);
     const items = rm.getTempleSnapshot().items.filter((i) => i.id.startsWith('Gear:'));
     expect(items.map((i) => i.label)).toContain('Fighter weapon');
