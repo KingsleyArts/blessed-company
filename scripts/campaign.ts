@@ -2,12 +2,16 @@
 // first dungeon it has not yet won. Prints, for several chains of runs, where heroes reach level 10 and when the first advanced class appears.
 //   npm run campaign -- --chains 6 --runs 24 --dungeons GoblinCave,InfestedForest,ForgottenCrypt
 // Options: --chains N (default 6, seeds 1000 apart), --runs N per chain (default 24), --dungeons a,b,c (default the first three),
-//          --lab file.json (the laboratory's setup, the localStorage value of 'blessed-company.lab'), --mult X (enemy multiplier, default 1.1), --promote 0|1|2 (default 1), --verbose (every run), --json <file>
+//          --lab file.json (the laboratory's setup, the localStorage value of 'blessed-company.lab'), --mult X (enemy multiplier, default 1.1), --promote 0|1|2 (default 1), --verbose (every run), --json <file>,
+//          --signatures 1|2|3 (choose each hero's first, second or third signature as soon as it may; default none, as the bot never did)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../src/data/generated';
 import { loadCombatData } from '../src/core/combatData';
 import { LiveSoakSession, makeLiveSoakParams, type LiveSoakRecord } from '../src/core/liveSoak';
 import { kDungeons } from '../src/core/dungeon';
+import { heroLevel } from '../src/core/heroLevel';
+import { signatureChoicesOf } from '../src/core/signatureChoice';
+import { ownedHeroes } from '../src/core/roster';
 
 const arg = (name: string): string | undefined => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : undefined; };
 const flag = (name: string): boolean => process.argv.includes(`--${name}`);
@@ -27,8 +31,17 @@ const all: Chain[] = [];
 const t0 = Date.now();
 for (let c = 0; c < chains; ++c) {
   const session = new LiveSoakSession(data, makeLiveSoakParams({ seed: 1 + c * 1000, maxRuns: runs, enemyMult: Number(arg('mult') ?? '1.1'), temple: true, promotePath: promote, campaign: dungeons, placement: process.argv.includes('--bot-placement') ? 'bot' : 'director', formations: !process.argv.includes('--no-formations'), shop: process.argv.includes('--shop'), rules }));
-  const records = session.runAll();
+  const pick = Number(arg('signatures') ?? '0');
+  const records = session.runAll(() => {
+    if (pick <= 0) return;
+    const m = session.rm.getMeta();
+    for (const h of ownedHeroes(m)) {
+      const s = signatureChoicesOf(m, h)[pick - 1];
+      if (s && m.heroSignature.get(h) !== s.id) session.rm.templeBuy(`Signature:${h}:${s.id}`);
+    }
+  });
   const chain: Chain = { records, firstL10: -1, firstPromoted: -1, clearedAt: {} };
+  { const m = session.rm.getMeta(), company = [...m.heroXp.keys()]; console.log(`chain ${c + 1} ends with top level ${Math.max(...company.map((h) => heroLevel(m, h)))}, ${m.heroPath.size} promoted, ${m.heroSignature.size} with a signature`); }
   for (const r of records) {
     if (chain.firstL10 < 0 && r.levels.some((l) => l >= 10)) chain.firstL10 = r.run;
     if (chain.firstPromoted < 0 && r.promoted > 0) chain.firstPromoted = r.run;

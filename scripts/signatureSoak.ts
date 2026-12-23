@@ -11,6 +11,7 @@ import { pathsOf } from '../src/core/promotion';
 import { kSignatures } from '../src/core/signature';
 import { signatureChoicesOf, chosenSignature } from '../src/core/signatureChoice';
 import { signatureBehaviors } from '../src/core/behaviorPool';
+import { ownedHeroes } from '../src/core/roster';
 import { LiveSoakSession, makeLiveSoakParams } from '../src/core/liveSoak';
 
 function arg(name: string): string | undefined { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : undefined; }
@@ -128,7 +129,7 @@ for (let c = 0; c < chains; ++c) {
       if (!at14 && top >= 14) at14 = r.run;
       if (r.results.victory) { ++wins; if (!firstWin) firstWin = r.run; }
       if (r.stuck) ++stuck;
-      pickSignatures(s, m.recruits, c);
+      pickSignatures(s, ownedHeroes(m), c);
     });
     close();
     console.log(`company ${c + 1}: first win run ${firstWin || '-'} (wins ${wins}) | level 10 run ${at10 || '-'} | level 14 run ${at14 || '-'} | top level at end ${Math.max(...m.recruits.map((id) => heroLevel(m, id)))} | promoted ${m.heroPath.size} | with a signature ${m.heroSignature.size} | stuck ${stuck}`);
