@@ -4620,7 +4620,8 @@ export class CombatSim {
     this.bus.raise('AbilityCast', { caster: u.id, abilityId: 'DragonsBreath' });
     const outer = this.damageAbility;
     this.damageAbility = 'DragonsBreath';
-    for (const f of this.foes(u)) this.dealDamage(u.id, f.id, 1.0, DamageTag.Ability, bc.healthShare * this.maxHp(f));
+    const heroes = this.units.filter((o) => !o.enemy && !o.summon && o.alive);   // Ghost and Vanish stop enemies aiming, not fire filling the room (director Dec 24)
+    for (const f of heroes.length ? heroes : this.foes(u)) this.dealDamage(u.id, f.id, 1.0, DamageTag.Ability, bc.healthShare * this.maxHp(f));
     this.damageAbility = outer;
   }
   /** Stops a cast (a stun or a silence); Dragon's Breath cannot be stopped. */

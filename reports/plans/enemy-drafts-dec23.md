@@ -81,7 +81,7 @@ No healer here, so the fights are about damage coming in.
 | Kobold Sorcerer | as Archer | **Fire Burst** | 12 s | Damages one hero and everyone next to them | Spread out | B |
 | Drake | tougher than a Grunt | **Fire Breath** | 14 s | Burns every hero in a line | Placement | B |
 | Dragonkin Knight | as Brute | **Tail Sweep** (replaces Crushing Blow) | 11 s | Hits every hero next to it | Ranged heroes stay back | A |
-| Boss: Ancient Dragon | much more health | **Dragon's Breath** | at 75%, 50%, 25% health | A long windup, then fire on half the room for heavy damage | Shields saved for it, placement | C |
+| Boss: Ancient Dragon | much more health | **Dragon's Breath** | at 75%, 50%, 25% health | A long windup, then fire over the whole room for heavy damage | Shields saved for it, placement | C |
 
 ## Two hero additions this needs
 

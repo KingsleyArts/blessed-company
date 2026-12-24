@@ -65,6 +65,8 @@ describe("Dragon's Sanctum", () => {
     const hits: number[] = [];
     sim.getBus().subscribe('DamageDealt', (e) => { if (e.ability === 'DragonsBreath') hits.push(e.amount); });
     sim.startFight();
+    sim.setCards(hero, ['ghost'], new Map([['ghost', 1]]));
+    sim.mutableUnit(hero)!.hideLeft = 60;   // hidden by Ghost or Vanish: still burned
     const d = sim.mutableUnit(boss)!;
     d.hp = d.stats.get(StatId.Health) * 0.7;
     for (let i = 0; i < 150 && hits.length === 0; ++i) sim.step();
