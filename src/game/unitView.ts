@@ -71,7 +71,7 @@ interface Visual {
 
 const kBloomSeconds = 0.8;
 /** The dungeon enemies' specials, named over the caster as they land. */
-const kEnemySpecialNames: Record<string, string> = { WarChant: 'War Chant', PackHowl: 'Pack Howl', WebShot: 'Web Shot', RootSlam: 'Root Slam', SpiritBloom: 'Bloom', GraspingRoots: 'Grasping Roots' };
+const kEnemySpecialNames: Record<string, string> = { WarChant: 'War Chant', PackHowl: 'Pack Howl', WebShot: 'Web Shot', RootSlam: 'Root Slam', SpiritBloom: 'Bloom', GraspingRoots: 'Grasping Roots', FireBurst: 'Fire Burst', TailSweep: 'Tail Sweep', FireBreath: 'Fire Breath', DragonsBreath: "Dragon's Breath" };
 const kGroupHealSeconds = 1.0;
 /** The Healing Chorus art is always this wide (world units), whatever the party's spread (director Nov 29). */
 const kGroupHealWidth = 900;
@@ -1084,11 +1084,19 @@ export class UnitView {
             const foot = this.room.project(tp.x, tp.y, 0);
             g.lineStyle(Math.max(1, 2 * scale), lin(1, 0.2, 0.1), 0.45).lineBetween(s.x, s.y, foot.x, foot.y);
           }
-        } else if (u.castAbility === 'SweepingCleave' || u.castAbility === 'RootSlam') {
+        } else if (u.castAbility === 'SweepingCleave' || u.castAbility === 'RootSlam' || u.castAbility === 'TailSweep') {
           const cp = this.worldPos(u);
           const R = sim.areaRadiusOf(u.castAbility);
           g.fillStyle(lin(1, 0.2, 0.1), 0.1 + 0.22 * done).fillPoints(circle(cp.x, cp.y, R * Math.max(0.15, done)), true);
           g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.2, 0.1), pulse).strokePoints(circle(cp.x, cp.y, R), false);
+        } else if (u.castAbility === 'DragonsBreath') {   // the half of the room it will burn, filling with the windup
+          const hx = sim.config().arenaW / 2, hy = sim.config().arenaH / 2;
+          const x0 = u.breathAxis === 'x' && u.breathSign > 0 ? 0 : -hx, x1 = u.breathAxis === 'x' && u.breathSign < 0 ? 0 : hx;
+          const y0 = u.breathAxis === 'y' && u.breathSign > 0 ? 0 : -hy, y1 = u.breathAxis === 'y' && u.breathSign < 0 ? 0 : hy;
+          const off = this.rm.isStaged() ? this.room.stagedOffset() : { x: 0, y: 0 };
+          const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]].map(([x, y]) => { const q = this.room.project(x + off.x, y + off.y, 0); return new Phaser.Geom.Point(q.x, q.y); });
+          g.fillStyle(lin(1, 0.35, 0.05), 0.12 + 0.3 * done).fillPoints(pts, true);
+          g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.45, 0.1), pulse).strokePoints(pts, false);
         } else if (u.castAbility === 'CallReinforcements') {
           const cp = this.worldPos(u);
           g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.85, 0.25), pulse).strokePoints(circle(cp.x, cp.y, 420 * (1 - 0.7 * done)), false);

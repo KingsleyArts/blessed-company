@@ -216,7 +216,7 @@ Six dungeons, each of ten floors with its boss on the last. The first is always 
 | 3 | Forgotten Crypt | 1.85x | 1.2x | 10 | Lich |
 | 4 | Sunken Temple | 2.81x | 1.5x | 14 | Hydra |
 | 5 | Arcane Ruins | 4.32x | 1.5x | 17 | ArcaneGuardian |
-| 6 | Dragon's Sanctum | 4.9x | 1.5x | 20 | AncientDragon |
+| 6 | Dragon's Sanctum | 3.85x | 1.5x | 20 | AncientDragon |
 
 Values were tuned so the test player needs about ten tries for the Goblin Cave and about seven for each later dungeon. The enemies of dungeons 2 to 6 are stand-ins, so these values need redoing when real enemies arrive.
 

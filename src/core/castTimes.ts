@@ -28,7 +28,7 @@ export function installShippedCastTimes(cfg: CombatConfig): void {
     // Goblin Champion (boss: eliteWindupFactor 1.5 stretches these, so Crushing Strike shows 1.8 s and Sweeping Cleave 1.5 s). DRAFT.
     ['CrushingStrike', 1.2], ['SweepingCleave', 1.0],
     // Dungeon specials (director Dec 23, DRAFT).
-    ['WarChant', 1.0], ['PackHowl', 0.8], ['WebShot', 0.8], ['RootSlam', 1.5], ['SpiritBloom', 1.2], ['GraspingRoots', 1.2],
+    ['WarChant', 1.0], ['PackHowl', 0.8], ['WebShot', 0.8], ['RootSlam', 1.5], ['SpiritBloom', 1.2], ['GraspingRoots', 1.2], ['FireBurst', 1.2], ['TailSweep', 1.5], ['FireBreath', 1.5],
   ]);
   if (ADV.aimedShotCast > 0) cfg.abilityCastTimes.set('AimedShot', ADV.aimedShotCast);   // Sharpshooter (data/AdvancedTuneData.csv)
   // The five basic classes of the roster (data/BasicClassData.csv, from the roster workbook): windup, cast time and projectile by class id.

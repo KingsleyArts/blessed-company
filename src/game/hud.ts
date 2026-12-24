@@ -693,7 +693,8 @@ export class Hud {
     for (const t of sim.config().bossReinforce?.hpThresholds ?? []) g.lineStyle(Math.max(1, S), lin(1, 0.9, 0.5), 0.9).lineBetween(x + w * t, y - 2, x + w * t, y + h + 2);   // where it calls its goblins
     outline(g, new Rect(x - 2, y - 2, w + 4, h + 4), lin(1, 0.82, 0.35), Math.max(1.5, 2 * S));
     // What it is doing: the special attack's name and a cast bar while one is winding up.
-    const labels: Record<string, string> = { CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave', GraspingRoots: 'Grasping Roots', CallReinforcements: 'Calling reinforcements' };
+    const labels: Record<string, string> = { CrushingStrike: 'Crushing Strike', SweepingCleave: 'Sweeping Cleave', GraspingRoots: 'Grasping Roots', DragonsBreath: "Dragon's Breath", CallReinforcements: 'Calling reinforcements' };
+    if (boss.name === 'AncientDragon') { labels.CrushingStrike = 'Bite'; labels.SweepingCleave = 'Claw Swipe'; }
     const line = new Rect(x, y + h + 3, w, h * 1.4);
     if (boss.alive && boss.castKind === CastKind.Ability && labels[boss.castAbility] && boss.castTotal > 0) {
       const done = Math.min(1, Math.max(0, 1 - boss.castLeft / boss.castTotal));
@@ -705,7 +706,7 @@ export class Hud {
       this.texts.centered('boss.cast', 'Reinforcements!', line, kBaseFontPx * 1.4 * S, lin(1, 0.9, 0.5));
     }
     else if (boss.alive && boss.phase >= 3 && boss.dmgReductionLeft > 0) {
-      this.texts.centered('boss.cast', 'Shielded by the War Banner - break it!', line, kBaseFontPx * 1.3 * S, lin(0.6, 0.85, 1));
+      this.texts.centered('boss.cast', `Shielded by the ${boss.name === 'AncientDragon' ? 'Hoard Brazier' : 'War Banner'} - break it!`, line, kBaseFontPx * 1.3 * S, lin(0.6, 0.85, 1));
     }
   }
 

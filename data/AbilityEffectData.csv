@@ -116,3 +116,7 @@ RootSlam_2,RootSlam,1,Slow,AreaAroundSelf,,0.4,3,DRAFT
 SpiritBloom_1,SpiritBloom,0,HealPct,AlliesBelow50,,0.3,0,DRAFT: share of max health
 GraspingRoots_1,GraspingRoots,0,Zone,FoeCluster,Damage@1,0.8,6,DRAFT: value x the Treant damage each second
 GraspingRoots_2,GraspingRoots,1,Zone,FoeCluster,Slow@0.5,0.4,6,DRAFT
+PackFury_1,PackFury,0,ApplyModifier,SelfIfKinFallen,AttackSpeed,0.3,2.5,DRAFT: refreshed while it holds
+FireBurst_1,FireBurst,0,Damage,AreaAroundTarget,,2.0,200,DRAFT: value = damage scale; Duration = radius outside hex mode
+TailSweep_1,TailSweep,0,Damage,AreaAroundSelf,,2.0,200,DRAFT
+FireBreath_1,FireBreath,0,Damage,BestLine,,2.5,0.6,DRAFT: Duration = half-width of the line in hexes

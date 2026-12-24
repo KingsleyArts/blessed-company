@@ -22,13 +22,14 @@ ArcaneSentinel,Ranged,23.24,3,0.6,0,PLACEHOLDER_ArcherShot,,false,false,240,800,
 FlameElemental,Ranged,23.24,3,0.6,0,PLACEHOLDER_ArcherShot,,false,false,240,800,600,750,450,,,Archer,Flame Elemental,FlameElemental,,Stand-in: Archer's numbers until the dungeon balance pass.
 RunicConstruct,Healer,39.85,4,0.8,0,ShamanHeal,,false,false,240,600,500,-1,400,,,Shaman,Runic Construct,RunicConstruct,,Stand-in: Shaman's numbers until the dungeon balance pass.
 ArcaneGuardian,Tank,95,2.7,0.5,10,PLACEHOLDER_ChampionAxe,,true,false,200,200,0,200,0,CrushingStrike|SweepingCleave,,Champion,Arcane Guardian,ArcaneGuardian,,Stand-in: Champion's numbers until the dungeon balance pass.
-KoboldWarrior,Melee,26.56,8,1.0,0,PLACEHOLDER_GruntMelee,,false,false,280,150,0,150,0,,,Grunt,Kobold Warrior,KoboldWarrior,,Stand-in: Grunt's numbers until the dungeon balance pass.
-KoboldSorcerer,Ranged,23.24,3,0.6,0,PLACEHOLDER_ArcherShot,,false,false,240,800,600,750,450,,,Archer,Kobold Sorcerer,KoboldSorcerer,,Stand-in: Archer's numbers until the dungeon balance pass.
-DragonkinKnight,Tank,66.41,6,0.6,10,PLACEHOLDER_BruteMelee,,false,false,220,150,0,150,0,CrushingBlow,,Brute,Dragonkin Knight,DragonkinKnight,,Stand-in: Brute's numbers until the dungeon balance pass.
-Drake,Melee,26.56,8,1.0,0,PLACEHOLDER_GruntMelee,,false,false,280,150,0,150,0,,,Grunt,,Drake,,Stand-in: Grunt's numbers until the dungeon balance pass.
-AncientDragon,Tank,95,2.7,0.5,10,PLACEHOLDER_ChampionAxe,,true,false,200,200,0,200,0,CrushingStrike|SweepingCleave,,Champion,Ancient Dragon,AncientDragon,,Stand-in: Champion's numbers until the dungeon balance pass.
+KoboldWarrior,Melee,22,8,1.2,0,PLACEHOLDER_GruntMelee,PackFury,false,false,320,150,0,150,0,,,Grunt,Kobold Warrior,KoboldWarrior,,"Dragon's Sanctum (director Dec 23, DRAFT)."
+KoboldSorcerer,Ranged,21,4,0.6,0,PLACEHOLDER_ArcherShot,FireBurst,false,false,240,800,600,750,450,,,Archer,Kobold Sorcerer,KoboldSorcerer,,"Dragon's Sanctum (director Dec 23, DRAFT)."
+DragonkinKnight,Tank,73,6,0.6,20,PLACEHOLDER_BruteMelee,,false,false,220,150,0,150,0,TailSweep,,Brute,Dragonkin Knight,DragonkinKnight,,"Dragon's Sanctum (director Dec 23, DRAFT)."
+Drake,Melee,37,8,1.0,0,PLACEHOLDER_GruntMelee,FireBreath,false,false,340,150,0,150,0,,,Grunt,,Drake,,"Dragon's Sanctum (director Dec 23, DRAFT)."
+AncientDragon,Tank,140,2.7,0.5,15,PLACEHOLDER_ChampionAxe,,true,false,200,200,0,200,0,CrushingStrike|SweepingCleave,,Champion,Ancient Dragon,AncientDragon,,"Dragon's Sanctum (director Dec 23, DRAFT)."
 ReefRaider,Melee,26.56,8,1.0,0,PLACEHOLDER_GruntMelee,,false,false,280,150,0,150,0,,,Grunt,Reef Raider,ReefRaider,,Stand-in: Grunt's numbers until the dungeon balance pass.
 NagaArcher,Ranged,23.24,3,0.6,0,PLACEHOLDER_ArcherShot,,false,false,240,800,600,750,450,,,Archer,Naga Archer,NagaArcher,,Stand-in: Archer's numbers until the dungeon balance pass.
 SpinedCrab,Tank,66.41,6,0.6,10,PLACEHOLDER_BruteMelee,,false,false,220,150,0,150,0,CrushingBlow,,Brute,Spined Crab,SpinedCrab,,Stand-in: Brute's numbers until the dungeon balance pass.
 TideSinger,Healer,39.85,4,0.8,0,ShamanHeal,,false,false,240,600,500,-1,400,,,Shaman,Tide Singer,TideSinger,,Stand-in: Shaman's numbers until the dungeon balance pass.
 Hydra,Tank,95,2.7,0.5,10,PLACEHOLDER_ChampionAxe,,true,false,200,200,0,200,0,CrushingStrike|SweepingCleave,,Champion,,Hydra,,Stand-in: Champion's numbers until the dungeon balance pass.
+HoardBrazier,Melee,150,0,0.1,0,,,false,false,0,0,0,0,0,,,,Hoard Brazier,,,The Ancient Dragon's last-phase object (the War Banner's rules; director Dec 23).

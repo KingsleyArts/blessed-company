@@ -246,6 +246,8 @@ export interface CombatConfig {
   bossReinforce: BossReinforceConfig | undefined;
   /** A phased boss (the Goblin Champion); undefined = a single phase. */
   bossPhases: BossPhaseConfig | undefined;
+  /** A boss that breathes over half the room at health marks (the Ancient Dragon); undefined = none. */
+  bossBreath: BossBreathConfig | undefined;
   readyAtStartAbilities: string[];
   logCapacity: number;
 }
@@ -265,6 +267,13 @@ export interface BossReinforceConfig {
 /** Boss phases (the Goblin Champion): phase 2 below phase2At of its health, phase 3 below phase3At. Phase 2: its special abilities come round faster (cooldowns x cooldownMult) so
  *  they overlap, and Crushing Strike marks the hero in reach with the least max health. Phase 3: it raises a banner enemy it takes reduced damage behind until the banner falls,
  *  and its damage climbs every enrageEverySeconds. */
+export interface BossBreathConfig {
+  /** Health fractions, descending; each breathes once. */
+  hpThresholds: number[];
+  castSeconds: number;
+  /** Share of each caught hero's maximum health, before defense. */
+  healthShare: number;
+}
 export interface BossPhaseConfig {
   phase2At: number;
   phase3At: number;
@@ -392,6 +401,7 @@ export function defaultCombatConfig(): CombatConfig {
     bossDamageMult: 1.0,
     bossReinforce: undefined,
     bossPhases: undefined,
+    bossBreath: undefined,
     readyAtStartAbilities: [],
     logCapacity: 4096,
   };
@@ -421,6 +431,7 @@ export function cloneCombatConfig(c: CombatConfig): CombatConfig {
     abilityOpener: new Map(c.abilityOpener),
     bossReinforce: c.bossReinforce ? { ...c.bossReinforce, hpThresholds: [...c.bossReinforce.hpThresholds], enemies: [...c.bossReinforce.enemies] } : undefined,
     bossPhases: c.bossPhases ? { ...c.bossPhases } : undefined,
+    bossBreath: c.bossBreath ? { ...c.bossBreath, hpThresholds: [...c.bossBreath.hpThresholds] } : undefined,
     autoPowerMult: new Map(c.autoPowerMult),
     hexRange: new Map(c.hexRange),
     abilityHexRadius: new Map(c.abilityHexRadius),
@@ -553,6 +564,10 @@ export class Unit {
   lastCallAt = -1;
   nextCallAt = 0;
   reinforceStage = 0;
+  /** Dragon's Breath: marks already used, and the half being breathed on (the side of the room's middle along x or y). */
+  breathStage = 0;
+  breathAxis: 'x' | 'y' = 'y';
+  breathSign = 1;
   spawnFloor = 1;
   /** Sim time this unit appeared (reinforcement visuals). */
   spawnTime = 0;
@@ -1120,7 +1135,7 @@ export class CombatSim {
       this.trySwitch(u);
       if (u.rushLeft > 0.0) { this.advanceRush(u); continue; } // a Bloodrush replaces movement, attacks and other casts
       if (u.summon && u.spiritHeals) this.moveHealSpirit(u);
-      else if ((!fixated || (u.swingRedirected && dist(u, fixated) > this.rangeOf(u))) && !(u.castKind === CastKind.Ability && u.castAbility === 'CallReinforcements')) this.updateMovement(u);   // a boss calling its goblins stands still
+      else if ((!fixated || (u.swingRedirected && dist(u, fixated) > this.rangeOf(u))) && !(u.castKind === CastKind.Ability && (u.castAbility === 'CallReinforcements' || u.castAbility === 'DragonsBreath'))) this.updateMovement(u);   // a boss calling its goblins stands still
       if (u.castKind !== CastKind.None) {
         this.advanceCast(u);
         // A cast-bound caster has no swing timer to wait on: the next cast (or a ready ability, which gets the gap first) starts on the
@@ -1131,6 +1146,7 @@ export class CombatSim {
           if (u.alive && (u.castKind as CastKind) === CastKind.None) this.tryAuto(u);
         }
       } else if (!(this.cfg.hexMovement && u.hexStepLeft > 0.0)) {   // hex mode: a unit that is walking between hexes does not attack until it arrives
+        if (u.boss) this.tryBreath(u);
         if (u.boss) this.tryReinforce(u);
         if (u.castKind === CastKind.None) this.tryAbility(u);
         if (u.alive && u.castKind === CastKind.None) this.tryAuto(u);
@@ -1994,7 +2010,7 @@ export class CombatSim {
   }
   private cardStun(t: Unit, seconds: number): void {
     t.stunLeft = Math.max(t.stunLeft, t.boss ? seconds * 0.5 : seconds);
-    t.castKind = CastKind.None;
+    this.interrupt(t);
     t.rushLeft = 0.0;
   }
   /** Damage that ignores defense and raises no events (poison, shockwaves, shield blasts). */
@@ -4172,6 +4188,7 @@ export class CombatSim {
     if ((sel === 'SupportFoe' || sel === 'SupportUnder50') && !this.foes(u).some((f) => f.alive && !f.removed && !f.summon && !f.objective && (f.healer || f.archer))) sel = eff.TargetSelector;
     const range = this.rangeOf(u);
     if (sel === 'Self') return [u];
+    if (sel === 'SelfIfKinFallen') return this.units.some((o) => o !== u && o.enemy === u.enemy && o.name === u.name && !o.alive) ? [u] : [];   // Pack Fury
     const below = /^AlliesBelow(\d+)$/.exec(sel);
     if (below) return this.allies(u).filter((a) => a.hp / this.maxHp(a) * 100 < Number(below[1]));   // Second Dawn: allies under that share of health
     if (sel === 'ShockedEnemies') return this.foes(u).filter((f) => !f.removed && !f.summon && !f.objective && f.shockLeft > 0.0);   // Stormbind
@@ -4350,7 +4367,8 @@ export class CombatSim {
     }
     if (sel === 'AreaAroundTarget') {
       let centre = this.getUnit(u.target);
-      if (!centre || !centre.alive || dist(u, centre) > range) centre = this.closestOf(u, inRange)!;
+      if (!centre || !centre.alive || dist(u, centre) > range) centre = this.closestOf(u, inRange);
+      if (!centre) return [];
       const c = centre;
       if (eff.AbilityId === 'ManaBurst') this.essCentre = { x: c.x, y: c.y };
       return foes.filter((f) => dist(c, f) <= this.baseRadius(eff.AbilityId, eff.Type === 'Slow' ? undefined : eff));   // a Slow row's Duration is seconds, not a radius
@@ -4507,6 +4525,7 @@ export class CombatSim {
   /** The cast bar filled: apply the effects to whoever is valid now; with nothing to hit it fizzles and the cooldown is refunded. */
   private resolveAbilityCast(u: Unit): void {
     if (u.castAbility === 'CallReinforcements') { this.spawnReinforcements(u); return; }
+    if (u.castAbility === 'DragonsBreath') { this.breathe(u); return; }
     const ab = this.data.findAbility(u.castAbility);
     const effects = this.sortedEffects(u.castAbility);
     if (effects.length === 0 || !ab) return;
@@ -4565,7 +4584,7 @@ export class CombatSim {
         b.y = u.y + 160.0;   // toward the party, so it is in view and in reach
         this.clampToArena(b);
       }
-      this.note(`${this.label(u)} enters phase 3 and raises a banner`);
+      this.note(`${this.label(u)} enters phase 3 and raises its ${pc.bannerEnemy === 'HoardBrazier' ? 'brazier' : 'banner'}`);
     }
     if (u.phase >= 3) {
       if (this.bannerAlive(u)) { u.dmgReduction = pc.bannerDamageReduction; u.dmgReductionLeft = 0.2; }   // protected while the banner stands
@@ -4574,6 +4593,45 @@ export class CombatSim {
         u.stats.addModifier(StatId.Damage, ModKind.Percent, pc.enrageStep, ModSource.Enrage);
       }
     }
+  }
+
+  // ------------------------------------------------------------------ Dragon's Breath (Ancient Dragon)
+  /** Starts a breath when a health mark is crossed. The half is chosen as it starts, and split across the line the party came in on, so where
+   *  heroes are placed decides how many it catches. Nothing cancels it. */
+  private tryBreath(u: Unit): void {
+    const bc = this.cfg.bossBreath;
+    if (!bc || !u.alive || u.castKind !== CastKind.None) return;
+    const frac = u.hp / this.maxHp(u);
+    let due = false;
+    while (u.breathStage < bc.hpThresholds.length && frac <= bc.hpThresholds[u.breathStage] + 1e-9) { ++u.breathStage; due = true; }
+    if (!due) return;
+    u.breathAxis = this.entryDoor === 0 || this.entryDoor === 2 ? 'x' : 'y';
+    const heroes = this.foes(u).filter((f) => !f.summon);
+    u.breathSign = heroes.filter((f) => f[u.breathAxis] >= 0).length * 2 >= heroes.length ? 1 : -1;
+    const w = Math.max(0.0, this.cfg.castTimeScale) * bc.castSeconds;
+    u.castTarget = kNoUnit;
+    u.castAbility = 'DragonsBreath';
+    if (w > 0.0) {
+      this.startCast(u, CastKind.Ability, w, kNoUnit, 0, 0.0);
+      u.castAbility = 'DragonsBreath';
+      u.castSlot = -1;
+    } else {
+      this.breathe(u);
+    }
+  }
+  private breathe(u: Unit): void {
+    const bc = this.cfg.bossBreath;
+    if (!bc || !u.alive) return;
+    this.bus.raise('AbilityCast', { caster: u.id, abilityId: 'DragonsBreath' });
+    const outer = this.damageAbility;
+    this.damageAbility = 'DragonsBreath';
+    const caught = this.foes(u).filter((f) => (u.breathSign > 0 ? f[u.breathAxis] >= 0 : f[u.breathAxis] < 0));
+    for (const f of caught) this.dealDamage(u.id, f.id, 1.0, DamageTag.Ability, bc.healthShare * this.maxHp(f));
+    this.damageAbility = outer;
+  }
+  /** Stops a cast (a stun or a silence); Dragon's Breath cannot be stopped. */
+  private interrupt(t: Unit): void {
+    if (!(t.castKind === CastKind.Ability && t.castAbility === 'DragonsBreath')) t.castKind = CastKind.None;
   }
 
   // ------------------------------------------------------------------ boss reinforcements (Goblin Champion)
@@ -4671,7 +4729,7 @@ export class CombatSim {
         this.ignoreDefense = outerIgnore;
         if (eff.AbilityId === 'AimedShot' && this.cardsOn && u.cards.has('sh_silencing_shot')) {   // Silencing Shot: the cast stops and the abilities wait
           const s = ADVE.silencing * this.rk(u, 'sh_silencing_shot');
-          for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) { t.castKind = CastKind.None; t.ess.silenceLeft = Math.max(t.ess.silenceLeft, t.boss ? s * 0.5 : s); } }
+          for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) { this.interrupt(t); t.ess.silenceLeft = Math.max(t.ess.silenceLeft, t.boss ? s * 0.5 : s); } }
         }
         this.damageAbility = this.inPassive ? outerAbility : '';
         break;
@@ -4825,7 +4883,7 @@ export class CombatSim {
         }
         break;
       case 'Silence':   // Shield Breaker: the target's cast stops and its abilities wait for Duration seconds (half for a boss)
-        for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) { t.castKind = CastKind.None; t.ess.silenceLeft = Math.max(t.ess.silenceLeft, t.boss ? duration * 0.5 : duration); } }
+        for (const id of ids) { const t = this.getUnit(id); if (t && t.alive && t.enemy) { this.interrupt(t); t.ess.silenceLeft = Math.max(t.ess.silenceLeft, t.boss ? duration * 0.5 : duration); } }
         break;
       case 'Quarry':   // Run Down: the target is fully Quarried: Relentless starts at its most stacks
         for (const id of ids) { const t = this.getUnit(id); if (t && t.alive) { u.ess.relTarget = t.id; u.ess.relStacks = this.relentlessMax(u); } }

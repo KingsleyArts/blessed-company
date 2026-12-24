@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { AbilityDataCsv, AbilityEffectDataCsv, ClassDataCsv, EnemyDataCsv } from '../data/generated';
 import { installShippedCastTimes } from './castTimes';
+import { installChampion } from './championConfig';
 import { loadCombatData } from './combatData';
 import { CombatSim, defaultCombatConfig } from './combatSim';
 import { ModKind, ModSource, StatId } from './statResolver';
@@ -12,7 +13,7 @@ function fight(enemies: string[], seconds: number) {
   const cfg = defaultCombatConfig();
   installShippedCastTimes(cfg);
   cfg.hexMovement = true;
-  cfg.swingAbilities = ['CrushingBlow', 'RootSlam'];
+  cfg.swingAbilities = ['CrushingBlow', 'RootSlam', 'TailSweep'];
   const sim = new CombatSim(data, 1, cfg);
   const heroes = ['Warrior', 'Priest', 'Mage'].map((c) => sim.addPartyUnit(c));
   const foes = enemies.map((n) => sim.addEnemy(n, 1));
@@ -34,5 +35,40 @@ describe('dungeon enemy specials', () => {
   });
   it('Bloom waits until an ally is below half health', () => {
     expect(fight(['FaeSpirit', 'Grunt'], 30).cast).not.toContain('SpiritBloom');
+  });
+});
+
+describe("Dragon's Sanctum", () => {
+  it('the four enemy specials are all used', () => {
+    expect(fight(['KoboldWarrior', 'KoboldWarrior'], 20).cast).not.toContain('PackFury');   // nobody has fallen
+    expect(fight(['KoboldSorcerer'], 30).cast).toContain('FireBurst');
+    expect(fight(['DragonkinKnight'], 30).cast).toContain('TailSweep');
+    expect(fight(['Drake'], 30).cast).toContain('FireBreath');
+  });
+  it('Pack Fury starts once another kobold falls', () => {
+    const f = fight(['KoboldWarrior', 'KoboldWarrior'], 1);
+    f.sim.mutableUnit(f.foes[0])!.alive = false;
+    for (let i = 0; i < 90; ++i) f.sim.step();
+    expect(f.cast).toContain('PackFury');
+  });
+  it("Dragon's Breath burns one half at each health mark and cannot be stopped", () => {
+    const cfg = defaultCombatConfig();
+    installShippedCastTimes(cfg);
+    installChampion(cfg, ['KoboldWarrior'], 'AncientDragon');
+    expect(cfg.bossPhases!.markedStrike).toBe(false);
+    cfg.bossReinforce = undefined;
+    cfg.bossPhases = undefined;
+    const sim = new CombatSim(data, 1, cfg);
+    const hero = sim.addPartyUnit('Warrior');
+    const boss = sim.addEnemy('AncientDragon', 1);
+    const hits: number[] = [];
+    sim.getBus().subscribe('DamageDealt', (e) => { if (e.ability === 'DragonsBreath') hits.push(e.amount); });
+    sim.startFight();
+    const d = sim.mutableUnit(boss)!;
+    d.hp = d.stats.get(StatId.Health) * 0.7;
+    for (let i = 0; i < 150 && hits.length === 0; ++i) sim.step();
+    expect(hits.length).toBe(1);
+    const h = sim.getUnit(hero)!;
+    expect(hits[0]).toBeCloseTo(0.35 * h.stats.get(StatId.Health) * (1 - h.stats.get(StatId.DefensePercent) / 100), 0);
   });
 });

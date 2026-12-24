@@ -1044,7 +1044,7 @@ export class RunManager {
     cfg.randomEnemySpawn = true;
     cfg.hexMovement = true;   // director Dec 8: units stand on hexes and walk hex to hex
     cfg.executeSequence = true;   // director Nov 29: Execute plays as a timed sequence (reticle, slashes, ground effect) with damage on the impact frames
-    cfg.swingAbilities = ['CrushingBlow', 'RootSlam'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
+    cfg.swingAbilities = ['CrushingBlow', 'RootSlam', 'TailSweep'];   // the Brute's Crushing Blow replaces a swing instead of casting on its own
     cfg.swingRedirect = new Map([['CrushingBlow', 0.6]]);   // DRAFT 60%: the share of the telegraph in which a bodyguard can take the blow; it does nothing in the live game while swingBodyguard is off
     cfg.percentBlows = new Map([['CrushingBlow', kPlacement.crushingBlowHealthShare]]);   // director Dec 8 (PLACEHOLDER 25%, data/PlacementData.csv): the Brute's Crushing Blow takes a share of the target's max health, then defense applies
     // Dec 8: no bodyguard in the live game: a Crushing Blow lands on the hero it was aimed at (CombatConfig.swingBodyguard stays off).
@@ -1102,7 +1102,7 @@ export class RunManager {
     cfg.tacticReassess = rules?.features.reassess === true;
     cfg.tacticMovement = rules?.features.movementTactics === true;
     cfg.tacticHoldHealerException = rules?.features.holdHealerException === true;
-    installChampion(cfg, this.flow.site.bossMinions);   // the boss fight (made as the Goblin Champion): Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
+    installChampion(cfg, this.flow.site.bossMinions, this.flow.site.boss);   // the boss fight (made as the Goblin Champion): Crushing Strike and Sweeping Cleave ride the swing, Call Reinforcements, boss multipliers
     cfg.bossHealthMult = this.bossMults.health;
     cfg.bossDamageMult = this.bossMults.damage;
     cfg.fizzleOnTargetDeath = true;   // director Dec 19: a basic cast on a target that dies stops at once and the next one starts

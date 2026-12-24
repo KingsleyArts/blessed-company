@@ -2,7 +2,7 @@
 // the two special attacks are data/AbilityData.csv + AbilityEffectData.csv (CrushingStrike, SweepingCleave) with cast times and recovery in castTimes.ts.
 // Call Reinforcements has no ability row: it is this block, read by CombatSim (bossReinforce). Only RunManager turns any of it on, so the
 // Unreal parity fixtures and soaks are untouched.
-import type { BossPhaseConfig, BossReinforceConfig, CombatConfig } from './combatSim';
+import type { BossBreathConfig, BossPhaseConfig, BossReinforceConfig, CombatConfig } from './combatSim';
 
 export const kChampionName = 'Champion';
 export const kChampionSwingAbilities = ['CrushingStrike', 'SweepingCleave'];
@@ -24,9 +24,19 @@ export const shippedPhases = (): BossPhaseConfig => ({
 });
 
 /** Turns the Champion's rules on in a CombatConfig (the swing abilities ride the swing timer; the boss calls reinforcements). */
-export function installChampion(cfg: CombatConfig, minions?: readonly string[]): void {
+/** The Ancient Dragon (director Dec 23, DRAFT): the Champion's phases without the mark on the weakest hero, a brazier for the banner, and Dragon's
+ *  Breath at three health marks over the half of the room that holds the most heroes. */
+export const kDragonName = 'AncientDragon';
+export const shippedBreath = (): BossBreathConfig => ({ hpThresholds: [0.75, 0.5, 0.25], castSeconds: 2.5, healthShare: 0.35 });
+
+export function installChampion(cfg: CombatConfig, minions?: readonly string[], boss?: string): void {
   for (const a of kChampionSwingAbilities) if (!cfg.swingAbilities.includes(a)) cfg.swingAbilities.push(a);
   cfg.bossReinforce = shippedReinforcements();
   if (minions) cfg.bossReinforce.enemies = [...minions];
   cfg.bossPhases = shippedPhases();
+  cfg.bossBreath = undefined;
+  if (boss === kDragonName) {
+    cfg.bossPhases = { ...cfg.bossPhases, markedStrike: false, bannerEnemy: 'HoardBrazier' };
+    cfg.bossBreath = shippedBreath();
+  }
 }

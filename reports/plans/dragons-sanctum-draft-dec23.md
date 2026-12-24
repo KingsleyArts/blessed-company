@@ -1,6 +1,6 @@
 # Dragon's Sanctum draft (Dec 23)
 
-The last dungeon, written out so it can go to the Unreal port beside the Goblin Cave. For the director to approve or change. Nothing in the game has changed. All numbers are first guesses.
+The last dungeon, written out so it can go to the Unreal port beside the Goblin Cave. **Built in the current game (Dec 23)** as written, with the recommended choices: half-room Breath, these names, built here before the port. Dungeon strength is now 3.85x. All numbers are first guesses.
 
 ## The idea
 
@@ -67,7 +67,7 @@ So the Unreal build needs a test start: a party at level 17 with advanced classe
 
 **Art.** Sprites exist for all five enemies. Still missing: the room (it is a flat colour now), the Hoard Brazier, and every effect (fire, breath, sweep).
 
-**Balance.** Today's strength value (4.9x) was tuned for stand-in attacks. It has to be redone once these are built, and again in Unreal.
+**Balance.** Retuned here to 3.85x (was 4.9x) for about seven tries by the test bot. It has to be checked again in Unreal.
 
 ## Decisions
 

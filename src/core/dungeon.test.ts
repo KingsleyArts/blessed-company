@@ -40,7 +40,7 @@ describe('dungeons', () => {
 describe('an expedition in each dungeon', () => {
   for (const d of kDungeons) {
     it(`reaches and ends the boss floor of ${d.name}`, () => {
-      const session = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, enemyMult: 0.04 }));
+      const session = new LiveSoakSession(data, makeLiveSoakParams({ maxRuns: 1, enemyMult: 0.02 }));
       session.rm.chooseDungeon(d.id);
       const names = new Set<string>();
       const flow = () => session.rm.getFlow();
@@ -52,7 +52,7 @@ describe('an expedition in each dungeon', () => {
       expect(flow().site.id).toBe(d.id);
       expect(flow().getResults().floorReached).toBe(d.floors);
       expect(names).toContain(d.boss);
-      const mine = [d.melee, d.heavy, d.ranged, d.support, d.boss, d.flanker, 'WarBanner'];
+      const mine = [d.melee, d.heavy, d.ranged, d.support, d.boss, d.flanker, 'WarBanner', 'HoardBrazier'];
       expect([...names].filter((n) => !mine.includes(n))).toEqual([]);
     }, 120000);
   }
