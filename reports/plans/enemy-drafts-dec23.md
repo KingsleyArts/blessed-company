@@ -14,6 +14,7 @@ For the director to approve or change. Nothing in the game has changed. All numb
 - Each dungeon asks one question of the party, so different heroes, behaviors and signatures matter in different places.
 - A strong attack has a visible windup. A weak one does not need it.
 - One new idea per enemy. The first dungeon stays simple.
+- No special picks out the weakest hero. That is the Executioner behavior's job, and both together would wipe parties early.
 - Stats are given against the goblin of the same role; each dungeon's strength multiplier still sets how hard it is.
 
 **Cost:** **A** = uses an effect the game already has (not yet tried on an enemy). **B** = small new rule. **C** = new system.
@@ -33,8 +34,8 @@ For the director to approve or change. Nothing in the game has changed. All numb
 
 | Enemy | Stats | Special | Cooldown | What it does | Answer | Cost |
 |---|---|---|---|---|---|---|
-| Dire Wolf | faster, less health | **Pounce** | 10 s | Leaps to the weakest hero and bites for 150% | Bodyguard, Rescue | A |
-| Dire Wolf Stalker | as Cutthroat | Pounce | 8 s | The same, more often | Guard the back line | A |
+| Dire Wolf | faster, less health | **Pack Howl** | 16 s | Wolves attack 20% faster for 5 s; does not stack | Area damage, thin the pack | A |
+| Dire Wolf Stalker | as Cutthroat | none (it already goes for the back line) | | | Guard the back line | |
 | Giant Spider | as Archer | **Web Shot** | 12 s | A hero moves and attacks 50% slower for 4 s | Kill the spider first | A |
 | Forest Treant | more health, slower | **Root Slam** (replaces Crushing Blow) | 13 s | Damages and slows every hero next to it | Ranged heroes stay back | A |
 | Fae Spirit | as Shaman | **Bloom** | 16 s | Heals every enemy below half health | Focus healers, Sentence | A |
@@ -91,7 +92,7 @@ Without these, several of the attacks above are just extra damage.
 
 ## Totals and build order
 
-26 new specials (Pounce counted once): 9 A, 14 B, 3 C. Suggested order:
+26 new specials: 9 A, 14 B, 3 C. Suggested order:
 
 1. Forest and the Goblin Shaman (mostly A), then measure.
 2. Crypt, Temple, Ruins, one at a time, each tuned after it is built.
