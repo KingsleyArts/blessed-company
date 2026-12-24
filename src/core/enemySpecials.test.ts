@@ -51,7 +51,7 @@ describe("Dragon's Sanctum", () => {
     for (let i = 0; i < 90; ++i) f.sim.step();
     expect(f.cast).toContain('PackFury');
   });
-  it("Dragon's Breath burns one half at each health mark and cannot be stopped", () => {
+  it("Dragon's Breath burns the whole party at each health mark and cannot be stopped", () => {
     const cfg = defaultCombatConfig();
     installShippedCastTimes(cfg);
     installChampion(cfg, ['KoboldWarrior'], 'AncientDragon');
@@ -60,6 +60,7 @@ describe("Dragon's Sanctum", () => {
     cfg.bossPhases = undefined;
     const sim = new CombatSim(data, 1, cfg);
     const hero = sim.addPartyUnit('Warrior');
+    sim.addPartyUnit('Mage');
     const boss = sim.addEnemy('AncientDragon', 1);
     const hits: number[] = [];
     sim.getBus().subscribe('DamageDealt', (e) => { if (e.ability === 'DragonsBreath') hits.push(e.amount); });
@@ -67,8 +68,8 @@ describe("Dragon's Sanctum", () => {
     const d = sim.mutableUnit(boss)!;
     d.hp = d.stats.get(StatId.Health) * 0.7;
     for (let i = 0; i < 150 && hits.length === 0; ++i) sim.step();
-    expect(hits.length).toBe(1);
+    expect(hits.length).toBe(2);   // one breath, both heroes
     const h = sim.getUnit(hero)!;
-    expect(hits[0]).toBeCloseTo(0.35 * h.stats.get(StatId.Health) * (1 - h.stats.get(StatId.DefensePercent) / 100), 0);
+    expect(hits[0]).toBeCloseTo(0.25 * h.stats.get(StatId.Health) * (1 - h.stats.get(StatId.DefensePercent) / 100), 0);
   });
 });

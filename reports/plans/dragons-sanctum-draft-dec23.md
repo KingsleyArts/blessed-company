@@ -1,6 +1,6 @@
 # Dragon's Sanctum draft (Dec 23)
 
-The last dungeon, written out so it can go to the Unreal port beside the Goblin Cave. **Built in the current game (Dec 23)** as written, with the recommended choices: half-room Breath, these names, built here before the port. Dungeon strength is now 3.85x. All numbers are first guesses.
+The last dungeon, written out so it can go to the Unreal port beside the Goblin Cave. **Built in the current game (Dec 23)** as written, with these choices: whole-room Breath (changed from half the room, so that who is caught is not luck), these names, built here before the port. Dungeon strength is now 3.85x. All numbers are first guesses.
 
 ## The idea
 
@@ -40,7 +40,7 @@ Stats before multipliers: health 140 (1.5x the Goblin Champion), damage 2.7, 0.5
 |---|---|---|---|---|
 | **Bite** | 14 s | 1.8 s | 7x damage to one hero (the Champion's Crushing Strike) | A |
 | **Claw Swipe** | 11 s | 1.5 s | 2.5x damage to every hero within 2 hexes (the Champion's Sweeping Cleave) | A |
-| **Dragon's Breath** | at 75%, 50% and 25% health | 2.5 s | Fire over the half of the room holding the most heroes: 35% of each hero's maximum health | C |
+| **Dragon's Breath** | at 75%, 50% and 25% health | 2.5 s | Fire over the whole room: 25% of each hero's maximum health | C |
 
 The Breath takes a share of maximum health so that it stays dangerous whatever the party's level and gear. It is the moment to have shields, damage reduction and Divine Sanctuary ready. Shield Breaker cannot cancel it.
 
@@ -72,6 +72,6 @@ So the Unreal build needs a test start: a party at level 17 with advanced classe
 ## Decisions
 
 1. **The test start:** a preset party as above (recommended), or also bring a middle dungeon across.
-2. **Breath:** half the room as written (recommended), or the whole room for less damage, which drops the cost to B.
+2. **Breath:** decided Dec 23: the whole room for 25%.
 3. **Build it where:** in Phaser first so it can be tuned with the test bot, then port (recommended), or straight into Unreal.
 4. **Names:** keep Bite, Claw Swipe, Dragon's Breath and Hoard Brazier (recommended), or change them.

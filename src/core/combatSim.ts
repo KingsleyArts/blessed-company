@@ -246,7 +246,7 @@ export interface CombatConfig {
   bossReinforce: BossReinforceConfig | undefined;
   /** A phased boss (the Goblin Champion); undefined = a single phase. */
   bossPhases: BossPhaseConfig | undefined;
-  /** A boss that breathes over half the room at health marks (the Ancient Dragon); undefined = none. */
+  /** A boss that breathes over the whole room at health marks (the Ancient Dragon); undefined = none. */
   bossBreath: BossBreathConfig | undefined;
   readyAtStartAbilities: string[];
   logCapacity: number;
@@ -271,7 +271,7 @@ export interface BossBreathConfig {
   /** Health fractions, descending; each breathes once. */
   hpThresholds: number[];
   castSeconds: number;
-  /** Share of each caught hero's maximum health, before defense. */
+  /** Share of each hero's maximum health, before defense. */
   healthShare: number;
 }
 export interface BossPhaseConfig {
@@ -564,10 +564,8 @@ export class Unit {
   lastCallAt = -1;
   nextCallAt = 0;
   reinforceStage = 0;
-  /** Dragon's Breath: marks already used, and the half being breathed on (the side of the room's middle along x or y). */
+  /** Dragon's Breath: health marks already used. */
   breathStage = 0;
-  breathAxis: 'x' | 'y' = 'y';
-  breathSign = 1;
   spawnFloor = 1;
   /** Sim time this unit appeared (reinforcement visuals). */
   spawnTime = 0;
@@ -4596,8 +4594,8 @@ export class CombatSim {
   }
 
   // ------------------------------------------------------------------ Dragon's Breath (Ancient Dragon)
-  /** Starts a breath when a health mark is crossed. The half is chosen as it starts, and split across the line the party came in on, so where
-   *  heroes are placed decides how many it catches. Nothing cancels it. */
+  /** Starts a breath when a health mark is crossed. It fills the whole room (director Dec 23: a half would leave it to luck who is caught, as heroes
+   *  cannot step out of the way). Nothing cancels it. */
   private tryBreath(u: Unit): void {
     const bc = this.cfg.bossBreath;
     if (!bc || !u.alive || u.castKind !== CastKind.None) return;
@@ -4605,9 +4603,6 @@ export class CombatSim {
     let due = false;
     while (u.breathStage < bc.hpThresholds.length && frac <= bc.hpThresholds[u.breathStage] + 1e-9) { ++u.breathStage; due = true; }
     if (!due) return;
-    u.breathAxis = this.entryDoor === 0 || this.entryDoor === 2 ? 'x' : 'y';
-    const heroes = this.foes(u).filter((f) => !f.summon);
-    u.breathSign = heroes.filter((f) => f[u.breathAxis] >= 0).length * 2 >= heroes.length ? 1 : -1;
     const w = Math.max(0.0, this.cfg.castTimeScale) * bc.castSeconds;
     u.castTarget = kNoUnit;
     u.castAbility = 'DragonsBreath';
@@ -4625,8 +4620,7 @@ export class CombatSim {
     this.bus.raise('AbilityCast', { caster: u.id, abilityId: 'DragonsBreath' });
     const outer = this.damageAbility;
     this.damageAbility = 'DragonsBreath';
-    const caught = this.foes(u).filter((f) => (u.breathSign > 0 ? f[u.breathAxis] >= 0 : f[u.breathAxis] < 0));
-    for (const f of caught) this.dealDamage(u.id, f.id, 1.0, DamageTag.Ability, bc.healthShare * this.maxHp(f));
+    for (const f of this.foes(u)) this.dealDamage(u.id, f.id, 1.0, DamageTag.Ability, bc.healthShare * this.maxHp(f));
     this.damageAbility = outer;
   }
   /** Stops a cast (a stun or a silence); Dragon's Breath cannot be stopped. */
