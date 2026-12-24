@@ -1,6 +1,6 @@
 # Enemy and special attack draft (Dec 23)
 
-For the director to approve or change. Nothing in the game has changed. All numbers are first guesses.
+For the director to approve or change. **Built (Dec 23): War Chant and the Infested Forest specials, including Grasping Roots.** The rest is still a draft. All numbers are first guesses.
 
 ## Where things stand
 

@@ -961,6 +961,9 @@ export class CombatSim {
     u.prefMax = row.PreferredDistMax;
     u.retreat = row.RetreatDistance;
     u.abilityId = row.AbilityId;
+    const kin = this.units.filter((x) => x.enemy && x.name === enemyName).length;
+    // An enemy's own special (War Chant and the like) opens a few seconds in, like a swing ability.
+    if (row.AbilityId !== '') u.abilityTimer = Math.max(0.0, this.cooldownOf(row.AbilityId) - (this.cfg.abilityOpener.get(row.AbilityId) ?? this.cfg.enemyOpenerSeconds) - this.cfg.enemyOpenerStagger * kin);
     // Swing abilities of an enemy (Crushing Blow) open a few seconds in, staggered by how many of its kind are already out so a pack does not swing together.
     const sameKind = this.units.filter((x) => x.enemy && x.name === enemyName).length;
     for (const x of row.ExtraAbilityIds) {
@@ -4181,6 +4184,18 @@ export class CombatSim {
       return [];
     }
     if (sel === 'AllAllies') return this.allies(u);
+    if (sel === 'Kin') {   // Pack Howl: every unit of the caster's kind (the same shown name)
+      const kind = (x: Unit): string => this.data.findEnemy(x.name)?.DisplayName || x.name;
+      return this.allies(u).filter((a) => kind(a) === kind(u));
+    }
+    if (sel === 'FoeCluster') {   // Grasping Roots: the ground where most of the other side stands together, anywhere in the room
+      const radius = this.hexRadiusOf(eff.AbilityId, 0), pool = this.foes(u).filter((f) => !f.removed && !f.summon && !f.objective);
+      let best: Unit | undefined, bestN = 0;
+      for (const c of pool) { const n = pool.filter((f) => hypot(f.x - c.x, f.y - c.y) <= radius).length; if (n > bestN) { best = c; bestN = n; } }
+      if (!best) return [];
+      this.lastGround = { x: best.x, y: best.y };
+      return [best];
+    }
     // Divine Sanctuary and its behavior (ground) and Bastion for the back (BackAlly): the most hurt ally of one group, the front line (melee, never
     // the caster) or those fighting from range. Ground goes to the most hurt ally of all when nobody in the group is under the signature's line.
     if (sel === 'FrontGround' || sel === 'BackGround' || sel === 'BackAlly') {
@@ -4248,7 +4263,7 @@ export class CombatSim {
     }
     if (sel === 'AttackTarget') {   // roster passives: the enemy the unit is attacking
       const t = this.getUnit(u.target);
-      return t && t.alive && !t.removed && t.enemy !== u.enemy ? [t] : [];
+      return t && t.alive && !t.removed && t.enemy !== u.enemy && (!u.enemy || dist(u, t) <= range) ? [t] : [];   // an enemy's (Web Shot) needs the hero in its range
     }
     if (sel === 'TriggerUnit') {   // roster passives: who set the trigger off (the attacker, the hurt or healed ally); striking back needs the attacker in reach
       const t = this.getUnit(this.passiveTrigger);
@@ -4433,7 +4448,7 @@ export class CombatSim {
     const [mode, every] = eff.Stat.split('@');
     const interval = Math.max(0.1, Number(every) || 0.5);
     const p = this.lastGround;
-    if (!p || duration <= 0.0 || !['Heal', 'Damage', 'Weaken', 'Bolt'].includes(mode)) return;
+    if (!p || duration <= 0.0 || !['Heal', 'Damage', 'Weaken', 'Slow', 'Bolt'].includes(mode)) return;
     this.zones.push({ owner: u.id, ability: eff.AbilityId, mode, value, interval, x: p.x, y: p.y, radius: this.hexRadiusOf(eff.AbilityId, 0), left: duration, next: interval });
   }
   private tickZones(): void {
@@ -4447,6 +4462,8 @@ export class CombatSim {
       const inside = (t: Unit): boolean => t.alive && !t.removed && !t.summon && !t.objective && hypot(t.x - z.x, t.y - z.y) <= z.radius;
       if (z.mode === 'Heal') {
         for (const a of this.allies(owner)) if (inside(a)) this.rawHeal(owner, a, z.value * z.interval * this.maxHp(a) * (1.0 + Math.max(0.0, owner.stats.get(StatId.HealPower))));
+      } else if (z.mode === 'Slow') {   // Grasping Roots: whoever stands inside is slowed until a little after the next tick
+        for (const f of this.foes(owner).filter(inside)) { f.slowAmt = f.slowLeft > 0.0 ? Math.max(f.slowAmt, z.value) : z.value; f.slowLeft = Math.max(f.slowLeft, z.interval * 1.5); }
       } else if (z.mode === 'Damage' || z.mode === 'Weaken') {
         const outer = this.damageAbility;
         this.damageAbility = z.ability;
@@ -4475,6 +4492,10 @@ export class CombatSim {
     }
     const mid = t.stats.addModifier(StatId.Damage, ModKind.Percent, -value, ModSource.Buff, seconds);
     t.buffRefs.push({ source: owner.id, stat: StatId.Damage, id: mid, tag: ability });
+  }
+  /** The ground zones alive now, for drawing. */
+  zoneViews(): { x: number; y: number; radius: number; ability: string; enemy: boolean; left: number }[] {
+    return this.zones.map((z) => ({ x: z.x, y: z.y, radius: z.radius, ability: z.ability, enemy: this.getUnit(z.owner)?.enemy ?? false, left: z.left }));
   }
   private raiseAbilityCast(u: Unit, abilityId: string, first: AbilityEffectRow): void {
     if ((first.TargetSelector === 'AreaAtPoint' || ((first.TargetSelector === 'SelfGround' || first.TargetSelector === 'FrontGround' || first.TargetSelector === 'BackGround') && !first.Stat.startsWith('Bolt'))) && this.lastGround) {   // a Bolt storm covers the whole room: no ring
@@ -4851,10 +4872,12 @@ export class CombatSim {
           } else {
             const st = CombatSim.statFromName(eff.Stat);
             if (st !== undefined) {
+              // An enemy special does not stack: a second Shaman's chant or wolf's howl replaces the first.
+              const same = (b: { source: UnitId; stat: StatId; tag?: string }): boolean => (u.enemy || b.source === u.id) && b.stat === st && (b.tag ?? '') === eff.AbilityId;
               // Refresh by source, stat and ability: a recast replaces the caster's live buff on that stat from that ability (Celeste's
               // Steady Aim must not replace her own Rallying Presence).
               for (let b = 0; b < t.buffRefs.length;) {
-                if (t.buffRefs[b].source === u.id && t.buffRefs[b].stat === st && (t.buffRefs[b].tag ?? '') === eff.AbilityId) {
+                if (same(t.buffRefs[b])) {
                   t.stats.removeModifier(t.buffRefs[b].id);
                   t.buffRefs.splice(b, 1);
                 } else {

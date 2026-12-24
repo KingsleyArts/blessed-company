@@ -70,6 +70,8 @@ interface Visual {
 
 
 const kBloomSeconds = 0.8;
+/** The dungeon enemies' specials, named over the caster as they land. */
+const kEnemySpecialNames: Record<string, string> = { WarChant: 'War Chant', PackHowl: 'Pack Howl', WebShot: 'Web Shot', RootSlam: 'Root Slam', SpiritBloom: 'Bloom', GraspingRoots: 'Grasping Roots' };
 const kGroupHealSeconds = 1.0;
 /** The Healing Chorus art is always this wide (world units), whatever the party's spread (director Nov 29). */
 const kGroupHealWidth = 900;
@@ -263,6 +265,8 @@ export class UnitView {
           this.chorus.push({ x: cx, y: cy, w: kGroupHealWidth, age: 0 });
         }
       }
+      const word = kEnemySpecialNames[ev.abilityId];
+      if (word) this.addLabel(ev.caster, word, lin(1, 0.6, 0.35), 1.2);
       if (ev.x !== undefined && ev.y !== undefined && ev.radius !== undefined) this.blooms.push({ x: ev.x, y: ev.y, radius: ev.radius, age: 0 });
     });
     this.switchedAt.clear();
@@ -997,6 +1001,19 @@ export class UnitView {
 
   private drawOverlays(sim: CombatSim, scale: number): void {
     const g = this.overlay;
+    for (const z of sim.zoneViews()) {   // the enemy's ground patches (Grasping Roots): heroes standing inside are hurt and slowed
+      if (!z.enemy) continue;
+      const off = this.rm.isStaged() ? this.room.stagedOffset() : { x: 0, y: 0 };
+      const pts: Phaser.Geom.Point[] = [];
+      for (let k = 0; k <= 32; ++k) {
+        const a = (2 * Math.PI * k) / 32;
+        const q = this.room.project(z.x + off.x + z.radius * Math.cos(a), z.y + off.y + z.radius * Math.sin(a), 0);
+        pts.push(new Phaser.Geom.Point(q.x, q.y));
+      }
+      const fade = Math.min(1, z.left);
+      g.fillStyle(lin(0.25, 0.5, 0.12), 0.28 * fade).fillPoints(pts, true);
+      g.lineStyle(Math.max(2, 3 * scale), lin(0.45, 0.8, 0.2), 0.8 * fade).strokePoints(pts, false);
+    }
     this.drawProjectiles(sim, scale);
     if (this.rm.isPlacing()) this.placedAt = this.clock;
     const tacticAlpha = Math.max(0, 1 - (this.clock - this.placedAt) / kIntentFadeSeconds);
@@ -1067,9 +1084,9 @@ export class UnitView {
             const foot = this.room.project(tp.x, tp.y, 0);
             g.lineStyle(Math.max(1, 2 * scale), lin(1, 0.2, 0.1), 0.45).lineBetween(s.x, s.y, foot.x, foot.y);
           }
-        } else if (u.castAbility === 'SweepingCleave') {
+        } else if (u.castAbility === 'SweepingCleave' || u.castAbility === 'RootSlam') {
           const cp = this.worldPos(u);
-          const R = sim.areaRadiusOf('SweepingCleave');
+          const R = sim.areaRadiusOf(u.castAbility);
           g.fillStyle(lin(1, 0.2, 0.1), 0.1 + 0.22 * done).fillPoints(circle(cp.x, cp.y, R * Math.max(0.15, done)), true);
           g.lineStyle(Math.max(2, 4 * scale), lin(1, 0.2, 0.1), pulse).strokePoints(circle(cp.x, cp.y, R), false);
         } else if (u.castAbility === 'CallReinforcements') {

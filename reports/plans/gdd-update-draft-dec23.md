@@ -211,8 +211,8 @@ Six dungeons, each of ten floors with its boss on the last. The first is always 
 
 | # | Dungeon | Enemy health and damage | XP paid | No XP past level | Boss |
 |---|---|---|---|---|---|
-| 1 | Goblin Cave | 0.62x | 1.5x | 7 | Champion |
-| 2 | Infested Forest | 0.91x | 1.5x | 9 | AncientTreant |
+| 1 | Goblin Cave | 0.61x | 1.5x | 7 | Champion |
+| 2 | Infested Forest | 0.85x | 1.5x | 9 | AncientTreant |
 | 3 | Forgotten Crypt | 1.85x | 1.2x | 10 | Lich |
 | 4 | Sunken Temple | 2.81x | 1.5x | 14 | Hydra |
 | 5 | Arcane Ruins | 4.32x | 1.5x | 17 | ArcaneGuardian |

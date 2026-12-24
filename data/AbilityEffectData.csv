@@ -108,3 +108,11 @@ ChampionsChallenge_2,ChampionsChallenge,1,DuelParty,DangerousFoe,,0.1,8,DRAFT De
 ChampionsChallenge_3,ChampionsChallenge,2,Leap,DangerousFoe,,1,4,DRAFT Dec 22
 PiercingHorizon_1,PiercingHorizon,0,Line,BestLine,IgnoreDefense,2.2,0.6,DRAFT Dec 22
 Deadeye_1,Deadeye,0,ApplyModifier,Self,SureShot,1.5,0,DRAFT Dec 22
+WarChant_1,WarChant,0,ApplyModifier,AllAllies,Damage,0.25,6,DRAFT: goblins deal 25% more damage
+PackHowl_1,PackHowl,0,ApplyModifier,Kin,AttackSpeed,0.2,5,DRAFT: Kin = every unit with the same shown name
+WebShot_1,WebShot,0,Slow,AttackTarget,,0.5,4,DRAFT
+RootSlam_1,RootSlam,0,Damage,AreaAroundSelf,,2.0,200,DRAFT: value = damage scale; Duration = radius outside hex mode
+RootSlam_2,RootSlam,1,Slow,AreaAroundSelf,,0.4,3,DRAFT
+SpiritBloom_1,SpiritBloom,0,HealPct,AlliesBelow50,,0.3,0,DRAFT: share of max health
+GraspingRoots_1,GraspingRoots,0,Zone,FoeCluster,Damage@1,0.8,6,DRAFT: value x the Treant damage each second
+GraspingRoots_2,GraspingRoots,1,Zone,FoeCluster,Slow@0.5,0.4,6,DRAFT
