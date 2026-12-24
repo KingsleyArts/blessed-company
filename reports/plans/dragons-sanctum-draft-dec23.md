@@ -1,6 +1,6 @@
 # Dragon's Sanctum draft (Dec 23)
 
-The last dungeon, written out so it can go to the Unreal port beside the Goblin Cave. **Built in the current game (Dec 23)** as written, with these choices: whole-room Breath (changed from half the room, so that who is caught is not luck), these names, built here before the port. Dungeon strength is now 3.85x. All numbers are first guesses.
+The last dungeon, written out so it can go to the Unreal port beside the Goblin Cave. **Built in the current game (Dec 23)** as written, with these choices: whole-room Breath (changed from half the room, so that who is caught is not luck), these names, built here before the port. Dungeon strength is now 3.6x. All numbers are first guesses.
 
 ## The idea
 
@@ -32,7 +32,7 @@ Cost: **A** = uses something the game already has. **B** = small new rule. **C**
 
 ## Boss: Ancient Dragon
 
-Stats before multipliers: health 140 (1.5x the Goblin Champion), damage 2.7, 0.5 attacks per second, Defense 15.
+Stats before multipliers: health 420, damage 5.4, 0.5 attacks per second, Defense 15 (raised Dec 23 from 140 and 2.7, so the Dragon stops a party about half the time).
 
 ### Its attacks
 
@@ -67,7 +67,7 @@ So the Unreal build needs a test start: a party at level 17 with advanced classe
 
 **Art.** Sprites exist for all five enemies. Still missing: the room (it is a flat colour now), the Hoard Brazier, and every effect (fire, breath, sweep).
 
-**Balance.** Retuned here to 3.85x (was 4.9x) for about seven tries by the test bot. It has to be checked again in Unreal.
+**Balance.** Retuned here to 3.6x (was 4.9x) for about seven to eight tries by the test bot, which beats the Dragon a little under half the times it reaches it. It has to be checked again in Unreal.
 
 ## Decisions
 

@@ -17,7 +17,7 @@ import { signatureChoicesOf } from '../src/core/signatureChoice';
 const arg = (name: string): string | undefined => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : undefined; };
 const runs = Number(arg('runs') ?? '200');
 
-interface Clear { run: number; tries: number; level: number; signatures: number }
+interface Clear { run: number; tries: number; level: number; signatures: number; /** Expeditions that got to the boss floor. */ boss: number }
 type Chain = Record<string, Clear>;
 
 /** One company: all six in order until each is won once, or the run limit. It holds the first, second or third signature of each hero (by chain). */
@@ -25,14 +25,15 @@ function play(chain: number, seed: number, mults: number[]): Chain {
   kDungeons.forEach((d, i) => Object.assign(d, { healthMult: mults[i], damageMult: mults[i] }));
   const data = loadCombatData(ClassDataCsv, EnemyDataCsv, AbilityDataCsv, AbilityEffectDataCsv)!;
   const s = new LiveSoakSession(data, makeLiveSoakParams({ seed: seed + chain * 1000, maxRuns: runs, temple: true, placement: 'director', campaign: kDungeons.map((d) => d.id) }));
-  const out: Chain = {}, tries = new Map<string, number>();
+  const out: Chain = {}, tries = new Map<string, number>(), boss = new Map<string, number>();
   const all = {};
   try {
     s.runAll((r) => {
       const m = s.rm.getMeta();
       tries.set(r.dungeon, (tries.get(r.dungeon) ?? 0) + 1);
+      if (r.results.floorReached >= kDungeons.find((d) => d.id === r.dungeon)!.floors) boss.set(r.dungeon, (boss.get(r.dungeon) ?? 0) + 1);
       if (r.results.victory && !out[r.dungeon]) {
-        out[r.dungeon] = { run: r.run, tries: tries.get(r.dungeon)!, level: r.levels.reduce((a, b) => a + b, 0) / r.levels.length, signatures: r.party.filter((h) => m.heroSignature.has(h) && heroLevel(m, h) >= 14).length };
+        out[r.dungeon] = { run: r.run, boss: boss.get(r.dungeon) ?? 1, tries: tries.get(r.dungeon)!, level: r.levels.reduce((a, b) => a + b, 0) / r.levels.length, signatures: r.party.filter((h) => m.heroSignature.has(h) && heroLevel(m, h) >= 14).length };
         if (Object.keys(out).length === kDungeons.length) throw all;
       }
       for (const h of ownedHeroes(m)) {
@@ -41,7 +42,7 @@ function play(chain: number, seed: number, mults: number[]): Chain {
       }
     });
   } catch (e) { if (e !== all) throw e; }
-  for (const d of kDungeons) if (!out[d.id] && tries.has(d.id)) out[d.id] = { run: -1, tries: tries.get(d.id)!, level: 0, signatures: 0 };
+  for (const d of kDungeons) if (!out[d.id] && tries.has(d.id)) out[d.id] = { run: -1, boss: boss.get(d.id) ?? 0, tries: tries.get(d.id)!, level: 0, signatures: 0 };
   return out;
 }
 
@@ -70,7 +71,7 @@ if (worker !== undefined) {
       const t = got.length ? Math.exp(got.reduce((a, g) => a + Math.log(g.tries), 0) / got.length) : NaN;
       typical.push(t);
       const avg = (f: (g: Clear) => number): number => won.reduce((a, g) => a + f(g), 0) / Math.max(1, won.length);
-      console.log(`  ${d.id.padEnd(15)} beaten by ${won.length}/${chains} | tries typical ${t.toFixed(1)}, average ${(got.reduce((a, g) => a + g.tries, 0) / Math.max(1, got.length)).toFixed(1)}, most ${Math.max(0, ...got.map((g) => g.tries))} | at run ${avg((g) => g.run).toFixed(0)}, party level ${avg((g) => g.level).toFixed(1)}, signatures in party ${avg((g) => g.signatures).toFixed(1)}`);
+      console.log(`  ${d.id.padEnd(15)} beaten by ${won.length}/${chains} | tries typical ${t.toFixed(1)}, average ${(got.reduce((a, g) => a + g.tries, 0) / Math.max(1, got.length)).toFixed(1)}, most ${Math.max(0, ...got.map((g) => g.tries))} | at run ${avg((g) => g.run).toFixed(0)}, party level ${avg((g) => g.level).toFixed(1)}, signatures in party ${avg((g) => g.signatures).toFixed(1)} | boss beaten ${won.length}/${got.reduce((a, g) => a + g.boss, 0)} times it was reached`);
     }
     if (round === rounds) break;
     const step = round <= 6 ? 0.25 : round <= 11 ? 0.1 : 0.05;   // settle as the rounds go on
