@@ -1,6 +1,7 @@
 // The development playtest's panel (developer builds, ?playtest=1): pick the dungeon, set the party's level, and read the log of
 // expeditions and of when each level was reached. DOM only; it shows on the Company Office, on the playtest's own save slots.
 import { dungeonById, kDungeons } from '../core/dungeon';
+import { testStartOf } from '../core/testStart';
 import { kLevelCapBase, kLevelCapPromoted } from '../core/heroLevel';
 import { playtestText, playtestTime, type PlaytestLog } from '../core/playtestLog';
 import { kPromotionFee, kPromotionLevel, pathsOf } from '../core/promotion';
@@ -16,6 +17,7 @@ export interface PlaytestActions {
   pickDungeon: (id: string) => void;
   setLevel: (level: number, paths: Record<string, string>) => void;
   skipTraining: () => void;
+  testStart: (dungeon: string) => void;
   giveFaith: (amount: number) => void;
   clearLog: () => void;
   heroName: (id: string) => string;
@@ -98,6 +100,13 @@ export class PlaytestView {
     dungeon.addEventListener('change', () => this.actions.pickDungeon(dungeon.value));
     body.appendChild(dungeon);
     if (s.training) body.appendChild(button('Skip Training', () => this.actions.skipTraining()));
+    for (const d of kDungeons.filter((x) => testStartOf(x.id).length > 0)) {
+      body.appendChild(button(`Test start: ${d.name}`, () => {
+        if (!window.confirm(`Replace this playtest party with the ready-made one for ${d.name}?`)) return;
+        this.paths = {};
+        this.actions.testStart(d.id);
+      }));
+    }
 
     body.appendChild(el('h3', '', 'Start at a level'));
     const top = el('div', 'pt-row');

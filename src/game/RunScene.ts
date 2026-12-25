@@ -6,6 +6,7 @@ import { MemoryMetaStore, RunChange, RunManager, liveRunManagerOptions } from '.
 import { LabView, type BaselineReply } from '../ui/labView';
 import { kLiveRules } from '../core/liveRules';
 import { PlaytestView } from '../ui/playtestView';
+import { dungeonById } from '../core/dungeon';
 import { emptyPlaytestLog, parsePlaytestLog, recordPlaytestRun, type PlaytestLog } from '../core/playtestLog';
 import { labNumberRows } from '../core/labNumbers';
 import { amountValue, formatResultLines, type ResultLine } from '../core/uiText';
@@ -233,6 +234,7 @@ export class RunScene extends Phaser.Scene {
       pickDungeon: (id) => { this.playtestLog.dungeon = id; this.rm.chooseDungeon(id); after(); },
       setLevel: (level, paths) => { if (this.rm.playtestSetLevel(level, paths)) { note(`party set to level ${level}`); after(); } },
       skipTraining: () => { if (this.rm.playtestSkipTraining()) { note('Training skipped'); after(); } },
+      testStart: (id) => { if (this.rm.playtestTestStart(id)) { this.playtestLog.dungeon = id; note(`test start for ${dungeonById(id).name}`); after(); } },
       giveFaith: (n) => { if (this.rm.playtestGiveFaith(n)) { note(`${n} Guild Marks added`); after(); } },
       clearLog: () => { this.playtestLog = { ...emptyPlaytestLog(), dungeon: this.playtestLog.dungeon }; after(); },
       heroName: heroLabel,

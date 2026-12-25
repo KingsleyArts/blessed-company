@@ -41,6 +41,7 @@ import { basicClassLabel, characterById, characterClass, isCharacter, kBasicClas
 import { heroLabel, heroSkills, heroSkillsWithCards, heroStatLines, kHeroOrder, roleLabel, rolePriority, type HeroSheet, type HeroSkill } from './heroSheet';
 import { installChampion } from './championConfig';
 import type { PlaytestSummary } from './playtestLog';
+import { applyTestStart } from './testStart';
 import { dungeonCast, dungeonById, dungeonChoices, dungeonOpen, dungeonsOpenFor, kDungeons, kHomeDungeon, pickedDungeon, type DungeonChoice } from './dungeon';
 import { kTactics } from './tactics/data';
 import { activeTactics, kDefaultTile, moveTactic, partyOrder } from './labConfig';
@@ -588,6 +589,13 @@ export class RunManager {
   playtestGiveFaith(amount: number): boolean {
     if (!this.canEditPlaytest()) return false;
     this.meta.gold += Math.max(0, Math.trunc(amount));
+    this.playtestChanged();
+    return true;
+  }
+  /** Playtest only: the ready-made party for `dungeon` (data/TestStartData.csv), and the next expedition goes there. */
+  playtestTestStart(dungeon: string): boolean {
+    if (!this.canEditPlaytest() || !applyTestStart(this.meta, dungeon)) return false;
+    this.nextSite = dungeonById(dungeon).id;
     this.playtestChanged();
     return true;
   }

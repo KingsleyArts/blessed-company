@@ -1,0 +1,5 @@
+Dungeon,Hero,Level,Gear,Path,Signature,Behaviors,Notes
+DragonsSanctum,ftr_01,18,80,Warrior,last_bastion,bastion_back|bodyguard|stay_near|cleave_crowd,"A ready-made party for playtesting a dungeon without playing up to it (director Dec 24). Behaviors are the column from the top. DRAFT."
+DragonsSanctum,hlr_01,18,80,Priest,divine_sanctuary,emergency_heal|mend_front|stay_near,
+DragonsSanctum,cst_01,18,80,Mage,meteorfall,save_clusters|finish_wounded,
+DragonsSanctum,rog_01,18,80,Assassin,death_sentence,finish_wounded|focus_healers,
