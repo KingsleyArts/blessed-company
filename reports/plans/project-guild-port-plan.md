@@ -18,7 +18,7 @@ A party auto-battler roguelite. You run an adventurers' guild, send a party of t
 
 | Item | Plan |
 |---|---|
-| Engine | Unreal Engine 5.7.4, locked for production |
+| Engine | Unreal Engine 5.9.0, locked for production |
 | Project | `ProjectGuild`, C++ with Blueprints, started blank with Epic's mannequin and level prototyping packs |
 | Source control | Git with Git LFS for assets, Unreal `.gitignore`, a new repository |
 | Rules | Rewritten in C++ as their own module with no rendering code, fixed 30 steps a second, seeded randomness |
