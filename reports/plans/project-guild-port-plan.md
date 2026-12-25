@@ -1,4 +1,4 @@
-# Project Guild: development plan (draft, Dec 24, 2026)
+# Project Guild: development plan (Dec 24, 2026; decisions approved Dec 25)
 
 "Project Guild" is a working codename. The public name is not chosen yet.
 
@@ -18,8 +18,8 @@ A party auto-battler roguelite. You run an adventurers' guild, send a party of t
 
 | Item | Plan |
 |---|---|
-| Engine | Current Unreal Engine 5 release, locked at the start of production |
-| Project | `ProjectGuild`, C++ with Blueprints, started from the Top Down template |
+| Engine | Unreal Engine 5.7.4, locked for production |
+| Project | `ProjectGuild`, C++ with Blueprints, started blank with Epic's mannequin and level prototyping packs |
 | Source control | Git with Git LFS for assets, Unreal `.gitignore`, a new repository |
 | Rules | Rewritten in C++ as their own module with no rendering code, fixed 30 steps a second, seeded randomness |
 | Data | CSV files imported as DataTables, each with a unique row name column |
@@ -59,7 +59,7 @@ Each milestone ends with a packaged build, your playtest, and a decision to go o
 
 ## 5. Tuning
 
-Proposed fight lengths, for your approval:
+Approved fight lengths:
 
 | Fight | Length |
 |---|---|
@@ -99,13 +99,15 @@ Existing numbers are placeholders.
 | Scope grows before the loop is fun | M1 and M2 must pass before guild features |
 | Art takes longer than code | Vertical slice sets the cost per character before production |
 
-## 8. Decisions needed
+## 8. Decisions
 
-1. **Rules:** rewrite in C++ (recommended), or run the current code alongside Unreal.
-2. **Platform:** Windows first (recommended), or mobile first.
-3. **Fight lengths:** the table in section 5 (recommended), or your own.
-4. **Art direction:** needed before M4, not before.
-5. **Where the project lives:** `C:\dev\ProjectGuild` (recommended), or elsewhere.
+Approved Dec 25:
+1. **Rules:** rewritten in C++.
+2. **Platform:** Windows first, mobile after.
+3. **Fight lengths:** the table in section 5.
+4. **Project folder:** `C:\dev\ProjectGuild`.
+
+Still open: art direction, needed before M4.
 
 ## Not in the first release
 
